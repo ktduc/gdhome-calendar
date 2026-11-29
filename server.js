@@ -37,6 +37,7 @@ const { handleHome } = require('./home-page');
 const { handleSurveyPublic, handleSurveyAdmin, handleSurveyImages } = require('./survey');
 const { handleSitePlans } = require('./site-plans');
 const { handleStaff } = require('./staff');
+const { createAccess } = require('./access');
 
 const PORT = process.env.PORT || 3000;
 const ROOT_DIR = __dirname;
@@ -52,6 +53,7 @@ const GOOGLE_CLIENT_ID = (process.env.GOOGLE_CLIENT_ID || '').trim();
 const ALLOWED_EMAILS = (process.env.ALLOWED_EMAILS || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
 // Quản trị trang chủ (ảnh bìa). Bỏ trống = email đầu trong ALLOWED_EMAILS, hoặc người đặt ảnh bìa đầu tiên.
 const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || ALLOWED_EMAILS[0] || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+const access = createAccess({ envAllowed: ALLOWED_EMAILS, envAdmins: ADMIN_EMAILS });
 const AUTH_MODE = GOOGLE_CLIENT_ID ? 'google' : (APP_PASSWORD ? 'password' : 'none');
 const SESSION_SECRET = process.env.SESSION_SECRET ||
   crypto.createHash('sha256').update(`gdhome|${GOOGLE_CLIENT_ID}|${GITHUB_TOKEN}|${APP_PASSWORD}|${ROOT_DIR}`).digest('hex');
@@ -74,7 +76,7 @@ const STATIC_MIME = {
   '.ico': 'image/x-icon',
   '.webp': 'image/webp'
 };
-const STATIC_FILES = new Set(['index.html', 'style.css', 'app-core.js', 'app-calendar.js', 'app-timeline.js', 'app-io.js', 'app-ai.js', 'catalogue-pdf.js', 'scheduler.js', 'holidays-data.js', 'gdhome-icon.png', 'gdhome-logo.png', 'gdhome-logo-sq.png', 'gemini-mark.js', 'tools.html', 'shell.css', 'shell.js', 'integrations-client.js', 'ai-client.js', 'projects-client.js', 'tools-menu.css', 'tools.css', 'tools.js', 'chot-ma.html', 'material-template.js', 'material-guest.js', 'material-preferences.js', 'material-editor.js', 'material-editor-view.js', 'material-selection.js', 'material-image-ui.js', 'image-compression.js', 'material-import.js', 'material-note-suggestions.js', 'duyet.html', 'material-print.js', 'material-customer.js', 'material-release.js', 'material-task-matcher.js', 'material-deadlines.js', 'material-projects.js', 'material-ai.js', 'material-match.js', 'material-timeline.js', 'export-canvas.js', 'du-an.html', 'project-hub.css', 'project-hub-client.js', 'catalogue-import-history.js', 'library-attributes.js', 'asset-library.js', 'product-lines.js', 'library-brands.js', 'brand-manager.js', 'logo-processing.js', 'asset-library.css', 'data/paint-dulux.json', 'data/paint-jotun.json', 'data/wood-ancuong.json', 'giao-viec.html', 'giao-viec.js', 'giao-viec.css', 'timeline-todo.js', 'timeline-todo.css', 'so-sanh.html', 'so-sanh.js', 'so-sanh.css', 'thong-ke.html', 'thong-ke.js', 'du-lieu.html', 'home.js', 'home.css', 'rd-mode.js', 'khao-sat-icons.js', 'vendor/lucide.min.js', 'vendor/html2canvas.min.js', 'thong-ke.css', 'contract-parse.js', 'mau-tra-loi.html', 'mau-tra-loi.js', 'mau-tra-loi.css', 'mau-tra-loi-data.js', 'khao-sat.html', 'khao-sat.js', 'khao-sat.css', 'khao-sat-data.js', 'khao-sat-admin.js', 've-hien-trang.html', 've-hien-trang.js', 've-hien-trang.css', 've-hien-trang-core.js', 'nhan-su.html', 'nhan-su.js', 'nhan-su.css']);
+const STATIC_FILES = new Set(['index.html', 'style.css', 'app-core.js', 'app-calendar.js', 'app-timeline.js', 'app-io.js', 'app-ai.js', 'catalogue-pdf.js', 'scheduler.js', 'holidays-data.js', 'gdhome-icon.png', 'gdhome-logo.png', 'gdhome-logo-sq.png', 'gemini-mark.js', 'tools.html', 'shell.css', 'shell.js', 'integrations-client.js', 'ai-client.js', 'projects-client.js', 'tools-menu.css', 'tools.css', 'tools.js', 'chot-ma.html', 'material-template.js', 'material-guest.js', 'material-preferences.js', 'material-editor.js', 'material-editor-view.js', 'material-selection.js', 'material-image-ui.js', 'image-compression.js', 'material-import.js', 'material-note-suggestions.js', 'duyet.html', 'material-print.js', 'material-customer.js', 'material-release.js', 'material-task-matcher.js', 'material-deadlines.js', 'material-projects.js', 'material-ai.js', 'material-match.js', 'material-timeline.js', 'export-canvas.js', 'du-an.html', 'project-hub.css', 'project-hub-client.js', 'catalogue-import-history.js', 'library-attributes.js', 'asset-library.js', 'product-lines.js', 'library-brands.js', 'brand-manager.js', 'logo-processing.js', 'asset-library.css', 'data/paint-dulux.json', 'data/paint-jotun.json', 'data/wood-ancuong.json', 'giao-viec.html', 'giao-viec.js', 'giao-viec.css', 'timeline-todo.js', 'timeline-todo.css', 'so-sanh.html', 'so-sanh.js', 'so-sanh.css', 'thong-ke.html', 'thong-ke.js', 'du-lieu.html', 'home.js', 'home.css', 'rd-mode.js', 'khao-sat-icons.js', 'vendor/lucide.min.js', 'vendor/html2canvas.min.js', 'thong-ke.css', 'contract-parse.js', 'mau-tra-loi.html', 'mau-tra-loi.js', 'mau-tra-loi.css', 'mau-tra-loi-data.js', 'khao-sat.html', 'khao-sat.js', 'khao-sat.css', 'khao-sat-data.js', 'khao-sat-admin.js', 've-hien-trang.html', 've-hien-trang.js', 've-hien-trang.css', 've-hien-trang-core.js', 'nhan-su.html', 'nhan-su.js', 'nhan-su.css', 'phan-quyen.js']);
 
 const ALLOWED_KEYS = [
   'startMonth', 'endMonth', 'scheduleMonth', 'scheduleMonthManualFor', 'extraWeeksTop', 'extraWeeksBottom', 'projectOwners',
@@ -461,7 +463,8 @@ async function verifyGoogleCredential(credential) {
   if (String(info.email_verified) !== 'true') throw Object.assign(new Error('Email Google chưa xác minh'), { status: 401 });
   if (Number(info.exp) * 1000 < Date.now()) throw Object.assign(new Error('Token đã hết hạn'), { status: 401 });
   const email = String(info.email || '').toLowerCase();
-  if (ALLOWED_EMAILS.length && !ALLOWED_EMAILS.includes(email)) {
+  await access.load(store);
+  if (!access.allowed(email)) {
     throw Object.assign(new Error(`Email ${email} chưa được cấp quyền dùng ứng dụng này`), { status: 403 });
   }
   return { email, name: info.name || email, picture: info.picture || '' };
@@ -479,7 +482,7 @@ function resolveDataKey(req) {
     const auth = req.headers.authorization || '';
     const rawToken = auth.startsWith('Bearer ') ? auth.slice(7) : '';
     const sess = verifySession(rawToken);
-    return sess ? sess.email : null;
+    return sess && access.allowed(sess.email) ? sess.email : null;   // bị gỡ quyền thì phiên cũ cũng hết hiệu lực
   }
   if (AUTH_MODE === 'password') {
     return safeEqual(req.headers['x-app-key'] || '', APP_PASSWORD) ? SHARED_KEY : null;
@@ -722,6 +725,8 @@ async function handleApi(req, res, urlPath) {
     sendJson(res, 401, { success: false, message: AUTH_MODE === 'google' ? 'Cần đăng nhập Google' : 'Cần mật khẩu', authMode: AUTH_MODE });
     return;
   }
+  if (urlPath === '/api/access') return access.handle(req,res,{ store,email:AUTH_MODE === 'google' ? dataKey : '',readJsonBody,sendJson });
+  if (access.blockedApi(dataKey,urlPath)) return sendJson(res,403,{ success:false,message:'Tài khoản chưa được cấp quyền dùng mục này.' });
   if (urlPath === '/api/drive-backup' && req.method === 'GET') {
     return sendJson(res,200,await backups.status(store,dataKey));
   }
@@ -907,6 +912,7 @@ const server = http.createServer(async (req,res) => {
       if (!store && !['/api/health','/api/config'].includes(urlPath)) {
         return sendJson(res,503,{success:false,message:'Đang kết nối máy chủ…'});
       }
+      if (store) await access.load(store);
       await handleApi(req,res,urlPath);
     } else if (req.method === 'GET' || req.method === 'HEAD') {
       serveStatic(req,res,req.url || '/');

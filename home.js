@@ -40,6 +40,15 @@
       GDHomeShell.toast('Kéo ảnh lên / xuống, thả chuột để lưu');
     }
   };
+  // Phân quyền: nút chỉ hiện với tài khoản quản trị
+  GDHomeShell.api('/api/access').then(data => {
+    if (!data.isAdmin) return;
+    const btn = Object.assign(document.createElement('button'), {type: 'button', className: 'btn btn-outline', textContent: '🔐 Phân quyền', title: 'Mail nào được đăng nhập, mỗi người dùng mục nào'});
+    btn.dataset.act = 'access';
+    btn.onclick = () => window.GDHomeAccess?.open();
+    document.querySelector('.shell-toolbar')?.prepend(btn);
+  }).catch(() => {});
+
   // Căn ảnh: kéo dọc trên ảnh bìa
   cover.addEventListener('pointerdown', event => {
     if (!cover.classList.contains('is-moving') || event.target.closest('button')) return;

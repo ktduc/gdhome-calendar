@@ -2459,18 +2459,18 @@ cases['rd'] = async page => {
 
 cases['home'] = async page => {
   // Trang chủ: 2 hàng công cụ đúng thứ tự, menu cùng thứ tự, logo về trang chủ, ảnh bìa, đổi nền; /du-lieu là trang riêng; gộp dự án
-  const order = ['/thong-ke','/mau-tra-loi','/','/chot-ma','/du-an','/giao-viec','/so-sanh','/du-lieu','/ve-hien-trang'];
+  const order = ['/thong-ke','/mau-tra-loi','/','/chot-ma','/du-an','/giao-viec','/so-sanh','/du-lieu','/ve-hien-trang','/nhan-su'];
   for (const width of [1280,1440,1920,2560]) {
     await page.setViewportSize({width,height:900});
     await page.goto('/tools',{waitUntil:'domcontentloaded'});
     await page.locator('.home-tile').first().waitFor();
-    assert.deepEqual(await page.$$eval('.home-row', rows => rows.map(r => r.querySelectorAll('.home-tile').length)),[4,4,1]);
+    assert.deepEqual(await page.$$eval('.home-row', rows => rows.map(r => r.querySelectorAll('.home-tile').length)),[4,4,2]);
     assert.deepEqual(await page.$$eval('.home-tile', a => a.map(x => x.getAttribute('href'))),order);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),'Không tràn ngang ở ' + width);
   }
   assert.equal(await page.locator('#projects').count(),0,'Bỏ danh sách Dự án của tôi');
   await page.locator('.gd-tools-menu summary').click();
-  assert.deepEqual((await page.$$eval('.gd-tools-menu nav a', a => a.map(x => x.getAttribute('href')))).slice(0,9),order);
+  assert.deepEqual((await page.$$eval('.gd-tools-menu nav a', a => a.map(x => x.getAttribute('href')))).slice(0,10),order);
   await page.keyboard.press('Escape');
   // Ảnh bìa (chế độ không đăng nhập = 1 tài khoản, được sửa)
   await page.locator('.home-cover-actions:not([hidden])').waitFor();
@@ -2484,7 +2484,7 @@ cases['home'] = async page => {
   assert.equal(await page.locator('[data-tone-pick=sage]').getAttribute('aria-pressed'),'true','Tone nhớ trên máy');
   await page.locator('.gd-tools-menu summary').click();
   assert.match(await page.locator('.gd-tools-menu nav').evaluate(n => getComputedStyle(n).boxShadow),/\d{3,}px/,'Menu mở làm tối nền');
-  assert.equal(await page.locator('.gd-tools-menu nav svg').count(),11,'Icon đơn sắc SVG');
+  assert.equal(await page.locator('.gd-tools-menu nav svg').count(),12,'Icon đơn sắc SVG');
   await page.keyboard.press('Escape');
   // Logo ở trang khác về trang chủ
   await page.goto('/thong-ke',{waitUntil:'domcontentloaded'});

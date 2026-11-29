@@ -86,6 +86,7 @@ window.GDHomeShell = (() => {
     compare: SVG('<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 3v18M6.5 8h3M14.5 8h3M6.5 12h3M14.5 12h3M6.5 16h3M14.5 16h3"/>'),
     layers: SVG('<path d="M12 2l10 5-10 5L2 7z"/><path d="M2 12l10 5 10-5"/><path d="M2 17l10 5 10-5"/>'),
     home: SVG('<path d="M3 10l9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>'),
+    users: SVG('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>'),
     gear: SVG('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9L7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>')
   };  window.addEventListener('storage', event => {
     if (event.key === THEME_KEY) applyTheme(event.newValue);
@@ -110,7 +111,7 @@ window.GDHomeShell = (() => {
       ['/','Lập tiến độ',TOOL_ICON.calendar,'Lịch thiết kế và Timeline thi công.'],['/chot-ma','Chốt mã vật liệu',TOOL_ICON.tag,'Chọn, xác nhận và đặt vật liệu.']],
     [['/du-an','Quản lý dự án',TOOL_ICON.folder,'Hồ sơ dự án, HSKT và phối cảnh 3D.'],['/giao-viec','Giao việc thầu',TOOL_ICON.clipboard,'Nhà thầu, phiếu giao việc, ghép PDF hồ sơ.'],
       ['/so-sanh','Bảng so sánh',TOOL_ICON.compare,'Soạn bảng so sánh phương án, vật liệu cho khách.'],['/du-lieu','Dữ liệu dùng chung',TOOL_ICON.layers,'Ảnh mẫu vật liệu theo hạng mục cho mọi dự án.']],
-    [['/ve-hien-trang','Vẽ hiện trạng',TOOL_ICON.plan,'Khảo sát đo vẽ mặt bằng hiện trạng, xuất DXF.']]
+    [['/ve-hien-trang','Vẽ hiện trạng',TOOL_ICON.plan,'Khảo sát đo vẽ mặt bằng hiện trạng, xuất DXF.'],['/nhan-su','Nhân viên',TOOL_ICON.users,'Thông tin nhân viên, bộ phận, chuyên môn, TAG.']]
   ];
 
   function dropdown(command,label,glyph,body,variant = 'outline') {
@@ -514,6 +515,22 @@ window.GDHomeShell = (() => {
       new MutationObserver(() => document.querySelectorAll('.shell-rd-item[hidden]').forEach(item => { item.hidden = false; })).observe(document.querySelector('.shell-account') || document.body,{childList:true,subtree:true});
       let on; try { on = localStorage.getItem(RD_KEY) === '1'; } catch {}
       if (on) loadRd();
+    }).catch(() => {});
+  },0);
+  // Phân quyền: ẩn mục chưa được cấp (menu + trang chủ), mở thẳng link mục đó thì báo không có quyền
+  setTimeout(() => {
+    if (/^\/(khao-sat|duyet)\//.test(location.pathname)) return;
+    api('/api/access').then(data => {
+      if (!data.tools) return;
+      const allowed = new Set(data.tools), managed = new Set(data.allTools);
+      const hide = () => document.querySelectorAll('.gd-tools-menu nav a[href], #home-tools a[href]').forEach(a => { const href = a.getAttribute('href'); if (managed.has(href) && !allowed.has(href)) a.style.display = 'none'; });
+      hide();
+      document.querySelectorAll('.gd-tools-menu').forEach(m => m.addEventListener('toggle',hide));
+      const here = location.pathname.replace(/\.html$/,'').replace(/^\/index$/,'/');
+      if (managed.has(here) && !allowed.has(here)) {
+        const main = document.querySelector('main') || document.body;
+        main.innerHTML = '<p class="gd-no-access">Tài khoản này chưa được cấp quyền dùng mục này. Nhờ quản trị bật quyền ở Trang chủ → Phân quyền.</p><p class="gd-no-access"><a href="/tools">← Về Trang chủ</a></p>';
+      }
     }).catch(() => {});
   },0);
   // Bấm logo ở mọi trang về Trang chủ
