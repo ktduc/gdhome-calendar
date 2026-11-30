@@ -233,7 +233,8 @@
   const renderOpts = () => ({mode: S.mode, sel: S.sel ? (S.sel.kind === 'ci' ? 'ci:' + S.sel.id : S.sel.kind === 'cl' ? 'cl:' + S.sel.id : null) : null});
   const viewPrims = () => S.elev ? C.elevPrimitives(S.plan, roomById(S.elev.roomId), S.elev.i) : C.floorPrimitives(S.plan, floor(), renderOpts());
   function fit() {
-    const b = C.bounds(viewPrims());
+    const bg = !S.elev && floor().bg, k0 = bg?.mmPerUnit || 1;
+    const b = C.bounds(viewPrims()) || (bg?.w ? {x0: bg.x || 0, y0: bg.y || 0, x1: (bg.x || 0) + bg.w * k0, y1: (bg.y || 0) + bg.h * k0} : null);   // trang chỉ có ảnh nền
     const r = svg.getBoundingClientRect();
     if (!b || !r.width) { S.view = {x: r.width / 2, y: r.height / 2, k: 0.1}; return applyView(); }
     // máy tính: chừa bên phải cho bảng thuộc tính; mặt đứng: chừa trên cho thanh tiêu đề
@@ -1028,6 +1029,97 @@
     const id = $('vh-photo-dlg').dataset.phId;
     $('vh-photo-dlg').close();
     if (id) { S.sel = {kind: 'ph', id}; deleteSel(); }
+  });
+  // ---- Cắt phối cảnh: 4 góc -> nắn thành hình chữ nhật đúng tỷ lệ mm -> trang vẽ mới có ảnh làm nền ----
+  const crop = {img: null, pts: [], act: 0, drag: null, ph: null};
+  const cropCv = $('vh-crop-canvas'), cropLoupe = $('vh-crop-loupe');
+  function cropPaint() {
+    const {img, pts, act} = crop, ctx = cropCv.getContext('2d'), u = cropCv.width / (cropCv.clientWidth || cropCv.width);
+    ctx.drawImage(img, 0, 0);
+    ctx.lineWidth = 2 * u; ctx.strokeStyle = '#22d3ee'; ctx.fillStyle = 'rgba(34,211,238,.12)';
+    ctx.beginPath(); pts.forEach((p, i) => ctx[i ? 'lineTo' : 'moveTo'](...p)); ctx.closePath(); ctx.fill(); ctx.stroke();
+    pts.forEach((p, i) => { ctx.beginPath(); ctx.arc(p[0], p[1], 9 * u, 0, 7); ctx.fillStyle = i === act ? '#f97316' : '#fff'; ctx.fill(); ctx.stroke(); });
+    // kính lúp: phóng 4 lần quanh góc đang chọn, dấu + đúng tâm
+    const L = cropLoupe.getContext('2d'), z = 4, s = cropLoupe.width / z, [x, y] = pts[act];
+    L.imageSmoothingEnabled = false; L.fillStyle = '#000'; L.fillRect(0, 0, 150, 150);
+    L.drawImage(img, x - s / 2, y - s / 2, s, s, 0, 0, 150, 150);
+    L.strokeStyle = '#f97316'; L.lineWidth = 1.5; L.beginPath(); L.moveTo(75, 0); L.lineTo(75, 150); L.moveTo(0, 75); L.lineTo(150, 75); L.stroke();
+    cropLoupe.classList.toggle('right', x < img.width / 2 && y < img.height / 2);
+  }
+  async function openCrop() {
+    const id = $('vh-photo-dlg').dataset.phId, ph = (floor().photos || []).find(p => p.id === id);
+    if (!ph) return;
+    const img = new Image();
+    img.src = await assetBlobUrl(ph.name);
+    await img.decode();
+    const W = img.naturalWidth, H = img.naturalHeight;
+    Object.assign(crop, {img, ph, act: 0, drag: null, pts: [[W * .15, H * .15], [W * .85, H * .15], [W * .85, H * .85], [W * .15, H * .85]]});
+    cropCv.width = W; cropCv.height = H;
+    $('vh-photo-dlg').close();
+    $('vh-crop-dlg').returnValue = '';   // Esc không mang theo 'ok' lần trước
+    $('vh-crop-dlg').showModal();
+    cropPaint(); cropCv.focus();
+  }
+  $('vh-photo-crop').addEventListener('click', () => openCrop().catch(error => Shell.toast('Không mở được ảnh: ' + error.message)));
+  const cropAt = e => { const r = cropCv.getBoundingClientRect(); return [(e.clientX - r.left) * cropCv.width / r.width, (e.clientY - r.top) * cropCv.height / r.height]; };
+  cropCv.addEventListener('pointerdown', e => {
+    const p = cropAt(e), d = crop.pts.map(q => C.len(C.sub(q, p)));
+    crop.act = d.indexOf(Math.min(...d));
+    crop.drag = {from: p, base: crop.pts[crop.act]};   // kéo tương đối: ngón tay không che điểm
+    cropCv.setPointerCapture(e.pointerId); cropPaint();
+  });
+  cropCv.addEventListener('pointermove', e => {
+    if (!crop.drag) return;
+    const p = cropAt(e), {from, base} = crop.drag;
+    crop.pts[crop.act] = [Math.max(0, Math.min(cropCv.width, base[0] + p[0] - from[0])), Math.max(0, Math.min(cropCv.height, base[1] + p[1] - from[1]))];
+    cropPaint();
+  });
+  cropCv.addEventListener('pointerup', () => { crop.drag = null; });
+  cropCv.addEventListener('keydown', e => {
+    const v = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[e.key];
+    if (e.key === 'Tab' && !e.shiftKey && crop.act < 3) { e.preventDefault(); crop.act++; return cropPaint(); }
+    if (!v) return;
+    e.preventDefault();
+    crop.pts[crop.act] = C.add(crop.pts[crop.act], C.mul(v, e.shiftKey ? 10 : 1));
+    cropPaint();
+  });
+  function rectify(img, pts, realW, realH) {
+    const side = (a, b) => C.len(C.sub(pts[a], pts[b]));
+    const s = Math.max(Math.max(side(0, 1), side(3, 2)) / realW, Math.max(side(0, 3), side(1, 2)) / realH);
+    const k = Math.min(s, 1600 / Math.max(realW, realH)), W = Math.max(1, Math.round(realW * k)), H = Math.max(1, Math.round(realH * k));
+    const h = C.homography([[0, 0], [W, 0], [W, H], [0, H]], pts);
+    if (!h) throw new Error('4 góc đang thẳng hàng hoặc trùng nhau.');
+    const sc = document.createElement('canvas'); sc.width = img.naturalWidth; sc.height = img.naturalHeight;
+    const sctx = sc.getContext('2d'); sctx.drawImage(img, 0, 0);
+    const src = sctx.getImageData(0, 0, sc.width, sc.height).data, sw = sc.width, sh = sc.height;
+    const out = document.createElement('canvas'); out.width = W; out.height = H;
+    const octx = out.getContext('2d'), od = octx.createImageData(W, H), o = od.data;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const [u, v] = C.applyH(h, [x + .5, y + .5]), x0 = Math.floor(u - .5), y0 = Math.floor(v - .5), fx = u - .5 - x0, fy = v - .5 - y0, i = (y * W + x) * 4;
+      for (let c = 0; c < 4; c++) {   // nội suy song tuyến
+        const g = (xx, yy) => src[(Math.min(sh - 1, Math.max(0, yy)) * sw + Math.min(sw - 1, Math.max(0, xx))) * 4 + c];
+        o[i + c] = (g(x0, y0) * (1 - fx) + g(x0 + 1, y0) * fx) * (1 - fy) + (g(x0, y0 + 1) * (1 - fx) + g(x0 + 1, y0 + 1) * fx) * fy;
+      }
+    }
+    octx.putImageData(od, 0, 0);
+    return new Promise((ok, fail) => out.toBlob(b => b ? ok({blob: b, W, H}) : fail(new Error('Không dựng được ảnh')), 'image/jpeg', .9));
+  }
+  $('vh-crop-dlg').addEventListener('close', async () => {
+    if ($('vh-crop-dlg').returnValue !== 'ok' || !crop.img) return;
+    const realW = Number($('vh-crop-w').value), realH = Number($('vh-crop-h').value);
+    try {
+      Shell.toast('Đang nắn ảnh…');
+      const {blob, W, H} = await rectify(crop.img, crop.pts, realW, realH);
+      const name = await uploadImageAsset(blob), no = (floor().photos || []).indexOf(crop.ph) + 1;
+      commit(() => {
+        S.plan.floors.push({id: C.uid(), name: 'Ảnh #' + no + ' – ' + fmt(realW) + '×' + fmt(realH) + (crop.ph.note ? ' ' + crop.ph.note.slice(0, 30) : ''), rooms: [], columns: [], dims: [], ceilItems: [], ceilLines: [], notes: [], arrows: [], photos: [],
+          bg: {kind: 'img', name, w: W, h: W * realH / realW, x: 0, y: 0, mmPerUnit: realW / W,   // h theo mm thật, không lệch vì làm tròn điểm ảnh
+          opacity: 1, hidden: false}});
+        S.plan.active = S.plan.floors.length - 1; S.sel = null; S.mode = 'plan';
+      });
+      syncModeUI(); fit();
+      Shell.toast('Đã đưa ảnh vào trang mới, đúng tỷ lệ mm: vẽ nét, đo kích thước, ghi chú trên ảnh.');
+    } catch (error) { Shell.toast('Không nắn được ảnh: ' + error.message); }
   });
   async function finishArrow(pts, mode) {
     const text = await Shell.ask({title: 'Chữ mũi tên', input: {value: '', placeholder: 'Nhập nội dung chú thích…'}});

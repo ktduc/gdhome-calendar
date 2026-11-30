@@ -588,6 +588,24 @@
       {t: 'text', p: c, s: String(no), size: font * 1.2, weight: 700, fill: '#ffffff', layer: 'ANH', hit}];
   }
 
+  // ---------- Cắt phối cảnh ảnh: ma trận chiếu 4 điểm src -> dst (h33 = 1) ----------
+  function homography(src, dst) {
+    const A = [];
+    for (let i = 0; i < 4; i++) {
+      const [x, y] = src[i], [u, v] = dst[i];
+      A.push([x, y, 1, 0, 0, 0, -u * x, -u * y, u], [0, 0, 0, x, y, 1, -v * x, -v * y, v]);
+    }
+    for (let c = 0; c < 8; c++) {   // khử Gauss có chọn trụ
+      let p = c;
+      for (let r = c + 1; r < 8; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+      if (Math.abs(A[p][c]) < 1e-12) return null;   // 4 điểm thẳng hàng / trùng nhau
+      [A[c], A[p]] = [A[p], A[c]];
+      for (let r = 0; r < 8; r++) if (r !== c) { const f = A[r][c] / A[c][c]; for (let k = c; k < 9; k++) A[r][k] -= f * A[c][k]; }
+    }
+    return [...A.map((row, i) => row[8] / row[i]), 1];
+  }
+  const applyH = (h, [x, y]) => { const w = h[6] * x + h[7] * y + h[8]; return [(h[0] * x + h[1] * y + h[2]) / w, (h[3] * x + h[4] * y + h[5]) / w]; };
+
   // ---------- Bảng kê thiết bị ----------
   function scheduleRows(plan, floor, mode) {
     const map = new Map();
@@ -813,5 +831,5 @@
 
   return {uid, add, sub, mul, dot, len, unit, round, wordsToNumber, tokens, parseCommand, stepVector, segCount, segEnds, segLen, signedArea, area, perimeter,
     normal, segInfo, wallQuad, setSegLength, centroid, pointInPoly, nearestSeg, simplifySketch, DEVICES, floorPrimitives, dimLine, bounds, toDxf, newPlan, rectRoom, samplePlan, COLOR, readable,
-    CEIL, sizeWH, sizeText, wrapText, scheduleRows, parseRoomDescription, roomFromDescription, elevFrame, elevPrimitives, parseDxf, rayDist};
+    CEIL, sizeWH, sizeText, wrapText, scheduleRows, parseRoomDescription, roomFromDescription, elevFrame, elevPrimitives, parseDxf, rayDist, homography, applyH};
 });

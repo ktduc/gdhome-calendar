@@ -200,9 +200,26 @@
       <div class="vh-photo-wrap"><img id="vh-photo-img" alt="Ảnh hiện trường"></div>
       <label>Ghi chú ảnh<textarea id="vh-photo-note" rows="2" placeholder="Ghi chú vị trí, hiện trạng…"></textarea></label>
       <div class="vh-form-btns">
+        <button type="button" class="btn btn-outline" id="vh-photo-crop">✂ Cắt phối cảnh</button>
         <button type="button" class="btn btn-outline" id="vh-photo-replace">📷 Đổi ảnh</button>
         <button type="button" class="btn btn-outline vh-danger-btn" id="vh-photo-del">🗑 Xoá</button>
         <button value="ok" class="btn btn-primary">Đóng</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="vh-dialog vh-crop-dlg" id="vh-crop-dlg">
+    <form method="dialog" id="vh-crop-form">
+      <h2>Cắt phối cảnh</h2>
+      <p class="vh-crop-hint">Kéo 4 góc vào 4 góc của mảng hình chữ nhật thật (tường, cửa, tủ…); kính lúp phóng to chỗ đang đặt, phím mũi tên nhích từng điểm ảnh. Nhập kích thước thật của 2 cạnh rồi bấm Nắn.</p>
+      <div class="vh-crop-stage"><canvas id="vh-crop-canvas" tabindex="0" aria-label="Ảnh cần cắt: kéo 4 góc"></canvas><canvas id="vh-crop-loupe" width="150" height="150" aria-hidden="true"></canvas></div>
+      <div class="vh-crop-size">
+        <label>Cạnh trên – rộng (mm)<input id="vh-crop-w" type="number" inputmode="numeric" min="1" placeholder="vd 3200" required></label>
+        <label>Cạnh trái – cao (mm)<input id="vh-crop-h" type="number" inputmode="numeric" min="1" placeholder="vd 2700" required></label>
+      </div>
+      <div class="vh-form-btns">
+        <button value="cancel" formnovalidate class="btn btn-outline">Huỷ</button>
+        <button value="ok" class="btn btn-primary" id="vh-crop-ok">Nắn &amp; đưa vào bản vẽ</button>
       </div>
     </form>
   </dialog>

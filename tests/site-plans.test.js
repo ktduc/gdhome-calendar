@@ -147,3 +147,10 @@ test('đọc số đo kiểu nói: rưỡi, 3m5, 3,5 / 1.500, câu có cả kíc
   C.setSegLength(r, 0, 1500);
   assert.equal(r.openings[0].at, 600);
 });
+
+test('vẽ hiện trạng: cắt phối cảnh – ma trận chiếu 4 điểm', () => {
+  const src = [[120, 80], [900, 140], [860, 700], [90, 620]], dst = [[0, 0], [3000, 0], [3000, 2400], [0, 2400]];
+  const h = C.homography(src, dst);
+  src.forEach((p, i) => C.applyH(h, p).forEach((v, k) => assert.ok(Math.abs(v - dst[i][k]) < 1e-6)));
+  assert.equal(C.homography([[0, 0], [1, 1], [2, 2], [3, 3]], dst), null, 'thẳng hàng: không nắn được');
+});

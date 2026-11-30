@@ -6620,3 +6620,55 @@ async function main() {
   }
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });
+
+cases['vh-crop'] = async (page) => {
+  // Cắt phối cảnh: ảnh có tứ giác đỏ méo -> kéo 4 góc vào tứ giác -> nhập 3000×2000 -> trang mới có nền đỏ kín, đúng tỷ lệ mm
+  const shots = process.env.GD8_SHOTS, shot = (p,name) => shots && p.screenshot({path:path.join(shots,name)});
+  const quad = [[100,80],[700,120],[650,520],[150,480]];
+  for (const vp of [{width:1280,height:800},{width:390,height:844}]) {
+    await page.setViewportSize(vp);
+    await page.goto('/ve-hien-trang',{waitUntil:'domcontentloaded'});
+    await page.locator('[data-home=sample]').click();
+    await page.locator('#vh-draw [data-hit^="seg:"]').first().waitFor({state:'attached'});
+    await page.evaluate(async q => {
+      const c = document.createElement('canvas'); c.width = 800; c.height = 600;
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0,0,800,600); x.fillStyle = '#f00';
+      x.beginPath(); q.forEach((p,i) => x[i ? 'lineTo' : 'moveTo'](...p)); x.fill();
+      const blob = await new Promise(ok => c.toBlob(ok,'image/png'));
+      const r = await GDHomeImages.uploadAsset(blob, GDHomeShell.authHeaders), name = typeof r === 'string' ? r : r.name;
+      const S = GDPlanPage.state, f = S.plan.floors[S.plan.active];
+      (f.photos ||= []).push({id:'pcrop', x:0, y:0, name, note:'Tường bếp'});
+      GDPlanPage.renderAll();
+    }, quad);
+    const floors0 = await page.evaluate(() => GDPlanPage.state.plan.floors.length);
+    await page.locator('#vh-draw [data-hit="ph:pcrop"]').first().click({force:true});
+    await page.locator('#vh-photo-crop').click();
+    await page.locator('#vh-crop-dlg[open]').waitFor();
+    const cv = page.locator('#vh-crop-canvas');
+    await page.waitForFunction(() => document.getElementById('vh-crop-canvas').width === 800);
+    const box = await cv.boundingBox(), at = ([x,y]) => [box.x + x * box.width / 800, box.y + y * box.height / 600];
+    const start = [[120,90],[680,90],[680,510],[120,510]];
+    for (let i = 0; i < 4; i++) {
+      await page.mouse.move(...at(start[i])); await page.mouse.down();
+      await page.mouse.move(...at(quad[i]),{steps:4}); await page.mouse.up();
+    }
+    await shot(page,'vh-crop-' + vp.width + '.png');
+    await page.fill('#vh-crop-w','3000'); await page.fill('#vh-crop-h','2000');
+    await page.locator('#vh-crop-ok').click();
+    await page.waitForFunction(n => GDPlanPage.state.plan.floors.length === n + 1 && GDPlanPage.state.plan.floors.at(-1).bg, floors0, {timeout:15000});
+    const r = await page.evaluate(async () => {
+      const f = GDPlanPage.state.plan.floors.at(-1), bg = f.bg;
+      const res = await fetch('/api/materials/assets/' + encodeURIComponent(bg.name), {headers: GDHomeShell.authHeaders()});
+      const bm = await createImageBitmap(await res.blob()), c = document.createElement('canvas'); c.width = bm.width; c.height = bm.height;
+      const x = c.getContext('2d'); x.drawImage(bm,0,0);
+      const px = (u,v) => [...x.getImageData(Math.floor(u * bm.width), Math.floor(v * bm.height), 1, 1).data];
+      return {name:f.name, wmm:bg.w * bg.mmPerUnit, hmm:bg.h * bg.mmPerUnit, active:GDPlanPage.state.plan.active, n:GDPlanPage.state.plan.floors.length, samples:[px(.04,.04), px(.96,.04), px(.96,.96), px(.04,.96), px(.5,.5)]};
+    });
+    assert.ok(Math.abs(r.wmm - 3000) < 1 && Math.abs(r.hmm - 2000) < 1, 'Nền đúng 3000×2000 mm: ' + r.wmm + '×' + r.hmm);
+    assert.equal(r.active, r.n - 1, 'Chuyển sang trang ảnh mới');
+    assert.match(r.name, /Ảnh #\d+ – 3000×2000 Tường bếp/);
+    for (const [R,G,B] of r.samples) assert.ok(R > 200 && G < 60 && B < 60, 'Ảnh nắn kín tứ giác đỏ, góc không lẫn nền trắng: ' + JSON.stringify(r.samples));
+    await page.locator('#vh-bg image').waitFor({state:'attached'});
+    await shot(page,'vh-crop-done-' + vp.width + '.png');
+  }
+};
