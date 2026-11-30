@@ -57,3 +57,8 @@ test('tìm kiếm không phân biệt dấu', () => {
   assert.ok(fold('Nhà phố Đẹp').includes(fold('nha pho')));
   assert.equal(fold('Đường'), 'duong');
 });
+
+test('kho mẫu theo mục menu: khách / văn bản lưu ý / quy cách / cộng tác viên', () => {
+  const doc = normalizeDoc({items: [{id: 'a', title: 'A', kho: 'quy-cach'}, {id: 'b', title: 'B', kho: 'hack'}, {id: 'c', title: 'C'}]});
+  assert.deepEqual(doc.items.map(x => x.kho), ['quy-cach', 'khach', 'khach']);
+});

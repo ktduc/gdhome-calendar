@@ -6,13 +6,15 @@ const MAX_TEMPLATES = 300;
 const keyFor = dataKey => 'reply-v1-' + crypto.createHash('sha256').update(String(dataKey)).digest('hex').slice(0, 24);
 const str = (value, max) => typeof value === 'string' ? value.replace(/\r/g, '').slice(0, max) : '';
 const ID = /^[\w-]{1,60}$/;
+// Kho (mục ở cột menu trái): khách – mẫu trả lời, văn bản lưu ý; cộng tác viên – quy cách làm việc, mẫu trả lời
+const KHO = ['khach', 'luu-y', 'quy-cach', 'ctv'];
 
 function normalizeTemplate(t) {
   if (!t || typeof t !== 'object' || !ID.test(String(t.id || ''))) return null;
   const items = (Array.isArray(t.items) ? t.items : []).slice(0, 40).map(x => str(x, 800).trim()).filter(Boolean);
   const title = str(t.title, 100).trim();
   if (!title) return null;
-  return {id: t.id, group: str(t.group, 50).trim() || 'Khác', title, body: str(t.body, 4000), items,
+  return {id: t.id, kho: KHO.includes(t.kho) ? t.kho : 'khach', group: str(t.group, 50).trim() || 'Khác', title, body: str(t.body, 4000), items,
     style: ['num', 'dash', 'block'].includes(t.style) ? t.style : 'num'};
 }
 

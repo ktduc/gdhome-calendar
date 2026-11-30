@@ -86,7 +86,7 @@ function assetSidebars() {
     '<div class="material-sidebar-actions">' + (materialView.hideAssetPreviews !== false ? '' : '<button type="button" data-action="upload-renders" title="Ảnh JPG/PNG hoặc PDF nhiều trang, tự tách và nén">⬆ Tải ảnh / PDF</button>') +
     '<button type="button" data-action="open-renders">Danh sách</button></div><div class="material-render-strip" data-render-strip></div><p class="material-library-summary" data-render-summary></p>' +
     (materialView.hideAssetPreviews !== false ? '' : '<small class="material-library-summary">Bấm ô Phối cảnh 3D để chọn nhanh ảnh. Dùng chung với Quản lý dự án.</small>')) +
-    sidebarSection('library','📚 Dữ liệu dùng chung',
+    sidebarSection('library','📚 Thư viện vật liệu',
     '<div class="material-sidebar-actions"><button type="button" data-action="open-library">Danh sách</button></div><div class="material-render-strip" data-library-strip></div>' +
     '<p class="material-library-summary" data-library-summary></p>' + (materialView.hideAssetPreviews !== false ? '' : '<small class="material-library-summary">Ảnh mẫu vật liệu theo hạng mục, dùng cho mọi dự án. Bấm ô Mẫu vật liệu / PA để chọn.</small>'));
 }

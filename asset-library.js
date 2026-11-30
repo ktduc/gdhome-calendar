@@ -1,6 +1,6 @@
 /* Thư viện ảnh dùng chung cho GD HOME Tools:
    - Phối cảnh 3D của dự án (bộ nhớ chung giữa Chốt mã và Quản lý dự án, nhận ảnh hoặc PDF nhiều trang).
-   - Dữ liệu dùng chung toàn hệ thống: ảnh mẫu vật liệu xếp theo hạng mục.
+   - Thư viện vật liệu toàn hệ thống: ảnh mẫu vật liệu xếp theo hạng mục.
    - Chỉnh "vùng nhìn" của ảnh trong ô vuông (không tạo ảnh mới).
    Cần shell.js và image-compression.js. */
 window.GDHomeAssets = (() => {
@@ -1424,7 +1424,7 @@ window.GDHomeAssets = (() => {
     });
   }
 
-  function pickLibrary(anchor,{groupName,onPick,title = 'Mẫu vật liệu · Dữ liệu dùng chung'}) {
+  function pickLibrary(anchor,{groupName,onPick,title = 'Mẫu vật liệu · Thư viện vật liệu'}) {
     return popover(anchor,async (panel,close,place,signal) => {
       let data, categoryId, query = '';
       const facets = {};
@@ -1527,7 +1527,7 @@ window.GDHomeAssets = (() => {
       const target = library?.categories.find(category => category.id === categoryId) ||
         (library && (categoryFor(library,groupName) || library.categories[0]));
       container.innerHTML = '<section class="asset-google-fallback">' + heading +
-        (target ? '<label><input type="checkbox" data-save-online-image checked> Lưu vào Dữ liệu dùng chung · ' + esc(target.name) + '</label>' : '') +
+        (target ? '<label><input type="checkbox" data-save-online-image checked> Lưu vào Thư viện vật liệu · ' + esc(target.name) + '</label>' : '') +
         '<div class="asset-google-grid">' + data.items.slice(0,12).map((item,index) =>
           '<button type="button" class="asset-google-item" data-google-idx="' + index + '" title="' + esc(item.title) + '"><img src="' +
           esc(item.thumbnail || item.link) + '" alt="' + esc(item.title) + '"></button>').join('') + '</div></section>';
@@ -1587,7 +1587,7 @@ window.GDHomeAssets = (() => {
   async function loadPaintData(brand = 'Dulux') {
     const data = await loadLibrary();
     const colors = data.items.filter(item => item.kind === 'paint' && !item.hidden);
-    return {source:'Dữ liệu dùng chung',categories:data.categories,brands:[...new Set(['Dulux','Jotun',...colors.map(item => item.brand)])],
+    return {source:'Thư viện vật liệu',categories:data.categories,brands:[...new Set(['Dulux','Jotun',...colors.map(item => item.brand)])],
       colors:colors.filter(item => item.brand === brand)};
 
 
@@ -1627,7 +1627,7 @@ window.GDHomeAssets = (() => {
             (facetEmpty(matchingPhotos,facets) || '<p class="asset-empty">Chưa có "' + esc(query) + '" trong bảng màu mẫu.</p>') +
             '<form class="asset-paint-custom"><strong>Dùng mã này</strong><label>Mã <input name="code" required value="' + esc(query) + '"></label>' +
             '<label>Tên màu <input name="name" placeholder="vd Ivory Lace"></label><label>Màu <input name="hex" type="color" value="#f2eee6"></label>' +
-            '<button class="primary">Dùng màu ' + esc(brand) + ' này</button><small class="asset-hint">Xem mã trên quạt màu hoặc web hãng rồi chọn màu gần đúng. Lần sau sẽ có sẵn trong Dữ liệu dùng chung.</small></form>') + localAssetPhotos(matchingPhotos) + onlineSlot +
+            '<button class="primary">Dùng màu ' + esc(brand) + ' này</button><small class="asset-hint">Xem mã trên quạt màu hoặc web hãng rồi chọn màu gần đúng. Lần sau sẽ có sẵn trong Thư viện vật liệu.</small></form>') + localAssetPhotos(matchingPhotos) + onlineSlot +
           '</div>' +
           '<footer><small class="asset-hint">Nguồn: ' + esc(paintData.source || '') + ' (' + colors.length + ' màu)</small><button type="button" data-close>Đóng</button></footer>';
         panel.querySelector('.asset-x').onclick = close;
@@ -1677,7 +1677,7 @@ window.GDHomeAssets = (() => {
     const categories = new Set(library.categories.filter(woodCategory).map(category => category.id));
     return {woods:library.items.filter(item => !item.hidden && item.code &&
       (item.kind === 'wood' || (item.kind !== 'paint' && (categories.has(item.categoryId) ||
-        facetValues(item,'brand').some(brand => fold(brand) === 'an cuong'))))).map(withWoodBrand),source:'Dữ liệu dùng chung',categories:library.categories};
+        facetValues(item,'brand').some(brand => fold(brand) === 'an cuong'))))).map(withWoodBrand),source:'Thư viện vật liệu',categories:library.categories};
   }
 
   const withWoodBrand = item => ({...item,brand:item.brand || 'An Cường',kind:'wood'});
@@ -3532,7 +3532,7 @@ window.GDHomeAssets = (() => {
   }
 
   function openLibrary({groupName,categoryId,onPick,page} = {}) {
-    const {dialog,body} = modal('asset-library-dialog','📚 Dữ liệu dùng chung',page);
+    const {dialog,body} = modal('asset-library-dialog','📚 Thư viện vật liệu',page);
     // Hoàn tác / Làm lại mọi thay đổi của Dữ liệu dùng chung (lịch sử giữ trên server, 20 bước)
     dialog.querySelector('h2').insertAdjacentHTML('afterend','<div class="asset-history" role="group" aria-label="Lịch sử thay đổi">' +
       '<button type="button" data-history="undo" title="Hoàn tác thay đổi vừa làm (Ctrl+Z)">↶ Hoàn tác</button>' +

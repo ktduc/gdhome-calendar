@@ -1521,7 +1521,7 @@ cases['8.5'] = async page => {
   await (cell.locator('.image-plus').or(cell)).first().click();
   assert.equal(await pasteFixture(page,'items'),true,'paste vào ô đã focus');
   await cell.locator('img').waitFor().catch(async error => { throw new Error((await page.locator('#notice').textContent()) || error.message); });
-  await page.getByText(/Đã lưu vào Dữ liệu dùng chung/).waitFor();
+  await page.getByText(/Đã lưu vào Thư viện vật liệu/).waitFor();
   const pasted = await page.evaluate(async () => {
     const group = sheet.groups[0], row = group.rows[0];
     const library = await GDHomeAssets.loadLibrary();
@@ -2460,18 +2460,18 @@ cases['rd'] = async page => {
 
 cases['home'] = async page => {
   // Trang chủ: 2 hàng công cụ đúng thứ tự, menu cùng thứ tự, logo về trang chủ, ảnh bìa, đổi nền; /du-lieu là trang riêng; gộp dự án
-  const order = ['/thong-ke','/mau-tra-loi','/','/chot-ma','/du-an','/giao-viec','/so-sanh','/du-lieu','/ve-hien-trang','/bang-trang','/nhan-su'];
+  const order = ['/thong-ke','/mau-tra-loi','/','/chot-ma','/du-an','/giao-viec','/so-sanh','/ve-hien-trang','/bang-trang','/nhan-su'];   // Thư viện vật liệu (/du-lieu) mở từ Chốt mã
   for (const width of [1280,1440,1920,2560]) {
     await page.setViewportSize({width,height:900});
     await page.goto('/tools',{waitUntil:'domcontentloaded'});
     await page.locator('.home-tile').first().waitFor();
-    assert.deepEqual(await page.$$eval('.home-row', rows => rows.map(r => r.querySelectorAll('.home-tile').length)),[4,4,3]);
+    assert.deepEqual(await page.$$eval('.home-row', rows => rows.map(r => r.querySelectorAll('.home-tile').length)),[4,4,2]);
     assert.deepEqual(await page.$$eval('.home-tile', a => a.map(x => x.getAttribute('href'))),order);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),'Không tràn ngang ở ' + width);
   }
   assert.equal(await page.locator('#projects').count(),0,'Bỏ danh sách Dự án của tôi');
   await page.locator('.gd-tools-menu summary').click();
-  assert.deepEqual((await page.$$eval('.gd-tools-menu nav a', a => a.map(x => x.getAttribute('href')))).slice(0,11),order);
+  assert.deepEqual((await page.$$eval('.gd-tools-menu nav a', a => a.map(x => x.getAttribute('href')))).slice(0,10),order);
   await page.keyboard.press('Escape');
   // Ảnh bìa (chế độ không đăng nhập = 1 tài khoản, được sửa)
   await page.locator('.home-cover-actions:not([hidden])').waitFor();
@@ -2485,7 +2485,7 @@ cases['home'] = async page => {
   assert.equal(await page.locator('[data-tone-pick=sage]').getAttribute('aria-pressed'),'true','Tone nhớ trên máy');
   await page.locator('.gd-tools-menu summary').click();
   assert.match(await page.locator('.gd-tools-menu nav').evaluate(n => getComputedStyle(n).boxShadow),/\d{3,}px/,'Menu mở làm tối nền');
-  assert.equal(await page.locator('.gd-tools-menu nav svg').count(),13,'Icon đơn sắc SVG');
+  assert.equal(await page.locator('.gd-tools-menu nav svg').count(),12,'Icon đơn sắc SVG');
   await page.keyboard.press('Escape');
   // Logo ở trang khác về trang chủ
   await page.goto('/thong-ke',{waitUntil:'domcontentloaded'});
@@ -2930,6 +2930,81 @@ cases['rd-lift'] = async page => {
   assert.equal(await page.locator('.shell-user-chip').count(),1,'Chỉ 1 nút tài khoản');
 };
 
+cases['giao-dien'] = async page => {
+  // Góp ý R&D 01/12/2026: Thư viện vật liệu mở từ Chốt mã; [Tùy chỉnh | tài khoản] một khối + tone bên cạnh; kéo thả trang chủ; giao diện tối thật
+  const shots = process.env.GD8_SHOTS, shot = name => shots && page.screenshot({path: path.join(shots, name)});
+  await page.route('**/api/access', route => route.fulfill({json: {isAdmin: true, tools: null, allTools: [], trialDays: 7, users: [], seen: {}}}));
+  await page.goto('/chot-ma', {waitUntil: 'domcontentloaded'});
+  assert.equal(await page.locator('#open-material-library').getAttribute('href'), '/du-lieu');
+  assert.match(await page.locator('#open-material-library').innerText(), /Thư viện vật liệu/);
+  await page.goto('/du-lieu', {waitUntil: 'domcontentloaded'});
+  assert.match(await page.title(), /^Thư viện vật liệu/);
+  for (const width of [1280, 1440, 1920, 2560, 390]) {
+    await page.setViewportSize({width, height: 900});
+    await page.goto('/tools', {waitUntil: 'domcontentloaded'});
+    const custom = page.locator('.shell-account .home-custom');
+    await custom.waitFor();
+    const [c, chip, tone] = await Promise.all(['.home-custom summary', '.shell-user-chip', '.shell-tone summary'].map(sel => page.locator(sel).boundingBox()));
+    assert.ok(Math.abs(c.x + c.width - chip.x) <= 1 && Math.abs(c.y - chip.y) <= 1 && Math.abs(c.height - chip.height) <= 1, 'Tùy chỉnh và tài khoản liền 1 khối ở ' + width + ': ' + JSON.stringify([c, chip]));
+    assert.ok(tone.x + tone.width <= c.x + 1, 'Nút tone nằm cạnh khối');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Không tràn ngang ở ' + width);
+    if (width === 1440) await shot('giao-dien-tools-1440.png');
+  }
+  await page.setViewportSize({width: 1440, height: 900});
+  // Sắp xếp trang chủ: kéo ô cuối lên đầu, Lưu, tải lại vẫn giữ; Mặc định trả về thứ tự gốc
+  await page.locator('.home-custom summary').click();
+  await page.locator('[data-act=arrange]').click();
+  await page.locator('.home-arrange-bar').waitFor();
+  const first = page.locator('.home-tile').first(), last = page.locator('.home-tile').last();
+  const lastHref = await last.getAttribute('href');
+  await last.dragTo(first, {targetPosition: {x: 10, y: 20}});
+  assert.equal(await page.locator('.home-tile').first().getAttribute('href'), lastHref, 'Kéo thả đổi thứ tự');
+  await page.locator('[data-arr=save]').click();
+  await page.locator('.home-arrange-bar').waitFor({state: 'detached'});
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await page.waitForFunction(h => document.querySelector('.home-tile')?.getAttribute('href') === h, lastHref);
+  await page.locator('.home-custom summary').click();
+  await page.locator('[data-act=arrange]').click();
+  await page.locator('[data-arr=reset]').click();
+  await page.locator('[data-arr=save]').click();
+  await page.waitForFunction(() => document.querySelector('.home-tile')?.getAttribute('href') === '/thong-ke');
+  // Dữ liệu trao đổi: cột menu trái, nhóm mẫu dịch sang phải; mỗi mục là 1 kho riêng
+  await page.goto('/mau-tra-loi', {waitUntil: 'domcontentloaded'});
+  assert.match(await page.locator('.app-logo span').innerText(), /Dữ liệu trao đổi/);
+  await page.locator('.mt-item').first().waitFor();
+  const [nav, side] = await Promise.all([page.locator('#mt-nav').boundingBox(), page.locator('.mt-side').boundingBox()]);
+  assert.ok(nav.x + nav.width < side.x, 'Menu bên trái, cột nhóm dịch sang phải');
+  assert.deepEqual(await page.locator('#mt-nav button').allInnerTexts(), ['Phiếu khảo sát', 'Mẫu trả lời', 'Văn bản lưu ý', 'Quy cách làm việc', 'Mẫu trả lời']);
+  await page.locator('#mt-nav [data-kho=quy-cach]').click();
+  assert.equal(await page.locator('.mt-item').count(), 0, 'Kho Quy cách làm việc riêng');
+  await page.locator('#mt-new').click();
+  await page.locator('#mt-form [name=title]').fill('Quy cách nộp bản vẽ');
+  await page.locator('#mt-form [name=body]').fill('Nộp PDF trước 17h.');
+  await page.locator('#mt-form [type=submit]').click();
+  await page.locator('.mt-item', {hasText: 'Quy cách nộp bản vẽ'}).waitFor();
+  assert.equal((await page.evaluate(() => GDHomeShell.api('/api/reply-templates'))).items.find(t => t.title === 'Quy cách nộp bản vẽ').kho, 'quy-cach');
+  await page.locator('#mt-nav [data-kho=khach]').click();
+  assert.equal(await page.locator('.mt-item', {hasText: 'Quy cách nộp bản vẽ'}).count(), 0);
+  await page.locator('#mt-nav [data-kho=khao-sat]').click();
+  await page.locator('#sv-panel:not([hidden])').waitFor();
+  await shot('giao-dien-trao-doi-1440.png');
+  // Giao diện tối thật: không dùng filter đảo màu, nền/thẻ/header tối, chữ sáng, màu nhấn giữ nguyên
+  await page.evaluate(() => GDHomeShell.setTone('night'));
+  const lum = c => { const [r, g, b] = c.match(/[\d.]+/g).map(Number); return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; };
+  for (const url of ['/tools', '/thong-ke', '/chot-ma', '/mau-tra-loi', '/', '/bang-trang']) {
+    await page.goto(url, {waitUntil: 'domcontentloaded'});
+    await page.locator('#gd-dark-sheet').waitFor({state: 'attached'});
+    await page.waitForTimeout(300);
+    const look = await page.evaluate(() => ({filter: getComputedStyle(document.documentElement).filter, body: getComputedStyle(document.body).backgroundColor,
+      header: getComputedStyle(document.querySelector('.app-header') || document.body).backgroundColor, text: getComputedStyle(document.body).color}));
+    assert.equal(look.filter, 'none', url + ': không đảo màu');
+    assert.ok(lum(look.body) < 0.25 && lum(look.text) > 0.7, url + ': nền tối, chữ sáng ' + JSON.stringify(look));
+    if (!/rgba\(0, 0, 0, 0\)/.test(look.header)) assert.ok(lum(look.header) < 0.3, url + ': thanh trên tối ' + look.header);
+    await shot('giao-dien-toi' + url.replace(/\//g, '-') + '.png');
+  }
+  await page.evaluate(() => GDHomeShell.setTone('sand'));
+};
+
 cases['phan-quyen'] = async page => {
   // Bảng Phân quyền (admin): người đã đăng nhập tự hiện, chọn nhân viên từ danh sách Nhân viên, trạng thái dùng thử, lưu chỉ dòng đã sửa
   const now = Date.now(), DAY = 864e5, TOOLS = ['/thong-ke','/mau-tra-loi','/','/chot-ma','/du-an','/giao-viec','/so-sanh','/du-lieu','/ve-hien-trang','/nhan-su'];
@@ -2943,6 +3018,7 @@ cases['phan-quyen'] = async page => {
   for (const width of [1280,2560]) {
     await page.setViewportSize({width,height:900});
     await page.goto('/tools',{waitUntil:'domcontentloaded'});
+    await page.locator('.home-custom summary').click();
     await page.locator('[data-act=access]').click();
     const dlg = page.locator('dialog.pq-dialog[open]');
     await dlg.locator('tbody tr').first().waitFor();
@@ -2954,6 +3030,7 @@ cases['phan-quyen'] = async page => {
     assert.ok(box.x >= 0 && box.x + box.width <= width,'Hộp nằm trong màn ' + width);
     await page.keyboard.press('Escape');
   }
+  await page.locator('.home-custom summary').click();
   await page.locator('[data-act=access]').click();
   const dlg = page.locator('dialog.pq-dialog[open]');
   await dlg.locator('tbody tr').nth(1).locator('select').selectOption('VŨ ĐÌNH KHIÊM');

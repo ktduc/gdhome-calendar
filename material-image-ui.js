@@ -38,9 +38,9 @@ async function attachImages(row, slot, files, render = false, libraryGroup = '')
       await GDHomeAssets.addItems(category.id,next.map((image,index) => ({
         ...image,name:row.name?.trim() || selected[index].name?.replace(/\.[^.]+$/,'') || 'Ảnh vật liệu'
       })));
-      libraryMessage = 'Đã lưu vào Dữ liệu dùng chung · ' + category.name;
+      libraryMessage = 'Đã lưu vào Thư viện vật liệu · ' + category.name;
     } catch (error) {
-      showError(new Error('Ảnh đã dán vào bảng. Chưa lưu được vào Dữ liệu dùng chung. ' + error.message));
+      showError(new Error('Ảnh đã dán vào bảng. Chưa lưu được vào Thư viện vật liệu. ' + error.message));
       return;
     }
   }

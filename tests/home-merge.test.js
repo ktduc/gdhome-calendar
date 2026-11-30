@@ -36,6 +36,9 @@ test('ảnh bìa: ai cũng xem, chỉ admin được đổi', async () => {
   const view = await call('GET', null);
   assert.equal(view.data.cover, img);
   assert.equal(view.data.canEdit, false);
+  assert.equal((await call('POST', 'staff@x.vn', {order: ['/du-an']})).status, 403, 'Sắp xếp trang chủ: chỉ admin');
+  assert.deepEqual((await call('POST', 'boss@x.vn', {order: ['/du-an', '/', 'javascript:x', '/du-an', 5]})).data.order, ['/du-an', '/']);
+  assert.equal((await call('GET', null)).data.cover, img, 'Lưu thứ tự không mất ảnh bìa');
   // Chưa cấu hình admin: người đặt ảnh đầu tiên giữ quyền
   const open = memory();
   const call2 = async (dataKey, body) => { let out; await handleHome({method: 'POST'}, null, {store: open, dataKey, admins: [], readJsonBody: async () => body, sendJson: (r, s) => { out = s; }}); return out; };

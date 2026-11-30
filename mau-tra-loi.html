@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Mẫu trả lời khách · GD HOME</title>
+  <title>Dữ liệu trao đổi · GD HOME</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
@@ -21,7 +21,7 @@
     <div class="header-left">
       <a class="app-logo" href="/mau-tra-loi">
         <img src="/gdhome-icon.png" class="header-logo-img" alt="GD HOME">
-        <span>Mẫu trả lời khách</span>
+        <span>Dữ liệu trao đổi</span>
       </a>
       <details class="gd-tools-menu" data-shell-menu></details>
     </div>
@@ -34,11 +34,18 @@
   </header>
 
   <main class="mt-main">
-    <div class="mt-tabs" role="tablist">
-      <button type="button" data-tab="mau" class="is-on">Mẫu trả lời</button>
-      <button type="button" data-tab="khao-sat">Khảo sát khách</button>
+   <div class="mt-layout">
+    <nav class="mt-nav mt-tabs" id="mt-nav" aria-label="Dữ liệu trao đổi">
+      <div class="mt-nav-h">Trao đổi khách</div>
+      <button type="button" data-tab="khao-sat" data-kho="khao-sat">Phiếu khảo sát</button>
       <a class="mt-tab-link" href="/khao-sat/mau" target="_blank" rel="noopener" title="Mở phiếu khảo sát khách ở chế độ xem thử để góp ý (không lưu)">Phiếu mẫu ↗</a>
-    </div>
+      <button type="button" data-tab="mau" data-kho="khach" class="is-on">Mẫu trả lời</button>
+      <button type="button" data-tab="mau" data-kho="luu-y">Văn bản lưu ý</button>
+      <div class="mt-nav-h">Trao đổi cộng tác viên</div>
+      <button type="button" data-tab="mau" data-kho="quy-cach">Quy cách làm việc</button>
+      <button type="button" data-tab="mau" data-kho="ctv">Mẫu trả lời</button>
+    </nav>
+    <div class="mt-pane">
     <div class="mt-bar">
       <div class="mt-seg" id="mt-kh" role="group" aria-label="Cách gọi khách">
         <button type="button" data-kh="chị">Chị</button>
@@ -80,6 +87,8 @@
         <button type="button" class="btn btn-primary" id="sv-copy-summary">Copy tóm tắt nhu cầu</button>
       </div>
     </section>
+    </div>
+   </div>
   </main>
 </body>
 </html>

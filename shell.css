@@ -978,14 +978,9 @@ body.is-sidebar-collapsed .work-app-layout>.shell-sidebar{display:none!important
 .gd-ask.is-danger .gd-ask-btn.is-primary:hover{background:var(--gd-danger-hover,#b31412)}
 .gd-ask-btn:focus-visible{outline:2px solid #f59e0b;outline-offset:2px}
 
-/* ---------- Giao diện tối dùng chung (nút 🌙/☀ cạnh tài khoản) ----------
-   shortcut: đảo màu toàn trang rồi đảo lại ảnh/video/canvas – màu thanh tiến độ hơi khác bản sáng; cần đẹp hơn thì viết biến màu riêng cho từng trang */
-/* contrast(.74): nền xám than ~#212121, chữ xám sáng – tối vừa phải, không đen sì */
-html[data-theme="dark"] { filter: invert(1) hue-rotate(180deg) contrast(.74); background: #fff; }
-/* Hộp thoại nằm ở lớp trên cùng, không ăn filter của html: đảo riêng */
-html[data-theme="dark"] dialog { filter: invert(1) hue-rotate(180deg) contrast(.74); }
-html[data-theme="dark"] :is(img, video, canvas, picture, iframe, input[type="color"], .cs-sheet, .shell-user-avatar) { filter: contrast(1.25) invert(1) hue-rotate(180deg); }  /* bù lại độ tương phản cho ảnh */
-html[data-theme="dark"] :is(.cs-sheet img, .shell-user-avatar img) { filter: none; }  /* bảng so sánh giữ đúng màu bản in */
+/* ---------- Giao diện tối dùng chung: shell.js sinh bản tối từ các quy tắc màu (#gd-dark-sheet), ở đây chỉ nền gốc ---------- */
+html[data-theme="dark"] { color-scheme: dark; background: #1c1d20; color: #e4e4e7; }
+html[data-theme="dark"] body { color: #e4e4e7; }
 .shell-theme-toggle { flex: none; width: 32px; height: 32px; margin-right: 6px; border: 1px solid #dadce0; border-radius: 8px; background: #fff; font-size: 15px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 .shell-theme-toggle:hover { background: #f1f5f9; }
 
@@ -1031,7 +1026,6 @@ html[data-tone=dusk]{--gd-page-bg:#f3eef5;--gd-sidebar-background:#e9e1ee;--gd-o
 html[data-tone] body{background:var(--gd-page-bg)}
 html[data-tone] :is(.app-sidebar,.material-sidebar,.shell-sidebar){background-color:var(--gd-sidebar-background)}
 .gd-tools-menu summary{color:var(--gd-tone-accent)}
-html[data-theme="dark"] .home-cover{filter:invert(1) hue-rotate(180deg)}   /* ảnh bìa giữ đúng màu khi giao diện tối */
 
 /* ===== Nút tone trên thanh trên, tone Giảm sáng, menu công cụ bật ra + làm tối nền (25/11/2026) ===== */
 .shell-tone>summary{list-style:none;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;cursor:pointer}

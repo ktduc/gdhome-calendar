@@ -107,8 +107,8 @@
 
   function setTab(tab) {
     const survey = tab === 'khao-sat';
-    document.querySelectorAll('.mt-tabs button').forEach(b => b.classList.toggle('is-on', b.dataset.tab === tab));
-    document.querySelector('.mt-grid').hidden = survey;
+    document.querySelector('.mt-grid').hidden = survey;   // nút sáng ở cột menu do mau-tra-loi.js đặt
+    document.querySelector('.mt-bar').hidden = survey;
     byId('sv-panel').hidden = !survey;
     byId('mt-new').hidden = survey;
     if (survey) { if (!state.projects.length) init(); if (!state.id) load(); }

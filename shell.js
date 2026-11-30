@@ -38,8 +38,55 @@ window.GDHomeShell = (() => {
   const MENU_SVG = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
   // Giao diện sáng/tối dùng chung mọi trang (nhớ trên trình duyệt, đồng bộ giữa các tab)
   const THEME_KEY = 'gdhome_theme';
+  // Giao diện tối thật (không đảo màu): đọc mọi quy tắc CSS của trang, sinh bản tối – nền sáng → xám than, chữ tối → sáng,
+  // viền sáng → xám đậm; màu nhấn (đỏ đô, xanh…) và ảnh giữ nguyên. Màu viết trực tiếp trong style="" không đổi.
+  const hexRgb = h => { h = h.slice(1); if (h.length < 6) h = [...h].map(c => c + c).join(''); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)).concat(h.length === 8 ? parseInt(h.slice(6, 8), 16) / 255 : 1); };
+  function darkColor(css, role) {
+    const rgba = css[0] === '#' ? hexRgb(css) : css === 'white' ? [255, 255, 255, 1] : css === 'black' ? [0, 0, 0, 1] : css.match(/[\d.]+%?/g).map((v, i) => i === 3 && v.endsWith('%') ? parseFloat(v) / 100 : parseFloat(v));
+    const [r, g, b] = rgba.map((v, i) => i < 3 ? v / 255 : v), a = rgba[3] ?? 1;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
+    let s = d ? d / (1 - Math.abs(2 * l - 1)) : 0, h = !d ? 0 : max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    h = (h * 60 + 360) % 360;
+    let L = l;
+    if (role === 'bg' && l > 0.62) { L = 0.11 + (1 - l) * 0.45; s *= 0.55; }
+    else if (role === 'line' && l > 0.62) { L = 0.22 + (1 - l) * 0.35; s *= 0.5; }
+    else if (role === 'text' && l < 0.5) { L = 0.9 - l * 0.5; s *= 0.7; }
+    else return css;
+    const out = 'hsl(' + h.toFixed(0) + ' ' + (s * 100).toFixed(0) + '% ' + (L * 100).toFixed(0) + '%';
+    return out + (a < 1 ? ' / ' + +a.toFixed(3) + ')' : ')');
+  }
+  const COLOR_RE = /#[0-9a-f]{3,8}\b|rgba?\([^)]*\)|\b(?:white|black)\b/gi;
+  const ROLE = prop => /^(background|--gd-(page-bg|sidebar-background|overlay-bg|dialog-bg|ios-glass|surface))/.test(prop) ? 'bg'
+    : /^(color|fill|stroke|caret-color|-webkit-text-fill-color|--gd-ink)$/.test(prop) ? 'text' : /(border|outline|column-rule|--gd-.*(line|border))/.test(prop) ? 'line' : '';
+  function darkRules(rules, out) {
+    for (const rule of rules) {
+      if (rule.cssRules && rule.media) { if (/print/.test(rule.media.mediaText)) continue; const inner = []; darkRules(rule.cssRules, inner); if (inner.length) out.push('@media ' + rule.media.mediaText + '{' + inner.join('') + '}'); continue; }
+      if (rule.cssRules && !rule.selectorText) { darkRules(rule.cssRules, out); continue; }
+      if (!rule.style || !rule.selectorText || /data-theme|cs-sheet|@page/.test(rule.selectorText)) continue;
+      let decl = '';
+      for (const prop of rule.style) {
+        const role = ROLE(prop), value = role && rule.style.getPropertyValue(prop);
+        if (!value || !COLOR_RE.test(value)) continue;
+        COLOR_RE.lastIndex = 0;
+        const next = value.replace(COLOR_RE, c => darkColor(c.toLowerCase(), role));
+        if (next !== value) decl += prop + ':' + next + (rule.style.getPropertyPriority(prop) ? ' !important' : '') + ';';
+      }
+      if (!decl) continue;
+      const sel = rule.selectorText.split(/,(?![^(]*\))/).map(x => { x = x.trim(); return /^(html|:root)\b/.test(x) ? x.replace(/^(html|:root)/, 'html[data-theme="dark"]') : 'html[data-theme="dark"] ' + x; }).join(',');
+      out.push(sel + '{' + decl + '}');
+    }
+  }
+  function buildDarkSheet() {
+    let el = document.getElementById('gd-dark-sheet');
+    if (el) return;
+    const out = [];
+    for (const sheet of document.styleSheets) { try { darkRules(sheet.cssRules, out); } catch { /* CSS khác tên miền (Google Fonts) */ } }
+    el = Object.assign(document.createElement('style'), {id: 'gd-dark-sheet', textContent: out.join('\n')});
+    document.head.append(el);
+  }
   function applyTheme(theme) {
     document.documentElement.dataset.theme = theme === 'dark' ? 'dark' : 'light';
+    if (theme === 'dark') buildDarkSheet();
     document.querySelectorAll('.shell-theme-toggle').forEach(btn => {
       btn.textContent = theme === 'dark' ? '☀' : '🌙';
       btn.title = theme === 'dark' ? 'Chuyển giao diện sáng' : 'Chuyển giao diện tối';
@@ -108,11 +155,11 @@ window.GDHomeShell = (() => {
   }
   // Thứ tự công cụ dùng chung cho trang chủ và menu GD HOME Tools (anh Đức chốt 25/11/2026)
   const TOOL_ROWS = [
-    [['/thong-ke','Thống kê dự án',TOOL_ICON.chart,'Mọi dự án một bảng: thi công, thiết kế, hạn, thanh toán.'],['/mau-tra-loi','Mẫu trả lời khách',TOOL_ICON.chat,'Câu nhắn mẫu, khảo sát khách trước thiết kế.'],
+    [['/thong-ke','Thống kê dự án',TOOL_ICON.chart,'Mọi dự án một bảng: thi công, thiết kế, hạn, thanh toán.'],['/mau-tra-loi','Dữ liệu trao đổi',TOOL_ICON.chat,'Khảo sát, mẫu trả lời, văn bản lưu ý cho khách và cộng tác viên.'],
       ['/','Lập tiến độ',TOOL_ICON.calendar,'Lịch thiết kế và Timeline thi công.'],['/chot-ma','Chốt mã vật liệu',TOOL_ICON.tag,'Chọn, xác nhận và đặt vật liệu.']],
     [['/du-an','Quản lý dự án',TOOL_ICON.folder,'Hồ sơ dự án, HSKT và phối cảnh 3D.'],['/giao-viec','Giao việc thầu',TOOL_ICON.clipboard,'Nhà thầu, phiếu giao việc, ghép PDF hồ sơ.'],
-      ['/so-sanh','Bảng so sánh',TOOL_ICON.compare,'Soạn bảng so sánh phương án, vật liệu cho khách.'],['/du-lieu','Dữ liệu dùng chung',TOOL_ICON.layers,'Ảnh mẫu vật liệu theo hạng mục cho mọi dự án.']],
-    [['/ve-hien-trang','Vẽ hiện trạng',TOOL_ICON.plan,'Khảo sát đo vẽ mặt bằng hiện trạng, xuất DXF.'],['/bang-trang','Bảng trắng',TOOL_ICON.board,'Mỗi dự án 1 bảng: ảnh, ghi chú, mặt bằng, phiếu khảo sát.'],['/nhan-su','Nhân viên',TOOL_ICON.users,'Thông tin nhân viên, bộ phận, chuyên môn, TAG.']]
+      ['/so-sanh','Bảng so sánh',TOOL_ICON.compare,'Soạn bảng so sánh phương án, vật liệu cho khách.'],['/ve-hien-trang','Vẽ hiện trạng',TOOL_ICON.plan,'Khảo sát đo vẽ mặt bằng hiện trạng, xuất DXF.']],
+    [['/bang-trang','Bảng trắng',TOOL_ICON.board,'Mỗi dự án 1 bảng: ảnh, ghi chú, mặt bằng, phiếu khảo sát.'],['/nhan-su','Nhân viên',TOOL_ICON.users,'Thông tin nhân viên, bộ phận, chuyên môn, TAG.']]
   ];
 
   function dropdown(command,label,glyph,body,variant = 'outline') {

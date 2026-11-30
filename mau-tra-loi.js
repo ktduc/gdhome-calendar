@@ -13,7 +13,11 @@
   const remember = () => { try { localStorage.setItem(PREF, JSON.stringify({kh: state.kh, ten: state.ten, du_an: state.du_an})); } catch { /* bỏ qua */ } };
   const find = id => state.list.find(t => t.id === id);
   const rebuild = () => { state.list = D.mergeTemplates(D.BASE, state.saved); };
-  const groupsOf = () => [...new Set([...D.GROUPS, ...state.list.map(t => t.group)])].filter(g => state.list.some(t => t.group === g));
+  // Kho = mục đang chọn ở cột menu trái (Mẫu trả lời khách, Văn bản lưu ý, Quy cách làm việc, Mẫu trả lời cộng tác viên)
+  state.kho = 'khach';
+  const KHO_INFO = {khach: ['mẫu', 'Khác'], 'luu-y': ['văn bản', 'Lưu ý chung'], 'quy-cach': ['văn bản', 'Quy cách chung'], ctv: ['mẫu', 'Khác']};
+  const inKho = () => state.list.filter(t => (t.kho || 'khach') === state.kho);
+  const groupsOf = () => [...new Set([...D.GROUPS, ...inKho().map(t => t.group)])].filter(g => inKho().some(t => t.group === g));
 
   async function persist() {
     S.saveStatus(status(), 'saving');
@@ -31,7 +35,7 @@
 
   function visible() {
     const q = D.fold(state.q.trim());
-    return state.list.filter(t => (!state.group || t.group === state.group) &&
+    return inKho().filter(t => (!state.group || t.group === state.group) &&
       (!q || D.fold(t.title + ' ' + t.body + ' ' + t.items.join(' ')).includes(q)));
   }
 
@@ -42,7 +46,9 @@
   }
 
   function renderSide() {
-    const total = state.list.length;
+    const total = inKho().length;
+    document.querySelectorAll('#mt-nav [data-kho]').forEach(b => b.classList.toggle('is-on', b.dataset.kho === state.kho));
+    byId('mt-new').textContent = '+ Thêm ' + KHO_INFO[state.kho][0];
     byId('mt-groups').innerHTML = '<button type="button" data-g="" class="' + (state.group ? '' : 'is-on') + '"><span>Tất cả</span><b>' + total + '</b></button>' +
       groupsOf().map(g => '<button type="button" data-g="' + esc(g) + '" class="' + (state.group === g ? 'is-on' : '') + '"><span>' + esc(g) +
         '</span><b>' + state.list.filter(t => t.group === g).length + '</b></button>').join('');
@@ -61,13 +67,13 @@
       const preview = D.buildMessage(t, opts()).replace(/\s+/g, ' ').slice(0, 90);
       return head + '<button type="button" class="mt-item' + (t.id === state.sel ? ' is-on' : '') + '" data-id="' + esc(t.id) + '"><strong>' + esc(t.title) +
         (t._edited ? '<span class="mt-tag">đã sửa</span>' : (t._base ? '' : '<span class="mt-tag">của anh</span>')) + '</strong><small>' + esc(preview) + '</small></button>';
-    }).join('') : '<p class="mt-empty">Không có mẫu phù hợp.</p>';
+    }).join('') : '<p class="mt-empty">' + (inKho().length ? 'Không có ' + KHO_INFO[state.kho][0] + ' phù hợp.' : 'Chưa có ' + KHO_INFO[state.kho][0] + ' nào. Bấm “+ Thêm ' + KHO_INFO[state.kho][0] + '” để tạo.') + '</p>';
   }
 
   function renderView() {
     const view = byId('mt-view'), t = state.editing || find(state.sel);
     if (state.editing) return renderForm(view, state.editing);
-    if (!t) { view.innerHTML = '<p class="mt-empty">Chọn một mẫu ở danh sách bên trái.</p>'; return; }
+    if (!t) { view.innerHTML = '<p class="mt-empty">Chọn một mục ở danh sách bên trái.</p>'; return; }
     const checks = t.items.length ? '<div class="mt-checks" id="mt-checks">' + t.items.map((item, i) =>
       '<label><input type="checkbox" data-i="' + i + '"' + (state.off.has(i) ? '' : ' checked') + '><span>' +
       esc(D.applyVars(item, opts()).split('\n')[0]) + (item.includes('\n') ? ' …' : '') + '</span></label>').join('') + '</div>' : '';
@@ -113,7 +119,7 @@
   }
 
   const uid = () => 'u-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  const plain = t => ({id: t.id, group: t.group, title: t.title, body: t.body, items: t.items.slice(), style: t.style || 'num'});
+  const plain = t => ({id: t.id, kho: t.kho || 'khach', group: t.group, title: t.title, body: t.body, items: t.items.slice(), style: t.style || 'num'});
 
   async function upsert(t) {
     const rest = state.saved.items.filter(x => x.id !== t.id);
@@ -168,7 +174,7 @@
   }
 
   function addTemplate(group) {
-    state.editing = {id: uid(), group: group || 'Khác', title: '', body: '', items: [], style: 'num', _new: true};
+    state.editing = {id: uid(), kho: state.kho, group: group || KHO_INFO[state.kho][1], title: '', body: '', items: [], style: 'num', _new: true};
     renderView(); byId('mt-view').querySelector('[name=title]')?.focus();
   }
 
@@ -280,6 +286,16 @@
       if (await upsert(next)) { state.editing = null; state.sel = next.id; state.off = new Set(); renderAll(); S.toast('Đã lưu mẫu'); }
     });
     byId('mt-new').addEventListener('click', () => addTemplate(state.group));
+    // Cột menu trái: Phiếu khảo sát do khao-sat-admin.js mở; các mục khác là kho mẫu / văn bản riêng
+    byId('mt-nav').addEventListener('click', event => {
+      const b = event.target.closest('button[data-kho]');
+      if (!b) return;
+      document.querySelectorAll('#mt-nav [data-kho]').forEach(x => x.classList.toggle('is-on', x === b));
+      if (b.dataset.kho === 'khao-sat') return;
+      state.kho = b.dataset.kho; state.group = ''; state.q = ''; byId('mt-search').value = '';
+      state.editing = null; state.off = new Set(); state.sel = inKho()[0]?.id || '';
+      renderAll();
+    });
     byId('mt-restore').addEventListener('click', async () => {
       state.saved = {...state.saved, deleted: []};
       if (await persist()) { renderAll(); S.toast('Đã khôi phục mẫu gốc'); }
@@ -292,7 +308,7 @@
     try { state.saved = await S.api('/api/reply-templates'); }
     catch (error) { S.saveStatus(status(), 'error', error.message); S.toast('Chưa tải được mẫu đã sửa: ' + error.message); }
     rebuild();
-    state.sel = state.list[0]?.id || '';
+    state.sel = inKho()[0]?.id || '';
     renderAll();
   }
   init();
