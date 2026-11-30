@@ -394,10 +394,10 @@ cases['sort-time'] = async page => {
 };
 
 cases['library-undo'] = async page => {
-  await page.goto('/tools');
+  await page.goto('/du-lieu');   // Dữ liệu dùng chung là trang riêng, /tools không nạp asset-library.js
   await page.locator('.gd-tools-menu summary').waitFor();
-  await page.evaluate(async () => { await GDHomeAssets.loadLibrary(true); GDHomeAssets.openLibrary({categoryId:'cat-6'}); });
-  const dialog = page.locator('.asset-library-dialog');
+  await page.evaluate(() => GDHomeAssets.loadLibrary(true));
+  const dialog = page.locator('.asset-library-dialog.is-page');
   const history = dialog.locator('.asset-history');
   await history.waitFor();
   const name = 'Hạng mục thử hoàn tác';
@@ -408,8 +408,8 @@ cases['library-undo'] = async page => {
   await dialog.locator('h2').click();
   await page.keyboard.press('Control+y');                     // phím tắt Làm lại
   await page.waitForFunction(n => GDHomeAssets.loadLibrary().then(l => l.categories.some(c => c.name === n)),name);
-  const box = await history.boundingBox(), close = await dialog.locator('.close-dialog').boundingBox();
-  assert.ok(box.x + box.width <= close.x + 1 && Math.abs(box.y - close.y) < 20,'Nút Hoàn tác/Làm lại nằm cạnh nút đóng');
+  const box = await history.boundingBox(), head = await dialog.locator('h2').boundingBox();
+  assert.ok(Math.abs(box.y + box.height / 2 - (head.y + head.height / 2)) < 20,'Nút Hoàn tác/Làm lại nằm trên hàng tiêu đề');   // trang riêng: không có nút đóng
 };
 
 cases['so-sanh'] = async page => {
@@ -699,6 +699,8 @@ cases['so-sanh'] = async page => {
 cases['so-sanh-ui'] = async page => {
   // Danh mục: lưới thẳng hàng, bảng chọn màu, menu chuột phải; prompt cập nhật theo từng phím ở ô Thông tin cho AI
   const names = () => page.locator('#cmp-tree .cmp-cat-name').allTextContents();
+  // hộp hỏi đóng rồi trang mới vẽ lại: chờ danh sách đổi xong mới so
+  const namesWhen = async ok => { for (let i = 0; i < 30; i++) { const list = await names(); if (ok(list)) return list; await page.waitForTimeout(100); } return names(); };
   const menu = label => page.locator('.cmp-menu button',{hasText:label});
   for (const width of [1280,1920,2560]) {
     await page.setViewportSize({width,height:900});
@@ -743,16 +745,16 @@ cases['so-sanh-ui'] = async page => {
   await menu('Đổi tên').click();
   await page.locator('dialog.gd-ask[open] .gd-ask-input').fill('Hạng mục thử');
   await page.locator('dialog.gd-ask[open] [data-ask="ok"]').click();
-  assert.equal((await names())[0],'HẠNG MỤC THỬ');
+  assert.equal((await namesWhen(l => l[0] === 'HẠNG MỤC THỬ'))[0],'HẠNG MỤC THỬ');
   await head.click({button:'right'});
   await menu('Thêm hạng mục').click();
   await page.locator('dialog.gd-ask[open] .gd-ask-input').fill('Mới chèn');
   await page.locator('dialog.gd-ask[open] [data-ask="ok"]').click();
-  assert.deepEqual((await names()).slice(0,2),['HẠNG MỤC THỬ','MỚI CHÈN'],'Thêm ngay sau hạng mục đã chọn');
+  assert.deepEqual((await namesWhen(l => l[1] === 'MỚI CHÈN')).slice(0,2),['HẠNG MỤC THỬ','MỚI CHÈN'],'Thêm ngay sau hạng mục đã chọn');
   await page.locator('#cmp-tree .cmp-cat-head').nth(1).click({button:'right'});
   await menu('Xoá').click();
   await page.locator('dialog.gd-ask[open] [data-ask="ok"]').click();
-  assert.equal((await names()).includes('MỚI CHÈN'),false,'Xoá hạng mục trống sau khi xác nhận');
+  assert.equal((await namesWhen(l => !l.includes('MỚI CHÈN'))).includes('MỚI CHÈN'),false,'Xoá hạng mục trống sau khi xác nhận');
   // Prompt cho AI cập nhật gần như ngay khi gõ
   await page.locator('#cmp-add-board').click();
   await page.locator('#cmp-prompt').click();
@@ -1027,12 +1029,11 @@ cases['logo-tools'] = async page => {
 };
 
 cases['brand-paste-tools'] = async page => {
-  await page.goto('/tools');
-  await page.getByRole('button',{name:'Mở dữ liệu',exact:true}).waitFor();
   const created = await page.request.post('/api/library/brands',{data:{name:'Hãng dán từ Tools',note:'Giữ ghi chú'}}).then(r => r.json());
   const brand = created.brands.find(brand => brand.name === 'Hãng dán từ Tools');
-  await page.getByRole('button',{name:'Mở dữ liệu',exact:true}).click();
+  await page.goto('/du-lieu');   // Dữ liệu dùng chung là trang riêng (bỏ nút Mở dữ liệu ở /tools)
   const library = page.locator('.asset-library-dialog');
+  await library.waitFor();
   await library.getByRole('tab',{name:'Thương hiệu',exact:true}).click();
   const card = library.locator('[data-brand-id="'+brand.id+'"]');
   await card.getByRole('button',{name:'Dán logo',exact:true}).click();
@@ -1777,7 +1778,7 @@ cases['9.5'] = async page => {
 
 // Ctrl+V ảnh chung (shell.js): ô tải ảnh gần chuột nhận ảnh; nút dùng filePicker nhận ảnh không mở hộp chọn tệp; không có ô thì nhắc
 cases['paste-generic'] = async page => {
-  await page.goto('/tools');
+  await page.goto('/so-sanh');   // trang có asset-library.js (filePicker) nhưng không mở sẵn thư viện
   await page.locator('.app-header').waitFor();
   const paste = () => page.evaluate(() => new Promise(done => {
     const c = Object.assign(document.createElement('canvas'),{width:20,height:20});
@@ -2020,7 +2021,7 @@ cases['10.4'] = async page => {
   });
   const openConnections = async () => {
     await page.locator('.gd-tools-menu summary').click();
-    await page.getByRole('button',{name:'⚙ Kết nối',exact:true}).click();
+    await page.locator('.gd-tools-menu [data-open-connections]').click();
     await page.locator('.connection-dialog [name=aiModel]').waitFor();
   };
   await page.goto('/');
