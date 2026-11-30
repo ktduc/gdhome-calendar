@@ -6705,7 +6705,7 @@ cases['vh-giong'] = async (page) => {
   assert.deepEqual(pts.at(-1), [20000,3000], 'Pick điểm 4 đúng gióng');
 };
 
-cases['bang-trang'] = async (page) => {
+cases['bang-trang'] = async (page, {browser}) => {
   // GĐ25.1 + 25.2: Giao diện Miro + Hình khối, Connector bắt điểm, Bút vẽ, Khung kéo vật con, Bình luận, Nhóm, Copy/Paste, Khoá, F5 giữ nguyên
   const shots = process.env.GD8_SHOTS;
   if (shots) await require('node:fs/promises').mkdir(shots, {recursive: true});
@@ -6896,17 +6896,79 @@ cases['bang-trang'] = async (page) => {
   assert.equal(reloadState.connAttached, true, 'F5 giữ nguyên liên kết connector');
   assert.equal(reloadState.noteLocked, true, 'F5 giữ nguyên trạng thái khoá');
 
+  // 9) GĐ25.3: Chèn Mẫu dựng sẵn ("Bàn giao hiện trạng"), Tìm kiếm Ctrl+F, Xuất PNG & PDF nhiều trang
+  await page.locator('#wb-btn-tpl').click();
+  await page.locator('#wb-flyout [data-tpl="handover"]').click();
+  const totalFrames = await page.evaluate(() => GDBoard.state.items.filter(i => i.t === 'frame').length);
+  assert.equal(totalFrames, 4, 'Đã thêm 3 khung từ mẫu Bàn giao hiện trạng (tổng 4 khung)');
+
+  await page.keyboard.press('Control+f');
+  await page.locator('#wb-search-input').fill('cấp thoát nước');
+  assert.equal(await page.locator('#wb-search-count').innerText(), '1/1', 'Tìm đúng ghi chú cấp thoát nước');
+  assert.equal(await page.locator('.wb-item.is-search-focus').count(), 1, 'Nhảy tới & tô sáng đối tượng tìm thấy');
+  await page.locator('#wb-search-panel [data-srch="close"]').click();
+
+  const expInfo = await page.evaluate(async () => {
+    const pngAll = await GDBoard.exportPngAll();
+    const pngFrame = await GDBoard.exportPngFrame();
+    const pdf = await GDBoard.exportPdf();
+    const head = new TextDecoder().decode(new Uint8Array(await pdf.blob.slice(0, 8).arrayBuffer()));
+    const tail = new TextDecoder().decode(new Uint8Array(await pdf.blob.slice(pdf.blob.size - 12).arrayBuffer()));
+    const fullText = new TextDecoder('latin1').decode(new Uint8Array(await pdf.blob.arrayBuffer()));
+    return {pngAll, pngFrame, pdfPages: pdf.pages, pdfSize: pdf.size, head, tail, hasCount: fullText.includes('/Count ' + pdf.pages)};
+  });
+  assert.ok(expInfo.pngAll.width > 300 && expInfo.pngAll.size > 2000, 'Xuất PNG cả bảng hợp lệ');
+  assert.ok(expInfo.pngFrame.width > 300 && expInfo.pngFrame.size > 1000, 'Xuất PNG khung hợp lệ');
+  assert.equal(expInfo.pdfPages, 4, 'Xuất PDF mỗi khung 1 trang (4 trang)');
+  assert.ok(expInfo.head.startsWith('%PDF-1.4') && expInfo.tail.includes('%%EOF') && expInfo.hasCount, 'File PDF chuẩn hợp lệ');
+
+  // 10) GĐ25.3: Chia sẻ link chỉ xem /bang-trang/xem/<token> cho KTV/thợ không cần đăng nhập + Thu hồi
+  await page.waitForFunction(() => document.getElementById('save-status').dataset.saveState === 'saved', null, {timeout: 10000});
+  await page.locator('#wb-btn-share').click();
+  await page.locator('#wb-flyout [data-share="create-token"]').click();
+  await page.locator('#wb-share-link-inp').waitFor();
+  const shareUrl = await page.locator('#wb-share-link-inp').inputValue();
+  assert.match(shareUrl, /\/bang-trang\/xem\/[A-Za-z0-9_-]{20,}$/, 'Tạo link chỉ xem hợp lệ');
+
+  const anonCtx = await browser.newContext({viewport: {width: 1280, height: 800}});
+  const anonPage = await anonCtx.newPage();
+  try {
+    await anonPage.goto(shareUrl, {waitUntil: 'domcontentloaded'});
+    await anonPage.locator('.wb-note').first().waitFor();
+    assert.match(await anonPage.locator('#wb-readonly-badge').innerText(), /Chỉ xem · Căn hộ Mẫu A/);
+    assert.equal(await anonPage.locator('#wb-tools').isVisible(), false, 'Trang chỉ xem ẩn thanh công cụ sửa');
+    await anonPage.waitForFunction(() => { const im = document.querySelector('.wb-img img'); return im && im.complete && im.naturalWidth > 0; }, null, {timeout: 10000});
+    // Thử pan & xem ảnh lớn ở trang chỉ xem
+    const vx0 = await anonPage.evaluate(() => GDBoard.state.view.x);
+    await anonPage.mouse.move(400, 400); await anonPage.mouse.down(); await anonPage.mouse.move(520, 440, {steps: 4}); await anonPage.mouse.up();
+    assert.notEqual(await anonPage.evaluate(() => GDBoard.state.view.x), vx0, 'Trang chỉ xem pan mượt');
+    const nBeforeDel = await anonPage.evaluate(() => GDBoard.state.items.length);
+    await anonPage.keyboard.press('Delete');
+    assert.equal(await anonPage.evaluate(() => GDBoard.state.items.length), nBeforeDel, 'Trang chỉ xem không xoá được');
+    await shot('25.3-bang-trang-1440.png');
+    if (shots) await anonPage.screenshot({path: path.join(shots, '25.3-bang-trang-xem-readonly.png')});
+
+    // Chủ bảng bấm Thu hồi -> trang chỉ xem mất hiệu lực ngay
+    await page.locator('#wb-flyout [data-share="revoke-token"]').click();
+    await page.locator('#wb-flyout [data-share="create-token"]').waitFor();
+    await anonPage.reload({waitUntil: 'domcontentloaded'});
+    await anonPage.waitForFunction(() => document.getElementById('wb-readonly-badge').textContent.includes('không khả dụng'));
+  } finally {
+    await anonCtx.close();
+  }
+  await page.keyboard.press('Escape');
+
   // Kiểm tra đủ các kích thước 1280 / 1920 / 2560 / 390
   for (const width of [1280, 1920, 2560]) {
     await page.setViewportSize({width, height: 900});
     await page.goto('/bang-trang?p=' + encodeURIComponent(pid), {waitUntil: 'domcontentloaded'});
-    await page.locator('.wb-note').waitFor();
+    await page.locator('.wb-note').first().waitFor();
     assert.equal(await page.locator('.wb-survey').count(), 1);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Không tràn ngang ở ' + width);
   }
   await page.setViewportSize({width: 390, height: 844});
   await page.reload({waitUntil: 'domcontentloaded'});
-  await page.locator('.wb-note').waitFor();
+  await page.locator('.wb-note').first().waitFor();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Không tràn ngang ở 390px');
-  await shot('25.2-bang-trang-390.png');
+  await shot('25.3-bang-trang-390.png');
 };

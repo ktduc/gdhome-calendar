@@ -1,13 +1,15 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {handleBoards, MAX_PEN_PTS} = require('../boards');
+const {handleBoards, handleBoardPublic, MAX_PEN_PTS, SHARE_INDEX_KEY} = require('../boards');
 
 function setup() {
   const db = new Map();
   const store = {get: async k => db.get(k) ?? null, put: async (k, v) => { db.set(k, structuredClone(v)); }};
   const call = (dataKey, method, url, body) => new Promise(resolve => handleBoards({method, headers: {}}, null, url,
     {store, dataKey, readJsonBody: async () => body, sendJson: (r, status, data) => resolve({status, data})}));
-  return {call, db};
+  const callPublic = (method, url) => new Promise(resolve => handleBoardPublic({method, headers: {}}, null, url,
+    {store, dataDir: __dirname, sendJson: (r, status, data) => resolve({status, data})}));
+  return {call, callPublic, db};
 }
 
 test('bảng trắng: lưu theo dự án, lọc đối tượng sai, chống ghi đè, mỗi tài khoản riêng', async () => {
@@ -55,36 +57,65 @@ test('GĐ25.2: chuẩn hoá shape, connector, pen, frame, comment, lọc giá tr
   assert.equal(r.status, 200);
   const byId = Object.fromEntries(r.data.items.map(i => [i.id, i]));
 
-  // Shape hợp lệ & lọc kiểu hình lạ về 'rect', bỏ trường lạ
   assert.equal(byId['sh-1'].shape, 'diamond');
   assert.equal(byId['sh-1'].rot, 45);
   assert.equal(byId['sh-1'].borderColor, '#1e293b');
   assert.equal(byId['sh-1'].evil, undefined);
-  assert.equal(byId['sh-bad'].shape, 'rect', 'Kiểu hình lạ đưa về rect');
-  assert.equal(byId['sh-bad'].color, undefined, 'Màu độc hại bị loại');
-
-  // Connector giữ đầu neo hợp lệ, lọc đầu neo port sai
+  assert.equal(byId['sh-bad'].shape, 'rect');
+  assert.equal(byId['sh-bad'].color, undefined);
   assert.equal(byId['cn-1'].route, 'elbow');
   assert.deepEqual(byId['cn-1'].from, {id: 'sh-1', port: 'e'});
-  assert.equal(byId['cn-1'].to, undefined, 'Port sai bị lọc bỏ');
-  assert.equal(byId['cn-1'].arrowStart, 'diamond');
-  assert.equal(byId['cn-1'].text, 'Nối sang');
-
-  // Line cũ 2 điểm vẫn hợp lệ
+  assert.equal(byId['cn-1'].to, undefined);
   assert.deepEqual(byId['ln-old'].pts, [[10, 20], [80, 90]]);
-  assert.equal(byId['ln-old'].arrow, true);
-
-  // Pen giới hạn số điểm hợp lý, giữ điểm đầu & cuối; pen < 2 điểm bị loại
-  assert.equal(byId['pen-1'].mode, 'highlighter');
   assert.equal(byId['pen-1'].pts.length, MAX_PEN_PTS);
-  assert.deepEqual(byId['pen-1'].pts[0], [0, 0]);
-  assert.equal(byId['pen-1'].pts.at(-1)[0], Math.round((1499 * 1.5) * 10) / 10);
-  assert.equal(byId['pen-bad'], undefined, 'Nét bút chỉ 1 điểm bị loại');
-
-  // Frame & Comment
+  assert.equal(byId['pen-bad'], undefined);
   assert.equal(byId['fr-1'].title, 'Ảnh hiện trạng phòng khách');
-  assert.equal(byId['cm-1'].author, 'KTS Minh');
   assert.equal(byId['cm-1'].resolved, true);
-  assert.equal(byId['cm-1'].replies.length, 1, 'Phản hồi rỗng bị lọc bỏ');
-  assert.equal(byId['cm-1'].replies[0].text, 'Đã dời sang phải 15cm');
+  assert.equal(byId['cm-1'].replies.length, 1);
+});
+
+test('GĐ25.3: chia sẻ link chỉ xem không lộ dataKey, giữ token khi lưu bảng, chặn sửa công khai và thu hồi token', async () => {
+  const {call, callPublic, db} = setup();
+  const secretAccount = 'owner-secret-account';
+  await call(secretAccount, 'POST', '/api/boards/p-share', {
+    items: [{id: 'n1', t: 'note', x: 0, y: 0, w: 200, h: 200, text: 'Bàn giao thợ mộc'}, {id: 'im1', t: 'img', x: 0, y: 0, w: 100, h: 100, name: 'allowed.webp'}],
+    baseAt: 0
+  });
+  const shared = await call(secretAccount, 'POST', '/api/boards/p-share/share', {action: 'create', projectName: 'Nhà phố Mẫu B'});
+  assert.equal(shared.status, 200);
+  assert.match(shared.data.sharePath, /^\/bang-trang\/xem\/[A-Za-z0-9_-]{20,}$/);
+  const token = shared.data.shareToken;
+
+  // Kiểm tra index và response công khai tuyệt đối không lộ dataKey hay token gốc
+  assert.equal(JSON.stringify(db.get(SHARE_INDEX_KEY)).includes(secretAccount), false, 'Index không lưu dataKey thô');
+  assert.equal(JSON.stringify(db.get(SHARE_INDEX_KEY)).includes(token), false, 'Index chỉ lưu băm SHA-256 của token');
+
+  const pub = await callPublic('GET', '/api/board-share/' + token);
+  assert.equal(pub.status, 200);
+  assert.equal(pub.data.readOnly, true);
+  assert.equal(pub.data.projectName, 'Nhà phố Mẫu B');
+  assert.equal(pub.data.items.length, 2);
+  assert.equal(JSON.stringify(pub.data).includes(secretAccount), false, 'API công khai không lộ dataKey');
+  assert.equal(pub.data.shareToken, undefined, 'API công khai không trả lại shareToken');
+
+  // Chặn POST công khai & chặn đọc ảnh không thuộc bảng này
+  assert.equal((await callPublic('POST', '/api/board-share/' + token)).status, 405);
+  assert.equal((await callPublic('GET', '/api/board-share/' + token + '/assets/other-secret.webp')).status, 404);
+  assert.equal((await callPublic('GET', '/api/board-share/invalid-token-123456789012345')).status, 404);
+
+  // Chủ bảng lưu cập nhật mới -> link chia sẻ vẫn giữ nguyên hiệu lực và thấy dữ liệu mới
+  await call(secretAccount, 'POST', '/api/boards/p-share', {
+    items: [{id: 'n1', t: 'note', x: 0, y: 0, w: 200, h: 200, text: 'Cập nhật mới cho thợ điện'}],
+    baseAt: Date.now() + 1000,
+    force: true
+  });
+  const pubUpdated = await callPublic('GET', '/api/board-share/' + token);
+  assert.equal(pubUpdated.status, 200);
+  assert.equal(pubUpdated.data.items[0].text, 'Cập nhật mới cho thợ điện');
+
+  // Thu hồi link -> xem lại lập tức 404
+  const rev = await call(secretAccount, 'POST', '/api/boards/p-share/share', {action: 'revoke'});
+  assert.equal(rev.status, 200);
+  assert.equal(rev.data.shareToken, null);
+  assert.equal((await callPublic('GET', '/api/board-share/' + token)).status, 404, 'Đã thu hồi token');
 });

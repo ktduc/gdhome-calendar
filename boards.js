@@ -1,11 +1,16 @@
-// Bảng trắng theo dự án (/bang-trang, thay Miro): mỗi dự án 1 bảng = {items, updatedAt}.
+// Bảng trắng theo dự án (/bang-trang, thay Miro): mỗi dự án 1 bảng = {items, updatedAt, shareToken?}.
 // Lưu 'board-v1-<hash dataKey>-<hash projectId>'. Ảnh nằm ở kho ảnh chung (/api/materials/assets), bảng chỉ giữ tên ảnh.
+// Chia sẻ chỉ xem (/bang-trang/xem/<token>): tra qua 'board-share-index-v1' dùng băm SHA-256, không lộ dataKey.
 const crypto = require('node:crypto');
+const {MaterialAssets} = require('./material-assets');
 
+const SHARE_INDEX_KEY = 'board-share-index-v1';
 const sha = v => crypto.createHash('sha256').update(String(v)).digest('hex');
 const keyFor = (dataKey, projectId) => 'board-v1-' + sha(dataKey).slice(0, 16) + '-' + sha(projectId).slice(0, 16);
+const assetKeyFor = dataKey => 'mat-v1-' + sha(String(dataKey || 'shared').toLowerCase());
 const PROJECT_ID = /^[\w.-]{1,80}$/;
 const ASSET = /^[\w.-]{1,160}$/;
+const TOKEN = /^[A-Za-z0-9_-]{20,64}$/;
 const ID_RE = /^[\w-]{4,40}$/;
 const COLOR = /^#[0-9a-f]{6}$/i;
 const TYPES = ['note', 'text', 'img', 'line', 'connector', 'shape', 'pen', 'frame', 'comment', 'survey'];
@@ -18,6 +23,9 @@ const HEADS = ['none', 'arrow', 'circle', 'diamond'];
 const PEN_MODES = ['pen', 'highlighter'];
 const MAX_ITEMS = 3000, MAX_BYTES = 2_000_000, MAX_PEN_PTS = 600, MAX_REPLIES = 50;
 const num = (v, lo = -1e7, hi = 1e7) => Number.isFinite(Number(v)) ? Math.min(hi, Math.max(lo, Math.round(Number(v) * 10) / 10)) : 0;
+
+let shareChain = Promise.resolve();
+const exclusiveShare = fn => { const run = shareChain.then(fn); shareChain = run.catch(() => {}); return run; };
 
 function cleanEnd(end) {
   if (!end || typeof end !== 'object' || !ID_RE.test(end.id) || !PORTS.includes(end.port)) return undefined;
@@ -95,25 +103,106 @@ function normalizeItem(x) {
   }
   return it;
 }
-const normalizeDoc = doc => ({items: (Array.isArray(doc?.items) ? doc.items : []).slice(0, MAX_ITEMS).map(normalizeItem).filter(Boolean), updatedAt: Number(doc?.updatedAt) || 0});
 
-// GET /api/boards/<projectId> đọc; POST {items, baseAt, force} lưu (409 khi máy / tab khác vừa lưu bản mới hơn)
+function normalizeDoc(doc) {
+  const out = {
+    items: (Array.isArray(doc?.items) ? doc.items : []).slice(0, MAX_ITEMS).map(normalizeItem).filter(Boolean),
+    updatedAt: Number(doc?.updatedAt) || 0
+  };
+  if (TOKEN.test(doc?.shareToken || '')) out.shareToken = doc.shareToken;
+  if (typeof doc?.projectName === 'string' && doc.projectName.trim()) out.projectName = doc.projectName.trim().slice(0, 140);
+  return out;
+}
+
+const ownerResponse = doc => ({
+  items: doc.items,
+  updatedAt: doc.updatedAt,
+  shareToken: doc.shareToken || null,
+  sharePath: doc.shareToken ? '/bang-trang/xem/' + doc.shareToken : ''
+});
+
+// GET /api/boards/<projectId> đọc; POST /api/boards/<projectId> lưu; POST /api/boards/<projectId>/share tạo/thu hồi link chỉ xem
 async function handleBoards(req, res, urlPath, {store, dataKey, readJsonBody, sendJson}) {
+  const shareMatch = /^\/api\/boards\/([^/]+)\/share$/.exec(urlPath);
+  if (shareMatch) {
+    if (req.method !== 'POST') return sendJson(res, 405, {success: false, message: 'Phương thức không hỗ trợ'});
+    let projectId = '';
+    try { projectId = decodeURIComponent(shareMatch[1]); } catch { /* id hỏng */ }
+    if (!PROJECT_ID.test(projectId)) return sendJson(res, 400, {success: false, message: 'Mã dự án không hợp lệ.'});
+    const body = await readJsonBody(req);
+    const key = keyFor(dataKey, projectId);
+    const result = await exclusiveShare(async () => {
+      const cur = normalizeDoc(await store.get(key));
+      const index = (await store.get(SHARE_INDEX_KEY)) || {tokens: {}};
+      index.tokens ||= {};
+      if (body?.action === 'revoke') {
+        if (cur.shareToken) delete index.tokens[sha(cur.shareToken)];
+        delete cur.shareToken;
+        await store.put(SHARE_INDEX_KEY, index);
+        await store.put(key, cur);
+        return {shareToken: null, sharePath: ''};
+      }
+      const projectName = typeof body?.projectName === 'string' ? body.projectName.trim().slice(0, 140) : (cur.projectName || projectId);
+      const token = cur.shareToken || crypto.randomBytes(24).toString('base64url');
+      cur.shareToken = token;
+      cur.projectName = projectName;
+      index.tokens[sha(token)] = {boardKey: key, assetKey: assetKeyFor(dataKey), projectName};
+      await store.put(SHARE_INDEX_KEY, index);
+      await store.put(key, cur);
+      return {shareToken: token, sharePath: '/bang-trang/xem/' + token};
+    });
+    return sendJson(res, 200, result);
+  }
+
   const m = /^\/api\/boards\/([^/]+)$/.exec(urlPath);
   let projectId = '';
   try { projectId = m ? decodeURIComponent(m[1]) : ''; } catch { /* id hỏng */ }
   if (!PROJECT_ID.test(projectId)) return sendJson(res, 400, {success: false, message: 'Mã dự án không hợp lệ.'});
   const key = keyFor(dataKey, projectId);
-  if (req.method === 'GET') return sendJson(res, 200, normalizeDoc(await store.get(key)));
+  if (req.method === 'GET') return sendJson(res, 200, ownerResponse(normalizeDoc(await store.get(key))));
   if (req.method !== 'POST') return sendJson(res, 405, {success: false, message: 'Phương thức không hỗ trợ'});
   if (Number(req.headers?.['content-length'] || 0) > MAX_BYTES) return sendJson(res, 413, {success: false, message: 'Bảng quá lớn.'});
   const body = await readJsonBody(req);
   if (!Array.isArray(body?.items) || body.items.length > MAX_ITEMS) return sendJson(res, 400, {success: false, message: 'Bảng không hợp lệ (tối đa ' + MAX_ITEMS + ' đối tượng).'});
   const cur = normalizeDoc(await store.get(key));
   if (!body.force && typeof body.baseAt === 'number' && cur.updatedAt > body.baseAt) return sendJson(res, 409, {success: false, message: 'Bảng vừa được sửa ở máy hoặc tab khác.', updatedAt: cur.updatedAt});
-  const doc = {...normalizeDoc(body), updatedAt: Date.now()};
+  const next = normalizeDoc(body);
+  const doc = {
+    items: next.items,
+    updatedAt: Date.now(),
+    ...(cur.shareToken ? {shareToken: cur.shareToken} : {}),
+    ...(cur.projectName ? {projectName: cur.projectName} : {})
+  };
   await store.put(key, doc);
-  return sendJson(res, 200, doc);
+  return sendJson(res, 200, ownerResponse(doc));
 }
 
-module.exports = {handleBoards, normalizeDoc, keyFor, MAX_PEN_PTS};
+// Route công khai cho KTV / thợ xem bảng qua /bang-trang/xem/<token> (không cần đăng nhập, không lộ dataKey)
+async function handleBoardPublic(req, res, urlPath, {store, dataDir, sendJson}) {
+  if (req.method !== 'GET') return sendJson(res, 405, {success: false, message: 'Chỉ cho phép xem (chế độ chỉ đọc).'});
+  const m = /^\/api\/board-share\/([^/]+)(?:\/assets\/([^/]+))?$/.exec(urlPath);
+  if (!m) return sendJson(res, 404, {success: false, message: 'Không tìm thấy.'});
+  const [, token, assetName] = m;
+  if (!TOKEN.test(token)) return sendJson(res, 404, {success: false, message: 'Liên kết không hợp lệ.'});
+  const hit = (await store.get(SHARE_INDEX_KEY))?.tokens?.[sha(token)];
+  if (!hit?.boardKey) return sendJson(res, 404, {success: false, message: 'Liên kết bảng trắng không tồn tại hoặc đã bị thu hồi.'});
+  const doc = normalizeDoc(await store.get(hit.boardKey));
+  if (!doc.shareToken || doc.shareToken !== token) {
+    return sendJson(res, 404, {success: false, message: 'Liên kết bảng trắng đã bị thu hồi.'});
+  }
+  if (assetName) {
+    let decoded = '';
+    try { decoded = decodeURIComponent(assetName); } catch { /* tên hỏng */ }
+    const allowed = ASSET.test(decoded) && doc.items.some(it => it.t === 'img' && it.name === decoded);
+    if (!allowed) return sendJson(res, 404, {success: false, message: 'Không tìm thấy ảnh trên bảng.'});
+    return new MaterialAssets(dataDir, hit.assetKey).send(res, decoded);
+  }
+  return sendJson(res, 200, {
+    readOnly: true,
+    projectName: doc.projectName || hit.projectName || 'Bảng trắng dự án',
+    items: doc.items,
+    updatedAt: doc.updatedAt
+  });
+}
+
+module.exports = {handleBoards, handleBoardPublic, normalizeDoc, keyFor, MAX_PEN_PTS, SHARE_INDEX_KEY};

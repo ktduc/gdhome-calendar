@@ -26,9 +26,12 @@
       <details class="gd-tools-menu" data-shell-menu></details>
       <span class="wb-top-sep" aria-hidden="true"></span>
       <select id="wb-project" aria-label="Chọn dự án" title="Chọn dự án"><option value="">- Chọn dự án -</option></select>
+      <span id="wb-readonly-badge" class="wb-readonly-badge" hidden></span>
       <span id="save-status" class="save-status is-inline is-saved" role="status" title="Trạng thái lưu">✓ Đã lưu</span>
       <span class="wb-top-sep wb-hide-xs" aria-hidden="true"></span>
+      <button type="button" id="wb-btn-tpl" class="wb-top-btn wb-hide-xs" title="Mẫu bảng nội thất dựng sẵn" aria-label="Mẫu bảng nội thất dựng sẵn"></button>
       <button type="button" id="wb-btn-frames" class="wb-top-btn wb-hide-xs" title="Danh sách khung & Trình chiếu" aria-label="Danh sách khung & Trình chiếu"></button>
+      <button type="button" id="wb-btn-search" class="wb-top-btn" title="Tìm chữ trên bảng (Ctrl+F)" aria-label="Tìm chữ trên bảng (Ctrl+F)"></button>
       <button type="button" id="wb-btn-export" class="wb-top-btn" title="Xuất bảng (PNG / PDF)" aria-label="Xuất bảng (PNG / PDF)"></button>
       <button type="button" id="wb-btn-share" class="wb-top-btn is-accent" title="Chia sẻ bảng" aria-label="Chia sẻ bảng"></button>
     </div>
@@ -49,6 +52,7 @@
     <nav class="wb-tools" id="wb-tools" aria-label="Công cụ bảng trắng"></nav>
     <div class="wb-flyout" id="wb-flyout" hidden></div>
 
+    <div class="wb-search-panel" id="wb-search-panel" role="search" aria-label="Tìm kiếm trên bảng" hidden></div>
     <aside class="wb-sidepanel" id="wb-frames-panel" aria-label="Danh sách khung" hidden></aside>
     <div class="wb-present-bar" id="wb-present-bar" role="region" aria-label="Điều khiển trình chiếu" hidden></div>
     <div class="wb-comment-card" id="wb-comment-card" role="dialog" aria-label="Chi tiết bình luận" hidden></div>

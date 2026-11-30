@@ -1,20 +1,23 @@
-/* Bảng trắng (/bang-trang) – GĐ25.2: Hình khối, Connector bắt điểm, Bút/Dạ quang/Tẩy, Khung & Trình chiếu, Bình luận, Nhóm/Khoá/Xoay/Căn chỉnh/Smart Guides. */
+/* Bảng trắng (/bang-trang) – GĐ25.1-25.3: Giao diện Miro, đủ đối tượng, Chia sẻ link chỉ xem, Xuất PNG/PDF, Tìm kiếm Ctrl+F, Mẫu nội thất. */
 (() => {
   const Shell = window.GDHomeShell, Core = window.GDBoardCore;
   const esc = v => Shell.escape(String(v ?? ''));
   const $ = id => document.getElementById(id);
-  const {ICONS, NOTE_COLORS, INK_COLORS, SHAPES, CONNECTABLE} = Core;
+  const {ICONS, NOTE_COLORS, INK_COLORS, SHAPES, CONNECTABLE, TEMPLATES} = Core;
 
   const board = $('wb-board'), world = $('wb-world'), ghost = $('wb-ghost'), bar = $('wb-bar');
   const toolsEl = $('wb-tools'), flyout = $('wb-flyout'), zoomBar = $('wb-zoom-bar');
   const minimapWrap = $('wb-minimap'), minimapCv = $('wb-minimap-canvas');
-  const framesPanel = $('wb-frames-panel'), presentBar = $('wb-present-bar');
+  const searchPanel = $('wb-search-panel'), framesPanel = $('wb-frames-panel'), presentBar = $('wb-present-bar');
   const commentCard = $('wb-comment-card'), ctxMenu = $('wb-ctx');
   const fileInput = $('wb-file'), replaceInput = $('wb-file-replace');
   const CLIP_KEY = 'gd-board-clip';
 
+  const shareRoute = /^\/bang-trang\/xem\/([A-Za-z0-9_-]+)$/.exec(location.pathname);
+
   const S = {
-    pid: '', items: [], updatedAt: 0,
+    pid: '', projectName: '', items: [], updatedAt: 0,
+    readOnly: !!shareRoute, shareToken: shareRoute?.[1] || '', sharePath: '',
     view: {x: 0, y: 0, k: 1},
     tool: 'select', shapeKind: 'rect',
     penMode: 'pen', penColor: '#b91c1c', penSize: 4,
@@ -23,12 +26,15 @@
     editing: null, drag: null, ptr: null, hoverId: '', snapPort: null, guides: [],
     touches: new Map(), space: false, minimap: innerWidth >= 768,
     flyout: null, barPop: null, framesOpen: false,
+    searchOpen: false, searchQuery: '', searchHits: [], searchIdx: 0, searchFocusId: '',
     presentIdx: -1, activeComment: '', replaceTargetId: '',
     hasInternalClip: false, pasteOffset: 0
   };
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const byIdItem = id => S.items.find(it => it.id === id);
   const isLineLike = it => it?.t === 'line' || it?.t === 'connector';
+
+  if (S.readOnly) document.body.classList.add('is-readonly');
 
   function currentUserName() {
     try {
@@ -40,7 +46,9 @@
   }
 
   // ---------- Khởi tạo các thanh công cụ bằng SVG chuẩn ----------
+  $('wb-btn-tpl').innerHTML = `${ICONS.template}<span class="wb-btn-txt">Mẫu</span>`;
   $('wb-btn-frames').innerHTML = `${ICONS.frame}<span class="wb-btn-txt">Khung</span>`;
+  $('wb-btn-search').innerHTML = `${ICONS.search}<span class="wb-btn-txt">Tìm</span>`;
   $('wb-btn-export').innerHTML = `${ICONS.export}<span class="wb-btn-txt">Xuất</span>`;
   $('wb-btn-share').innerHTML = `${ICONS.share}<span class="wb-btn-txt">Chia sẻ</span>`;
 
@@ -73,17 +81,41 @@
     `<button type="button" data-act="fit" class="wb-fit" title="Vừa màn hình (Shift+1)" aria-label="Vừa màn hình (Shift+1)">${ICONS.fit}</button>` +
     `<button type="button" data-act="minimap" class="wb-minimap-btn${S.minimap ? ' is-on' : ''}" title="Bật / tắt bản đồ thu nhỏ (M)" aria-label="Bật / tắt bản đồ thu nhỏ (M)">${ICONS.minimap}</button>`;
 
-  // ---------- Ảnh từ kho chung ----------
-  const urls = new Map(), loading = new Set();
+  // ---------- Ảnh từ kho chung (hoặc từ route công khai khi ở chế độ chỉ xem) ----------
+  const urls = new Map(), imgBitmaps = new Map(), loading = new Set();
+  function assetEndpoint(name) {
+    if (S.readOnly) return '/api/board-share/' + encodeURIComponent(S.shareToken) + '/assets/' + encodeURIComponent(name);
+    return '/api/materials/assets/' + encodeURIComponent(name);
+  }
   function imgUrl(name) {
     if (urls.has(name)) return urls.get(name);
     if (!loading.has(name)) {
       loading.add(name);
-      fetch('/api/materials/assets/' + encodeURIComponent(name), {headers: Shell.authHeaders()})
+      const opts = S.readOnly ? {} : {headers: Shell.authHeaders()};
+      fetch(assetEndpoint(name), opts)
         .then(r => r.ok ? r.blob() : Promise.reject(new Error('HTTP ' + r.status)))
-        .then(b => { urls.set(name, URL.createObjectURL(b)); render(); }, () => {});
+        .then(async b => {
+          const u = URL.createObjectURL(b);
+          urls.set(name, u);
+          try { imgBitmaps.set(name, await createImageBitmap(b)); } catch { /* bỏ qua */ }
+          render();
+        }, () => {});
     }
     return '';
+  }
+  async function ensureAllBitmaps(list) {
+    const imgs = list.filter(it => it.t === 'img' && it.name);
+    await Promise.all(imgs.map(async it => {
+      if (imgBitmaps.has(it.name)) return;
+      try {
+        const opts = S.readOnly ? {} : {headers: Shell.authHeaders()};
+        const r = await fetch(assetEndpoint(it.name), opts);
+        if (!r.ok) return;
+        const b = await r.blob();
+        if (!urls.has(it.name)) urls.set(it.name, URL.createObjectURL(b));
+        imgBitmaps.set(it.name, await createImageBitmap(b));
+      } catch { /* bỏ qua */ }
+    }));
   }
 
   // ---------- Toạ độ & Khung nhìn ----------
@@ -144,7 +176,7 @@
     const b = bounds(targetList), r = board.getBoundingClientRect();
     if (!b) { S.view = {x: r.width / 2, y: r.height / 2, k: 1}; return applyView(); }
     const padX = S.presentIdx >= 0 ? 80 : 140, padY = S.presentIdx >= 0 ? 90 : 120;
-    const k = Math.min(2, Math.max(0.04, Math.min((r.width - padX) / Math.max(b.x1 - b.x0, 180), (r.height - padY) / Math.max(b.y1 - b.y0, 180))));
+    const k = Math.min(1.5, Math.max(0.04, Math.min((r.width - padX) / Math.max(b.x1 - b.x0, 180), (r.height - padY) / Math.max(b.y1 - b.y0, 180))));
     const kClamped = targetList === S.items ? Math.min(1, k) : k;
     S.view = {k: kClamped, x: (r.width - (b.x1 - b.x0) * kClamped) / 2 - b.x0 * kClamped, y: (r.height - (b.y1 - b.y0) * kClamped) / 2 - b.y0 * kClamped};
     render();
@@ -156,7 +188,7 @@
     render();
   }
 
-  // ---------- Render các loại đối tượng ----------
+  // ---------- Render đối tượng ----------
   const boxStyle = it => `left:${it.x}px;top:${it.y}px;width:${it.w}px;${it.rot ? `transform:rotate(${it.rot}deg);` : ''}`;
   function textCss(it, defSize) {
     const dec = [it.underline ? 'underline' : '', it.strike ? 'line-through' : ''].filter(Boolean).join(' ');
@@ -174,8 +206,8 @@
   }
 
   function itemHtml(it) {
-    const sel = (S.sel.has(it.id) ? ' is-sel' : '') + (it.locked ? ' is-locked' : '');
-    const lockBadge = it.locked && S.sel.has(it.id) ? `<span class="wb-lock-badge" aria-hidden="true">${ICONS.lock}</span>` : '';
+    const sel = (S.sel.has(it.id) ? ' is-sel' : '') + (it.locked ? ' is-locked' : '') + (S.searchFocusId === it.id ? ' is-search-focus' : '');
+    const lockBadge = it.locked && S.sel.has(it.id) && !S.readOnly ? `<span class="wb-lock-badge" aria-hidden="true">${ICONS.lock}</span>` : '';
     if (it.t === 'frame') {
       const bg = it.color === 'transparent' ? 'transparent' : (it.color || '#ffffff');
       return `<div class="wb-item wb-frame${sel}" data-id="${it.id}" style="${boxStyle(it)}height:${it.h}px;background:${bg};${borderCss(it)}">` +
@@ -251,6 +283,7 @@
   }
 
   function portsOnlyHtml() {
+    if (S.readOnly) return '';
     let out = '';
     const inv = 1 / S.view.k;
     const showAllPorts = S.tool === 'line' || S.tool === 'connector' || S.drag?.type === 'pt';
@@ -274,10 +307,9 @@
   }
 
   function handlesAndPortsHtml() {
+    if (S.readOnly) return '';
     let out = `<div class="wb-ports-layer">${portsOnlyHtml()}</div>`;
     const inv = 1 / S.view.k;
-
-    // Tay nắm của 1 đối tượng đang chọn
     const one = S.sel.size === 1 ? byIdItem([...S.sel][0]) : null;
     if (one && !one.locked) {
       if (isLineLike(one)) {
@@ -330,9 +362,13 @@
       (S.drag?.type === 'box' || S.drag?.type === 'create-box' ? boxHtml(S.drag) : '');
 
     $('wb-empty').hidden = !!S.items.length;
-    $('wb-empty').textContent = S.pid
-      ? 'Bảng đang trống · Chọn Giấy ghi chú (N), Hình khối (S), Khung (F), Bút (P) hoặc dán ảnh (Ctrl+V).'
-      : 'Chọn dự án ở thanh góc trái trên để mở bảng trắng.';
+    if (!S.items.length) {
+      $('wb-empty').textContent = S.readOnly
+        ? (S.shareError || 'Bảng trắng này đang trống.')
+        : S.pid
+          ? 'Bảng đang trống · Chọn Giấy ghi chú (N), Hình khối (S), Mẫu (trên thanh đầu), hoặc dán ảnh (Ctrl+V).'
+          : 'Chọn dự án ở thanh góc trái trên để mở bảng trắng.';
+    }
     toolsEl.querySelector('[data-act="undo"]').disabled = !S.hist.length;
     toolsEl.querySelector('[data-act="redo"]').disabled = !S.fut.length;
     minimapWrap.hidden = !S.minimap;
@@ -405,7 +441,7 @@
 
   // ---------- Ghost preview ----------
   function updateGhost() {
-    if (!S.ptr || S.drag || S.editing || !S.pid || S.tool === 'select' || S.tool === 'hand') { ghost.hidden = true; return; }
+    if (S.readOnly || !S.ptr || S.drag || S.editing || !S.pid || S.tool === 'select' || S.tool === 'hand') { ghost.hidden = true; return; }
     const r = board.getBoundingClientRect(), x = S.ptr.x - r.left, y = S.ptr.y - r.top;
     if (x < 0 || y < 0 || x > r.width || y > r.height) { ghost.hidden = true; return; }
     let html = '';
@@ -423,6 +459,98 @@
     ghost.style.transform = `translate(${x}px, ${y}px)`;
     ghost.hidden = false;
   }
+
+  // ---------- Tìm kiếm trên bảng (Ctrl+F) ----------
+  const normStr = s => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd').toLowerCase();
+  const TYPE_LABELS = {note: 'Ghi chú', text: 'Chữ', shape: 'Hình', frame: 'Khung', connector: 'Đường nối', line: 'Mũi tên', comment: 'Bình luận', survey: 'Khảo sát'};
+
+  function itemSearchText(it) {
+    if (it.t === 'frame') return it.title || '';
+    if (it.t === 'comment') return [it.author, it.text, ...(it.replies || []).map(r => r.text)].filter(Boolean).join(' · ');
+    return it.text || '';
+  }
+
+  function toggleSearch(force) {
+    S.searchOpen = typeof force === 'boolean' ? force : !S.searchOpen;
+    searchPanel.hidden = !S.searchOpen;
+    $('wb-btn-search').classList.toggle('is-on', S.searchOpen);
+    if (!S.searchOpen) { S.searchFocusId = ''; render(); return; }
+    renderSearchPanel(true);
+  }
+
+  function runSearch(q, jump = true) {
+    S.searchQuery = q;
+    const nq = normStr(q.trim());
+    if (!nq) {
+      S.searchHits = []; S.searchIdx = 0; S.searchFocusId = '';
+      renderSearchResults(); render();
+      return;
+    }
+    S.searchHits = S.items.filter(it => {
+      const txt = itemSearchText(it);
+      return txt && (txt.toLowerCase().includes(q.trim().toLowerCase()) || normStr(txt).includes(nq));
+    });
+    S.searchIdx = 0;
+    renderSearchResults();
+    if (jump && S.searchHits.length) jumpToSearchHit(0);
+    else { S.searchFocusId = ''; render(); }
+  }
+
+  function jumpToSearchHit(idx) {
+    if (!S.searchHits.length) return;
+    S.searchIdx = (idx + S.searchHits.length) % S.searchHits.length;
+    const hit = S.searchHits[S.searchIdx];
+    S.searchFocusId = hit.id;
+    if (!S.readOnly) S.sel = new Set([hit.id]);
+    const b = itemBounds(hit), r = board.getBoundingClientRect();
+    if (b) {
+      const k = Math.min(1.2, Math.max(0.5, S.view.k));
+      const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
+      S.view = {k, x: r.width / 2 - cx * k, y: r.height / 2 - cy * k};
+    }
+    renderSearchResults();
+    render();
+  }
+
+  function renderSearchPanel(focusInput = false) {
+    searchPanel.innerHTML =
+      `<div class="wb-search-row">` +
+      `<input type="search" id="wb-search-input" placeholder="Tìm ghi chú, chữ, hình, bình luận…" value="${esc(S.searchQuery)}" aria-label="Từ khoá tìm kiếm">` +
+      `<span class="wb-search-count" id="wb-search-count">0/0</span>` +
+      `<button type="button" data-srch="prev" title="Kết quả trước (Shift+Enter)" aria-label="Kết quả trước">${ICONS.prev}</button>` +
+      `<button type="button" data-srch="next" title="Kết quả tiếp (Enter)" aria-label="Kết quả tiếp">${ICONS.next}</button>` +
+      `<button type="button" data-srch="close" title="Đóng tìm kiếm (Esc)" aria-label="Đóng tìm kiếm">${ICONS.close}</button>` +
+      `</div><div class="wb-search-list" id="wb-search-list"></div>`;
+    const inp = $('wb-search-input');
+    inp.addEventListener('input', () => runSearch(inp.value, true));
+    inp.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); jumpToSearchHit(S.searchIdx + (e.shiftKey ? -1 : 1)); }
+      else if (e.key === 'Escape') { e.preventDefault(); toggleSearch(false); }
+      e.stopPropagation();
+    });
+    renderSearchResults();
+    if (focusInput) { inp.focus(); inp.select(); }
+  }
+
+  function renderSearchResults() {
+    const cnt = $('wb-search-count'), listEl = $('wb-search-list');
+    if (!cnt || !listEl) return;
+    cnt.textContent = S.searchHits.length ? `${S.searchIdx + 1}/${S.searchHits.length}` : '0/0';
+    listEl.innerHTML = S.searchHits.map((it, i) =>
+      `<button type="button" class="wb-search-hit${i === S.searchIdx ? ' is-on' : ''}" data-srch-idx="${i}"><small>${esc(TYPE_LABELS[it.t] || it.t)}</small><span>${esc(itemSearchText(it).replace(/\s+/g, ' ').slice(0, 60))}</span></button>`
+    ).join('');
+  }
+
+  $('wb-btn-search').addEventListener('click', () => toggleSearch());
+  searchPanel.addEventListener('pointerdown', e => e.stopPropagation());
+  searchPanel.addEventListener('click', e => {
+    const idx = e.target.closest('[data-srch-idx]')?.dataset.srchIdx;
+    if (idx != null) return jumpToSearchHit(Number(idx));
+    const act = e.target.closest('[data-srch]')?.dataset.srch;
+    if (act === 'prev') jumpToSearchHit(S.searchIdx - 1);
+    else if (act === 'next') jumpToSearchHit(S.searchIdx + 1);
+    else if (act === 'close') toggleSearch(false);
+  });
 
   // ---------- Danh sách Khung (Frames) & Trình chiếu ----------
   const frameList = () => S.items.filter(it => it.t === 'frame');
@@ -442,18 +570,18 @@
       `</div></div>` +
       `<div class="wb-frame-list">` +
       (frames.length ? frames.map((f, i) => `<button type="button" class="wb-frame-item${S.sel.has(f.id) ? ' is-on' : ''}" data-fp-jump="${f.id}" title="Nhảy tới ${esc(f.title || 'Khung ' + (i + 1))}"><span class="wb-frame-num">${i + 1}</span><span>${esc(f.title || 'Khung ' + (i + 1))}</span></button>`).join('')
-        : `<p style="margin:8px 0;color:var(--wb-muted);font-size:12.5px">Chưa có khung nào. Chọn công cụ Khung (F) hoặc bấm nút dưới để thêm.</p>`) +
+        : `<p style="margin:8px 0;color:var(--wb-muted);font-size:12.5px">Chưa có khung nào trên bảng.</p>`) +
       `</div>` +
-      `<button type="button" class="wb-top-btn" data-fp="add" style="width:100%;justify-content:center" title="Tạo khung mới" aria-label="Tạo khung mới">${ICONS.plus} Thêm khung mới</button>`;
+      (!S.readOnly ? `<button type="button" class="wb-top-btn" data-fp="add" style="width:100%;justify-content:center" title="Tạo khung mới" aria-label="Tạo khung mới">${ICONS.plus} Thêm khung mới</button>` : '');
   }
   $('wb-btn-frames').addEventListener('click', () => toggleFramesPanel());
   framesPanel.addEventListener('click', e => {
     const jump = e.target.closest('[data-fp-jump]')?.dataset.fpJump;
-    if (jump) { const f = byIdItem(jump); if (f) { S.sel = new Set([f.id]); fit([f]); } return; }
+    if (jump) { const f = byIdItem(jump); if (f) { if (!S.readOnly) S.sel = new Set([f.id]); fit([f]); } return; }
     const act = e.target.closest('[data-fp]')?.dataset.fp;
     if (act === 'close') toggleFramesPanel(false);
     else if (act === 'present') startPresentation(0);
-    else if (act === 'add') {
+    else if (act === 'add' && !S.readOnly) {
       if (!S.pid) return Shell.toast('Chọn dự án trước.');
       const [wx, wy] = toWorld(innerWidth / 2, innerHeight / 2);
       const n = frameList().length + 1;
@@ -468,7 +596,7 @@
 
   function startPresentation(idx = 0) {
     const frames = frameList();
-    if (!frames.length) return Shell.toast('Tạo ít nhất 1 khung (F) để trình chiếu.');
+    if (!frames.length) return Shell.toast('Cần ít nhất 1 khung để trình chiếu.');
     S.presentIdx = Math.max(0, Math.min(frames.length - 1, idx));
     S.sel.clear(); closeFlyout(); closeCommentCard();
     document.body.classList.add('is-presenting');
@@ -516,13 +644,13 @@
       `<div class="wb-comment-head">` +
       `<div class="wb-comment-meta"><b>${esc(it.author || 'Thành viên')}</b> · ${esc(timeStr(it.createdAt))}</div>` +
       `<div class="wb-comment-actions">` +
-      `<button type="button" data-cm="resolve" class="${it.resolved ? 'is-on' : ''}" title="${it.resolved ? 'Mở lại bình luận' : 'Đánh dấu đã xử lý'}" aria-label="Đánh dấu đã xử lý">${ICONS.check}</button>` +
-      `<button type="button" data-cm="del" title="Xoá bình luận" aria-label="Xoá bình luận">${ICONS.del}</button>` +
+      (!S.readOnly ? `<button type="button" data-cm="resolve" class="${it.resolved ? 'is-on' : ''}" title="${it.resolved ? 'Mở lại bình luận' : 'Đánh dấu đã xử lý'}" aria-label="Đánh dấu đã xử lý">${ICONS.check}</button>` +
+        `<button type="button" data-cm="del" title="Xoá bình luận" aria-label="Xoá bình luận">${ICONS.del}</button>` : '') +
       `<button type="button" data-cm="close" title="Đóng" aria-label="Đóng">${ICONS.close}</button>` +
       `</div></div>` +
       `<div class="wb-comment-body">${esc(it.text)}</div>` +
       (replies.length ? `<div class="wb-comment-replies">${replies.map(r => `<div class="wb-comment-reply"><b>${esc(r.author)}</b> <small style="color:var(--wb-muted)">${esc(timeStr(r.at))}</small><div>${esc(r.text)}</div></div>`).join('')}</div>` : '') +
-      `<form class="wb-comment-form" id="wb-cm-form"><input type="text" placeholder="Viết phản hồi…" aria-label="Viết phản hồi"><button type="submit">Gửi</button></form>`;
+      (!S.readOnly ? `<form class="wb-comment-form" id="wb-cm-form"><input type="text" placeholder="Viết phản hồi…" aria-label="Viết phản hồi"><button type="submit">Gửi</button></form>` : '');
     commentCard.hidden = false;
     placeCommentCard();
   }
@@ -542,11 +670,12 @@
     const it = byIdItem(S.activeComment);
     if (!act || !it) return;
     if (act === 'close') { closeCommentCard(); render(); }
-    else if (act === 'resolve') { change(() => { it.resolved = !it.resolved || undefined; }); openCommentCard(it.id); }
-    else if (act === 'del') { const id = it.id; closeCommentCard(); change(() => { S.items = S.items.filter(x => x.id !== id); S.sel.delete(id); }); }
+    else if (act === 'resolve' && !S.readOnly) { change(() => { it.resolved = !it.resolved || undefined; }); openCommentCard(it.id); }
+    else if (act === 'del' && !S.readOnly) { const id = it.id; closeCommentCard(); change(() => { S.items = S.items.filter(x => x.id !== id); S.sel.delete(id); }); }
   });
   commentCard.addEventListener('submit', e => {
     e.preventDefault();
+    if (S.readOnly) return;
     const it = byIdItem(S.activeComment), inp = commentCard.querySelector('input');
     const txt = inp?.value.trim();
     if (!it || !txt) return;
@@ -563,10 +692,90 @@
     openCommentCard(cm.id);
   }
 
+  // ---------- Mẫu nội thất dựng sẵn (Templates) ----------
+  function insertTemplate(kind) {
+    if (S.readOnly || !S.pid) return Shell.toast('Chọn dự án trước khi chèn mẫu.');
+    const curB = bounds();
+    const ox = curB ? Math.round(curB.x1 + 140) : 0;
+    const oy = curB ? Math.round(curB.y0) : 0;
+    const added = Core.buildTemplateItems(kind, ox, oy, uid);
+    if (!added.length) return;
+    change(() => {
+      const frames = added.filter(x => x.t === 'frame');
+      const rest = added.filter(x => x.t !== 'frame');
+      S.items = [...frames, ...S.items, ...rest];
+      S.sel = new Set(added.map(x => x.id));
+    });
+    fit(added);
+    Shell.toast('Đã chèn mẫu vào bảng trắng.');
+  }
+
+  // ---------- Xuất PNG (cả bảng / khung chọn) & Xuất PDF (mỗi khung 1 trang) ----------
+  function triggerDownload(filename, blobOrUrl) {
+    const a = document.createElement('a');
+    a.download = filename;
+    const isBlob = blobOrUrl instanceof Blob;
+    a.href = isBlob ? URL.createObjectURL(blobOrUrl) : blobOrUrl;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    if (isBlob) setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }
+
+  async function exportPngAll() {
+    const b = bounds();
+    if (!b) { Shell.toast('Bảng đang trống, chưa có nội dung để xuất.'); return null; }
+    await ensureAllBitmaps(S.items);
+    const cv = Core.renderBoardCanvas({x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, pad: 48}, S.items, imgBitmaps, byIdItem, elH, 1.6);
+    const blob = await new Promise(ok => cv.toBlob(ok, 'image/png'));
+    triggerDownload((S.projectName || S.pid || 'bang-trang') + '-ca-bang.png', blob);
+    Shell.toast('Đã xuất ảnh PNG cả bảng.');
+    return {width: cv.width, height: cv.height, size: blob.size};
+  }
+
+  async function exportPngFrame() {
+    const selFrame = [...S.sel].map(byIdItem).find(it => it?.t === 'frame') || frameList()[0];
+    if (!selFrame) { Shell.toast('Hãy chọn 1 khung (hoặc tạo khung F) để xuất theo khung.'); return null; }
+    await ensureAllBitmaps(S.items);
+    const cv = Core.renderBoardCanvas({x0: selFrame.x, y0: selFrame.y, x1: selFrame.x + selFrame.w, y1: selFrame.y + selFrame.h, pad: 0, bg: selFrame.color === 'transparent' ? '#f6f5f2' : (selFrame.color || '#ffffff'), hideFrameTitle: true}, S.items, imgBitmaps, byIdItem, elH, 2);
+    const blob = await new Promise(ok => cv.toBlob(ok, 'image/png'));
+    triggerDownload((selFrame.title || 'khung') + '.png', blob);
+    Shell.toast('Đã xuất ảnh PNG khung "' + (selFrame.title || 'Khung') + '".');
+    return {width: cv.width, height: cv.height, size: blob.size};
+  }
+
+  async function exportPdf() {
+    const frames = frameList();
+    const b = bounds();
+    if (!frames.length && !b) { Shell.toast('Bảng đang trống, chưa có nội dung để xuất PDF.'); return null; }
+    await ensureAllBitmaps(S.items);
+    const canvases = frames.length
+      ? frames.map(f => Core.renderBoardCanvas({x0: f.x, y0: f.y, x1: f.x + f.w, y1: f.y + f.h, pad: 0, bg: f.color === 'transparent' ? '#f6f5f2' : (f.color || '#ffffff'), hideFrameTitle: true}, S.items, imgBitmaps, byIdItem, elH, 1.8))
+      : [Core.renderBoardCanvas({x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, pad: 40}, S.items, imgBitmaps, byIdItem, elH, 1.6)];
+    const pdfBlob = Core.buildPdfFromCanvases(canvases);
+    triggerDownload((S.projectName || S.pid || 'bang-trang') + '.pdf', pdfBlob);
+    Shell.toast(`Đã xuất PDF (${canvases.length} trang).`);
+    return {pages: canvases.length, size: pdfBlob.size, blob: pdfBlob};
+  }
+
   // ---------- Flyout ----------
   function closeFlyout() { S.flyout = null; flyout.hidden = true; }
-  function openFlyout(kind, anchorEl) {
-    if (S.flyout === kind && !flyout.hidden) return closeFlyout();
+  function renderShareFlyout() {
+    const fullUrl = S.sharePath ? location.origin + S.sharePath : '';
+    flyout.innerHTML = `<div class="wb-flyout-title">Chia sẻ cho KTV / Thợ (chỉ xem)</div><div class="wb-share-box">` +
+      `<p>Người nhận mở xem trực tiếp trên điện thoại / máy tính (pan, zoom, xem ảnh lớn) mà <b>không cần đăng nhập</b>.</p>` +
+      (S.sharePath
+        ? `<div class="wb-share-url"><input type="text" id="wb-share-link-inp" readonly value="${esc(fullUrl)}" aria-label="Link chỉ xem"></div>` +
+          `<div style="display:flex;gap:6px">` +
+          `<button type="button" class="wb-top-btn is-accent" style="flex:1;justify-content:center" data-share="copy-public" title="Sao chép link chỉ xem" aria-label="Sao chép link chỉ xem">${ICONS.copy} Sao chép link</button>` +
+          `<button type="button" class="wb-top-btn" style="color:var(--wb-accent)" data-share="revoke-token" title="Thu hồi link chỉ xem" aria-label="Thu hồi link chỉ xem">Thu hồi</button>` +
+          `</div>`
+        : `<button type="button" class="wb-top-btn is-accent" style="width:100%;justify-content:center" data-share="create-token" title="Tạo link chia sẻ chỉ xem" aria-label="Tạo link chia sẻ chỉ xem">${ICONS.share} Tạo link chỉ xem</button>`) +
+      `</div>`;
+  }
+
+  function openFlyout(kind, anchorEl, keepOpen = false) {
+    if (!keepOpen && S.flyout === kind && !flyout.hidden) return closeFlyout();
     S.flyout = kind;
     if (kind === 'shape') {
       flyout.innerHTML = `<div class="wb-flyout-title">Chọn hình khối (S)</div><div class="wb-shape-grid">` +
@@ -581,22 +790,28 @@
         ['#b91c1c', '#111827', '#2563eb', '#15803d', '#fde047', '#f97316'].map(c =>
           `<button type="button" class="wb-sw${S.penColor.toLowerCase() === c ? ' is-on' : ''}" style="background:${c};width:22px;height:22px;min-width:22px" data-pen-color="${c}" title="Màu bút ${c}" aria-label="Màu bút ${c}"></button>`
         ).join('') + `</div></div>`;
+    } else if (kind === 'tpl') {
+      flyout.innerHTML = `<div class="wb-flyout-title">Mẫu bảng nội thất dựng sẵn</div><div style="display:flex;flex-direction:column;gap:6px;width:264px;max-width:100%">` +
+        TEMPLATES.map(t => `<button type="button" class="wb-tpl-card" data-tpl="${t.id}" title="Chèn mẫu ${esc(t.name)}" aria-label="Chèn mẫu ${esc(t.name)}"><b>${esc(t.name)}</b><small>${esc(t.desc)}</small></button>`).join('') +
+        `</div>`;
     } else if (kind === 'more') {
       flyout.innerHTML = `<div class="wb-flyout-title">Tiện ích bảng trắng</div><div class="wb-menu-list">` +
+        `<button type="button" class="wb-menu-item" data-more="tpl" title="Mẫu bảng nội thất" aria-label="Mẫu bảng nội thất"><span class="wb-menu-left">${ICONS.template} Chèn mẫu nội thất…</span></button>` +
+        `<button type="button" class="wb-menu-item" data-more="search" title="Tìm kiếm trên bảng (Ctrl+F)" aria-label="Tìm kiếm trên bảng (Ctrl+F)"><span class="wb-menu-left">${ICONS.search} Tìm trên bảng</span><kbd>Ctrl+F</kbd></button>` +
         `<button type="button" class="wb-menu-item" data-more="frames" title="Danh sách khung" aria-label="Danh sách khung"><span class="wb-menu-left">${ICONS.frame} Danh sách khung</span></button>` +
         `<button type="button" class="wb-menu-item" data-more="present" title="Trình chiếu theo khung" aria-label="Trình chiếu theo khung"><span class="wb-menu-left">${ICONS.play} Trình chiếu khung</span></button>` +
-        `<button type="button" class="wb-menu-item" data-more="fit" title="Thu phóng vừa màn hình" aria-label="Thu phóng vừa màn hình"><span class="wb-menu-left">${ICONS.fit} Vừa màn hình</span><kbd>Shift+1</kbd></button>` +
-        `<button type="button" class="wb-menu-item" data-more="minimap" title="Bật / tắt bản đồ thu nhỏ" aria-label="Bật / tắt bản đồ thu nhỏ"><span class="wb-menu-left">${ICONS.minimap} Bản đồ thu nhỏ</span><kbd>M</kbd></button>` +
-        `<button type="button" class="wb-menu-item" data-more="survey" title="Đồng bộ lại phiếu khảo sát" aria-label="Đồng bộ lại phiếu khảo sát"><span class="wb-menu-left">${ICONS.template} Đồng bộ khảo sát</span></button>` +
+        `<button type="button" class="wb-menu-item" data-more="survey" title="Đồng bộ lại phiếu khảo sát" aria-label="Đồng bộ lại phiếu khảo sát"><span class="wb-menu-left">${ICONS.paste} Đồng bộ khảo sát</span></button>` +
         `</div>`;
     } else if (kind === 'export') {
+      const selFr = [...S.sel].map(byIdItem).find(it => it?.t === 'frame') || frameList()[0];
+      const frCount = frameList().length;
       flyout.innerHTML = `<div class="wb-flyout-title">Xuất bảng trắng</div><div class="wb-menu-list">` +
-        `<button type="button" class="wb-menu-item" data-export="png" title="Xuất ảnh PNG cả bảng" aria-label="Xuất ảnh PNG cả bảng"><span class="wb-menu-left">${ICONS.export} Xuất ảnh PNG cả bảng</span></button>` +
+        `<button type="button" class="wb-menu-item" data-export="png-all" title="Xuất ảnh PNG cả bảng" aria-label="Xuất ảnh PNG cả bảng"><span class="wb-menu-left">${ICONS.export} Xuất PNG cả bảng</span></button>` +
+        `<button type="button" class="wb-menu-item" data-export="png-frame" ${selFr ? '' : 'disabled'} title="Xuất ảnh PNG khung đang chọn" aria-label="Xuất ảnh PNG khung đang chọn"><span class="wb-menu-left">${ICONS.frame} Xuất PNG khung${selFr ? ` (${esc(selFr.title)})` : ''}</span></button>` +
+        `<button type="button" class="wb-menu-item" data-export="pdf" title="Xuất PDF mỗi khung 1 trang" aria-label="Xuất PDF mỗi khung 1 trang"><span class="wb-menu-left">${ICONS.paste} Xuất PDF (${frCount ? frCount + ' khung = ' + frCount + ' trang' : '1 trang'})</span></button>` +
         `</div>`;
     } else if (kind === 'share') {
-      flyout.innerHTML = `<div class="wb-flyout-title">Chia sẻ bảng trắng</div><div class="wb-menu-list">` +
-        `<button type="button" class="wb-menu-item" data-share="copy-board" title="Sao chép liên kết bảng" aria-label="Sao chép liên kết bảng"><span class="wb-menu-left">${ICONS.link} Sao chép liên kết bảng</span></button>` +
-        `</div>`;
+      renderShareFlyout();
     }
     flyout.hidden = false;
     if (anchorEl && innerWidth > 768) {
@@ -613,8 +828,9 @@
     } else { flyout.style.left = ''; flyout.style.top = ''; flyout.style.transform = ''; }
   }
 
+  $('wb-btn-tpl').addEventListener('click', e => { e.stopPropagation(); openFlyout('tpl', e.currentTarget); });
   $('wb-btn-export').addEventListener('click', e => { e.stopPropagation(); openFlyout('export', e.currentTarget); });
-  $('wb-btn-share').addEventListener('click', e => { e.stopPropagation(); openFlyout('share', e.currentTarget); });
+  $('wb-btn-share').addEventListener('click', e => { e.stopPropagation(); if (!S.pid) return Shell.toast('Chọn dự án trước khi chia sẻ.'); openFlyout('share', e.currentTarget); });
   flyout.addEventListener('pointerdown', e => e.stopPropagation());
   flyout.addEventListener('click', async e => {
     const sh = e.target.closest('[data-shape]')?.dataset.shape;
@@ -623,44 +839,44 @@
     if (pm) { S.penMode = pm; if (pm === 'highlighter' && S.penColor === '#b91c1c') S.penColor = '#fde047'; setTool('pen'); closeFlyout(); return; }
     const pc = e.target.closest('[data-pen-color]')?.dataset.penColor;
     if (pc) { S.penColor = pc; if (S.penMode === 'eraser') S.penMode = 'pen'; setTool('pen'); closeFlyout(); return; }
+    const tpl = e.target.closest('[data-tpl]')?.dataset.tpl;
+    if (tpl) { closeFlyout(); insertTemplate(tpl); return; }
     const mr = e.target.closest('[data-more]')?.dataset.more;
+    if (mr === 'tpl') { openFlyout('tpl', $('wb-btn-tpl'), true); return; }
+    if (mr === 'search') { closeFlyout(); toggleSearch(true); return; }
     if (mr === 'frames') { closeFlyout(); toggleFramesPanel(true); return; }
     if (mr === 'present') { closeFlyout(); startPresentation(0); return; }
-    if (mr === 'fit') { fit(); closeFlyout(); return; }
-    if (mr === 'minimap') { S.minimap = !S.minimap; render(); closeFlyout(); return; }
-    if (mr === 'survey') { if (S.pid) syncSurvey(S.pid, projects.find(p => p.id === S.pid)?.name || ''); closeFlyout(); return; }
+    if (mr === 'survey') { if (S.pid) syncSurvey(S.pid, S.projectName); closeFlyout(); return; }
+
     const ex = e.target.closest('[data-export]')?.dataset.export;
-    if (ex === 'png') { closeFlyout(); exportBoardPng(); return; }
+    if (ex === 'png-all') { closeFlyout(); await exportPngAll(); return; }
+    if (ex === 'png-frame') { closeFlyout(); await exportPngFrame(); return; }
+    if (ex === 'pdf') { closeFlyout(); await exportPdf(); return; }
+
     const sr = e.target.closest('[data-share]')?.dataset.share;
-    if (sr === 'copy-board') {
-      closeFlyout();
-      try { await navigator.clipboard.writeText(location.href); Shell.toast('Đã sao chép liên kết bảng.'); }
-      catch { Shell.toast('Liên kết: ' + location.href); }
+    if (sr === 'create-token') {
+      try {
+        if (saveTimer) { clearTimeout(saveTimer); await post(); }
+        const res = await Shell.api('/api/boards/' + encodeURIComponent(S.pid) + '/share', {method: 'POST', body: {action: 'create', projectName: S.projectName || S.pid}});
+        S.sharePath = res.sharePath || '';
+        renderShareFlyout();
+        const full = location.origin + S.sharePath;
+        try { await navigator.clipboard.writeText(full); Shell.toast('Đã tạo & sao chép link chỉ xem!'); }
+        catch { Shell.toast('Đã tạo link chỉ xem.'); }
+      } catch (err) { Shell.toast('Không tạo được link chia sẻ: ' + err.message); }
+    } else if (sr === 'copy-public') {
+      const full = location.origin + S.sharePath;
+      try { await navigator.clipboard.writeText(full); Shell.toast('Đã sao chép link chỉ xem.'); }
+      catch { Shell.toast(full); }
+    } else if (sr === 'revoke-token') {
+      try {
+        await Shell.api('/api/boards/' + encodeURIComponent(S.pid) + '/share', {method: 'POST', body: {action: 'revoke'}});
+        S.sharePath = '';
+        renderShareFlyout();
+        Shell.toast('Đã thu hồi link chia sẻ.');
+      } catch (err) { Shell.toast('Không thu hồi được link: ' + err.message); }
     }
   });
-
-  function exportBoardPng() {
-    const b = bounds();
-    if (!b) return Shell.toast('Bảng đang trống, chưa có nội dung để xuất.');
-    const pad = 48, s = Math.min(1, 4096 / Math.max(b.x1 - b.x0 + pad * 2, b.y1 - b.y0 + pad * 2));
-    const cv = document.createElement('canvas');
-    cv.width = Math.round((b.x1 - b.x0 + pad * 2) * s);
-    cv.height = Math.round((b.y1 - b.y0 + pad * 2) * s);
-    const ctx = cv.getContext('2d');
-    ctx.scale(s, s); ctx.translate(-b.x0 + pad, -b.y0 + pad);
-    ctx.fillStyle = '#f6f5f2'; ctx.fillRect(b.x0 - pad, b.y0 - pad, b.x1 - b.x0 + pad * 2, b.y1 - b.y0 + pad * 2);
-    for (const it of S.items) {
-      if (it.t === 'frame' || it.t === 'note' || it.t === 'shape') {
-        ctx.fillStyle = it.color && it.color !== 'transparent' ? it.color : '#ffffff';
-        ctx.fillRect(it.x, it.y, it.w, it.h);
-      }
-    }
-    const a = document.createElement('a');
-    a.download = (S.pid || 'bang-trang') + '.png';
-    a.href = cv.toDataURL('image/png');
-    a.click();
-    Shell.toast('Đã xuất ảnh PNG.');
-  }
 
   // ---------- Căn lề & Chia đều nhiều đối tượng ----------
   function arrangeItems(mode) {
@@ -708,6 +924,7 @@
   }
 
   replaceInput.addEventListener('change', async () => {
+    if (S.readOnly) return;
     const file = replaceInput.files?.[0];
     replaceInput.value = '';
     const it = byIdItem(S.replaceTargetId);
@@ -728,6 +945,7 @@
     `<button type="button" data-bar="${act}" class="${cls}" title="${esc(label)}" aria-label="${esc(label)}">${iconOrText}</button>`;
 
   function placeBar() {
+    if (S.readOnly) { bar.hidden = true; return; }
     const list = [...S.sel].map(byIdItem).filter(Boolean);
     if (!list.length || S.drag || S.editing || S.presentIdx >= 0) { bar.hidden = true; S.barPop = null; return; }
     const one = list.length === 1 ? list[0] : null, t = one?.t;
@@ -773,6 +991,10 @@
         parts.push('<span class="wb-sep" aria-hidden="true"></span>');
         parts.push(barBtn('img-view', ICONS.zoomIn, 'Xem ảnh lớn (Nhấp đúp)'));
         parts.push(barBtn('img-replace', ICONS.replace, 'Thay ảnh khác'));
+      }
+      if (t === 'frame') {
+        parts.push('<span class="wb-sep" aria-hidden="true"></span>');
+        parts.push(barBtn('export-frame', ICONS.export, 'Xuất PNG khung này'));
       }
       if (list.length >= 2) {
         parts.push('<span class="wb-sep" aria-hidden="true"></span>');
@@ -871,6 +1093,7 @@
 
   bar.addEventListener('pointerdown', e => e.stopPropagation());
   bar.addEventListener('click', async e => {
+    if (S.readOnly) return;
     const list = [...S.sel].map(byIdItem).filter(Boolean);
     if (!list.length) return;
     const c = e.target.closest('[data-color]')?.dataset.color;
@@ -904,6 +1127,7 @@
     if (act === 'del') return removeSel();
     if (act === 'dup') return duplicate();
     if (act === 'copy') { S.barPop = null; copySel(); return; }
+    if (act === 'export-frame') return exportPngFrame();
     if (act === 'bold' || act === 'italic' || act === 'underline' || act === 'strike') return change(() => { const v = !list[0][act]; list.forEach(it => { it[act] = v || undefined; }); });
     if (act === 'smaller' || act === 'bigger') return change(() => list.forEach(it => { const d = {note: 22, shape: 18, text: 28, line: 3, connector: 3}[it.t] || 20; it.size = Math.max(isLineLike(it) ? 1 : 10, Math.round((it.size || d) * (act === 'bigger' ? 1.2 : 0.84))); }));
     if (act === 'front' || act === 'back') return change(() => { const rest = S.items.filter(it => !S.sel.has(it.id)); S.items = act === 'front' ? [...rest, ...list] : [...list, ...rest]; });
@@ -921,6 +1145,7 @@
   });
 
   async function editConnectorLabel(it) {
+    if (S.readOnly) return;
     const val = await Shell.prompt('Nhãn chữ trên đường nối:', it.text || '', {placeholder: 'Nhập nhãn (để trống để xoá nhãn)…', okText: 'Lưu nhãn'});
     if (val === null) return;
     change(() => { it.text = val.trim(); });
@@ -933,8 +1158,9 @@
     else if (list.length > 1) { const gid = 'grp-' + uid(); change(() => list.forEach(it => { it.groupId = gid; })); }
   }
 
-  // ---------- Copy / Cut / Paste nội bộ (xuyên dự án) ----------
+  // ---------- Copy / Cut / Paste nội bộ ----------
   function copySel(cut = false) {
+    if (S.readOnly) return;
     const list = [...S.sel].map(byIdItem).filter(it => it && it.t !== 'survey');
     if (!list.length) return;
     const payload = {gdBoardClip: 1, items: JSON.parse(JSON.stringify(list))};
@@ -947,7 +1173,7 @@
   }
 
   function pasteFromClip(atWorld) {
-    if (!S.pid) return false;
+    if (S.readOnly || !S.pid) return false;
     let raw = null;
     try { raw = JSON.parse(localStorage.getItem(CLIP_KEY) || 'null'); } catch { /* bỏ qua */ }
     if (!raw?.gdBoardClip || !Array.isArray(raw.items) || !raw.items.length) return false;
@@ -983,7 +1209,7 @@
   function closeCtx() { ctxMenu.hidden = true; }
   board.addEventListener('contextmenu', e => {
     e.preventDefault();
-    if (!S.pid || S.presentIdx >= 0) return;
+    if (S.readOnly || !S.pid || S.presentIdx >= 0) return;
     closeFlyout();
     const hitId = e.target.closest('[data-id]')?.dataset.id;
     const w = toWorld(e.clientX, e.clientY);
@@ -1066,14 +1292,16 @@
   // ---------- Hoàn tác + Lưu ----------
   const snap = () => JSON.stringify(S.items);
   function pushHist(before) { S.hist.push(before); if (S.hist.length > 100) S.hist.shift(); S.fut = []; }
-  function change(fn) { const before = snap(); fn(); if (snap() !== before) { pushHist(before); save(); } render(); }
-  function undo() { if (!S.hist.length) return; S.fut.push(snap()); S.items = JSON.parse(S.hist.pop()); S.sel.clear(); S.barPop = null; save(); render(); }
-  function redo() { if (!S.fut.length) return; S.hist.push(snap()); S.items = JSON.parse(S.fut.pop()); S.sel.clear(); S.barPop = null; save(); render(); }
+  function change(fn) { if (S.readOnly) return; const before = snap(); fn(); if (snap() !== before) { pushHist(before); save(); } render(); }
+  function undo() { if (S.readOnly || !S.hist.length) return; S.fut.push(snap()); S.items = JSON.parse(S.hist.pop()); S.sel.clear(); S.barPop = null; save(); render(); }
+  function redo() { if (S.readOnly || !S.fut.length) return; S.hist.push(snap()); S.items = JSON.parse(S.fut.pop()); S.sel.clear(); S.barPop = null; save(); render(); }
   function removeSel() {
+    if (S.readOnly) return;
     const unlocked = [...S.sel].filter(id => !byIdItem(id)?.locked);
     if (unlocked.length) change(() => { const rm = new Set(unlocked); S.items = S.items.filter(it => !rm.has(it.id)); S.sel.clear(); S.barPop = null; });
   }
   function duplicate() {
+    if (S.readOnly) return;
     const src = [...S.sel].map(byIdItem).filter(it => it && it.t !== 'survey' && !it.locked);
     if (!src.length) return;
     const idMap = new Map(src.map(it => [it.id, uid()]));
@@ -1091,12 +1319,13 @@
   }
 
   let saveTimer = 0;
-  function save() { if (!S.pid) return; clearTimeout(saveTimer); Shell.saveStatus($('save-status'), 'saving'); saveTimer = setTimeout(post, 800); }
+  function save() { if (S.readOnly || !S.pid) return; clearTimeout(saveTimer); Shell.saveStatus($('save-status'), 'saving'); saveTimer = setTimeout(post, 800); }
   async function post(force = false) {
+    if (S.readOnly || !S.pid) return;
     const pid = S.pid;
     try {
       const res = await Shell.api('/api/boards/' + encodeURIComponent(pid), {method: 'POST', body: {items: S.items, baseAt: S.updatedAt, force}});
-      if (pid === S.pid) S.updatedAt = res.updatedAt;
+      if (pid === S.pid) { S.updatedAt = res.updatedAt; S.sharePath = res.sharePath || S.sharePath; }
       Shell.saveStatus($('save-status'), 'saved');
     } catch (error) {
       if (error.status === 409) {
@@ -1108,8 +1337,9 @@
     }
   }
 
-  // ---------- Sửa chữ trực tiếp trên Note / Text / Shape / Frame ----------
+  // ---------- Sửa chữ trực tiếp ----------
   function startEdit(id, selectAll, editFrameTitle = false) {
+    if (S.readOnly) return;
     const it = byIdItem(id), el = world.querySelector(`[data-id="${id}"]`);
     if (!it || !el || it.locked) return;
     if (it.t === 'frame' && !editFrameTitle) return;
@@ -1136,13 +1366,13 @@
       render();
     }, {once: true});
     node.addEventListener('keydown', e => {
-      if (e.key === 'Escape' || (edIsFrame() && e.key === 'Enter')) { e.preventDefault(); node.blur(); }
+      if (e.key === 'Escape' || (S.editing?.frameTitle && e.key === 'Enter')) { e.preventDefault(); node.blur(); }
       e.stopPropagation();
     });
-    function edIsFrame() { return S.editing?.frameTitle; }
   }
 
   function addAt(t, [x, y]) {
+    if (S.readOnly) return;
     const it = t === 'note'
       ? {id: uid(), t: 'note', x: Math.round(x - 120), y: Math.round(y - 120), w: 240, h: 240, text: '', color: NOTE_COLORS[0]}
       : {id: uid(), t: 'text', x: Math.round(x), y: Math.round(y - 18), w: 360, h: 40, text: '', color: INK_COLORS[0]};
@@ -1154,8 +1384,9 @@
     S.editing.before = before;
   }
 
-  // ---------- Ảnh: chọn tệp, dán, kéo thả ----------
+  // ---------- Ảnh ----------
   async function addImages(files, at) {
+    if (S.readOnly) return;
     files = [...files].filter(f => /^image\//.test(f.type));
     if (!files.length || !S.pid) return S.pid || Shell.toast('Chọn dự án trước.');
     S.hasInternalClip = false;
@@ -1166,7 +1397,7 @@
         const {full} = await window.GDHomeImages.compress(file);
         const res = await window.GDHomeImages.uploadAsset(full, Shell.authHeaders), name = typeof res === 'string' ? res : res?.name;
         const bm = await createImageBitmap(full), s = Math.min(1, 600 / bm.width), w = Math.round(bm.width * s), h = Math.round(bm.height * s);
-        bm.close?.();
+        imgBitmaps.set(name, bm);
         added.push({id: uid(), t: 'img', name, x: Math.round(at[0] - w / 2 + i * 40), y: Math.round(at[1] - h / 2 + i * 40), w, h});
       } catch (error) { Shell.toast('Không tải được ảnh ' + file.name + ': ' + error.message); }
     }
@@ -1174,12 +1405,12 @@
   }
   const pointerWorld = () => S.ptr ? toWorld(S.ptr.x, S.ptr.y) : (r => toWorld(r.left + r.width / 2, r.top + r.height / 2))(board.getBoundingClientRect());
   fileInput.addEventListener('change', () => { const files = [...fileInput.files]; fileInput.value = ''; addImages(files, pointerWorld()); });
-  board.addEventListener('dragover', e => { e.preventDefault(); });
-  board.addEventListener('drop', e => { e.preventDefault(); addImages(e.dataTransfer.files, toWorld(e.clientX, e.clientY)); });
+  board.addEventListener('dragover', e => { if (!S.readOnly) e.preventDefault(); });
+  board.addEventListener('drop', e => { if (S.readOnly) return; e.preventDefault(); addImages(e.dataTransfer.files, toWorld(e.clientX, e.clientY)); });
 
   let pasteHandledAt = 0;
   window.addEventListener('paste', e => {
-    if (S.editing || !S.pid || e.target.closest?.('input,textarea,select,[contenteditable=true],dialog')) return;
+    if (S.readOnly || S.editing || !S.pid || e.target.closest?.('input,textarea,select,[contenteditable=true],dialog')) return;
     if (Shell.clipboardFiles(e.clipboardData).length) { S.hasInternalClip = false; pasteHandledAt = Date.now(); return; }
     const text = e.clipboardData.getData('text/plain').trim();
     if ((S.hasInternalClip || text === '__GDBOARD__' || !text) && pasteFromClip(S.ptr ? pointerWorld() : null)) {
@@ -1196,6 +1427,7 @@
 
   // ---------- Chuột / Chạm / Công cụ ----------
   function setTool(t) {
+    if (S.readOnly) return;
     S.tool = t;
     S.barPop = null;
     toolsEl.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('is-on', b.dataset.tool === t));
@@ -1206,7 +1438,7 @@
 
   board.addEventListener('pointermove', e => {
     S.ptr = {x: e.clientX, y: e.clientY};
-    if (!S.drag) {
+    if (!S.drag && !S.readOnly) {
       const hid = e.target.closest('[data-id]')?.dataset.id || e.target.closest('[data-port-item]')?.dataset.portItem || '';
       if (hid !== S.hoverId) {
         S.hoverId = hid;
@@ -1223,12 +1455,11 @@
       const it = byIdItem(id);
       if (!it || it.locked) continue;
       moveIds.add(id);
-      // Nếu kéo 1 Khung (Frame): tất cả đối tượng không khoá nằm bên trong khung tự động đi theo!
       if (it.t === 'frame') {
         const fx0 = it.x, fy0 = it.y, fx1 = it.x + it.w, fy1 = it.y + it.h;
         for (const sub of S.items) {
           if (sub.id === it.id || sub.locked || sub.t === 'frame') continue;
-          if (isLineLike(sub) && (sub.from || sub.to)) continue; // connector có neo sẽ tự đi theo vật được neo
+          if (isLineLike(sub) && (sub.from || sub.to)) continue;
           const sb = itemBounds(sub);
           if (!sb) continue;
           const cx = (sb.x0 + sb.x1) / 2, cy = (sb.y0 + sb.y1) / 2;
@@ -1247,6 +1478,19 @@
     S.touches.set(e.pointerId, [e.clientX, e.clientY]);
     if (S.touches.size === 2) { const [a, b] = [...S.touches.values()]; S.drag = {type: 'pinch', d: Math.hypot(a[0] - b[0], a[1] - b[1])}; return; }
     if (S.editing) document.activeElement?.blur();
+
+    // Chế độ chỉ xem (/bang-trang/xem/<token>): bấm ghim bình luận để đọc, còn lại kéo để pan
+    if (S.readOnly) {
+      const hitId = e.target.closest('[data-id]')?.dataset.id;
+      const hit = hitId && byIdItem(hitId);
+      if (hit?.t === 'comment') { openCommentCard(hit.id); return; }
+      closeCommentCard();
+      board.setPointerCapture(e.pointerId);
+      S.drag = {type: 'pan', sx: e.clientX, sy: e.clientY, v: {...S.view}};
+      board.classList.add('is-panning');
+      return;
+    }
+
     if (!S.pid) return;
     board.setPointerCapture(e.pointerId);
     board.focus({preventScroll: true});
@@ -1254,14 +1498,12 @@
 
     const w = toWorld(e.clientX, e.clientY), before = snap();
 
-    // Pan bằng chuột giữa, giữ Space, công cụ Bàn tay, hoặc đang Trình chiếu
     if (e.button === 1 || S.space || S.tool === 'hand' || S.presentIdx >= 0) {
       S.drag = {type: 'pan', sx: e.clientX, sy: e.clientY, v: {...S.view}};
       board.classList.add('is-panning');
       return;
     }
 
-    // Kéo trực tiếp từ điểm neo cạnh (.wb-port) -> tạo Connector gắn sẵn vào điểm neo đó!
     const portEl = e.target.closest('[data-port-item]');
     if (portEl) {
       const pidItem = portEl.dataset.portItem, port = portEl.dataset.port;
@@ -1275,7 +1517,6 @@
       }
     }
 
-    // Tay nắm resize / xoay / kéo đầu mút đường nối
     const h = e.target.closest('[data-h]')?.dataset.h;
     if (h) {
       const it = byIdItem([...S.sel][0]);
@@ -1290,7 +1531,6 @@
       }
     }
 
-    // Công cụ Bút vẽ / Bút dạ quang / Tẩy
     if (S.tool === 'pen') {
       if (S.penMode === 'eraser') {
         S.drag = {type: 'erase', before, erased: false};
@@ -1305,35 +1545,27 @@
       return;
     }
 
-    // Công cụ tạo Hình khối hoặc Khung (kéo hoặc bấm 1 cái)
     if (S.tool === 'shape' || S.tool === 'frame') {
       S.drag = {type: 'create-box', kind: S.tool, a: w, b: w, before};
       return;
     }
 
-    // Công cụ Giấy ghi chú / Chữ / Bình luận
     if (S.tool === 'note' || S.tool === 'text') { e.preventDefault(); addAt(S.tool, w); return; }
     if (S.tool === 'comment') { e.preventDefault(); createCommentAt(w); return; }
 
-    // Công cụ Đường nối / Mũi tên (L)
     if (S.tool === 'line' || S.tool === 'connector') {
       const snapStart = Core.snapAnchor(S.items, w, elH, 32 / S.view.k);
       const p0 = snapStart ? [snapStart.x, snapStart.y] : [Math.round(w[0]), Math.round(w[1])];
       const it = {
-        id: 'cn-' + uid(),
-        t: 'connector',
-        x: 0, y: 0, w: 1, h: 1,
-        pts: [p0, p0],
+        id: 'cn-' + uid(), t: 'connector', x: 0, y: 0, w: 1, h: 1, pts: [p0, p0],
         ...(snapStart ? {from: {id: snapStart.id, port: snapStart.port}} : {}),
-        route: S.connRoute,
-        arrow: true, arrowEnd: 'arrow', color: INK_COLORS[0], size: 3
+        route: S.connRoute, arrow: true, arrowEnd: 'arrow', color: INK_COLORS[0], size: 3
       };
       S.items.push(it);
       S.drag = {type: 'pt', h: 'p1', it, base: JSON.parse(JSON.stringify(it)), w: p0, before, fresh: true};
       return;
     }
 
-    // Chọn / kéo đối tượng
     const hitId = e.target.closest('[data-id]')?.dataset.id;
     if (hitId) {
       const hitItem = byIdItem(hitId);
@@ -1410,17 +1642,11 @@
       const pt = [Math.round(w[0] * 10) / 10, Math.round(w[1] * 10) / 10];
       const last = d.raw.at(-1);
       if (Math.hypot(pt[0] - last[0], pt[1] - last[1]) >= 1.5 / S.view.k) {
-        d.raw.push(pt);
-        d.it.pts = d.raw;
-        render();
+        d.raw.push(pt); d.it.pts = d.raw; render();
       }
       return;
     }
-    if (d.type === 'create-box' || d.type === 'box') {
-      d.b = w;
-      render();
-      return;
-    }
+    if (d.type === 'create-box' || d.type === 'box') { d.b = w; render(); return; }
     if (d.type === 'rotate') {
       let deg = d.baseRot + ((Math.atan2(w[1] - d.cy, w[0] - d.cx) - d.startAngle) * 180) / Math.PI;
       if (e.shiftKey) deg = Math.round(deg / 15) * 15;
@@ -1431,11 +1657,9 @@
     }
 
     const rawDx = w[0] - d.w[0], rawDy = w[1] - d.w[1];
-
     if (d.type === 'move') {
       let dx = rawDx, dy = rawDy;
       S.guides = [];
-      // Tính Smart Guides dựa trên hộp bao các đối tượng đang chọn
       if (!e.altKey && d.staticBoxes?.length && d.primaryIds?.size) {
         let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
         for (const id of d.primaryIds) {
@@ -1461,12 +1685,12 @@
     } else if (d.type === 'pt') {
       const i = Number(d.h[1]);
       const skipId = i === 1 ? d.it.from?.id : d.it.to?.id;
-      const snap = Core.snapAnchor(S.items, w, elH, 30 / S.view.k, skipId || '');
-      S.snapPort = snap;
-      if (snap) {
-        d.it.pts[i] = [snap.x, snap.y];
-        if (i === 0) d.it.from = {id: snap.id, port: snap.port};
-        else d.it.to = {id: snap.id, port: snap.port};
+      const snapP = Core.snapAnchor(S.items, w, elH, 30 / S.view.k, skipId || '');
+      S.snapPort = snapP;
+      if (snapP) {
+        d.it.pts[i] = [snapP.x, snapP.y];
+        if (i === 0) d.it.from = {id: snapP.id, port: snapP.port};
+        else d.it.to = {id: snapP.id, port: snapP.port};
       } else {
         if (i === 0) delete d.it.from; else delete d.it.to;
         const p = [Math.round(d.base.pts[i][0] + rawDx), Math.round(d.base.pts[i][1] + rawDy)];
@@ -1518,12 +1742,10 @@
       if (d.kind === 'frame') {
         const n = frameList().length + 1;
         const fr = {id: 'fr-' + uid(), t: 'frame', title: 'Khung ' + n, x, y, w, h, color: '#ffffff', borderColor: '#cbd5e1', borderWidth: 2};
-        S.items.unshift(fr);
-        S.sel = new Set([fr.id]);
+        S.items.unshift(fr); S.sel = new Set([fr.id]);
       } else {
         const sh = {id: 'sh-' + uid(), t: 'shape', shape: S.shapeKind, x, y, w, h, text: '', color: '#ffffff', borderColor: '#1e293b', borderWidth: 2};
-        S.items.push(sh);
-        S.sel = new Set([sh.id]);
+        S.items.push(sh); S.sel = new Set([sh.id]);
       }
       setTool('select');
       pushHist(d.before); save(); render();
@@ -1546,8 +1768,7 @@
         S.items = S.items.filter(it => it !== d.it);
         return render();
       }
-      setTool('select');
-      S.sel = new Set([d.it.id]);
+      setTool('select'); S.sel = new Set([d.it.id]);
     }
     if (d.moved && snap() !== d.before) { pushHist(d.before); save(); }
     render();
@@ -1557,14 +1778,14 @@
   board.addEventListener('pointercancel', endDrag);
 
   board.addEventListener('dblclick', e => {
-    if (!S.pid || S.editing || S.presentIdx >= 0) return;
+    const id = e.target.closest('[data-id]')?.dataset.id;
+    if (id && byIdItem(id)?.t === 'img') return viewLargeImage(id); // cả chế độ chỉ xem cũng nhấp đúp xem ảnh lớn được
+    if (S.readOnly || !S.pid || S.editing || S.presentIdx >= 0) return;
     const frameHead = e.target.closest('[data-frame-head]')?.dataset.frameHead;
     if (frameHead) return startEdit(frameHead, true, true);
-    const id = e.target.closest('[data-id]')?.dataset.id;
     if (id) {
       const it = byIdItem(id);
       if (!it) return;
-      if (it.t === 'img') return viewLargeImage(it.id);
       if (isLineLike(it)) return editConnectorLabel(it);
       if (it.t === 'frame') return;
       return startEdit(id, false);
@@ -1580,6 +1801,8 @@
 
   // ---------- Phím tắt ----------
   document.addEventListener('keydown', e => {
+    const ctrl = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+    if (ctrl && k === 'f') { e.preventDefault(); toggleSearch(true); return; }
     if (S.editing || e.target.closest?.('input,textarea,select,[contenteditable=true],dialog')) return;
     if (S.presentIdx >= 0) {
       if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); stepPresentation(1); }
@@ -1588,8 +1811,11 @@
       return;
     }
     if (e.code === 'Space' && !S.space) { e.preventDefault(); S.space = true; board.classList.add('is-space'); return; }
+    if (k === 'm' && !ctrl) { S.minimap = !S.minimap; render(); return; }
+    if (e.shiftKey && (e.key === '!' || e.code === 'Digit1')) { e.preventDefault(); fit(); return; }
+    if (e.key === 'Escape') { closeFlyout(); closeCtx(); closeCommentCard(); if (S.searchOpen) toggleSearch(false); S.barPop = null; S.sel.clear(); if (!S.readOnly) setTool('select'); else render(); return; }
+    if (S.readOnly) return;
 
-    const ctrl = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
     if (ctrl && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
     else if (ctrl && k === 'y') { e.preventDefault(); redo(); }
     else if (ctrl && k === 'c') { if (S.sel.size) { e.preventDefault(); copySel(false); } }
@@ -1633,11 +1859,8 @@
         }
       });
     }
-    else if (e.shiftKey && (e.key === '!' || e.code === 'Digit1')) { e.preventDefault(); fit(); }
     else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); removeSel(); }
-    else if (e.key === 'Escape') { closeFlyout(); closeCtx(); closeCommentCard(); S.barPop = null; S.sel.clear(); setTool('select'); render(); }
     else if (e.key === 'Enter' && S.sel.size === 1) { e.preventDefault(); startEdit([...S.sel][0], false); }
-    else if (k === 'm') { S.minimap = !S.minimap; render(); }
     else if (k === 'i') { if (S.pid) { S.ptr = null; fileInput.click(); } else Shell.toast('Chọn dự án trước.'); }
     else if (e.key === '+' || e.key === '=') { const r = board.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, 1.25); }
     else if (e.key === '-') { const r = board.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, 0.8); }
@@ -1652,6 +1875,7 @@
   window.addEventListener('blur', () => { S.space = false; board.classList.remove('is-space'); });
 
   toolsEl.addEventListener('click', e => {
+    if (S.readOnly) return;
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.tool) {
       const t = b.dataset.tool;
@@ -1674,7 +1898,7 @@
   });
 
   document.addEventListener('click', e => {
-    if (S.flyout && !flyout.hidden && !e.target.closest('#wb-flyout, #wb-tools, #wb-btn-export, #wb-btn-share')) closeFlyout();
+    if (S.flyout && !flyout.hidden && !e.target.closest('#wb-flyout, #wb-tools, #wb-btn-tpl, #wb-btn-export, #wb-btn-share')) closeFlyout();
     if (!ctxMenu.hidden && !e.target.closest('#wb-ctx')) closeCtx();
   });
 
@@ -1682,6 +1906,7 @@
 
   // ---------- Phiếu khảo sát ----------
   async function syncSurvey(pid, name) {
+    if (S.readOnly) return;
     let info;
     try { info = await Shell.api('/api/surveys/' + encodeURIComponent(pid)); } catch { return; }
     const text = window.GDHomeSurveyData?.summarize(info?.answers, name);
@@ -1695,30 +1920,60 @@
     Shell.toast(cur ? 'Đã cập nhật phiếu khảo sát mới nhất vào bảng.' : 'Đã thêm phiếu khảo sát của dự án vào bảng.');
   }
 
-  // ---------- Dự án ----------
+  // ---------- Dự án / Mở bảng ----------
   let projects = [];
   async function open(pid) {
     clearTimeout(saveTimer);
     stopPresentation(); closeCommentCard(); closeFlyout(); closeCtx();
-    S.pid = pid; S.items = []; S.sel.clear(); S.hist = []; S.fut = []; S.updatedAt = 0; S.barPop = null;
+    S.pid = pid;
+    S.projectName = projects.find(p => p.id === pid)?.name || pid;
+    S.items = []; S.sel.clear(); S.hist = []; S.fut = []; S.updatedAt = 0; S.sharePath = ''; S.barPop = null;
     const url = new URL(location.href);
     const focusId = url.searchParams.get('focus') || '';
     pid ? url.searchParams.set('p', pid) : url.searchParams.delete('p');
     history.replaceState(null, '', url);
     try { localStorage.setItem('gd-board-last', pid); } catch { /* bỏ qua */ }
     if (pid) {
-      try { const doc = await Shell.api('/api/boards/' + encodeURIComponent(pid)); if (pid !== S.pid) return; S.items = doc.items || []; S.updatedAt = doc.updatedAt || 0; }
-      catch (error) { Shell.toast('Không tải được bảng: ' + error.message); }
+      try {
+        const doc = await Shell.api('/api/boards/' + encodeURIComponent(pid));
+        if (pid !== S.pid) return;
+        S.items = doc.items || [];
+        S.updatedAt = doc.updatedAt || 0;
+        S.sharePath = doc.sharePath || '';
+      } catch (error) { Shell.toast('Không tải được bảng: ' + error.message); }
     }
     Shell.saveStatus($('save-status'), 'saved');
     render();
     const focusItem = focusId && byIdItem(focusId);
     if (focusItem) { S.sel = new Set([focusItem.id]); fit([focusItem]); }
     else fit();
-    if (pid) syncSurvey(pid, projects.find(p => p.id === pid)?.name || '');
+    if (pid) syncSurvey(pid, S.projectName);
+  }
+
+  async function initPublicShare() {
+    const badge = $('wb-readonly-badge');
+    badge.hidden = false;
+    badge.textContent = 'Chỉ xem · Đang tải…';
+    try {
+      const res = await fetch('/api/board-share/' + encodeURIComponent(S.shareToken));
+      const doc = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(doc.message || 'Liên kết không tồn tại hoặc đã bị thu hồi.');
+      S.projectName = doc.projectName || 'Bảng trắng dự án';
+      S.items = doc.items || [];
+      S.updatedAt = doc.updatedAt || 0;
+      badge.textContent = 'Chỉ xem · ' + S.projectName;
+      document.title = S.projectName + ' · Bảng trắng GD HOME';
+      render();
+      fit();
+    } catch (err) {
+      S.shareError = err.message;
+      badge.textContent = 'Liên kết không khả dụng';
+      render();
+    }
   }
 
   async function init() {
+    if (S.readOnly) return initPublicShare();
     try {
       const data = await Shell.api('/api/project-hub/overview');
       const key = s => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z]/g, '');
@@ -1734,6 +1989,9 @@
     open(last);
   }
   $('wb-project').addEventListener('change', e => open(e.target.value));
-  window.GDBoard = {state: S, open, render, fit, setTool, copySel, pasteFromClip};
+  window.GDBoard = {
+    state: S, open, render, fit, setTool, copySel, pasteFromClip,
+    insertTemplate, exportPngAll, exportPngFrame, exportPdf, runSearch
+  };
   init();
 })();

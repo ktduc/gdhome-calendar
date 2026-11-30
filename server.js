@@ -37,7 +37,7 @@ const { handleHome } = require('./home-page');
 const { handleSurveyPublic, handleSurveyAdmin, handleSurveyImages } = require('./survey');
 const { handleSitePlans } = require('./site-plans');
 const { handleStaff } = require('./staff');
-const { handleBoards } = require('./boards');
+const { handleBoards, handleBoardPublic } = require('./boards');
 const { createAccess } = require('./access');
 
 const PORT = process.env.PORT || 3000;
@@ -612,6 +612,7 @@ function serveStatic(req, res, urlPath) {
   if (rel === '/favicon.ico') rel = '/gdhome-icon.png';
   if (rel.startsWith('/duyet/') && /^[A-Za-z0-9_-]+$/.test(rel.slice(7))) rel = '/duyet.html';
   if (rel.startsWith('/khao-sat/') && /^[A-Za-z0-9_-]+$/.test(rel.slice(10))) rel = '/khao-sat.html';
+  if (rel.startsWith('/bang-trang/xem/') && /^[A-Za-z0-9_-]+$/.test(rel.slice(16))) rel = '/bang-trang.html';
   const filePath = path.normalize(path.join(ROOT_DIR, rel));
   const relFromRoot = path.relative(ROOT_DIR, filePath).replace(/\\/g, '/');
   const ext = path.extname(filePath).toLowerCase();
@@ -634,7 +635,7 @@ function serveStatic(req, res, urlPath) {
       return;
     }
     if (ext === '.html') buf = Buffer.from(versionAssets(buf.toString('utf8')));
-    const noStore = rel === '/duyet.html' || rel === '/khao-sat.html';
+    const noStore = rel === '/duyet.html' || rel === '/khao-sat.html' || urlPath.startsWith('/bang-trang/xem/');
     // ?v= khớp băm nội dung hiện tại -> an toàn cache dài hạn (file đổi thì ?v= đổi theo)
     const queryV = new URLSearchParams(urlPath.split('#')[0].split('?')[1] || '').get('v');
     const immutable = (ext === '.js' || ext === '.css') && queryV && queryV === assetVersion(relFromRoot);
@@ -715,6 +716,7 @@ async function handleApi(req, res, urlPath) {
   }
 
   if (urlPath.startsWith('/api/survey/')) return handleSurveyPublic(req,res,urlPath,{ store,readJsonBody,sendJson });
+  if (urlPath.startsWith('/api/board-share/')) return handleBoardPublic(req,res,urlPath,{ store,dataDir:DATA_DIR,sendJson });
   if (urlPath === '/api/survey-images') return handleSurveyImages(req,res,{ store,dataKey:resolveDataKey(req),admins:ADMIN_EMAILS,readJsonBody,sendJson });
   // Trang chủ: xem ảnh bìa không cần đăng nhập, chỉ admin được đổi
   if (urlPath === '/api/home') return handleHome(req,res,{ store,dataKey:resolveDataKey(req),admins:ADMIN_EMAILS,readJsonBody,sendJson });
@@ -910,7 +912,7 @@ const loopMonitor = setInterval(() => {
 loopMonitor.unref();
 
 function safeRequestUrl(url) {
-  return url.replace(/^(\/api\/review\/|\/duyet\/|\/api\/survey\/|\/khao-sat\/)[^/]+/,'$1[ẩn]');
+  return url.replace(/^(\/api\/review\/|\/duyet\/|\/api\/survey\/|\/khao-sat\/|\/api\/board-share\/|\/bang-trang\/xem\/)[^/]+/,'$1[ẩn]');
 }
 
 const server = http.createServer(async (req,res) => {

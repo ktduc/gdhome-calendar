@@ -320,9 +320,286 @@
     return {dx, dy, guides};
   }
 
+  // ---------- 3 Mẫu dựng sẵn chuyên nội thất ----------
+  const TEMPLATES = [
+    {id: 'handover', name: 'Bàn giao hiện trạng', desc: '3 khung: Ảnh hiện trạng · Ghi chú đo đạc · Yêu cầu khách'},
+    {id: 'moodboard', name: 'Moodboard vật liệu', desc: '2 khung phối màu gỗ, đá, sơn, ánh sáng theo phòng'},
+    {id: 'kanban', name: 'Kanban việc', desc: '3 cột: Cần làm · Đang làm · Đã xong'}
+  ];
+
+  function buildTemplateItems(kind, ox, oy, uid) {
+    const out = [];
+    if (kind === 'handover') {
+      const f1 = {id: 'fr-' + uid(), t: 'frame', title: 'Ảnh hiện trạng', x: ox, y: oy, w: 760, h: 560, color: '#ffffff', borderColor: '#cbd5e1', borderWidth: 2};
+      const f2 = {id: 'fr-' + uid(), t: 'frame', title: 'Ghi chú đo đạc', x: ox + 820, y: oy, w: 760, h: 560, color: '#ffffff', borderColor: '#cbd5e1', borderWidth: 2};
+      const f3 = {id: 'fr-' + uid(), t: 'frame', title: 'Yêu cầu khách', x: ox + 1640, y: oy, w: 760, h: 560, color: '#ffffff', borderColor: '#cbd5e1', borderWidth: 2};
+      const s1 = {id: 'sh-' + uid(), t: 'shape', shape: 'round', x: ox + 40, y: oy + 50, w: 420, h: 280, text: 'Dán ảnh hiện trạng phòng khách / bếp vào đây (Ctrl+V)', color: '#f8fafc', borderColor: '#94a3b8', borderWidth: 2, dash: 'dashed'};
+      const n1 = {id: 'nt-' + uid(), t: 'note', x: ox + 500, y: oy + 70, w: 220, h: 200, text: 'Lưu ý dầm ngang, cột chịu lực & hộp kỹ thuật', color: '#fecaca', size: 20};
+      const c1 = {id: 'cn-' + uid(), t: 'connector', x: 0, y: 0, w: 1, h: 1, pts: [[ox + 500, oy + 170], [ox + 460, oy + 190]], from: {id: n1.id, port: 'w'}, to: {id: s1.id, port: 'e'}, route: 'straight', arrow: true, arrowEnd: 'arrow', color: '#b91c1c', size: 3};
+      out.push(f1, f2, f3, s1, n1, c1,
+        {id: 'nt-' + uid(), t: 'note', x: ox + 40, y: oy + 360, w: 320, h: 160, text: 'Hiện trạng trần, sàn, tường (thấm / nứt nếu có)', color: '#fde68a', size: 19},
+        {id: 'nt-' + uid(), t: 'note', x: ox + 860, y: oy + 50, w: 210, h: 210, text: 'Cao độ trần thô:\nCao độ dưới dầm:\nCao độ cửa sổ:', color: '#bfdbfe', size: 19},
+        {id: 'nt-' + uid(), t: 'note', x: ox + 1100, y: oy + 50, w: 210, h: 210, text: 'Vị trí cấp thoát nước bếp, chậu rửa, máy giặt', color: '#bbf7d0', size: 19},
+        {id: 'nt-' + uid(), t: 'note', x: ox + 1340, y: oy + 50, w: 200, h: 210, text: 'Tủ điện tổng, điều hoà, đầu chờ mạng', color: '#fed7aa', size: 19},
+        {id: 'nt-' + uid(), t: 'note', x: ox + 860, y: oy + 290, w: 680, h: 220, text: 'Ghi chú kích thước kiểm tra thực tế (mm):\n- Vách TV:\n- Hệ tủ bếp:\n- Hốc tủ giày:', color: '#fef08a', size: 19},
+        {id: 'nt-' + uid(), t: 'note', x: ox + 1680, y: oy + 50, w: 320, h: 220, text: 'Phong cách & Tông màu khách thích:\n- Gỗ ấm / Hiện đại\n- Tránh màu tối', color: '#e9d5ff', size: 19},
+        {id: 'nt-' + uid(), t: 'note', x: ox + 2040, y: oy + 50, w: 320, h: 220, text: 'Đồ giữ lại / Thiết bị có sẵn (tủ lạnh, bếp từ, robot hút bụi)', color: '#bae6fd', size: 19},
+        {id: 'nt-' + uid(), t: 'note', x: ox + 1680, y: oy + 300, w: 680, h: 210, text: 'Mốc tiến độ & Ngân sách dự kiến bàn giao cho KTS / Thợ:', color: '#fde68a', size: 19}
+      );
+    } else if (kind === 'moodboard') {
+      const f1 = {id: 'fr-' + uid(), t: 'frame', title: 'Moodboard – Phòng khách & Bếp', x: ox, y: oy, w: 860, h: 580, color: '#ffffff', borderColor: '#cbd5e1', borderWidth: 2};
+      const f2 = {id: 'fr-' + uid(), t: 'frame', title: 'Moodboard – Phòng ngủ Master', x: ox + 920, y: oy, w: 860, h: 580, color: '#ffffff', borderColor: '#cbd5e1', borderWidth: 2};
+      out.push(f1, f2,
+        {id: 'sh-' + uid(), t: 'shape', shape: 'round', x: ox + 40, y: oy + 50, w: 370, h: 230, text: 'Ảnh phối cảnh tham khảo / Concept chủ đạo', color: '#f8fafc', borderColor: '#94a3b8', borderWidth: 2, dash: 'dashed'},
+        {id: 'nt-' + uid(), t: 'note', x: ox + 450, y: oy + 50, w: 180, h: 180, text: 'Mã gỗ thùng & cánh tủ (An Cường)', color: '#fed7aa', size: 19},
+        {id: 'nt-' + uid(), t: 'note', x: ox + 650, y: oy + 50, w: 170, h: 180, text: 'Đá mặt bếp & kính/đá ốp bếp', color: '#e7e5e4', size: 19},
+        {id: 'nt-' + uid(), t: 'note', x: ox + 450, y: oy + 260, w: 180, h: 180, text: 'Mã sơn tường / hiệu ứng tường', color: '#fef08a', size: 19},
+        {id: 'nt-' + uid(), t: 'note', x: ox + 650, y: oy + 260, w: 170, h: 180, text: 'Vải nỉ sofa, rèm cửa, ánh sáng 3000K', color: '#fbcfe8', size: 19},
+        {id: 'sh-' + uid(), t: 'shape', shape: 'round', x: ox + 960, y: oy + 50, w: 370, h: 230, text: 'Ảnh mẫu vách đầu giường & hệ tủ áo', color: '#f8fafc', borderColor: '#94a3b8', borderWidth: 2, dash: 'dashed'},
+        {id: 'nt-' + uid(), t: 'note', x: ox + 1370, y: oy + 50, w: 180, h: 180, text: 'Sàn gỗ xương cá / thẳng 12mm', color: '#fde68a', size: 19},
+        {id: 'nt-' + uid(), t: 'note', x: ox + 1570, y: oy + 50, w: 170, h: 180, text: 'Cánh kính khung nhôm & LED thanh', color: '#bfdbfe', size: 19}
+      );
+    } else {
+      const cols = [
+        ['Cần làm', '#fecaca', ['Khảo sát đo vẽ hiện trạng chi tiết', 'Lên phương án mặt bằng 2D']],
+        ['Đang làm', '#fde68a', ['Dựng phối cảnh 3D phòng khách - bếp', 'Chọn mẫu & chốt mã vật liệu']],
+        ['Đã xong', '#bbf7d0', ['Tiếp nhận thông tin & phiếu khảo sát', 'Họp định hướng concept ban đầu']]
+      ];
+      cols.forEach(([title, col, tasks], i) => {
+        const cx = ox + i * 480;
+        out.push({id: 'fr-' + uid(), t: 'frame', title, x: cx, y: oy, w: 440, h: 600, color: '#ffffff', borderColor: '#cbd5e1', borderWidth: 2});
+        tasks.forEach((txt, j) => {
+          out.push({id: 'nt-' + uid(), t: 'note', x: cx + 30, y: oy + 40 + j * 210, w: 380, h: 180, text: txt, color: col, size: 21});
+        });
+      });
+    }
+    return out;
+  }
+
+  // ---------- Vẽ bảng / khung ra Canvas chất lượng cao để xuất PNG & PDF ----------
+  function wrapCanvasText(ctx, text, x, y, maxW, lineH, align = 'left', maxH = Infinity) {
+    const paras = String(text || '').split('\n');
+    let curY = y;
+    for (const para of paras) {
+      const words = para.split(/(\s+)/);
+      let line = '';
+      for (const w of words) {
+        const test = line + w;
+        if (ctx.measureText(test).width > maxW && line.trim()) {
+          drawAligned(ctx, line.trimEnd(), x, curY, maxW, align);
+          curY += lineH;
+          if (curY - y > maxH) return;
+          line = w.trimStart();
+        } else line = test;
+      }
+      drawAligned(ctx, line.trimEnd(), x, curY, maxW, align);
+      curY += lineH;
+      if (curY - y > maxH) return;
+    }
+  }
+  function drawAligned(ctx, str, x, y, w, align) {
+    if (align === 'center') { ctx.textAlign = 'center'; ctx.fillText(str, x + w / 2, y); }
+    else if (align === 'right') { ctx.textAlign = 'right'; ctx.fillText(str, x + w, y); }
+    else { ctx.textAlign = 'left'; ctx.fillText(str, x, y); }
+  }
+
+  function renderBoardCanvas(region, items, imgMap, byId, getH, scale = 1.6) {
+    const pad = region.pad ?? 32;
+    const rw = Math.max(100, region.x1 - region.x0 + pad * 2);
+    const rh = Math.max(100, region.y1 - region.y0 + pad * 2);
+    const s = Math.min(scale, 3600 / Math.max(rw, rh));
+    const cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.round(rw * s));
+    cv.height = Math.max(1, Math.round(rh * s));
+    const ctx = cv.getContext('2d');
+    ctx.scale(s, s);
+    ctx.translate(-region.x0 + pad, -region.y0 + pad);
+
+    ctx.fillStyle = region.bg || '#f6f5f2';
+    ctx.fillRect(region.x0 - pad, region.y0 - pad, rw, rh);
+    ctx.textBaseline = 'top';
+
+    const ordered = [
+      ...items.filter(i => i.t === 'frame'),
+      ...items.filter(i => !['frame', 'line', 'connector', 'pen', 'comment'].includes(i.t)),
+      ...items.filter(i => i.t === 'pen'),
+      ...items.filter(i => i.t === 'line' || i.t === 'connector'),
+      ...items.filter(i => i.t === 'comment')
+    ];
+
+    for (const it of ordered) {
+      ctx.save();
+      if (it.rot && !['line', 'connector', 'pen', 'comment'].includes(it.t)) {
+        const h = getH(it), cx = it.x + it.w / 2, cy = it.y + h / 2;
+        ctx.translate(cx, cy); ctx.rotate((it.rot * Math.PI) / 180); ctx.translate(-cx, -cy);
+      }
+      if (it.t === 'frame') {
+        if (it.color !== 'transparent') { ctx.fillStyle = it.color || '#ffffff'; ctx.fillRect(it.x, it.y, it.w, it.h); }
+        ctx.strokeStyle = it.borderColor && it.borderColor !== 'transparent' ? it.borderColor : '#cbd5e1';
+        ctx.lineWidth = it.borderWidth || 2;
+        ctx.strokeRect(it.x, it.y, it.w, it.h);
+        if (!region.hideFrameTitle) {
+          ctx.fillStyle = '#475569';
+          ctx.font = '600 14px Roboto, Arial, sans-serif';
+          ctx.fillText(it.title || 'Khung', it.x + 2, it.y - 22);
+        }
+      } else if (it.t === 'note') {
+        ctx.fillStyle = 'rgba(15,23,42,0.08)';
+        ctx.fillRect(it.x + 3, it.y + 5, it.w, it.h);
+        ctx.fillStyle = it.color || NOTE_COLORS[0];
+        ctx.fillRect(it.x, it.y, it.w, it.h);
+        const sz = it.size || 22;
+        ctx.fillStyle = it.color === '#1e293b' ? '#f8fafc' : '#1f2937';
+        ctx.font = `${it.italic ? 'italic ' : ''}${it.bold ? '700' : '400'} ${sz}px Roboto, Arial, sans-serif`;
+        wrapCanvasText(ctx, it.text, it.x + 16, it.y + 16, it.w - 32, sz * 1.35, it.align || 'left', it.h - 28);
+      } else if (it.t === 'shape') {
+        const w = it.w, h = it.h, sw = it.borderWidth ?? 2;
+        if (it.dash === 'dashed') ctx.setLineDash([sw * 3.5, sw * 2.2]);
+        else if (it.dash === 'dotted') ctx.setLineDash([sw, sw * 2.2]);
+        ctx.beginPath();
+        const k = it.shape || 'rect';
+        if (k === 'ellipse') ctx.ellipse(it.x + w / 2, it.y + h / 2, w / 2 - 2, h / 2 - 2, 0, 0, Math.PI * 2);
+        else if (k === 'diamond') { ctx.moveTo(it.x + w / 2, it.y + 2); ctx.lineTo(it.x + w - 2, it.y + h / 2); ctx.lineTo(it.x + w / 2, it.y + h - 2); ctx.lineTo(it.x + 2, it.y + h / 2); ctx.closePath(); }
+        else if (k === 'triangle') { ctx.moveTo(it.x + w / 2, it.y + 2); ctx.lineTo(it.x + w - 2, it.y + h - 2); ctx.lineTo(it.x + 2, it.y + h - 2); ctx.closePath(); }
+        else if (k === 'round' && ctx.roundRect) ctx.roundRect(it.x + 2, it.y + 2, w - 4, h - 4, 16);
+        else ctx.rect(it.x + 2, it.y + 2, w - 4, h - 4);
+        if (it.color !== 'transparent') { ctx.fillStyle = it.color || '#ffffff'; ctx.fill(); }
+        if (sw > 0) { ctx.strokeStyle = it.borderColor && it.borderColor !== 'transparent' ? it.borderColor : '#1e293b'; ctx.lineWidth = sw; ctx.stroke(); }
+        ctx.setLineDash([]);
+        if (it.text) {
+          const sz = it.size || 18;
+          ctx.fillStyle = '#1f2937';
+          ctx.font = `${it.italic ? 'italic ' : ''}${it.bold ? '700' : '400'} ${sz}px Roboto, Arial, sans-serif`;
+          wrapCanvasText(ctx, it.text, it.x + 14, it.y + Math.max(12, h / 2 - sz * 0.7), w - 28, sz * 1.3, it.align || 'center', h - 20);
+        }
+      } else if (it.t === 'text') {
+        const h = getH(it), sz = it.size || 28;
+        if (it.bgColor && it.bgColor !== 'transparent') { ctx.fillStyle = it.bgColor; ctx.fillRect(it.x, it.y, it.w, h); }
+        ctx.fillStyle = it.color || INK_COLORS[0];
+        ctx.font = `${it.italic ? 'italic ' : ''}${it.bold ? '700' : '500'} ${sz}px Roboto, Arial, sans-serif`;
+        wrapCanvasText(ctx, it.text, it.x + 4, it.y + 4, it.w - 8, sz * 1.3, it.align || 'left');
+      } else if (it.t === 'survey') {
+        const h = getH(it);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(it.x, it.y, it.w, h);
+        ctx.strokeStyle = '#b91c1c'; ctx.lineWidth = 2; ctx.strokeRect(it.x, it.y, it.w, h);
+        ctx.fillStyle = '#b91c1c'; ctx.font = '700 18px Roboto, Arial, sans-serif';
+        const lines = String(it.text || '').split('\n');
+        ctx.fillText((lines[0] || 'Phiếu khảo sát').slice(0, 60), it.x + 16, it.y + 16);
+        ctx.fillStyle = '#1f2937'; ctx.font = '400 14px Roboto, Arial, sans-serif';
+        wrapCanvasText(ctx, lines.slice(1).join('\n'), it.x + 16, it.y + 46, it.w - 32, 20, 'left', h - 56);
+      } else if (it.t === 'img') {
+        const im = imgMap?.get(it.name);
+        if (im) ctx.drawImage(im, it.x, it.y, it.w, it.h);
+        else { ctx.fillStyle = '#e5e7eb'; ctx.fillRect(it.x, it.y, it.w, it.h); }
+      } else if (it.t === 'pen' && it.pts?.length >= 2) {
+        const isHi = it.mode === 'highlighter';
+        ctx.globalAlpha = isHi ? 0.42 : 1;
+        ctx.strokeStyle = it.color || '#b91c1c';
+        ctx.lineWidth = it.size || (isHi ? 18 : 4);
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.beginPath();
+        it.pts.forEach((p, idx) => idx ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));
+        ctx.stroke();
+      } else if (it.t === 'line' || it.t === 'connector') {
+        const g = connectorGeom(it, byId, getH);
+        const w = it.size || 3, c = it.color || '#111827';
+        ctx.strokeStyle = c; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        if (it.dash === 'dashed') ctx.setLineDash([w * 3.2, w * 2.2]);
+        else if (it.dash === 'dotted') ctx.setLineDash([w, w * 2.2]);
+        if (typeof Path2D === 'function') ctx.stroke(new Path2D(g.d));
+        else { ctx.beginPath(); ctx.moveTo(g.p1[0], g.p1[1]); ctx.lineTo(g.p2[0], g.p2[1]); ctx.stroke(); }
+        ctx.setLineDash([]);
+        const endKind = it.arrowEnd || (it.arrow !== false ? 'arrow' : 'none');
+        if (endKind !== 'none') {
+          const L = 8 + w * 2.8, a = g.aEnd;
+          ctx.fillStyle = c;
+          ctx.beginPath();
+          ctx.moveTo(g.p2[0], g.p2[1]);
+          ctx.lineTo(g.p2[0] - L * Math.cos(a - 0.45), g.p2[1] - L * Math.sin(a - 0.45));
+          ctx.lineTo(g.p2[0] - L * Math.cos(a + 0.45), g.p2[1] - L * Math.sin(a + 0.45));
+          ctx.closePath(); ctx.fill();
+        }
+        if (it.text) {
+          ctx.font = '500 13px Roboto, Arial, sans-serif';
+          const tw = ctx.measureText(it.text).width + 14;
+          ctx.fillStyle = '#ffffff'; ctx.fillRect(g.mid[0] - tw / 2, g.mid[1] - 11, tw, 22);
+          ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1; ctx.strokeRect(g.mid[0] - tw / 2, g.mid[1] - 11, tw, 22);
+          ctx.fillStyle = '#1e2937'; ctx.textAlign = 'center'; ctx.fillText(it.text, g.mid[0], g.mid[1] - 6);
+        }
+      } else if (it.t === 'comment') {
+        ctx.fillStyle = it.resolved ? '#16a34a' : '#b91c1c';
+        ctx.beginPath(); ctx.arc(it.x + 12, it.y - 14, 12, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+    return cv;
+  }
+
+  // ---------- Đóng gói nhiều Canvas thành file PDF 1.4 chuẩn (không thư viện ngoài) ----------
+  function buildPdfFromCanvases(canvases) {
+    const enc = new TextEncoder();
+    const chunks = [];
+    let pos = 0;
+    const pushStr = s => { const b = enc.encode(s); chunks.push(b); pos += b.length; };
+    const pushBin = b => { chunks.push(b); pos += b.length; };
+
+    const offsets = [0]; // index 0 unused, 1..M
+    pushStr('%PDF-1.4\n%\xFF\xFF\xFF\xFF\n');
+
+    const nPages = canvases.length;
+    const pageObjIds = canvases.map((_, i) => 3 + i * 3);
+
+    // Obj 1: Catalog
+    offsets[1] = pos;
+    pushStr('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+
+    // Obj 2: Pages
+    offsets[2] = pos;
+    pushStr(`2 0 obj\n<< /Type /Pages /Kids [${pageObjIds.map(id => id + ' 0 R').join(' ')}] /Count ${nPages} >>\nendobj\n`);
+
+    canvases.forEach((cv, i) => {
+      const baseId = 3 + i * 3;
+      const b64 = cv.toDataURL('image/jpeg', 0.92).split(',')[1] || '';
+      const raw = atob(b64);
+      const jpg = new Uint8Array(raw.length);
+      for (let k = 0; k < raw.length; k++) jpg[k] = raw.charCodeAt(k);
+
+      // Quy đổi sang khổ A4 ngang (841.89 × 595.28 pt) giữ nguyên tỷ lệ khung
+      const ratio = cv.width / Math.max(1, cv.height);
+      const ptW = ratio >= 1 ? 842 : Math.round(595 * ratio);
+      const ptH = ratio >= 1 ? Math.round(842 / ratio) : 595;
+      const streamCmd = `q ${ptW} 0 0 ${ptH} 0 0 cm /Im0 Do Q`;
+
+      // Page object
+      offsets[baseId] = pos;
+      pushStr(`${baseId} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${ptW} ${ptH}] /Resources << /XObject << /Im0 ${baseId + 2} 0 R >> >> /Contents ${baseId + 1} 0 R >>\nendobj\n`);
+
+      // Content stream
+      offsets[baseId + 1] = pos;
+      pushStr(`${baseId + 1} 0 obj\n<< /Length ${streamCmd.length} >>\nstream\n${streamCmd}\nendstream\nendobj\n`);
+
+      // Image XObject
+      offsets[baseId + 2] = pos;
+      pushStr(`${baseId + 2} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${cv.width} /Height ${cv.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`);
+      pushBin(jpg);
+      pushStr('\nendstream\nendobj\n');
+    });
+
+    const totalObjs = 2 + nPages * 3;
+    const xrefPos = pos;
+    pushStr(`xref\n0 ${totalObjs + 1}\n0000000000 65535 f \n`);
+    for (let id = 1; id <= totalObjs; id++) {
+      pushStr(String(offsets[id]).padStart(10, '0') + ' 00000 n \n');
+    }
+    pushStr(`trailer\n<< /Size ${totalObjs + 1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF\n`);
+
+    return new Blob(chunks, {type: 'application/pdf'});
+  }
+
   window.GDBoardCore = {
-    ICONS, NOTE_COLORS, INK_COLORS, SHAPES, CONNECTABLE,
+    ICONS, NOTE_COLORS, INK_COLORS, SHAPES, CONNECTABLE, TEMPLATES,
     shapeSvg, itemPorts, snapAnchor, connectorGeom,
-    simplifyPts, hitPolyline, calcSmartGuides
+    simplifyPts, hitPolyline, calcSmartGuides,
+    buildTemplateItems, renderBoardCanvas, buildPdfFromCanvases
   };
 })();
