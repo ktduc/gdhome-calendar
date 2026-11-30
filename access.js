@@ -4,9 +4,9 @@
 const KEY = 'access-v1';
 const HOME_KEY = 'home-v1';
 const TRIAL_DAYS = 7;
-const TOOLS = ['/thong-ke', '/mau-tra-loi', '/', '/chot-ma', '/du-an', '/giao-viec', '/so-sanh', '/du-lieu', '/ve-hien-trang', '/nhan-su'];
+const TOOLS = ['/thong-ke', '/mau-tra-loi', '/', '/chot-ma', '/du-an', '/giao-viec', '/so-sanh', '/du-lieu', '/ve-hien-trang', '/bang-trang', '/nhan-su'];
 // API riêng của từng mục: không có quyền mục đó thì server chặn luôn, không chỉ ẩn nút
-const API_TOOL = [['/api/library', '/du-lieu'], ['/api/staff', '/nhan-su'], ['/api/site-plans', '/ve-hien-trang'],
+const API_TOOL = [['/api/library', '/du-lieu'], ['/api/staff', '/nhan-su'], ['/api/boards', '/bang-trang'], ['/api/site-plans', '/ve-hien-trang'],
   ['/api/reply-templates', '/mau-tra-loi'], ['/api/surveys', '/mau-tra-loi'], ['/api/compare', '/so-sanh'], ['/api/work', '/giao-viec']];
 const EMAIL = /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/;
 const DAY = 864e5;

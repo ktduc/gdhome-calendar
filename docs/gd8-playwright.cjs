@@ -2460,18 +2460,18 @@ cases['rd'] = async page => {
 
 cases['home'] = async page => {
   // Trang chủ: 2 hàng công cụ đúng thứ tự, menu cùng thứ tự, logo về trang chủ, ảnh bìa, đổi nền; /du-lieu là trang riêng; gộp dự án
-  const order = ['/thong-ke','/mau-tra-loi','/','/chot-ma','/du-an','/giao-viec','/so-sanh','/du-lieu','/ve-hien-trang','/nhan-su'];
+  const order = ['/thong-ke','/mau-tra-loi','/','/chot-ma','/du-an','/giao-viec','/so-sanh','/du-lieu','/ve-hien-trang','/bang-trang','/nhan-su'];
   for (const width of [1280,1440,1920,2560]) {
     await page.setViewportSize({width,height:900});
     await page.goto('/tools',{waitUntil:'domcontentloaded'});
     await page.locator('.home-tile').first().waitFor();
-    assert.deepEqual(await page.$$eval('.home-row', rows => rows.map(r => r.querySelectorAll('.home-tile').length)),[4,4,2]);
+    assert.deepEqual(await page.$$eval('.home-row', rows => rows.map(r => r.querySelectorAll('.home-tile').length)),[4,4,3]);
     assert.deepEqual(await page.$$eval('.home-tile', a => a.map(x => x.getAttribute('href'))),order);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),'Không tràn ngang ở ' + width);
   }
   assert.equal(await page.locator('#projects').count(),0,'Bỏ danh sách Dự án của tôi');
   await page.locator('.gd-tools-menu summary').click();
-  assert.deepEqual((await page.$$eval('.gd-tools-menu nav a', a => a.map(x => x.getAttribute('href')))).slice(0,10),order);
+  assert.deepEqual((await page.$$eval('.gd-tools-menu nav a', a => a.map(x => x.getAttribute('href')))).slice(0,11),order);
   await page.keyboard.press('Escape');
   // Ảnh bìa (chế độ không đăng nhập = 1 tài khoản, được sửa)
   await page.locator('.home-cover-actions:not([hidden])').waitFor();
@@ -2485,7 +2485,7 @@ cases['home'] = async page => {
   assert.equal(await page.locator('[data-tone-pick=sage]').getAttribute('aria-pressed'),'true','Tone nhớ trên máy');
   await page.locator('.gd-tools-menu summary').click();
   assert.match(await page.locator('.gd-tools-menu nav').evaluate(n => getComputedStyle(n).boxShadow),/\d{3,}px/,'Menu mở làm tối nền');
-  assert.equal(await page.locator('.gd-tools-menu nav svg').count(),12,'Icon đơn sắc SVG');
+  assert.equal(await page.locator('.gd-tools-menu nav svg').count(),13,'Icon đơn sắc SVG');
   await page.keyboard.press('Escape');
   // Logo ở trang khác về trang chủ
   await page.goto('/thong-ke',{waitUntil:'domcontentloaded'});
@@ -6703,4 +6703,74 @@ cases['vh-giong'] = async (page) => {
   await page.mouse.click(x + 8, y + 2);
   const pts = await page.evaluate(() => GDPlanPage.state.draft.pts);
   assert.deepEqual(pts.at(-1), [20000,3000], 'Pick điểm 4 đúng gióng');
+};
+
+cases['bang-trang'] = async (page) => {
+  // Bảng trắng theo dự án: phiếu khảo sát tự vào bảng; ghi chú, chữ, mũi tên, ảnh; kéo, hoàn tác, xoá; lưu và mở lại
+  const shots = process.env.GD8_SHOTS, shot = name => shots && page.screenshot({path:path.join(shots,name)});
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto('/bang-trang',{waitUntil:'domcontentloaded'});
+  const pid = await page.evaluate(async () => {
+    const {project:p} = await GDHomeShell.api('/api/project-hub/project',{method:'POST',body:{create:true,profile:{project:'Chị Hồng Phú Thọ',stage:'Thiết kế'}}});
+    const link = await GDHomeShell.api('/api/surveys/link',{method:'POST',body:{projectId:p.id,name:'Chị Hồng Phú Thọ'}});
+    await GDHomeShell.api('/api/survey/' + link.token,{method:'POST',body:{answers:{dia_chi:'Việt Trì, Phú Thọ'},submit:true}});
+    return p.id;
+  });
+  await page.goto('/bang-trang?p=' + encodeURIComponent(pid),{waitUntil:'domcontentloaded'});
+  await page.locator('.wb-survey').waitFor();
+  assert.match(await page.locator('.wb-survey').innerText(),/Việt Trì, Phú Thọ/,'Phiếu khảo sát tự vào bảng');
+  const items = () => page.evaluate(() => GDBoard.state.items.map(({t,text,x,y,w,h,pts,name}) => ({t,text,x,y,w,h,pts,name})));
+  const center = async () => { const b = await page.locator('#wb-board').boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  const [cx,cy] = await center();
+  // giấy ghi chú
+  await page.locator('[data-tool=note]').click();
+  await page.mouse.click(cx + 250, cy);
+  await page.keyboard.type('Sofa giường');
+  await page.keyboard.press('Escape');
+  // nhấp đúp nền: chữ
+  await page.mouse.dblclick(cx + 250, cy + 250);
+  await page.keyboard.type('Tủ giày cao kịch trần');
+  await page.mouse.click(cx - 300, cy + 300);
+  // mũi tên
+  await page.locator('[data-tool=line]').click();
+  await page.mouse.move(cx + 100, cy + 200); await page.mouse.down(); await page.mouse.move(cx + 220, cy + 120,{steps:4}); await page.mouse.up();
+  // ảnh (chọn tệp)
+  await page.locator('#wb-file').setInputFiles({name:'a.png',mimeType:'image/png',buffer:Buffer.from(imageFixture,'base64')});
+  await page.waitForFunction(() => GDBoard.state.items.some(i => i.t === 'img'),null,{timeout:15000});
+  let list = await items();
+  assert.deepEqual(list.map(i => i.t).sort(),['img','line','note','survey','text']);
+  assert.equal(list.find(i => i.t === 'note').text,'Sofa giường');
+  assert.equal(list.find(i => i.t === 'text').text,'Tủ giày cao kịch trần');
+  await page.locator('.wb-img img').waitFor();
+  // kéo ghi chú, hoàn tác
+  const note = page.locator('.wb-note'), nb = await note.boundingBox(), x0 = list.find(i => i.t === 'note').x;
+  await page.mouse.move(nb.x + 20, nb.y + 20); await page.mouse.down(); await page.mouse.move(nb.x + 260, nb.y + 60,{steps:5}); await page.mouse.up();
+  const x1 = (await items()).find(i => i.t === 'note').x;
+  assert.ok(x1 > x0 + 50,'Kéo được ghi chú');
+  await page.keyboard.press('Control+z');
+  assert.equal((await items()).find(i => i.t === 'note').x,x0,'Hoàn tác');
+  // chọn ghi chú, đổi màu, xoá ảnh
+  await note.click();
+  await page.locator('#wb-bar [data-color="#bbf7d0"]').click();
+  assert.equal(await page.evaluate(() => GDBoard.state.items.find(i => i.t === 'note').color),'#bbf7d0');
+  { const ib = await page.locator('.wb-img').boundingBox(); await page.mouse.click(ib.x + ib.width - 4, ib.y + ib.height - 4); }
+  await page.keyboard.press('Delete');
+  assert.equal((await items()).some(i => i.t === 'img'),false,'Xoá ảnh');
+  await page.keyboard.press('Control+z');
+  await shot('bang-trang-1440.png');
+  await page.waitForFunction(() => document.getElementById('save-status').dataset.saveState === 'saved',null,{timeout:10000});
+  const saved = await page.evaluate(p => GDHomeShell.api('/api/boards/' + encodeURIComponent(p)),pid);
+  assert.deepEqual(saved.items.map(i => i.t).sort(),['img','line','note','survey','text'],'Đã lưu lên tài khoản');
+  // mở lại: còn nguyên, phiếu khảo sát không nhân đôi
+  for (const width of [1280,1920,2560]) {
+    await page.setViewportSize({width,height:900});
+    await page.goto('/bang-trang?p=' + encodeURIComponent(pid),{waitUntil:'domcontentloaded'});
+    await page.locator('.wb-note').waitFor();
+    assert.equal(await page.locator('.wb-survey').count(),1);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),'Không tràn ngang ở ' + width);
+  }
+  await page.setViewportSize({width:390,height:844});
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.locator('.wb-note').waitFor();
+  await shot('bang-trang-390.png');
 };

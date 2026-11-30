@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bảng trắng · GD HOME</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/shell.css">
+  <link rel="stylesheet" href="/tools.css">
+  <link rel="stylesheet" href="/bang-trang.css">
+  <script src="/shell.js" defer></script>
+  <script src="/image-compression.js" defer></script>
+  <script src="/khao-sat-data.js" defer></script>
+  <script src="/bang-trang.js" defer></script>
+</head>
+<body class="wb-body">
+  <header class="app-header">
+    <div class="header-left">
+      <a class="app-logo" href="/bang-trang">
+        <img src="/gdhome-icon.png" class="header-logo-img" alt="GD HOME">
+        <span>Bảng trắng</span>
+      </a>
+      <details class="gd-tools-menu" data-shell-menu></details>
+    </div>
+    <div class="header-right">
+      <div class="shell-toolbar">
+        <select id="wb-project" aria-label="Dự án"><option value="">- Chọn dự án -</option></select>
+        <span id="save-status" class="save-status is-inline is-saved" role="status">✓ Đã lưu</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="wb-main">
+    <div class="wb-board" id="wb-board" tabindex="0" aria-label="Bảng trắng: kéo nền để di chuyển, lăn chuột để phóng to">
+      <div class="wb-world" id="wb-world"></div>
+      <input type="file" id="wb-file" accept="image/*" multiple hidden>
+      <p class="wb-empty" id="wb-empty" hidden></p>
+    </div>
+    <nav class="wb-tools" aria-label="Công cụ">
+      <button type="button" data-tool="select" class="is-on" title="Chọn / kéo (V)">➤</button>
+      <button type="button" data-tool="note" title="Giấy ghi chú (N)">🗒</button>
+      <button type="button" data-tool="text" title="Chữ (T)">T</button>
+      <button type="button" data-tool="line" title="Mũi tên (A)">↗</button>
+      <button type="button" data-act="image" title="Thêm ảnh (hoặc Ctrl+V / kéo thả ảnh vào bảng)">🖼</button>
+      <hr>
+      <button type="button" data-act="undo" title="Hoàn tác (Ctrl+Z)">↶</button>
+      <button type="button" data-act="redo" title="Làm lại (Ctrl+Y)">↷</button>
+    </nav>
+    <div class="wb-zoom">
+      <button type="button" data-act="fit" class="wb-fit" title="Vừa màn hình">Vừa</button>
+      <button type="button" data-act="out" aria-label="Thu nhỏ">−</button>
+      <span id="wb-zoom">100%</span>
+      <button type="button" data-act="in" aria-label="Phóng to">+</button>
+    </div>
+    <div class="wb-bar" id="wb-bar" hidden></div>
+    <p class="wb-hint">Kéo nền: di chuyển · Lăn chuột: phóng to · Shift + kéo: chọn nhiều · Nhấp đúp: viết chữ · Ctrl+V: dán ảnh</p>
+  </main>
+</body>
+</html>
