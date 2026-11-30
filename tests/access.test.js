@@ -48,3 +48,13 @@ test('phân quyền: chưa cấu hình admin thì người lưu đầu tiên gi�
   assert.equal(access.isAdmin('a@x.com'), true);
   assert.equal((await call('b@x.com', 'POST', {users: []})).status, 403);
 });
+
+test('phân quyền: admin luôn toàn quyền; mail dùng từ trước hiện trong danh sách', async () => {
+  const {store, access} = setup();
+  await access.load(store);
+  const mx = 'boss@x.com';
+  assert.equal(access.toolsFor(mx), null);
+  const res = await new Promise(resolve => access.handle({method: 'GET'}, null, {store, email: mx, readJsonBody: async () => ({}), sendJson: (r, status, data) => resolve(data), pastUsers: async () => ['cu@x.com', mx]}));
+  assert.deepEqual(res.seen['cu@x.com'], {name: '', firstAt: null, lastAt: null});
+  assert.deepEqual(res.admins, [mx]);
+});

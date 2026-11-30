@@ -476,6 +476,19 @@ function safeEqual(a, b) {
   return crypto.timingSafeEqual(ha, hb);
 }
 
+// Mail đã có dữ liệu lịch trên server (đăng nhập từ trước khi có Phân quyền): lấy từ tên tệp user-<mail>.json
+async function pastUsers() {
+  const names = store.cache ? [...store.cache.keys()] : (fs.existsSync(store.dir || '') ? fs.readdirSync(store.dir) : []);
+  const out = [];
+  for (const name of names) {
+    const m = /^user-(.+_at_.+)\.json$/.exec(name), mail = m && m[1].replace('_at_','@');
+    if (!mail || !/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(mail)) continue;
+    const data = await store.get(mail).catch(() => null);   // bỏ khoá phụ kiểu cfg-<mail>: chỉ lấy tệp lịch chính
+    if (Array.isArray(data?.tasks)) out.push(mail);
+  }
+  return out;
+}
+
 // Trả về khoá dữ liệu của người đang gọi API, hoặc null nếu chưa đăng nhập
 function resolveDataKey(req) {
   if (AUTH_MODE === 'google') {
@@ -728,7 +741,7 @@ async function handleApi(req, res, urlPath) {
     sendJson(res, 401, { success: false, message: AUTH_MODE === 'google' ? 'Cần đăng nhập Google' : 'Cần mật khẩu', authMode: AUTH_MODE });
     return;
   }
-  if (urlPath === '/api/access') return access.handle(req,res,{ store,email:AUTH_MODE === 'google' ? dataKey : '',readJsonBody,sendJson });
+  if (urlPath === '/api/access') return access.handle(req,res,{ store,email:AUTH_MODE === 'google' ? dataKey : '',readJsonBody,sendJson,pastUsers });
   if (AUTH_MODE === 'google' && access.blockedApi(dataKey,urlPath)) return sendJson(res,403,{ success:false,message:'Tài khoản chưa được cấp quyền dùng mục này.' });
   if (urlPath === '/api/drive-backup' && req.method === 'GET') {
     return sendJson(res,200,await backups.status(store,dataKey));

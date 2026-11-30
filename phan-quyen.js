@@ -9,9 +9,11 @@
 
   const when = t => t ? new Date(t).toLocaleDateString('vi-VN', {day: '2-digit', month: '2-digit'}) + ' ' + new Date(t).toLocaleTimeString('vi-VN', {hour: '2-digit', minute: '2-digit'}) : '';
   function status(r) {
+    if ((state.admins || []).includes(r.email)) return '<span class="pq-ok">Quản trị – toàn quyền</span>';
     if (r.staff) return '<span class="pq-ok">Đã cấp</span>';
     const s = state.seen[r.email];
     if (!s) return '<span class="pq-muted">Chưa đăng nhập</span>';
+    if (!s.firstAt) return '<span class="pq-trial" title="Đã có dữ liệu từ trước khi có Phân quyền. Lần vào tới bắt đầu tính ' + state.trialDays + ' ngày dùng thử.">Dùng từ trước – chưa tính hạn</span>';
     const left = Math.ceil((s.firstAt + state.trialDays * DAY - Date.now()) / DAY);
     return left > 0 ? '<span class="pq-trial">Dùng thử còn ' + left + ' ngày</span>' : '<span class="pq-off">Hết hạn – đã chặn</span>';
   }
@@ -31,7 +33,7 @@
         const s = state.seen[r.email];
         return '<tr data-i="' + i + '"><td>' + (s ? '<b>' + esc(r.email) + '</b>' + (s.name ? '<small>' + esc(s.name) + '</small>' : '') : '<input data-k="email" type="email" value="' + esc(r.email) + '" placeholder="ten@gmail.com" aria-label="Email">') + '</td>' +
           '<td><select data-k="staff" aria-label="Nhân viên">' + options(r) + '</select></td><td>' + status(r) + '</td><td class="pq-muted">' + when(s?.lastAt) + '</td>' +
-          tools.map(t => '<td class="pq-c"><input type="checkbox" data-t="' + esc(t) + '" ' + (r.tools.includes(t) ? 'checked' : '') + ' aria-label="' + esc(labelOf(t)) + '"></td>').join('') +
+          tools.map(t => '<td class="pq-c"><input type="checkbox" data-t="' + esc(t) + '" ' + (r.tools.includes(t) || (state.admins || []).includes(r.email) ? 'checked' : '') + ((state.admins || []).includes(r.email) ? ' disabled' : '') + ' aria-label="' + esc(labelOf(t)) + '"></td>').join('') +
           '<td>' + (s ? '' : '<button type="button" class="btn btn-sm" data-del aria-label="Bỏ dòng">🗑</button>') + '</td></tr>';
       }).join('') + '</tbody></table>'
       : '<p class="pq-empty">Chưa có ai đăng nhập. Ai đăng nhập Gmail sẽ tự hiện ở đây.</p>';
