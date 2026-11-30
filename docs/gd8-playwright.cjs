@@ -6622,7 +6622,7 @@ async function main() {
 main().catch(error => { console.error(error); process.exitCode = 1; });
 
 cases['vh-crop'] = async (page) => {
-  // Cắt phối cảnh: ảnh có tứ giác đỏ méo -> kéo 4 góc vào tứ giác -> nhập 3000×2000 -> trang mới có nền đỏ kín, đúng tỷ lệ mm
+  // Cắt phối cảnh: ảnh có tứ giác đỏ méo -> kéo 4 góc vào tứ giác -> nhập 3000×2000 -> ảnh đỏ kín nằm cạnh hình đang vẽ, đúng mm
   const shots = process.env.GD8_SHOTS, shot = (p,name) => shots && p.screenshot({path:path.join(shots,name)});
   const quad = [[100,80],[700,120],[650,520],[150,480]];
   for (const vp of [{width:1280,height:800},{width:390,height:844}]) {
@@ -6640,7 +6640,7 @@ cases['vh-crop'] = async (page) => {
       (f.photos ||= []).push({id:'pcrop', x:0, y:0, name, note:'Tường bếp'});
       GDPlanPage.renderAll();
     }, quad);
-    const floors0 = await page.evaluate(() => GDPlanPage.state.plan.floors.length);
+    const before = await page.evaluate(() => { const S = GDPlanPage.state, f = S.plan.floors[S.plan.active], xs = f.rooms.flatMap(r => r.pts.map(p => p[0])); return {floors:S.plan.floors.length, x1:Math.max(...xs)}; });
     await page.locator('#vh-draw [data-hit="ph:pcrop"]').first().click({force:true});
     await page.locator('#vh-photo-crop').click();
     await page.locator('#vh-crop-dlg[open]').waitFor();
@@ -6655,20 +6655,29 @@ cases['vh-crop'] = async (page) => {
     await shot(page,'vh-crop-' + vp.width + '.png');
     await page.fill('#vh-crop-w','3000'); await page.fill('#vh-crop-h','2000');
     await page.locator('#vh-crop-ok').click();
-    await page.waitForFunction(n => GDPlanPage.state.plan.floors.length === n + 1 && GDPlanPage.state.plan.floors.at(-1).bg, floors0, {timeout:15000});
+    await page.waitForFunction(() => { const S = GDPlanPage.state; return S.plan.floors[S.plan.active].pimgs?.length; }, null, {timeout:15000});
     const r = await page.evaluate(async () => {
-      const f = GDPlanPage.state.plan.floors.at(-1), bg = f.bg;
-      const res = await fetch('/api/materials/assets/' + encodeURIComponent(bg.name), {headers: GDHomeShell.authHeaders()});
+      const S = GDPlanPage.state, im = S.plan.floors[S.plan.active].pimgs[0];
+      const res = await fetch('/api/materials/assets/' + encodeURIComponent(im.name), {headers: GDHomeShell.authHeaders()});
       const bm = await createImageBitmap(await res.blob()), c = document.createElement('canvas'); c.width = bm.width; c.height = bm.height;
       const x = c.getContext('2d'); x.drawImage(bm,0,0);
       const px = (u,v) => [...x.getImageData(Math.floor(u * bm.width), Math.floor(v * bm.height), 1, 1).data];
-      return {name:f.name, wmm:bg.w * bg.mmPerUnit, hmm:bg.h * bg.mmPerUnit, active:GDPlanPage.state.plan.active, n:GDPlanPage.state.plan.floors.length, samples:[px(.04,.04), px(.96,.04), px(.96,.96), px(.04,.96), px(.5,.5)]};
+      return {im, sel:S.sel, n:S.plan.floors.length, samples:[px(.04,.04), px(.96,.04), px(.96,.96), px(.04,.96), px(.5,.5)]};
     });
-    assert.ok(Math.abs(r.wmm - 3000) < 1 && Math.abs(r.hmm - 2000) < 1, 'Nền đúng 3000×2000 mm: ' + r.wmm + '×' + r.hmm);
-    assert.equal(r.active, r.n - 1, 'Chuyển sang trang ảnh mới');
-    assert.match(r.name, /Ảnh #\d+ – 3000×2000 Tường bếp/);
+    assert.equal(r.n, before.floors, 'Không tạo trang mới: ảnh nằm trong bản vẽ đang vẽ');
+    assert.ok(r.im.w === 3000 && r.im.h === 2000, 'Đúng 3000×2000 mm');
+    assert.ok(r.im.x > before.x1, 'Đặt bên phải các hình đang vẽ');
+    assert.deepEqual(r.sel, {kind:'pi', id:r.im.id}, 'Chọn sẵn ảnh vừa đưa vào');
     for (const [R,G,B] of r.samples) assert.ok(R > 200 && G < 60 && B < 60, 'Ảnh nắn kín tứ giác đỏ, góc không lẫn nền trắng: ' + JSON.stringify(r.samples));
-    await page.locator('#vh-bg image').waitFor({state:'attached'});
+    await page.locator('#vh-draw image[data-hit^="pi:"]').waitFor({state:'attached'});
+    // kéo ảnh sang chỗ khác rồi xoá bằng bảng thuộc tính
+    const ib = await page.locator('#vh-draw image[data-hit^="pi:"]').boundingBox();
+    await page.mouse.move(ib.x + ib.width / 2, ib.y + ib.height / 2); await page.mouse.down();
+    await page.mouse.move(ib.x + ib.width / 2 + 40, ib.y + ib.height / 2 + 30, {steps:5}); await page.mouse.up();
+    const moved = await page.evaluate(() => { const S = GDPlanPage.state; return S.plan.floors[S.plan.active].pimgs[0].x; });
+    assert.ok(moved > r.im.x, 'Kéo được ảnh');
     await shot(page,'vh-crop-done-' + vp.width + '.png');
+    await page.locator('#vh-pop [data-pop=del]').click();
+    assert.equal(await page.evaluate(() => { const S = GDPlanPage.state; return S.plan.floors[S.plan.active].pimgs.length; }), 0, 'Xoá được ảnh');
   }
 };

@@ -275,6 +275,8 @@
     const push = (p, extra) => out.push(Object.assign(p, extra));
     const rooms = opts.only ? floor.rooms.filter(r => opts.only.includes(r.id)) : floor.rooms;
     const inScope = p => !opts.only || rooms.some(r => r.closed && pointInPoly(p, r.pts));
+    // ảnh hiện trường đã nắn (mm thật), nằm dưới mọi nét để vẽ / đo đè lên
+    for (const im of floor.pimgs || []) out.push({t: 'img', name: im.name, p: [im.x, im.y], w: im.w, h: im.h, layer: 'ANH', hit: 'pi:' + im.id});
     for (const room of rooms) {
       const count = segCount(room);
       if (room.closed && room.pts.length > 2) push({t: 'poly', pts: room.pts, close: true, fill: opts.roomFill || 'rgba(255,255,255,.55)', layer: 'PHONG', hit: 'room:' + room.id});
@@ -420,6 +422,7 @@
       if (p.t === 'poly') p.pts.forEach(take);
       else if (p.t === 'line') { take(p.a); take(p.b); }
       else if (p.t === 'circle' || p.t === 'arc') { take(sub(p.c, [p.r, p.r])); take(add(p.c, [p.r, p.r])); }
+      else if (p.t === 'img') { take(p.p); take(add(p.p, [p.w, p.h])); }
       else if (p.t === 'text') { take(sub(p.p, [p.size * p.s.length * .3, p.size])); take(add(p.p, [p.size * p.s.length * .3, p.size])); }
     }
     return x0 === Infinity ? null : {x0, y0, x1, y1};

@@ -22,6 +22,13 @@
     const res = await window.GDHomeImages.uploadAsset(full, Shell.authHeaders);
     return typeof res === 'string' ? res : res?.name;
   }
+  const imgData = new Map(), imgLoading = new Set();
+  function loadImgData(name) {
+    if (imgLoading.has(name)) return;
+    imgLoading.add(name);
+    assetBlobUrl(name).then(u => fetch(u)).then(r => r.blob()).then(b => new Promise((ok, fail) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = fail; fr.readAsDataURL(b); }))
+      .then(d => { imgData.set(name, d); drawSoon(); }, () => {});
+  }
   const floor = () => S.plan.floors[S.plan.active] || S.plan.floors[0];
   // ở mặt đứng: ghi chú / mũi tên nằm trong room.elev[i]
   const elevData = () => { const r = roomById(S.elev.roomId); r.elev ||= {}; return (r.elev[S.elev.i] ||= {}); };
@@ -266,6 +273,11 @@
         return `<path d="M${n(s[0])} ${n(s[1])}A${n(p.r)} ${n(p.r)} 0 ${Math.abs(p.a1 - p.a0) > Math.PI ? 1 : 0} ${p.a1 > p.a0 ? 1 : 0} ${n(e[0])} ${n(e[1])}" fill="none"${st}${hit}/>`;
       }
       case 'text': return `<text x="${n(p.p[0])}" y="${n(p.p[1])}" font-size="${n(p.size)}" text-anchor="${esc(p.anchor || 'middle')}" dominant-baseline="middle" fill="${esc(p.fill || '#111')}"${p.weight ? ` font-weight="${n(p.weight)}"` : ''}${p.rot ? ` transform="rotate(${n(p.rot)} ${n(p.p[0])} ${n(p.p[1])})"` : ''}${hit}>${esc(p.s)}</text>`;
+      case 'img': {   // data URL (không dùng blob:) để xuất PNG / PDF vẫn có ảnh; chưa tải thì tải rồi vẽ lại
+        const url = imgData.get(p.name);
+        if (!url) { loadImgData(p.name); return `<rect x="${n(p.p[0])}" y="${n(p.p[1])}" width="${n(p.w)}" height="${n(p.h)}" fill="#e2e8f0"${hit}/>`; }
+        return `<image href="${url}" x="${n(p.p[0])}" y="${n(p.p[1])}" width="${n(p.w)}" height="${n(p.h)}" preserveAspectRatio="none"${hit}/>`;
+      }
       default: return '';
     }
   }
@@ -310,6 +322,7 @@
       if (sel.kind === 'cl') { const cl = (floor().ceilLines || []).find(c => c.id === sel.id); if (cl) out.push({t: 'poly', pts: cl.pts, close: !!cl.closed, fill: 'none', stroke: '#2563eb', w: 3, dash: '8 5'}); }
       if (sel.kind === 'note') { const nt = notesList().find(n => n.id === sel.id); if (nt) out.push({t: 'circle', c: [nt.x, nt.y], r: px(8), stroke: '#2563eb', w: 2.5, fill: '#fff'}); }
       if (sel.kind === 'ar') { const ar = arrowsList().find(a => a.id === sel.id); if (ar) out.push({t: 'poly', pts: ar.pts, close: false, fill: 'none', stroke: '#2563eb', w: 3, dash: '6 4'}); }
+      if (sel.kind === 'pi') { const im = (floor().pimgs || []).find(p => p.id === sel.id); if (im) out.push({t: 'poly', pts: [[im.x, im.y], [im.x + im.w, im.y], [im.x + im.w, im.y + im.h], [im.x, im.y + im.h]], close: true, fill: 'none', stroke: '#2563eb', w: 2.5, dash: '8 5'}); }
       if (sel.kind === 'ph') { const ph = (floor().photos || []).find(p => p.id === sel.id); if (ph) out.push({t: 'circle', c: [ph.x, ph.y], r: (S.plan.font || 150) * 1.6, stroke: '#2563eb', w: 2.5, dash: '5 4'}); }
       if ((sel.kind === 'seg' || sel.kind === 'room') && room) room.pts.forEach((p, j) => out.push({t: 'poly', pts: [[p[0] - px(6), p[1] - px(6)], [p[0] + px(6), p[1] - px(6)], [p[0] + px(6), p[1] + px(6)], [p[0] - px(6), p[1] + px(6)]], close: true, fill: '#fff', stroke: '#2563eb', w: 2, hit: 'vtx:' + room.id + ':' + j}));
       if (sel.kind === 'room' && room && !room.closed) [room.pts[0], room.pts[room.pts.length - 1]].forEach(p => out.push({t: 'circle', c: p, r: px(9), stroke: '#dc2626', w: 2.5}));
@@ -851,6 +864,7 @@
     if (hit.kind === 'note') return notesList().find(n => n.id === hit.a);
     if (hit.kind === 'ar') return arrowsList().find(a => a.id === hit.a);
     if (hit.kind === 'ph') return (floor().photos || []).find(p => p.id === hit.a);
+    if (hit.kind === 'pi') return (floor().pimgs || []).find(p => p.id === hit.a);
     if (hit.kind === 'sched') return floor()[hit.a === 'ceil' ? 'schedCeilOff' : 'schedPlanOff'] || [0, 0];
     if (!room) return null;
     if (hit.kind === 'op') return room.openings.find(o => o.id === hit.b);
@@ -899,8 +913,8 @@
     } else if (d.hit.kind === 'ar') {
       const ar = arrowsList().find(a => a.id === d.hit.a);
       if (ar) ar.pts = base.pts.map(p => [C.round(p[0] + delta[0], s), C.round(p[1] + delta[1], s)]);
-    } else if (d.hit.kind === 'ph') {
-      const ph = (floor().photos || []).find(p => p.id === d.hit.a);
+    } else if (d.hit.kind === 'ph' || d.hit.kind === 'pi') {
+      const ph = (floor()[d.hit.kind === 'pi' ? 'pimgs' : 'photos'] || []).find(p => p.id === d.hit.a);
       if (ph) { ph.x = C.round(base.x + delta[0], s); ph.y = C.round(base.y + delta[1], s); }
     } else if (d.hit.kind === 'sched') {
       floor()[d.hit.a === 'ceil' ? 'schedCeilOff' : 'schedPlanOff'] = [C.round(base[0] + delta[0], s), C.round(base[1] + delta[1], s)];
@@ -1109,16 +1123,14 @@
     const realW = Number($('vh-crop-w').value), realH = Number($('vh-crop-h').value);
     try {
       Shell.toast('Đang nắn ảnh…');
-      const {blob, W, H} = await rectify(crop.img, crop.pts, realW, realH);
-      const name = await uploadImageAsset(blob), no = (floor().photos || []).indexOf(crop.ph) + 1;
-      commit(() => {
-        S.plan.floors.push({id: C.uid(), name: 'Ảnh #' + no + ' – ' + fmt(realW) + '×' + fmt(realH) + (crop.ph.note ? ' ' + crop.ph.note.slice(0, 30) : ''), rooms: [], columns: [], dims: [], ceilItems: [], ceilLines: [], notes: [], arrows: [], photos: [],
-          bg: {kind: 'img', name, w: W, h: W * realH / realW, x: 0, y: 0, mmPerUnit: realW / W,   // h theo mm thật, không lệch vì làm tròn điểm ảnh
-          opacity: 1, hidden: false}});
-        S.plan.active = S.plan.floors.length - 1; S.sel = null; S.mode = 'plan';
+      const {blob} = await rectify(crop.img, crop.pts, realW, realH);
+      const name = await uploadImageAsset(blob), b = C.bounds(viewPrims()), id = C.uid(), s = S.plan.snap || 10;
+      commit(() => {   // đặt bên phải các hình đang vẽ, đúng kích thước mm đã nhập
+        (floor().pimgs ||= []).push({id, name, x: b ? C.round(b.x1 + 1000, s) : 0, y: b ? C.round(b.y0, s) : 0, w: realW, h: realH, from: crop.ph.id});
+        S.sel = {kind: 'pi', id};
       });
-      syncModeUI(); fit();
-      Shell.toast('Đã đưa ảnh vào trang mới, đúng tỷ lệ mm: vẽ nét, đo kích thước, ghi chú trên ảnh.');
+      fit();
+      Shell.toast('Đã đưa ảnh vào bản vẽ (' + fmt(realW) + ' × ' + fmt(realH) + ' mm): vẽ nét, đo, ghi chú đè lên ảnh.');
     } catch (error) { Shell.toast('Không nắn được ảnh: ' + error.message); }
   });
   async function finishArrow(pts, mode) {
@@ -1237,6 +1249,10 @@
       html = head('Cột') + num('Rộng', 'colw', col.w) + num('Sâu', 'colh', col.h) + num('Xoay (độ)', 'colr', col.rot || 0) +
         `<label class="vh-check"><input type="checkbox" data-f="colround" ${col.round ? 'checked' : ''}> Cột tròn</label>` +
         '<div class="vh-btns"><button type="button" class="vh-danger" data-pop="del">🗑 Xoá</button></div>';
+    } else if (sel.kind === 'pi') {
+      const im = (floor().pimgs || []).find(p => p.id === sel.id);
+      if (!im) { S.sel = null; pop.hidden = true; return; }
+      html = head('Ảnh hiện trường đã nắn') + `<p class="vh-muted">${fmt(im.w)} × ${fmt(im.h)} mm. Kéo để dời; vẽ nét, đo, ghi chú đè lên ảnh.</p><div class="vh-btns"><button type="button" class="vh-danger" data-pop="del">🗑 Xoá</button></div>`;
     } else if (sel.kind === 'fdim') {
       html = head('Kích thước đo thêm') + '<p class="vh-muted">Kéo để dời đường kích thước.</p><div class="vh-btns"><button type="button" class="vh-danger" data-pop="del">🗑 Xoá</button></div>';
     } else if (sel.kind === 'note') {
@@ -1391,6 +1407,7 @@
       else if (sel.kind === 'cl') floor().ceilLines = (floor().ceilLines || []).filter(c => c.id !== sel.id);
       else if (sel.kind === 'note') { const list = notesList(), k = list.findIndex(n => n.id === sel.id); if (k >= 0) list.splice(k, 1); }
       else if (sel.kind === 'ar') { const list = arrowsList(), k = list.findIndex(a => a.id === sel.id); if (k >= 0) list.splice(k, 1); }
+      else if (sel.kind === 'pi') floor().pimgs = (floor().pimgs || []).filter(p => p.id !== sel.id);
       else if (sel.kind === 'ph') floor().photos = (floor().photos || []).filter(p => p.id !== sel.id);
       S.sel = null;
     });
@@ -1560,7 +1577,7 @@
     const title = `<text x="${b.x0 - pad + 200}" y="${b.y1 + pad + 350}" font-size="260" font-weight="700" fill="#111">${esc(S.plan.name)} – ${esc(exportTitle(o))}</text>` +
       `<text x="${b.x0 - pad + 200}" y="${b.y1 + pad + 650}" font-size="180" fill="#555">${esc([S.plan.address, S.plan.surveyor && 'Khảo sát: ' + S.plan.surveyor, new Date().toLocaleDateString('vi-VN'), 'Đơn vị: mm'].filter(Boolean).join(' · '))}</text>`;
     // nét non-scaling-stroke tính theo px ảnh -> đổi sang mm cho đúng độ dày khi in
-    const body = prims.map(p => primSvg({...p, w: (p.w || 1) * 1.6 / scale})).join('').replace(/ vector-effect="non-scaling-stroke"/g, '');
+    const body = prims.map(p => primSvg(p.t === 'img' ? p : {...p, w: (p.w || 1) * 1.6 / scale})).join('').replace(/ vector-effect="non-scaling-stroke"/g, '');
     const src = `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(W * scale)}" height="${Math.round(H * scale)}" viewBox="${b.x0 - pad} ${b.y0 - pad} ${W} ${H}"><rect x="${b.x0 - pad}" y="${b.y0 - pad}" width="${W}" height="${H}" fill="#fff"/><style>text{font-family:Roboto,Arial,sans-serif}</style>${body}${title}</svg>`;
     const img = new Image();
     img.onload = () => {
@@ -1590,7 +1607,7 @@
     const pad = 300, W = b.x1 - b.x0 + pad * 2, H = b.y1 - b.y0 + pad * 2, need = Math.max(W / aw, H / ah);
     const scale = o.scale || SCALES.find(v => v >= need) || Math.ceil(need / 100) * 100;
     if (o.scale && need > o.scale) Shell.toast('Tỷ lệ 1:' + o.scale + ' không vừa khổ ' + (o.paper || 'A4') + ', phần ngoài sẽ bị cắt. Chọn "Tự vừa khổ" nếu cần.');
-    const body = prims.map(p => primSvg({...p, w: (p.w || 1) * 0.18 * scale})).join('').replace(/ vector-effect="non-scaling-stroke"/g, '');
+    const body = prims.map(p => primSvg(p.t === 'img' ? p : {...p, w: (p.w || 1) * 0.18 * scale})).join('').replace(/ vector-effect="non-scaling-stroke"/g, '');
     const drawing = `<svg xmlns="http://www.w3.org/2000/svg" width="${W / scale}mm" height="${H / scale}mm" viewBox="${b.x0 - pad} ${b.y0 - pad} ${W} ${H}"><style>text{font-family:Roboto,Arial,sans-serif}</style>${body}</svg>`;
     const cell = (k, v) => `<td><small>${k}</small><b>${esc(v || '–')}</b></td>`;
     const titleBlock = `<table class="tb"><tr><td class="brand">GD HOME</td>${cell('Tên bản vẽ', S.plan.name)}${cell('Địa chỉ', S.plan.address)}${cell('Người đo', S.plan.surveyor)}${cell('Ngày', new Date().toLocaleDateString('vi-VN'))}${cell('Tỷ lệ', '1:' + scale)}${cell(S.elev ? 'Mặt đứng' : 'Tầng', exportTitle(o))}</tr></table>`;
