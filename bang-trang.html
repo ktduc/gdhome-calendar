@@ -13,6 +13,7 @@
   <script src="/shell.js" defer></script>
   <script src="/image-compression.js" defer></script>
   <script src="/khao-sat-data.js" defer></script>
+  <script src="/bang-trang-core.js" defer></script>
   <script src="/bang-trang.js" defer></script>
 </head>
 <body class="wb-body">
@@ -27,6 +28,7 @@
       <select id="wb-project" aria-label="Chọn dự án" title="Chọn dự án"><option value="">- Chọn dự án -</option></select>
       <span id="save-status" class="save-status is-inline is-saved" role="status" title="Trạng thái lưu">✓ Đã lưu</span>
       <span class="wb-top-sep wb-hide-xs" aria-hidden="true"></span>
+      <button type="button" id="wb-btn-frames" class="wb-top-btn wb-hide-xs" title="Danh sách khung & Trình chiếu" aria-label="Danh sách khung & Trình chiếu"></button>
       <button type="button" id="wb-btn-export" class="wb-top-btn" title="Xuất bảng (PNG / PDF)" aria-label="Xuất bảng (PNG / PDF)"></button>
       <button type="button" id="wb-btn-share" class="wb-top-btn is-accent" title="Chia sẻ bảng" aria-label="Chia sẻ bảng"></button>
     </div>
@@ -40,11 +42,17 @@
       <div class="wb-world" id="wb-world"></div>
       <div class="wb-ghost" id="wb-ghost" hidden></div>
       <input type="file" id="wb-file" accept="image/*" multiple hidden>
+      <input type="file" id="wb-file-replace" accept="image/*" hidden>
       <p class="wb-empty" id="wb-empty" hidden></p>
     </div>
 
     <nav class="wb-tools" id="wb-tools" aria-label="Công cụ bảng trắng"></nav>
     <div class="wb-flyout" id="wb-flyout" hidden></div>
+
+    <aside class="wb-sidepanel" id="wb-frames-panel" aria-label="Danh sách khung" hidden></aside>
+    <div class="wb-present-bar" id="wb-present-bar" role="region" aria-label="Điều khiển trình chiếu" hidden></div>
+    <div class="wb-comment-card" id="wb-comment-card" role="dialog" aria-label="Chi tiết bình luận" hidden></div>
+    <div class="wb-ctx" id="wb-ctx" role="menu" aria-label="Menu ngữ cảnh" hidden></div>
 
     <div class="wb-bar" id="wb-bar" hidden></div>
 

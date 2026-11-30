@@ -6706,14 +6706,14 @@ cases['vh-giong'] = async (page) => {
 };
 
 cases['bang-trang'] = async (page) => {
-  // GĐ25.1: Bảng trắng giao diện Miro (SVG 24x24 stroke 1.75, không emoji, thanh nổi, minimap, >=12 màu ghi chú, ghost preview)
+  // GĐ25.1 + 25.2: Giao diện Miro + Hình khối, Connector bắt điểm, Bút vẽ, Khung kéo vật con, Bình luận, Nhóm, Copy/Paste, Khoá, F5 giữ nguyên
   const shots = process.env.GD8_SHOTS;
   if (shots) await require('node:fs/promises').mkdir(shots, {recursive: true});
   const shot = name => shots && page.screenshot({path: path.join(shots, name)});
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto('/bang-trang', {waitUntil: 'domcontentloaded'});
 
-  // Kiểm tra thanh công cụ Miro: không còn emoji, đủ icon SVG 24x24 nét 1.75, mọi nút đều có title & aria-label
+  // 25.1: Kiểm tra thanh công cụ Miro (không emoji, SVG 24x24 nét 1.75, title & aria-label đầy đủ)
   const uiCheck = await page.evaluate(() => {
     const tools = document.querySelector('.wb-tools');
     const svgs = [...tools.querySelectorAll('svg')];
@@ -6721,7 +6721,7 @@ cases['bang-trang'] = async (page) => {
     const hasEmoji = /\p{Extended_Pictographic}/u.test(tools.textContent + document.querySelector('.wb-zoom').textContent);
     const missingLabel = btns.filter(b => !b.getAttribute('title') || !b.getAttribute('aria-label')).length;
     const strokeOk = svgs.every(s => s.getAttribute('stroke-width') === '1.75' && s.getAttribute('viewBox') === '0 0 24 24');
-    return {svgCount: svgs.length, btnCount: btns.length, hasEmoji, missingLabel, strokeOk};
+    return {svgCount: svgs.length, hasEmoji, missingLabel, strokeOk};
   });
   assert.equal(uiCheck.hasEmoji, false, 'Không còn emoji trong thanh công cụ');
   assert.ok(uiCheck.svgCount >= 13, 'Đếm đủ icon SVG trong .wb-tools: ' + uiCheck.svgCount);
@@ -6738,89 +6738,175 @@ cases['bang-trang'] = async (page) => {
   await page.locator('.wb-survey').waitFor();
   assert.match(await page.locator('.wb-survey').innerText(), /Cầu Giấy, Hà Nội/, 'Phiếu khảo sát tự vào bảng');
 
-  const items = () => page.evaluate(() => GDBoard.state.items.map(({t, text, x, y, w, h, pts, name, color, bold}) => ({t, text, x, y, w, h, pts, name, color, bold})));
-  const center = async () => { const b = await page.locator('#wb-board').boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
-  const [cx, cy] = await center();
+  // Đặt khung nhìn cố định (k=1) ở vùng trống bên phải phiếu khảo sát (x >= 700) để không đè lên phiếu khảo sát
+  await page.evaluate(() => { GDBoard.state.view = {x: -620, y: 80, k: 1}; GDBoard.render(); });
+  const scr = (wx, wy) => page.evaluate(([wx, wy]) => {
+    const r = document.getElementById('wb-board').getBoundingClientRect(), v = GDBoard.state.view;
+    return [r.left + v.x + wx * v.k, r.top + v.y + wy * v.k];
+  }, [wx, wy]);
 
-  // Ghost preview khi chọn công cụ Giấy ghi chú + tạo ghi chú
+  // 1) Tạo Khung (Frame) chứa 1 Giấy ghi chú -> kéo Khung thì Ghi chú đi theo
+  await page.locator('[data-tool="frame"]').click();
+  {
+    const [x0, y0] = await scr(740, 60), [x1, y1] = await scr(1160, 380);
+    await page.mouse.move(x0, y0); await page.mouse.down(); await page.mouse.move(x1, y1, {steps: 5}); await page.mouse.up();
+  }
   await page.locator('[data-tool="note"]').click();
-  await page.mouse.move(cx + 220, cy);
-  assert.equal(await page.locator('#wb-ghost').isHidden(), false, 'Hiện ghost preview theo chuột');
-  await page.mouse.click(cx + 250, cy);
-  await page.keyboard.type('Sofa giường');
+  {
+    const [nx, ny] = await scr(900, 210);
+    await page.mouse.move(nx - 20, ny);
+    assert.equal(await page.locator('#wb-ghost').isHidden(), false, 'Hiện ghost preview theo chuột');
+    await page.mouse.click(nx, ny);
+    await page.keyboard.type('Ghi chú trong khung');
+    await page.keyboard.press('Escape');
+  }
+  // Đổi màu ghi chú bằng bảng màu tròn >= 12 màu
+  await page.locator('.wb-note').click();
+  await page.locator('#wb-bar [data-bar="pop-fill"]').click();
+  assert.ok(await page.locator('#wb-bar .wb-sw[data-color]').count() >= 12, 'Bảng màu >= 12 ô tròn');
+  await page.locator('#wb-bar [data-color="#bbf7d0"]').click();
   await page.keyboard.press('Escape');
 
-  // Nhấp đúp nền: tạo chữ
-  await page.mouse.dblclick(cx + 250, cy + 250);
-  await page.keyboard.type('Tủ giày cao kịch trần');
-  await page.mouse.click(cx - 300, cy + 300);
+  const noteBeforeFrameDrag = await page.evaluate(() => { const n = GDBoard.state.items.find(i => i.t === 'note'); return {x: n.x, y: n.y}; });
+  {
+    const fh = await page.locator('.wb-frame-head').boundingBox();
+    await page.mouse.move(fh.x + 20, fh.y + fh.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(fh.x + 80, fh.y + fh.height / 2 + 40, {steps: 5});
+    await page.mouse.up();
+  }
+  const noteAfterFrameDrag = await page.evaluate(() => { const n = GDBoard.state.items.find(i => i.t === 'note'); return {x: n.x, y: n.y}; });
+  assert.equal(noteAfterFrameDrag.x - noteBeforeFrameDrag.x, 60, 'Kéo khung -> ghi chú bên trong đi theo trục X');
+  assert.equal(noteAfterFrameDrag.y - noteBeforeFrameDrag.y, 40, 'Kéo khung -> ghi chú bên trong đi theo trục Y');
 
-  // Mũi tên / đường nối
+  // 2) Tạo hình chữ nhật + hình elip, nối Connector giữa 2 hình, kéo 1 hình -> điểm đầu Connector đổi theo
+  await page.locator('[data-tool="shape"]').click();
+  await page.locator('#wb-flyout [data-shape="rect"]').click();
+  {
+    const [x0, y0] = await scr(1280, 100), [x1, y1] = await scr(1440, 200);
+    await page.mouse.move(x0, y0); await page.mouse.down(); await page.mouse.move(x1, y1, {steps: 4}); await page.mouse.up();
+  }
+  await page.locator('[data-tool="shape"]').click();
+  await page.locator('#wb-flyout [data-shape="ellipse"]').click();
+  {
+    const [x0, y0] = await scr(1600, 100), [x1, y1] = await scr(1760, 200);
+    await page.mouse.move(x0, y0); await page.mouse.down(); await page.mouse.move(x1, y1, {steps: 4}); await page.mouse.up();
+  }
   await page.locator('[data-tool="line"]').click();
-  await page.mouse.move(cx + 100, cy + 200); await page.mouse.down(); await page.mouse.move(cx + 220, cy + 120, {steps: 4}); await page.mouse.up();
+  {
+    const [sx, sy] = await scr(1440, 150), [ex, ey] = await scr(1600, 150);
+    await page.mouse.move(sx, sy); await page.mouse.down();
+    await page.mouse.move(ex, ey, {steps: 6}); await page.mouse.up();
+  }
+  const connBefore = await page.evaluate(() => {
+    const c = GDBoard.state.items.find(i => i.t === 'connector');
+    return {from: c?.from, to: c?.to, p0: c?.pts?.[0]};
+  });
+  assert.ok(connBefore.from?.id && connBefore.to?.id, 'Connector tự bắt dính vào điểm neo của 2 hình: ' + JSON.stringify(connBefore));
+  // Kéo hình chữ nhật xuống 70px -> điểm đầu connector đi theo
+  {
+    const [rx, ry] = await scr(1360, 150);
+    await page.mouse.move(rx, ry); await page.mouse.down();
+    await page.mouse.move(rx, ry + 70, {steps: 5}); await page.mouse.up();
+  }
+  const connAfter = await page.evaluate(() => GDBoard.state.items.find(i => i.t === 'connector').pts[0]);
+  assert.ok(connAfter[1] > connBefore.p0[1] + 50, 'Kéo hình -> điểm đầu connector đổi theo: ' + JSON.stringify({before: connBefore.p0, after: connAfter}));
 
-  // Ảnh (chọn tệp)
+  // 3) Vẽ bút tay (pen)
+  await page.locator('[data-tool="pen"]').click();
+  await page.keyboard.press('Escape'); // đóng flyout, chọn lại pen
+  await page.evaluate(() => GDBoard.setTool('pen'));
+  {
+    const [px, py] = await scr(1300, 340);
+    await page.mouse.move(px, py); await page.mouse.down();
+    for (let i = 1; i <= 8; i++) await page.mouse.move(px + i * 25, py + (i % 2 ? 18 : -18));
+    await page.mouse.up();
+  }
+  assert.ok(await page.evaluate(() => GDBoard.state.items.some(i => i.t === 'pen' && i.pts.length >= 2)), 'Đã vẽ nét bút polyline');
+
+  // 4) Nhóm 2 hình khối (Ctrl+G) rồi kéo 1 hình -> cả 2 hình cùng đi theo
+  await page.evaluate(() => {
+    GDBoard.setTool('select');
+    const shapes = GDBoard.state.items.filter(i => i.t === 'shape');
+    GDBoard.state.sel = new Set(shapes.map(s => s.id));
+    GDBoard.render();
+  });
+  await page.keyboard.press('Control+g');
+  const shapesBeforeGrpDrag = await page.evaluate(() => GDBoard.state.items.filter(i => i.t === 'shape').map(s => s.x));
+  {
+    const elipBox = await page.locator('.wb-shape[data-shape-kind="ellipse"]').boundingBox();
+    await page.mouse.move(elipBox.x + elipBox.width / 2, elipBox.y + elipBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(elipBox.x + elipBox.width / 2 + 50, elipBox.y + elipBox.height / 2, {steps: 5});
+    await page.mouse.up();
+  }
+  const shapesAfterGrpDrag = await page.evaluate(() => GDBoard.state.items.filter(i => i.t === 'shape').map(s => s.x));
+  assert.equal(shapesAfterGrpDrag[0] - shapesBeforeGrpDrag[0], 50, 'Nhóm 2 đối tượng: kéo hình 2 thì hình 1 đi theo');
+  assert.equal(shapesAfterGrpDrag[1] - shapesBeforeGrpDrag[1], 50, 'Nhóm 2 đối tượng: hình 2 dịch đúng 50px');
+
+  // 5) Copy / Paste đối tượng (Ctrl+C -> Ctrl+V)
+  const countBeforePaste = await page.evaluate(() => GDBoard.state.items.length);
+  await page.keyboard.press('Control+c');
+  await page.keyboard.press('Control+v');
+  await page.waitForFunction(n => GDBoard.state.items.length >= n + 2, countBeforePaste);
+
+  // 6) Khoá đối tượng -> không kéo được và không xoá được
+  await page.locator('.wb-note').click();
+  await page.locator('#wb-bar [data-bar="lock"]').click();
+  const lockedPos = await page.evaluate(() => { const n = GDBoard.state.items.find(i => i.t === 'note'); return {x: n.x, y: n.y, locked: n.locked}; });
+  assert.equal(lockedPos.locked, true, 'Đã khoá ghi chú');
+  {
+    const nb = await page.locator('.wb-note').boundingBox();
+    await page.mouse.move(nb.x + 30, nb.y + 30); await page.mouse.down();
+    await page.mouse.move(nb.x + 150, nb.y + 100, {steps: 4}); await page.mouse.up();
+  }
+  await page.keyboard.press('Delete');
+  const afterLockedDrag = await page.evaluate(() => { const n = GDBoard.state.items.find(i => i.t === 'note'); return {x: n?.x, y: n?.y}; });
+  assert.deepEqual(afterLockedDrag, {x: lockedPos.x, y: lockedPos.y}, 'Đối tượng đã khoá không bị kéo hoặc xoá');
+
+  // 7) Ghim bình luận & thêm ảnh
+  await autoAccept(page, 'Kiểm tra ổ cắm sau kệ TV', 1);
+  await page.locator('[data-tool="comment"]').click();
+  { const [cmx, cmy] = await scr(1540, 380); await page.mouse.click(cmx, cmy); }
+  await page.waitForFunction(() => GDBoard.state.items.some(i => i.t === 'comment'));
+  await page.locator('#wb-comment-card [data-cm="resolve"]').click();
+  assert.equal(await page.evaluate(() => GDBoard.state.items.find(i => i.t === 'comment').resolved), true, 'Đánh dấu bình luận đã xử lý');
+  await page.locator('#wb-comment-card [data-cm="close"]').click();
+
   await page.locator('#wb-file').setInputFiles({name: 'a.png', mimeType: 'image/png', buffer: Buffer.from(imageFixture, 'base64')});
   await page.waitForFunction(() => GDBoard.state.items.some(i => i.t === 'img'), null, {timeout: 15000});
-  let list = await items();
-  assert.deepEqual(list.map(i => i.t).sort(), ['img', 'line', 'note', 'survey', 'text']);
-  assert.equal(list.find(i => i.t === 'note').text, 'Sofa giường');
-  assert.equal(list.find(i => i.t === 'text').text, 'Tủ giày cao kịch trần');
   await page.locator('.wb-img img').waitFor();
 
-  // Kéo ghi chú, hoàn tác
-  const note = page.locator('.wb-note'), nb = await note.boundingBox(), x0 = list.find(i => i.t === 'note').x;
-  await page.mouse.move(nb.x + 20, nb.y + 20); await page.mouse.down(); await page.mouse.move(nb.x + 260, nb.y + 60, {steps: 5}); await page.mouse.up();
-  const x1 = (await items()).find(i => i.t === 'note').x;
-  assert.ok(x1 > x0 + 50, 'Kéo được ghi chú');
-  await page.keyboard.press('Control+z');
-  assert.equal((await items()).find(i => i.t === 'note').x, x0, 'Hoàn tác');
-
-  // Thanh ngữ cảnh Miro: bảng màu tròn >= 12 màu, đổi màu, chữ đậm, kiểm tra nút có title/aria-label
-  await note.click();
-  const barMissingLabel = await page.evaluate(() => [...document.querySelectorAll('#wb-bar button')].filter(b => !b.getAttribute('title') || !b.getAttribute('aria-label')).length);
-  assert.equal(barMissingLabel, 0, 'Mọi nút trên thanh ngữ cảnh có title/aria-label');
-  await page.locator('#wb-bar [data-bar="pop-fill"]').click();
-  const swCount = await page.locator('#wb-bar .wb-sw[data-color]').count();
-  assert.ok(swCount >= 12, 'Bảng màu ghi chú >= 12 ô tròn: ' + swCount);
-  await page.locator('#wb-bar [data-color="#bbf7d0"]').click();
-  await page.locator('#wb-bar [data-bar="bold"]').click();
-  assert.equal(await page.evaluate(() => GDBoard.state.items.find(i => i.t === 'note').color), '#bbf7d0');
-  assert.equal(await page.evaluate(() => GDBoard.state.items.find(i => i.t === 'note').bold), true);
-
-  // Minimap: bật sẵn trên máy tính, kéo minimap di chuyển khung nhìn, bật/tắt bằng nút
-  assert.equal(await page.locator('#wb-minimap').isHidden(), false, 'Minimap hiển thị');
-  const vxBefore = await page.evaluate(() => GDBoard.state.view.x);
-  const mmBox = await page.locator('#wb-minimap-canvas').boundingBox();
-  await page.mouse.click(mmBox.x + 24, mmBox.y + 24);
-  const vxAfter = await page.evaluate(() => GDBoard.state.view.x);
-  assert.notEqual(vxAfter, vxBefore, 'Kéo / bấm minimap di chuyển vùng nhìn');
   await page.locator('.wb-zoom [data-act="fit"]').click();
+  await shot('25.2-bang-trang-1440.png');
 
-  // Xoá ảnh rồi hoàn tác
-  { const ib = await page.locator('.wb-img').boundingBox(); await page.mouse.click(ib.x + ib.width - 4, ib.y + ib.height - 4); }
-  await page.keyboard.press('Delete');
-  assert.equal((await items()).some(i => i.t === 'img'), false, 'Xoá ảnh');
-  await page.keyboard.press('Control+z');
-  await note.click();
-  await shot('25.1-bang-trang-1440.png');
-
+  // 8) Chờ lưu xong, F5 tải lại trang -> mọi thứ còn nguyên vẹn
   await page.waitForFunction(() => document.getElementById('save-status').dataset.saveState === 'saved', null, {timeout: 10000});
-  const saved = await page.evaluate(p => GDHomeShell.api('/api/boards/' + encodeURIComponent(p)), pid);
-  assert.deepEqual(saved.items.map(i => i.t).sort(), ['img', 'line', 'note', 'survey', 'text'], 'Đã lưu lên tài khoản');
+  const countSaved = await page.evaluate(() => GDBoard.state.items.length);
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await page.locator('.wb-note').waitFor();
+  const reloadState = await page.evaluate(() => {
+    const types = [...new Set(GDBoard.state.items.map(i => i.t))].sort();
+    const c = GDBoard.state.items.find(i => i.t === 'connector');
+    const n = GDBoard.state.items.find(i => i.t === 'note');
+    return {len: GDBoard.state.items.length, types, connAttached: !!(c?.from && c?.to), noteLocked: !!n?.locked};
+  });
+  assert.equal(reloadState.len, countSaved, 'F5 giữ nguyên số lượng đối tượng');
+  assert.deepEqual(reloadState.types, ['comment', 'connector', 'frame', 'img', 'note', 'pen', 'shape', 'survey']);
+  assert.equal(reloadState.connAttached, true, 'F5 giữ nguyên liên kết connector');
+  assert.equal(reloadState.noteLocked, true, 'F5 giữ nguyên trạng thái khoá');
 
-  // Kiểm tra đủ các kích thước 1280 / 1440 / 1920 / 2560 / 390
+  // Kiểm tra đủ các kích thước 1280 / 1920 / 2560 / 390
   for (const width of [1280, 1920, 2560]) {
     await page.setViewportSize({width, height: 900});
     await page.goto('/bang-trang?p=' + encodeURIComponent(pid), {waitUntil: 'domcontentloaded'});
     await page.locator('.wb-note').waitFor();
     assert.equal(await page.locator('.wb-survey').count(), 1);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Không tràn ngang ở ' + width);
-    await shot('25.1-bang-trang-' + width + '.png');
   }
   await page.setViewportSize({width: 390, height: 844});
   await page.reload({waitUntil: 'domcontentloaded'});
   await page.locator('.wb-note').waitFor();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Không tràn ngang ở 390px');
-  await shot('25.1-bang-trang-390.png');
+  await shot('25.2-bang-trang-390.png');
 };

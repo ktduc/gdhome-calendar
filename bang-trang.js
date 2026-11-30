@@ -1,100 +1,46 @@
-/* Bảng trắng (/bang-trang): giao diện & công cụ kiểu Miro – icon SVG 24×24 nét 1.75, thanh nổi, minimap, bảng màu tròn 16 màu, ghost preview. */
+/* Bảng trắng (/bang-trang) – GĐ25.2: Hình khối, Connector bắt điểm, Bút/Dạ quang/Tẩy, Khung & Trình chiếu, Bình luận, Nhóm/Khoá/Xoay/Căn chỉnh/Smart Guides. */
 (() => {
-  const Shell = window.GDHomeShell, esc = v => Shell.escape(String(v ?? ''));
+  const Shell = window.GDHomeShell, Core = window.GDBoardCore;
+  const esc = v => Shell.escape(String(v ?? ''));
   const $ = id => document.getElementById(id);
+  const {ICONS, NOTE_COLORS, INK_COLORS, SHAPES, CONNECTABLE} = Core;
+
   const board = $('wb-board'), world = $('wb-world'), ghost = $('wb-ghost'), bar = $('wb-bar');
   const toolsEl = $('wb-tools'), flyout = $('wb-flyout'), zoomBar = $('wb-zoom-bar');
-  const minimapWrap = $('wb-minimap'), minimapCv = $('wb-minimap-canvas'), fileInput = $('wb-file');
-
-  // ---------- Bộ icon SVG đồng nhất (24×24, stroke 1.75, currentColor, không emoji) ----------
-  const svg = p => `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
-  const ICONS = {
-    select: svg('<path d="M5 3l14 8.5-6.2 1.6-3.3 5.9z"/>'),
-    hand: svg('<path d="M18 11V6.5a1.5 1.5 0 0 0-3 0V10"/><path d="M15 10V4.5a1.5 1.5 0 0 0-3 0V10"/><path d="M12 10V5.5a1.5 1.5 0 0 0-3 0V12"/><path d="M9 11.5a1.5 1.5 0 0 0-3 0V15a6 6 0 0 0 12 0v-4a1.5 1.5 0 0 0-3 0"/>'),
-    note: svg('<path d="M5 4h14a1 1 0 0 1 1 1v10l-5 5H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M15 15v5M15 15h5"/>'),
-    shape: svg('<rect x="3.5" y="3.5" width="9.5" height="9.5" rx="1.5"/><circle cx="15.5" cy="15.5" r="5"/>'),
-    text: svg('<path d="M4 6V4h16v2"/><path d="M12 4v16"/><path d="M9 20h6"/>'),
-    line: svg('<path d="M5 19L19 5"/><path d="M12 5h7v7"/><circle cx="5" cy="19" r="2"/>'),
-    pen: svg('<path d="M12 19l7-7 2 2-7 7-3 1z"/><path d="M16 9l-1.5-5.5L3 15l4 4L18.5 7.5z"/><path d="M3 15l4 4"/>'),
-    frame: svg('<path d="M6 3v18M18 3v18M3 6h18M3 18h18"/>'),
-    image: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-5-5L5 20"/>'),
-    comment: svg('<path d="M21 12a8 8 0 0 1-8 8H5l-2 1 1-4.5A8 8 0 1 1 21 12z"/><path d="M8.5 11.5h7M8.5 14.5h4.5"/>'),
-    more: svg('<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>'),
-    undo: svg('<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>'),
-    redo: svg('<path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>'),
-    export: svg('<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>'),
-    share: svg('<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.3 13.3l7.4 4.4M15.7 6.3l-7.4 4.4"/>'),
-    minus: svg('<path d="M5 12h14"/>'),
-    plus: svg('<path d="M12 5v14M5 12h14"/>'),
-    fit: svg('<path d="M4 9V5a1 1 0 0 1 1-1h4M20 9V5a1 1 0 0 0-1-1h-4M4 15v4a1 1 0 0 0 1 1h4M20 15v4a1 1 0 0 1-1 1h-4"/>'),
-    minimap: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><rect x="11" y="10" width="7" height="6" rx="1"/>'),
-    bold: svg('<path d="M7 5h6a3.5 3.5 0 0 1 0 7H7z"/><path d="M7 12h7a3.5 3.5 0 0 1 0 7H7z"/>'),
-    italic: svg('<path d="M10 5h6M8 19h6M14 5l-4 14"/>'),
-    underline: svg('<path d="M7 4v7a5 5 0 0 0 10 0V4"/><path d="M5 20h14"/>'),
-    strike: svg('<path d="M16 6.5A4 4 0 0 0 8 8c0 4 8 3 8 7.5a4 4 0 0 1-8 1"/><path d="M4 12h16"/>'),
-    alignL: svg('<path d="M4 6h16M4 10h10M4 14h16M4 18h10"/>'),
-    alignC: svg('<path d="M4 6h16M7 10h10M4 14h16M7 18h10"/>'),
-    alignR: svg('<path d="M4 6h16M10 10h10M4 14h16M10 18h10"/>'),
-    lock: svg('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
-    unlock: svg('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.6-1.5"/>'),
-    group: svg('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="8.5" y="14" width="7" height="7" rx="1"/><path d="M10 6.5h4M6.5 10v3.5h2M17.5 10v3.5h-2"/>'),
-    ungroup: svg('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><path d="M14 4l6 6M20 4l-6 6"/>'),
-    front: svg('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V6a2 2 0 0 1 2-2h10"/>'),
-    back: svg('<rect x="4" y="4" width="12" height="12" rx="2"/><path d="M20 8v10a2 2 0 0 1-2 2H8"/>'),
-    dup: svg('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>'),
-    del: svg('<path d="M4 7h16M10 11v6M14 11v6"/><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"/><path d="M9 7V4h6v3"/>'),
-    link: svg('<path d="M10 13a5 5 0 0 0 7.1 0l2.8-2.8a5 5 0 0 0-7.1-7.1L11 4.8"/><path d="M14 11a5 5 0 0 0-7.1 0L4.1 13.8a5 5 0 0 0 7.1 7.1L13 19.2"/>'),
-    arrowHead: svg('<path d="M4 12h15M13 6l6 6-6 6"/>'),
-    shRect: svg('<rect x="4" y="5" width="16" height="14"/>'),
-    shRound: svg('<rect x="4" y="5" width="16" height="14" rx="4"/>'),
-    shEllipse: svg('<ellipse cx="12" cy="12" rx="8.5" ry="6.5"/>'),
-    shTriangle: svg('<path d="M12 4l9 16H3z"/>'),
-    shDiamond: svg('<path d="M12 3l9 9-9 9-9-9z"/>'),
-    shStar: svg('<path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/>'),
-    shArrow: svg('<path d="M3 9h10V5l8 7-8 7v-4H3z"/>'),
-    shCloud: svg('<path d="M6.5 18h10a4 4 0 0 0 .8-7.9A5.5 5.5 0 0 0 6.6 8.5 3.8 3.8 0 0 0 4 15.6L3 19z"/>'),
-    highlighter: svg('<path d="M9 11l6-6 4 4-6 6H9z"/><path d="M4 20h7l2-5-4-4-5 7z"/>'),
-    eraser: svg('<path d="M20 20H9L4 15a2 2 0 0 1 0-2.8L13.2 3a2 2 0 0 1 2.8 0l5 5a2 2 0 0 1 0 2.8L12 19.8"/>'),
-    search: svg('<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>'),
-    template: svg('<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 9v12"/>')
-  };
-
-  // Bảng màu ghi chú kiểu Miro (16 màu pastel & đậm, chọn bằng ô tròn)
-  const NOTE_COLORS = [
-    '#fde68a', '#fef08a', '#fed7aa', '#fecaca',
-    '#fbcfe8', '#e9d5ff', '#c7d2fe', '#bfdbfe',
-    '#bae6fd', '#99f6e4', '#bbf7d0', '#d9f99d',
-    '#e7e5e4', '#f8fafc', '#ffffff', '#1e293b'
-  ];
-  const INK_COLORS = [
-    '#b91c1c', '#111827', '#2563eb', '#15803d',
-    '#c2410c', '#7c3aed', '#0f766e', '#be185d',
-    '#ca8a04', '#475569', '#dc2626', '#ffffff'
-  ];
-  const SHAPES = [
-    ['rect', 'Chữ nhật', 'shRect'],
-    ['round', 'Bo góc', 'shRound'],
-    ['ellipse', 'Tròn / Elip', 'shEllipse'],
-    ['triangle', 'Tam giác', 'shTriangle'],
-    ['diamond', 'Hình thoi', 'shDiamond'],
-    ['star', 'Ngôi sao', 'shStar'],
-    ['arrow', 'Mũi tên khối', 'shArrow'],
-    ['cloud', 'Đám mây lời thoại', 'shCloud']
-  ];
+  const minimapWrap = $('wb-minimap'), minimapCv = $('wb-minimap-canvas');
+  const framesPanel = $('wb-frames-panel'), presentBar = $('wb-present-bar');
+  const commentCard = $('wb-comment-card'), ctxMenu = $('wb-ctx');
+  const fileInput = $('wb-file'), replaceInput = $('wb-file-replace');
+  const CLIP_KEY = 'gd-board-clip';
 
   const S = {
     pid: '', items: [], updatedAt: 0,
     view: {x: 0, y: 0, k: 1},
-    tool: 'select', shapeKind: 'rect', penMode: 'pen', penColor: '#b91c1c', penSize: 4,
+    tool: 'select', shapeKind: 'rect',
+    penMode: 'pen', penColor: '#b91c1c', penSize: 4,
+    connRoute: 'straight',
     sel: new Set(), hist: [], fut: [],
-    editing: null, drag: null, ptr: null, touches: new Map(),
-    space: false, minimap: innerWidth >= 768,
-    flyout: null, barPop: null
+    editing: null, drag: null, ptr: null, hoverId: '', snapPort: null, guides: [],
+    touches: new Map(), space: false, minimap: innerWidth >= 768,
+    flyout: null, barPop: null, framesOpen: false,
+    presentIdx: -1, activeComment: '', replaceTargetId: '',
+    hasInternalClip: false, pasteOffset: 0
   };
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const byIdItem = id => S.items.find(it => it.id === id);
+  const isLineLike = it => it?.t === 'line' || it?.t === 'connector';
+
+  function currentUserName() {
+    try {
+      const sess = JSON.parse(localStorage.getItem('gdhome_session') || 'null');
+      if (sess?.user?.name) return sess.user.name;
+      if (sess?.name) return sess.name;
+    } catch { /* bỏ qua */ }
+    return $('identity')?.textContent?.trim() || 'KTS GD HOME';
+  }
 
   // ---------- Khởi tạo các thanh công cụ bằng SVG chuẩn ----------
+  $('wb-btn-frames').innerHTML = `${ICONS.frame}<span class="wb-btn-txt">Khung</span>`;
   $('wb-btn-export').innerHTML = `${ICONS.export}<span class="wb-btn-txt">Xuất</span>`;
   $('wb-btn-share').innerHTML = `${ICONS.share}<span class="wb-btn-txt">Chia sẻ</span>`;
 
@@ -146,16 +92,72 @@
 
   function applyView() {
     world.style.transform = `translate(${S.view.x}px, ${S.view.y}px) scale(${S.view.k})`;
-    const step = Math.max(12, 24 * S.view.k);
+    const step = Math.max(10, 24 * S.view.k);
     board.style.backgroundSize = step + 'px ' + step + 'px';
     board.style.backgroundPosition = S.view.x + 'px ' + S.view.y + 'px';
     $('wb-zoom').textContent = Math.round(S.view.k * 100) + '%';
     placeBar();
+    placeCommentCard();
     drawMinimap();
   }
 
-  // ---------- Hiển thị đối tượng ----------
-  const box = it => `left:${it.x}px;top:${it.y}px;width:${it.w}px;`;
+  const elH = it => {
+    if (!it) return 40;
+    if (it.t === 'text' || it.t === 'survey') return world.querySelector(`[data-id="${it.id}"]`)?.offsetHeight || it.h || 40;
+    if (it.t === 'comment') return 32;
+    return it.h || 40;
+  };
+
+  function itemBounds(it) {
+    if (!it) return null;
+    if (isLineLike(it)) {
+      const g = Core.connectorGeom(it, byIdItem, elH);
+      const pts = g.poly || [g.p1, g.p2];
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const [x, y] of pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+      return {x0, y0, x1, y1};
+    }
+    if (it.t === 'pen') {
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const [x, y] of it.pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+      return {x0, y0, x1, y1};
+    }
+    if (it.t === 'comment') return {x0: it.x, y0: it.y - 32, x1: it.x + 32, y1: it.y};
+    const h = elH(it);
+    return {x0: it.x, y0: it.y, x1: it.x + it.w, y1: it.y + h};
+  }
+
+  function bounds(list = S.items) {
+    if (!list.length) return null;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, ok = false;
+    for (const it of list) {
+      const b = itemBounds(it);
+      if (!b) continue;
+      ok = true;
+      x0 = Math.min(x0, b.x0); y0 = Math.min(y0, b.y0);
+      x1 = Math.max(x1, b.x1); y1 = Math.max(y1, b.y1);
+    }
+    return ok ? {x0, y0, x1, y1} : null;
+  }
+
+  function fit(targetList = S.items) {
+    const b = bounds(targetList), r = board.getBoundingClientRect();
+    if (!b) { S.view = {x: r.width / 2, y: r.height / 2, k: 1}; return applyView(); }
+    const padX = S.presentIdx >= 0 ? 80 : 140, padY = S.presentIdx >= 0 ? 90 : 120;
+    const k = Math.min(2, Math.max(0.04, Math.min((r.width - padX) / Math.max(b.x1 - b.x0, 180), (r.height - padY) / Math.max(b.y1 - b.y0, 180))));
+    const kClamped = targetList === S.items ? Math.min(1, k) : k;
+    S.view = {k: kClamped, x: (r.width - (b.x1 - b.x0) * kClamped) / 2 - b.x0 * kClamped, y: (r.height - (b.y1 - b.y0) * kClamped) / 2 - b.y0 * kClamped};
+    render();
+  }
+
+  function zoomAt(cx, cy, f) {
+    const r = board.getBoundingClientRect(), [wx, wy] = toWorld(cx, cy), k = Math.min(8, Math.max(0.03, S.view.k * f));
+    S.view = {k, x: cx - r.left - wx * k, y: cy - r.top - wy * k};
+    render();
+  }
+
+  // ---------- Render các loại đối tượng ----------
+  const boxStyle = it => `left:${it.x}px;top:${it.y}px;width:${it.w}px;${it.rot ? `transform:rotate(${it.rot}deg);` : ''}`;
   function textCss(it, defSize) {
     const dec = [it.underline ? 'underline' : '', it.strike ? 'line-through' : ''].filter(Boolean).join(' ');
     return `font-size:${it.size || defSize}px;${it.bold ? 'font-weight:700;' : ''}${it.italic ? 'font-style:italic;' : ''}${dec ? `text-decoration:${dec};` : ''}${it.align ? `text-align:${it.align};` : ''}`;
@@ -170,21 +172,32 @@
     return '<h3>' + esc(head.replace(/^NHU CẦU KHÁCH\s*-?\s*/, 'Phiếu khảo sát ')) + '</h3><small>Tự đồng bộ từ phiếu khảo sát khách điền</small>' +
       blocks.map(b => { const [t, ...lines] = b.split('\n'); return '<h4>' + esc(t) + '</h4>' + lines.map(l => '<p>' + esc(l) + '</p>').join(''); }).join('');
   }
+
   function itemHtml(it) {
     const sel = (S.sel.has(it.id) ? ' is-sel' : '') + (it.locked ? ' is-locked' : '');
     const lockBadge = it.locked && S.sel.has(it.id) ? `<span class="wb-lock-badge" aria-hidden="true">${ICONS.lock}</span>` : '';
+    if (it.t === 'frame') {
+      const bg = it.color === 'transparent' ? 'transparent' : (it.color || '#ffffff');
+      return `<div class="wb-item wb-frame${sel}" data-id="${it.id}" style="${boxStyle(it)}height:${it.h}px;background:${bg};${borderCss(it)}">` +
+        `<div class="wb-frame-head" data-frame-head="${it.id}">${esc(it.title || 'Khung')}</div>${lockBadge}</div>`;
+    }
     if (it.t === 'note') {
       const bg = it.color || NOTE_COLORS[0], darkBg = bg === '#1e293b';
-      return `<div class="wb-item wb-note${sel}" data-id="${it.id}" style="${box(it)}height:${it.h}px;background:${bg};color:${darkBg ? '#f8fafc' : '#1f2937'};${textCss(it, 22)}${borderCss(it)}">${esc(it.text)}${lockBadge}</div>`;
+      return `<div class="wb-item wb-note${sel}" data-id="${it.id}" style="${boxStyle(it)}height:${it.h}px;background:${bg};color:${darkBg ? '#f8fafc' : '#1f2937'};${textCss(it, 22)}${borderCss(it)}"><div class="wb-editable">${esc(it.text)}</div>${lockBadge}</div>`;
+    }
+    if (it.t === 'shape') {
+      const darkBg = it.color === '#1e293b' || it.color === '#111827' || it.color === '#b91c1c';
+      return `<div class="wb-item wb-shape${sel}" data-id="${it.id}" data-shape-kind="${esc(it.shape || 'rect')}" style="${boxStyle(it)}height:${it.h}px;">` +
+        `${Core.shapeSvg(it)}<div class="wb-shape-txt wb-editable" style="color:${darkBg ? '#f8fafc' : '#1f2937'};${textCss(it, 18)}">${esc(it.text || '')}</div>${lockBadge}</div>`;
     }
     if (it.t === 'text') {
       const bg = it.bgColor && it.bgColor !== 'transparent' ? `background:${it.bgColor};` : '';
-      return `<div class="wb-item wb-text${sel}" data-id="${it.id}" style="${box(it)}color:${it.color || INK_COLORS[0]};${bg}${textCss(it, 28)}${borderCss(it)}">${esc(it.text)}${lockBadge}</div>`;
+      return `<div class="wb-item wb-text${sel}" data-id="${it.id}" style="${boxStyle(it)}color:${it.color || INK_COLORS[0]};${bg}${textCss(it, 28)}${borderCss(it)}"><div class="wb-editable">${esc(it.text)}</div>${lockBadge}</div>`;
     }
-    if (it.t === 'survey') return `<div class="wb-item wb-survey${sel}" data-id="${it.id}" style="${box(it)}">${surveyHtml(it.text)}${lockBadge}</div>`;
+    if (it.t === 'survey') return `<div class="wb-item wb-survey${sel}" data-id="${it.id}" style="${boxStyle(it)}">${surveyHtml(it.text)}${lockBadge}</div>`;
     if (it.t === 'img') {
       const u = imgUrl(it.name);
-      return `<div class="wb-item wb-img${sel}${u ? '' : ' is-missing'}" data-id="${it.id}" style="${box(it)}height:${it.h}px;${borderCss(it)}">${u ? `<img src="${u}" alt="">` : ''}${lockBadge}</div>`;
+      return `<div class="wb-item wb-img${sel}${u ? '' : ' is-missing'}" data-id="${it.id}" style="${boxStyle(it)}height:${it.h}px;${borderCss(it)}">${u ? `<img src="${u}" alt="">` : ''}${lockBadge}</div>`;
     }
     return '';
   }
@@ -194,87 +207,144 @@
     const L = 8 + w * 2.8;
     if (kind === 'circle') {
       const r = Math.max(4, w * 1.6);
-      return `<circle cx="${x - Math.cos(angle) * r * 0.5}" cy="${y - Math.sin(angle) * r * 0.5}" r="${r}" fill="#fff" stroke="${color}" stroke-width="${Math.max(1.5, w * 0.8)}"/>`;
+      return `<circle cx="${(x - Math.cos(angle) * r * 0.5).toFixed(1)}" cy="${(y - Math.sin(angle) * r * 0.5).toFixed(1)}" r="${r}" fill="#fff" stroke="${color}" stroke-width="${Math.max(1.5, w * 0.8)}"/>`;
     }
     if (kind === 'diamond') {
       const d = L * 0.65, ux = Math.cos(angle), uy = Math.sin(angle), px = -uy, py = ux;
-      const p1 = `${x},${y}`, p2 = `${x - ux * d + px * d * 0.55},${y - uy * d + py * d * 0.55}`;
-      const p3 = `${x - ux * d * 2},${y - uy * d * 2}`, p4 = `${x - ux * d - px * d * 0.55},${y - uy * d - py * d * 0.55}`;
+      const p1 = `${x},${y}`, p2 = `${(x - ux * d + px * d * 0.55).toFixed(1)},${(y - uy * d + py * d * 0.55).toFixed(1)}`;
+      const p3 = `${(x - ux * d * 2).toFixed(1)},${(y - uy * d * 2).toFixed(1)}`, p4 = `${(x - ux * d - px * d * 0.55).toFixed(1)},${(y - uy * d - py * d * 0.55).toFixed(1)}`;
       return `<polygon points="${p1} ${p2} ${p3} ${p4}" fill="#fff" stroke="${color}" stroke-width="${Math.max(1.5, w * 0.8)}"/>`;
     }
-    return `<polygon points="${x},${y} ${x - L * Math.cos(angle - 0.45)},${y - L * Math.sin(angle - 0.45)} ${x - L * Math.cos(angle + 0.45)},${y - L * Math.sin(angle + 0.45)}" fill="${color}"/>`;
+    return `<polygon points="${x},${y} ${(x - L * Math.cos(angle - 0.45)).toFixed(1)},${(y - L * Math.sin(angle - 0.45)).toFixed(1)} ${(x - L * Math.cos(angle + 0.45)).toFixed(1)},${(y - L * Math.sin(angle + 0.45)).toFixed(1)}" fill="${color}"/>`;
   }
 
-  function lineSvg(it) {
-    const [[x1, y1], [x2, y2]] = it.pts, c = it.color || '#111827', w = it.size || 3;
-    const aEnd = Math.atan2(y2 - y1, x2 - x1), aStart = Math.atan2(y1 - y2, x1 - x2);
+  function connectorSvgAndLabel(it) {
+    const g = Core.connectorGeom(it, byIdItem, elH);
+    const c = it.color || '#111827', w = it.size || 3;
     const endKind = it.arrowEnd || (it.arrow !== false ? 'arrow' : 'none');
     const startKind = it.arrowStart || 'none';
     const dash = it.dash === 'dashed' ? ` stroke-dasharray="${w * 3.2} ${w * 2.2}"` : it.dash === 'dotted' ? ` stroke-dasharray="${w * 0.8} ${w * 2.2}"` : '';
-    const sel = S.sel.has(it.id) ? `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#2563eb" stroke-width="${w + 7}" opacity=".25" stroke-linecap="round"/>` : '';
+    const sel = S.sel.has(it.id) ? `<path d="${g.d}" fill="none" stroke="#2563eb" stroke-width="${w + 7}" opacity=".25" stroke-linecap="round" stroke-linejoin="round"/>` : '';
+    const svgPart = sel +
+      `<path d="${g.d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${dash}/>` +
+      arrowHeadSvg(startKind, g.p1[0], g.p1[1], g.aStart, c, w) +
+      arrowHeadSvg(endKind, g.p2[0], g.p2[1], g.aEnd, c, w) +
+      `<path class="wb-hit" data-id="${it.id}" d="${g.d}" stroke-width="${Math.max(16, w + 12) / S.view.k}"/>`;
+    const labelPart = it.text ? `<div class="wb-conn-label" data-id="${it.id}" style="left:${g.mid[0]}px;top:${g.mid[1]}px">${esc(it.text)}</div>` : '';
+    return {svgPart, labelPart};
+  }
+
+  function penSvg(it) {
+    if (!it.pts || it.pts.length < 2) return '';
+    const d = 'M ' + it.pts.map(p => `${p[0]} ${p[1]}`).join(' L ');
+    const isHi = it.mode === 'highlighter';
+    const w = it.size || (isHi ? 18 : 4), c = it.color || (isHi ? '#fde047' : '#b91c1c');
+    const sel = S.sel.has(it.id) ? `<path d="${d}" fill="none" stroke="#2563eb" stroke-width="${w + 6}" opacity=".25" stroke-linecap="round" stroke-linejoin="round"/>` : '';
     return sel +
-      `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"${dash}/>` +
-      arrowHeadSvg(startKind, x1, y1, aStart, c, w) +
-      arrowHeadSvg(endKind, x2, y2, aEnd, c, w) +
-      `<line class="wb-hit" data-id="${it.id}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="${Math.max(16, w + 12) / S.view.k}"/>`;
+      `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" opacity="${isHi ? 0.42 : 1}" stroke-linecap="round" stroke-linejoin="round"/>` +
+      `<path class="wb-hit" data-id="${it.id}" d="${d}" stroke-width="${Math.max(14, w + 10) / S.view.k}"/>`;
+  }
+
+  function commentPinHtml(it, idx) {
+    const cls = (S.sel.has(it.id) || S.activeComment === it.id ? ' is-sel' : '') + (it.resolved ? ' is-resolved' : '');
+    return `<div class="wb-comment-pin${cls}" data-id="${it.id}" style="left:${it.x}px;top:${it.y}px;transform:scale(${1 / S.view.k})" title="${esc(it.author + ': ' + it.text)}">${it.resolved ? ICONS.check : idx}</div>`;
+  }
+
+  function portsOnlyHtml() {
+    let out = '';
+    const inv = 1 / S.view.k;
+    const showAllPorts = S.tool === 'line' || S.tool === 'connector' || S.drag?.type === 'pt';
+    for (const it of S.items) {
+      if (!CONNECTABLE.has(it.t)) continue;
+      if (!showAllPorts && S.hoverId !== it.id && !(S.sel.size === 1 && S.sel.has(it.id))) continue;
+      if (it.t === 'frame' && !showAllPorts) continue;
+      const ports = Core.itemPorts(it, elH(it));
+      if (!ports) continue;
+      for (const [port, p] of Object.entries(ports)) {
+        const snapCls = S.snapPort && S.snapPort.id === it.id && S.snapPort.port === port ? ' is-snap' : '';
+        out += `<div class="wb-port${snapCls}" data-port-item="${it.id}" data-port="${port}" style="left:${p.x}px;top:${p.y}px;transform:scale(${inv})" title="Kéo để nối"></div>`;
+      }
+    }
+    return out;
+  }
+
+  function updatePorts() {
+    const layer = world.querySelector('.wb-ports-layer');
+    if (layer) layer.innerHTML = portsOnlyHtml();
+  }
+
+  function handlesAndPortsHtml() {
+    let out = `<div class="wb-ports-layer">${portsOnlyHtml()}</div>`;
+    const inv = 1 / S.view.k;
+
+    // Tay nắm của 1 đối tượng đang chọn
+    const one = S.sel.size === 1 ? byIdItem([...S.sel][0]) : null;
+    if (one && !one.locked) {
+      if (isLineLike(one)) {
+        const g = Core.connectorGeom(one, byIdItem, elH);
+        out += [g.p1, g.p2].map((p, i) => `<div class="wb-handle is-pt" data-h="p${i}" style="left:${p[0]}px;top:${p[1]}px;transform:scale(${inv})"></div>`).join('');
+      } else if (one.t !== 'survey' && one.t !== 'pen' && one.t !== 'comment') {
+        const h = elH(one), cx = one.x + one.w / 2, cy = one.y + h / 2, deg = one.rot || 0;
+        const rotPt = (ox, oy) => {
+          const r = (deg * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r);
+          return [cx + ox * c - oy * s, cy + ox * s + oy * c];
+        };
+        const corners = [['nw', -one.w / 2, -h / 2], ['ne', one.w / 2, -h / 2], ['se', one.w / 2, h / 2], ['sw', -one.w / 2, h / 2]];
+        for (const [hk, ox, oy] of corners) {
+          if (one.t === 'text' && (hk === 'nw' || hk === 'sw')) continue;
+          const [px, py] = rotPt(ox, oy);
+          out += `<div class="wb-handle" data-h="${hk}" style="left:${px}px;top:${py}px;transform:scale(${inv})"></div>`;
+        }
+        if (one.t !== 'frame') {
+          const [rx, ry] = rotPt(0, -h / 2 - 26 * inv);
+          out += `<div class="wb-handle is-rot" data-h="rot" style="left:${rx}px;top:${ry}px;transform:scale(${inv})" title="Kéo để xoay (giữ Shift bắt góc 15°)"></div>`;
+        }
+      }
+    }
+    return out;
   }
 
   function render() {
     if (S.editing) return;
-    const lines = S.items.filter(it => it.t === 'line');
-    let handles = '';
-    const one = S.sel.size === 1 && byIdItem([...S.sel][0]);
-    if (one && !one.locked) {
-      if (one.t === 'line') handles = one.pts.map((p, i) => `<div class="wb-handle is-pt" data-h="p${i}" style="left:${p[0]}px;top:${p[1]}px;transform:scale(${1 / S.view.k})"></div>`).join('');
-      else if (one.t !== 'survey') {
-        const h = elH(one);
-        handles = `<div class="wb-handle" data-h="se" style="left:${one.x + one.w}px;top:${one.y + h}px;transform:scale(${1 / S.view.k})"></div>`;
-      }
+    const frames = S.items.filter(it => it.t === 'frame');
+    const boxes = S.items.filter(it => !['frame', 'line', 'connector', 'pen', 'comment'].includes(it.t));
+    const pens = S.items.filter(it => it.t === 'pen');
+    const conns = S.items.filter(isLineLike);
+    const comments = S.items.filter(it => it.t === 'comment');
+
+    let connSvgs = '', connLabels = '';
+    for (const c of conns) {
+      const r = connectorSvgAndLabel(c);
+      connSvgs += r.svgPart;
+      connLabels += r.labelPart;
     }
-    world.innerHTML = S.items.filter(it => it.t !== 'line').map(itemHtml).join('') +
-      `<svg class="wb-lines" width="1" height="1">${lines.map(lineSvg).join('')}</svg>` +
-      handles + (S.drag?.type === 'box' ? boxHtml(S.drag) : '');
+    const guidesSvg = S.guides.map(g => `<line x1="${g.x1}" y1="${g.y1}" x2="${g.x2}" y2="${g.y2}" stroke="#2563eb" stroke-width="${1.5 / S.view.k}" stroke-dasharray="${4 / S.view.k} ${3 / S.view.k}"/>`).join('');
+
+    world.innerHTML =
+      frames.map(itemHtml).join('') +
+      boxes.map(itemHtml).join('') +
+      `<svg class="wb-lines" width="1" height="1">${pens.map(penSvg).join('')}${connSvgs}${guidesSvg}</svg>` +
+      connLabels +
+      comments.map((c, i) => commentPinHtml(c, i + 1)).join('') +
+      handlesAndPortsHtml() +
+      (S.drag?.type === 'box' || S.drag?.type === 'create-box' ? boxHtml(S.drag) : '');
+
     $('wb-empty').hidden = !!S.items.length;
     $('wb-empty').textContent = S.pid
-      ? 'Bảng đang trống · Chọn Giấy ghi chú (N), Chữ (T), Mũi tên (L) hoặc dán ảnh (Ctrl+V).'
+      ? 'Bảng đang trống · Chọn Giấy ghi chú (N), Hình khối (S), Khung (F), Bút (P) hoặc dán ảnh (Ctrl+V).'
       : 'Chọn dự án ở thanh góc trái trên để mở bảng trắng.';
     toolsEl.querySelector('[data-act="undo"]').disabled = !S.hist.length;
     toolsEl.querySelector('[data-act="redo"]').disabled = !S.fut.length;
     minimapWrap.hidden = !S.minimap;
     zoomBar.querySelector('[data-act="minimap"]').classList.toggle('is-on', S.minimap);
+    if (S.framesOpen) renderFramesPanel();
+    renderPresentBar();
     applyView();
   }
 
-  const elH = it => it.t === 'text' || it.t === 'survey' ? (world.querySelector(`[data-id="${it.id}"]`)?.offsetHeight || it.h) : it.h;
   const boxHtml = d => { const [x0, y0] = d.a, [x1, y1] = d.b; return `<div class="wb-box" style="left:${Math.min(x0, x1)}px;top:${Math.min(y0, y1)}px;width:${Math.abs(x1 - x0)}px;height:${Math.abs(y1 - y0)}px"></div>`; };
 
-  function bounds(list = S.items) {
-    if (!list.length) return null;
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (const it of list) {
-      const pts = it.t === 'line' ? it.pts : [[it.x, it.y], [it.x + it.w, it.y + elH(it)]];
-      for (const [x, y] of pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
-    }
-    return {x0, y0, x1, y1};
-  }
-
-  function fit(targetList = S.items) {
-    const b = bounds(targetList), r = board.getBoundingClientRect();
-    if (!b) { S.view = {x: r.width / 2, y: r.height / 2, k: 1}; return applyView(); }
-    const padX = 140, padY = 120;
-    const k = Math.min(1.5, Math.max(0.05, Math.min((r.width - padX) / Math.max(b.x1 - b.x0, 200), (r.height - padY) / Math.max(b.y1 - b.y0, 200))));
-    const kClamped = targetList === S.items ? Math.min(1, k) : k;
-    S.view = {k: kClamped, x: (r.width - (b.x1 - b.x0) * kClamped) / 2 - b.x0 * kClamped, y: (r.height - (b.y1 - b.y0) * kClamped) / 2 - b.y0 * kClamped};
-    render();
-  }
-
-  function zoomAt(cx, cy, f) {
-    const r = board.getBoundingClientRect(), [wx, wy] = toWorld(cx, cy), k = Math.min(8, Math.max(0.03, S.view.k * f));
-    S.view = {k, x: cx - r.left - wx * k, y: cy - r.top - wy * k};
-    render();
-  }
-
-  // ---------- Bản đồ thu nhỏ (Minimap) + kéo khung nhìn ----------
+  // ---------- Bản đồ thu nhỏ (Minimap) ----------
   let mmMeta = null;
   function drawMinimap() {
     if (!S.minimap || minimapWrap.hidden) return;
@@ -285,36 +355,36 @@
     if (!r.width || !r.height) return;
     const [vx0, vy0] = toWorld(r.left, r.top), [vx1, vy1] = toWorld(r.right, r.bottom);
     const b = bounds();
-    const x0 = Math.min(b ? b.x0 : vx0, vx0) - 150;
-    const y0 = Math.min(b ? b.y0 : vy0, vy0) - 150;
-    const x1 = Math.max(b ? b.x1 : vx1, vx1) + 150;
-    const y1 = Math.max(b ? b.y1 : vy1, vy1) + 150;
+    const x0 = Math.min(b ? b.x0 : vx0, vx0) - 150, y0 = Math.min(b ? b.y0 : vy0, vy0) - 150;
+    const x1 = Math.max(b ? b.x1 : vx1, vx1) + 150, y1 = Math.max(b ? b.y1 : vy1, vy1) + 150;
     const spanW = Math.max(1, x1 - x0), spanH = Math.max(1, y1 - y0);
     const s = Math.min((W - 16) / spanW, (H - 16) / spanH);
     const ox = (W - spanW * s) / 2 - x0 * s, oy = (H - spanH * s) / 2 - y0 * s;
     mmMeta = {s, ox, oy, r};
 
     for (const it of S.items) {
-      if (it.t === 'line') {
-        const [[ax, ay], [bx, by]] = it.pts;
-        ctx.strokeStyle = it.color || '#334155';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(ax * s + ox, ay * s + oy);
-        ctx.lineTo(bx * s + ox, by * s + oy);
-        ctx.stroke();
+      if (isLineLike(it)) {
+        const g = Core.connectorGeom(it, byIdItem, elH);
+        ctx.strokeStyle = it.color || '#334155'; ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.moveTo(g.p1[0] * s + ox, g.p1[1] * s + oy); ctx.lineTo(g.p2[0] * s + ox, g.p2[1] * s + oy); ctx.stroke();
+      } else if (it.t === 'pen') {
+        ctx.strokeStyle = it.color || '#b91c1c'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); it.pts.forEach((p, idx) => idx ? ctx.lineTo(p[0] * s + ox, p[1] * s + oy) : ctx.moveTo(p[0] * s + ox, p[1] * s + oy)); ctx.stroke();
+      } else if (it.t === 'frame') {
+        ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1;
+        ctx.strokeRect(it.x * s + ox, it.y * s + oy, Math.max(4, it.w * s), Math.max(4, it.h * s));
+      } else if (it.t === 'comment') {
+        ctx.fillStyle = it.resolved ? '#16a34a' : '#b91c1c';
+        ctx.beginPath(); ctx.arc(it.x * s + ox, it.y * s + oy, 2.5, 0, Math.PI * 2); ctx.fill();
       } else {
         const ih = elH(it);
-        ctx.fillStyle = it.t === 'note' ? (it.color || NOTE_COLORS[0]) : it.t === 'survey' ? '#fee2e2' : it.t === 'img' ? '#cbd5e1' : '#94a3b8';
+        ctx.fillStyle = it.t === 'note' ? (it.color || NOTE_COLORS[0]) : it.t === 'shape' ? (it.color && it.color !== 'transparent' ? it.color : '#cbd5e1') : it.t === 'survey' ? '#fee2e2' : '#94a3b8';
         ctx.fillRect(it.x * s + ox, it.y * s + oy, Math.max(3, it.w * s), Math.max(3, ih * s));
       }
     }
     const rx = vx0 * s + ox, ry = vy0 * s + oy, rw = (vx1 - vx0) * s, rh = (vy1 - vy0) * s;
-    ctx.fillStyle = 'rgba(37, 99, 235, 0.12)';
-    ctx.fillRect(rx, ry, rw, rh);
-    ctx.strokeStyle = '#2563eb';
-    ctx.lineWidth = 1.75;
-    ctx.strokeRect(rx, ry, rw, rh);
+    ctx.fillStyle = 'rgba(37, 99, 235, 0.12)'; ctx.fillRect(rx, ry, rw, rh);
+    ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 1.75; ctx.strokeRect(rx, ry, rw, rh);
   }
 
   function panFromMinimap(e) {
@@ -328,24 +398,15 @@
     applyView();
   }
   let mmDrag = false;
-  minimapWrap.addEventListener('pointerdown', e => {
-    e.stopPropagation();
-    mmDrag = true;
-    minimapWrap.setPointerCapture(e.pointerId);
-    panFromMinimap(e);
-  });
+  minimapWrap.addEventListener('pointerdown', e => { e.stopPropagation(); mmDrag = true; minimapWrap.setPointerCapture(e.pointerId); panFromMinimap(e); });
   minimapWrap.addEventListener('pointermove', e => { if (mmDrag) panFromMinimap(e); });
   minimapWrap.addEventListener('pointerup', () => { mmDrag = false; });
   minimapWrap.addEventListener('pointercancel', () => { mmDrag = false; });
 
-  // ---------- Preview hình đang vẽ (Ghost) theo chuột ----------
+  // ---------- Ghost preview ----------
   function updateGhost() {
-    if (!S.ptr || S.drag || S.editing || !S.pid || S.tool === 'select' || S.tool === 'hand') {
-      ghost.hidden = true;
-      return;
-    }
-    const r = board.getBoundingClientRect();
-    const x = S.ptr.x - r.left, y = S.ptr.y - r.top;
+    if (!S.ptr || S.drag || S.editing || !S.pid || S.tool === 'select' || S.tool === 'hand') { ghost.hidden = true; return; }
+    const r = board.getBoundingClientRect(), x = S.ptr.x - r.left, y = S.ptr.y - r.top;
     if (x < 0 || y < 0 || x > r.width || y > r.height) { ghost.hidden = true; return; }
     let html = '';
     if (S.tool === 'note') html = `<div class="wb-ghost-note" style="transform:translate(-60px,-60px)"></div>`;
@@ -353,30 +414,177 @@
     else if (S.tool === 'frame') html = `<div class="wb-ghost-frame" style="transform:translate(-80px,-55px)"></div>`;
     else if (S.tool === 'text') html = `<div class="wb-ghost-text" style="transform:translate(10px,-14px)">Nhập chữ…</div>`;
     else if (S.tool === 'comment') html = `<div class="wb-ghost-pin" style="transform:translate(0,-28px)">${ICONS.comment}</div>`;
-    else if (S.tool === 'line' || S.tool === 'pen') html = `<div class="wb-ghost-dot" style="background:${S.tool === 'pen' ? S.penColor : '#b91c1c'}"></div>`;
+    else if (S.tool === 'line' || S.tool === 'connector' || S.tool === 'pen') {
+      const col = S.tool === 'pen' ? (S.penMode === 'eraser' ? '#64748b' : S.penColor) : '#b91c1c';
+      html = `<div class="wb-ghost-dot" style="background:${col}"></div>`;
+    }
     if (!html) { ghost.hidden = true; return; }
     ghost.innerHTML = html;
     ghost.style.transform = `translate(${x}px, ${y}px)`;
     ghost.hidden = false;
   }
 
-  // ---------- Bảng phụ (Flyout): Hình khối, Bút, Thêm, Xuất, Chia sẻ ----------
+  // ---------- Danh sách Khung (Frames) & Trình chiếu ----------
+  const frameList = () => S.items.filter(it => it.t === 'frame');
+  function toggleFramesPanel(force) {
+    S.framesOpen = typeof force === 'boolean' ? force : !S.framesOpen;
+    framesPanel.hidden = !S.framesOpen;
+    $('wb-btn-frames').classList.toggle('is-on', S.framesOpen);
+    if (S.framesOpen) renderFramesPanel();
+  }
+  function renderFramesPanel() {
+    const frames = frameList();
+    framesPanel.innerHTML =
+      `<div class="wb-sidepanel-head"><strong>Danh sách khung (${frames.length})</strong>` +
+      `<div style="display:flex;gap:4px">` +
+      `<button type="button" class="wb-top-btn" data-fp="present" ${frames.length ? '' : 'disabled'} title="Trình chiếu theo khung" aria-label="Trình chiếu theo khung">${ICONS.play}</button>` +
+      `<button type="button" class="wb-top-btn" data-fp="close" title="Đóng bảng khung" aria-label="Đóng bảng khung">${ICONS.close}</button>` +
+      `</div></div>` +
+      `<div class="wb-frame-list">` +
+      (frames.length ? frames.map((f, i) => `<button type="button" class="wb-frame-item${S.sel.has(f.id) ? ' is-on' : ''}" data-fp-jump="${f.id}" title="Nhảy tới ${esc(f.title || 'Khung ' + (i + 1))}"><span class="wb-frame-num">${i + 1}</span><span>${esc(f.title || 'Khung ' + (i + 1))}</span></button>`).join('')
+        : `<p style="margin:8px 0;color:var(--wb-muted);font-size:12.5px">Chưa có khung nào. Chọn công cụ Khung (F) hoặc bấm nút dưới để thêm.</p>`) +
+      `</div>` +
+      `<button type="button" class="wb-top-btn" data-fp="add" style="width:100%;justify-content:center" title="Tạo khung mới" aria-label="Tạo khung mới">${ICONS.plus} Thêm khung mới</button>`;
+  }
+  $('wb-btn-frames').addEventListener('click', () => toggleFramesPanel());
+  framesPanel.addEventListener('click', e => {
+    const jump = e.target.closest('[data-fp-jump]')?.dataset.fpJump;
+    if (jump) { const f = byIdItem(jump); if (f) { S.sel = new Set([f.id]); fit([f]); } return; }
+    const act = e.target.closest('[data-fp]')?.dataset.fp;
+    if (act === 'close') toggleFramesPanel(false);
+    else if (act === 'present') startPresentation(0);
+    else if (act === 'add') {
+      if (!S.pid) return Shell.toast('Chọn dự án trước.');
+      const [wx, wy] = toWorld(innerWidth / 2, innerHeight / 2);
+      const n = frameList().length + 1;
+      change(() => {
+        const f = {id: 'fr-' + uid(), t: 'frame', title: 'Khung ' + n, x: Math.round(wx - 450), y: Math.round(wy - 300), w: 900, h: 600, color: '#ffffff', borderColor: '#cbd5e1', borderWidth: 2};
+        S.items.unshift(f);
+        S.sel = new Set([f.id]);
+      });
+      fit([byIdItem([...S.sel][0])]);
+    }
+  });
+
+  function startPresentation(idx = 0) {
+    const frames = frameList();
+    if (!frames.length) return Shell.toast('Tạo ít nhất 1 khung (F) để trình chiếu.');
+    S.presentIdx = Math.max(0, Math.min(frames.length - 1, idx));
+    S.sel.clear(); closeFlyout(); closeCommentCard();
+    document.body.classList.add('is-presenting');
+    fit([frames[S.presentIdx]]);
+  }
+  function stepPresentation(delta) {
+    const frames = frameList();
+    if (!frames.length || S.presentIdx < 0) return stopPresentation();
+    S.presentIdx = Math.max(0, Math.min(frames.length - 1, S.presentIdx + delta));
+    fit([frames[S.presentIdx]]);
+  }
+  function stopPresentation() {
+    if (S.presentIdx < 0) return;
+    S.presentIdx = -1;
+    document.body.classList.remove('is-presenting');
+    render();
+  }
+  function renderPresentBar() {
+    const frames = frameList();
+    if (S.presentIdx < 0 || !frames.length) { presentBar.hidden = true; return; }
+    const f = frames[S.presentIdx];
+    presentBar.hidden = false;
+    presentBar.innerHTML =
+      `<button type="button" data-pres="prev" ${S.presentIdx <= 0 ? 'disabled' : ''} title="Khung trước (←)" aria-label="Khung trước">${ICONS.prev}</button>` +
+      `<span class="wb-present-title">${S.presentIdx + 1} / ${frames.length} · ${esc(f?.title || 'Khung')}</span>` +
+      `<button type="button" data-pres="next" ${S.presentIdx >= frames.length - 1 ? 'disabled' : ''} title="Khung tiếp (→)" aria-label="Khung tiếp">${ICONS.next}</button>` +
+      `<button type="button" data-pres="exit" title="Thoát trình chiếu (Esc)" aria-label="Thoát trình chiếu">${ICONS.close} Thoát</button>`;
+  }
+  presentBar.addEventListener('click', e => {
+    const act = e.target.closest('[data-pres]')?.dataset.pres;
+    if (act === 'prev') stepPresentation(-1);
+    else if (act === 'next') stepPresentation(1);
+    else if (act === 'exit') stopPresentation();
+  });
+
+  // ---------- Bình luận (Comments) ----------
+  function closeCommentCard() { S.activeComment = ''; commentCard.hidden = true; }
+  function openCommentCard(id) {
+    const it = byIdItem(id);
+    if (!it || it.t !== 'comment') return closeCommentCard();
+    S.activeComment = id;
+    const timeStr = t => new Date(t || Date.now()).toLocaleString('vi-VN', {hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit'});
+    const replies = it.replies || [];
+    commentCard.innerHTML =
+      `<div class="wb-comment-head">` +
+      `<div class="wb-comment-meta"><b>${esc(it.author || 'Thành viên')}</b> · ${esc(timeStr(it.createdAt))}</div>` +
+      `<div class="wb-comment-actions">` +
+      `<button type="button" data-cm="resolve" class="${it.resolved ? 'is-on' : ''}" title="${it.resolved ? 'Mở lại bình luận' : 'Đánh dấu đã xử lý'}" aria-label="Đánh dấu đã xử lý">${ICONS.check}</button>` +
+      `<button type="button" data-cm="del" title="Xoá bình luận" aria-label="Xoá bình luận">${ICONS.del}</button>` +
+      `<button type="button" data-cm="close" title="Đóng" aria-label="Đóng">${ICONS.close}</button>` +
+      `</div></div>` +
+      `<div class="wb-comment-body">${esc(it.text)}</div>` +
+      (replies.length ? `<div class="wb-comment-replies">${replies.map(r => `<div class="wb-comment-reply"><b>${esc(r.author)}</b> <small style="color:var(--wb-muted)">${esc(timeStr(r.at))}</small><div>${esc(r.text)}</div></div>`).join('')}</div>` : '') +
+      `<form class="wb-comment-form" id="wb-cm-form"><input type="text" placeholder="Viết phản hồi…" aria-label="Viết phản hồi"><button type="submit">Gửi</button></form>`;
+    commentCard.hidden = false;
+    placeCommentCard();
+  }
+  function placeCommentCard() {
+    if (!S.activeComment || commentCard.hidden) return;
+    const it = byIdItem(S.activeComment);
+    if (!it) return closeCommentCard();
+    const [sx, sy] = toScreen(it.x, it.y), r = board.getBoundingClientRect();
+    const left = Math.min(innerWidth - commentCard.offsetWidth - 12, Math.max(12, r.left + sx + 22));
+    const top = Math.min(innerHeight - commentCard.offsetHeight - 16, Math.max(64, r.top + sy - 24));
+    commentCard.style.left = Math.round(left) + 'px';
+    commentCard.style.top = Math.round(top) + 'px';
+  }
+  commentCard.addEventListener('pointerdown', e => e.stopPropagation());
+  commentCard.addEventListener('click', e => {
+    const act = e.target.closest('[data-cm]')?.dataset.cm;
+    const it = byIdItem(S.activeComment);
+    if (!act || !it) return;
+    if (act === 'close') { closeCommentCard(); render(); }
+    else if (act === 'resolve') { change(() => { it.resolved = !it.resolved || undefined; }); openCommentCard(it.id); }
+    else if (act === 'del') { const id = it.id; closeCommentCard(); change(() => { S.items = S.items.filter(x => x.id !== id); S.sel.delete(id); }); }
+  });
+  commentCard.addEventListener('submit', e => {
+    e.preventDefault();
+    const it = byIdItem(S.activeComment), inp = commentCard.querySelector('input');
+    const txt = inp?.value.trim();
+    if (!it || !txt) return;
+    change(() => { (it.replies ||= []).push({author: currentUserName(), text: txt, at: Date.now()}); });
+    openCommentCard(it.id);
+  });
+
+  async function createCommentAt([wx, wy]) {
+    setTool('select');
+    const txt = await Shell.prompt('Nội dung bình luận ghim lên bảng:', '', {placeholder: 'Nhập ghi chú / trao đổi cho KTV, thợ…', okText: 'Ghim bình luận'});
+    if (!txt || !txt.trim()) return;
+    const cm = {id: 'cm-' + uid(), t: 'comment', x: Math.round(wx), y: Math.round(wy), w: 32, h: 32, author: currentUserName(), text: txt.trim(), createdAt: Date.now()};
+    change(() => { S.items.push(cm); S.sel = new Set([cm.id]); });
+    openCommentCard(cm.id);
+  }
+
+  // ---------- Flyout ----------
   function closeFlyout() { S.flyout = null; flyout.hidden = true; }
   function openFlyout(kind, anchorEl) {
     if (S.flyout === kind && !flyout.hidden) return closeFlyout();
     S.flyout = kind;
     if (kind === 'shape') {
-      flyout.innerHTML = `<div class="wb-flyout-title">Chọn hình khối</div><div class="wb-shape-grid">` +
+      flyout.innerHTML = `<div class="wb-flyout-title">Chọn hình khối (S)</div><div class="wb-shape-grid">` +
         SHAPES.map(([id, name, ic]) => `<button type="button" data-shape="${id}" class="${S.shapeKind === id ? 'is-on' : ''}" title="${esc(name)}" aria-label="${esc(name)}">${ICONS[ic]}</button>`).join('') +
         `</div>`;
     } else if (kind === 'pen') {
-      flyout.innerHTML = `<div class="wb-flyout-title">Công cụ vẽ tay</div><div class="wb-menu-list">` +
-        `<button type="button" class="wb-menu-item" data-pen-mode="pen" title="Bút mực" aria-label="Bút mực"><span class="wb-menu-left">${ICONS.pen} Bút mực</span></button>` +
-        `<button type="button" class="wb-menu-item" data-pen-mode="highlighter" title="Bút dạ quang" aria-label="Bút dạ quang"><span class="wb-menu-left">${ICONS.highlighter} Bút dạ quang</span></button>` +
-        `<button type="button" class="wb-menu-item" data-pen-mode="eraser" title="Tẩy nét vẽ" aria-label="Tẩy nét vẽ"><span class="wb-menu-left">${ICONS.eraser} Tẩy nét vẽ</span></button>` +
-        `</div>`;
+      flyout.innerHTML = `<div class="wb-flyout-title">Công cụ vẽ tay (P)</div><div class="wb-menu-list">` +
+        `<button type="button" class="wb-menu-item${S.penMode === 'pen' ? ' is-on' : ''}" data-pen-mode="pen" title="Bút mực" aria-label="Bút mực"><span class="wb-menu-left">${ICONS.pen} Bút mực</span></button>` +
+        `<button type="button" class="wb-menu-item${S.penMode === 'highlighter' ? ' is-on' : ''}" data-pen-mode="highlighter" title="Bút dạ quang" aria-label="Bút dạ quang"><span class="wb-menu-left">${ICONS.highlighter} Bút dạ quang</span></button>` +
+        `<button type="button" class="wb-menu-item${S.penMode === 'eraser' ? ' is-on' : ''}" data-pen-mode="eraser" title="Tẩy nét vẽ" aria-label="Tẩy nét vẽ"><span class="wb-menu-left">${ICONS.eraser} Tẩy nét vẽ</span></button>` +
+        `</div><div class="wb-stroke-row"><div class="wb-sw-grid" style="grid-template-columns:repeat(6,24px);gap:6px">` +
+        ['#b91c1c', '#111827', '#2563eb', '#15803d', '#fde047', '#f97316'].map(c =>
+          `<button type="button" class="wb-sw${S.penColor.toLowerCase() === c ? ' is-on' : ''}" style="background:${c};width:22px;height:22px;min-width:22px" data-pen-color="${c}" title="Màu bút ${c}" aria-label="Màu bút ${c}"></button>`
+        ).join('') + `</div></div>`;
     } else if (kind === 'more') {
       flyout.innerHTML = `<div class="wb-flyout-title">Tiện ích bảng trắng</div><div class="wb-menu-list">` +
+        `<button type="button" class="wb-menu-item" data-more="frames" title="Danh sách khung" aria-label="Danh sách khung"><span class="wb-menu-left">${ICONS.frame} Danh sách khung</span></button>` +
+        `<button type="button" class="wb-menu-item" data-more="present" title="Trình chiếu theo khung" aria-label="Trình chiếu theo khung"><span class="wb-menu-left">${ICONS.play} Trình chiếu khung</span></button>` +
         `<button type="button" class="wb-menu-item" data-more="fit" title="Thu phóng vừa màn hình" aria-label="Thu phóng vừa màn hình"><span class="wb-menu-left">${ICONS.fit} Vừa màn hình</span><kbd>Shift+1</kbd></button>` +
         `<button type="button" class="wb-menu-item" data-more="minimap" title="Bật / tắt bản đồ thu nhỏ" aria-label="Bật / tắt bản đồ thu nhỏ"><span class="wb-menu-left">${ICONS.minimap} Bản đồ thu nhỏ</span><kbd>M</kbd></button>` +
         `<button type="button" class="wb-menu-item" data-more="survey" title="Đồng bộ lại phiếu khảo sát" aria-label="Đồng bộ lại phiếu khảo sát"><span class="wb-menu-left">${ICONS.template} Đồng bộ khảo sát</span></button>` +
@@ -402,11 +610,7 @@
         flyout.style.top = Math.min(innerHeight - flyout.offsetHeight - 12, Math.max(64, ar.top)) + 'px';
         flyout.style.transform = 'none';
       }
-    } else {
-      flyout.style.left = '';
-      flyout.style.top = '';
-      flyout.style.transform = '';
-    }
+    } else { flyout.style.left = ''; flyout.style.top = ''; flyout.style.transform = ''; }
   }
 
   $('wb-btn-export').addEventListener('click', e => { e.stopPropagation(); openFlyout('export', e.currentTarget); });
@@ -416,8 +620,12 @@
     const sh = e.target.closest('[data-shape]')?.dataset.shape;
     if (sh) { S.shapeKind = sh; setTool('shape'); closeFlyout(); return; }
     const pm = e.target.closest('[data-pen-mode]')?.dataset.penMode;
-    if (pm) { S.penMode = pm; setTool('pen'); closeFlyout(); return; }
+    if (pm) { S.penMode = pm; if (pm === 'highlighter' && S.penColor === '#b91c1c') S.penColor = '#fde047'; setTool('pen'); closeFlyout(); return; }
+    const pc = e.target.closest('[data-pen-color]')?.dataset.penColor;
+    if (pc) { S.penColor = pc; if (S.penMode === 'eraser') S.penMode = 'pen'; setTool('pen'); closeFlyout(); return; }
     const mr = e.target.closest('[data-more]')?.dataset.more;
+    if (mr === 'frames') { closeFlyout(); toggleFramesPanel(true); return; }
+    if (mr === 'present') { closeFlyout(); startPresentation(0); return; }
     if (mr === 'fit') { fit(); closeFlyout(); return; }
     if (mr === 'minimap') { S.minimap = !S.minimap; render(); closeFlyout(); return; }
     if (mr === 'survey') { if (S.pid) syncSurvey(S.pid, projects.find(p => p.id === S.pid)?.name || ''); closeFlyout(); return; }
@@ -431,34 +639,20 @@
     }
   });
 
-  // Xuất nhanh PNG từ canvas
   function exportBoardPng() {
     const b = bounds();
     if (!b) return Shell.toast('Bảng đang trống, chưa có nội dung để xuất.');
-    const pad = 48, W = Math.min(4096, Math.round(b.x1 - b.x0 + pad * 2)), H = Math.min(4096, Math.round(b.y1 - b.y0 + pad * 2));
-    const s = Math.min(1, 4096 / Math.max(b.x1 - b.x0 + pad * 2, b.y1 - b.y0 + pad * 2));
+    const pad = 48, s = Math.min(1, 4096 / Math.max(b.x1 - b.x0 + pad * 2, b.y1 - b.y0 + pad * 2));
     const cv = document.createElement('canvas');
-    cv.width = W; cv.height = H;
+    cv.width = Math.round((b.x1 - b.x0 + pad * 2) * s);
+    cv.height = Math.round((b.y1 - b.y0 + pad * 2) * s);
     const ctx = cv.getContext('2d');
-    ctx.scale(s, s);
-    ctx.translate(-b.x0 + pad, -b.y0 + pad);
-    ctx.fillStyle = '#fafaf8';
-    ctx.fillRect(b.x0 - pad, b.y0 - pad, (b.x1 - b.x0) + pad * 2, (b.y1 - b.y0) + pad * 2);
+    ctx.scale(s, s); ctx.translate(-b.x0 + pad, -b.y0 + pad);
+    ctx.fillStyle = '#f6f5f2'; ctx.fillRect(b.x0 - pad, b.y0 - pad, b.x1 - b.x0 + pad * 2, b.y1 - b.y0 + pad * 2);
     for (const it of S.items) {
-      if (it.t === 'note') {
-        ctx.fillStyle = it.color || NOTE_COLORS[0];
+      if (it.t === 'frame' || it.t === 'note' || it.t === 'shape') {
+        ctx.fillStyle = it.color && it.color !== 'transparent' ? it.color : '#ffffff';
         ctx.fillRect(it.x, it.y, it.w, it.h);
-        ctx.fillStyle = it.color === '#1e293b' ? '#f8fafc' : '#1f2937';
-        ctx.font = `${it.bold ? '700' : '400'} ${it.size || 22}px Roboto, sans-serif`;
-        String(it.text || '').split('\n').forEach((ln, idx) => ctx.fillText(ln, it.x + 16, it.y + 36 + idx * (it.size || 22) * 1.3));
-      } else if (it.t === 'text') {
-        ctx.fillStyle = it.color || INK_COLORS[0];
-        ctx.font = `${it.bold ? '700' : '500'} ${it.size || 28}px Roboto, sans-serif`;
-        String(it.text || '').split('\n').forEach((ln, idx) => ctx.fillText(ln, it.x, it.y + (it.size || 28) + idx * (it.size || 28) * 1.3));
-      } else if (it.t === 'line') {
-        const [[x1, y1], [x2, y2]] = it.pts;
-        ctx.strokeStyle = it.color || '#111827'; ctx.lineWidth = it.size || 3;
-        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
       }
     }
     const a = document.createElement('a');
@@ -468,14 +662,74 @@
     Shell.toast('Đã xuất ảnh PNG.');
   }
 
-  // ---------- Thanh ngữ cảnh khi chọn (Miro Context Bar) ----------
-  function barBtn(act, iconOrText, label, cls = '') {
-    return `<button type="button" data-bar="${act}" class="${cls}" title="${esc(label)}" aria-label="${esc(label)}">${iconOrText}</button>`;
+  // ---------- Căn lề & Chia đều nhiều đối tượng ----------
+  function arrangeItems(mode) {
+    const list = [...S.sel].map(byIdItem).filter(it => it && !it.locked && !isLineLike(it) && it.t !== 'pen');
+    if (list.length < 2) return;
+    const bxs = list.map(it => ({it, b: itemBounds(it)}));
+    const all = bounds(list);
+    change(() => {
+      if (mode === 'left') bxs.forEach(({it}) => { it.x = Math.round(all.x0); });
+      else if (mode === 'center-x') { const cx = (all.x0 + all.x1) / 2; bxs.forEach(({it, b}) => { it.x = Math.round(cx - (b.x1 - b.x0) / 2); }); }
+      else if (mode === 'right') bxs.forEach(({it, b}) => { it.x = Math.round(all.x1 - (b.x1 - b.x0)); });
+      else if (mode === 'top') bxs.forEach(({it}) => { it.y = Math.round(all.y0); });
+      else if (mode === 'center-y') { const cy = (all.y0 + all.y1) / 2; bxs.forEach(({it, b}) => { it.y = Math.round(cy - (b.y1 - b.y0) / 2); }); }
+      else if (mode === 'bottom') bxs.forEach(({it, b}) => { it.y = Math.round(all.y1 - (b.y1 - b.y0)); });
+      else if (mode === 'dist-h' && bxs.length >= 3) {
+        bxs.sort((a, c) => a.b.x0 - c.b.x0);
+        const totalW = bxs.reduce((s, x) => s + (x.b.x1 - x.b.x0), 0);
+        const gap = ((all.x1 - all.x0) - totalW) / (bxs.length - 1);
+        let cur = all.x0;
+        bxs.forEach(({it, b}) => { it.x = Math.round(cur); cur += (b.x1 - b.x0) + gap; });
+      } else if (mode === 'dist-v' && bxs.length >= 3) {
+        bxs.sort((a, c) => a.b.y0 - c.b.y0);
+        const totalH = bxs.reduce((s, x) => s + (x.b.y1 - x.b.y0), 0);
+        const gap = ((all.y1 - all.y0) - totalH) / (bxs.length - 1);
+        let cur = all.y0;
+        bxs.forEach(({it, b}) => { it.y = Math.round(cur); cur += (b.y1 - b.y0) + gap; });
+      }
+    });
   }
+
+  // ---------- Xem ảnh lớn & Thay ảnh ----------
+  function viewLargeImage(startId) {
+    const imgs = S.items.filter(it => it.t === 'img');
+    if (!imgs.length) return;
+    const initialIndex = Math.max(0, imgs.findIndex(x => x.id === startId));
+    Shell.lightbox({
+      title: 'Xem ảnh hiện trạng trên bảng trắng',
+      count: () => imgs.length,
+      initialIndex,
+      render: (idx, fig) => {
+        const it = imgs[idx], u = imgUrl(it.name);
+        fig.innerHTML = u ? `<img src="${u}" alt="Ảnh ${idx + 1}" style="max-width:100%;max-height:76vh;object-fit:contain">` : '<p>Đang tải ảnh…</p>';
+      }
+    });
+  }
+
+  replaceInput.addEventListener('change', async () => {
+    const file = replaceInput.files?.[0];
+    replaceInput.value = '';
+    const it = byIdItem(S.replaceTargetId);
+    if (!file || !it || it.t !== 'img') return;
+    try {
+      Shell.toast('Đang thay ảnh…');
+      const {full} = await window.GDHomeImages.compress(file);
+      const res = await window.GDHomeImages.uploadAsset(full, Shell.authHeaders), name = typeof res === 'string' ? res : res?.name;
+      const bm = await createImageBitmap(full);
+      const newH = Math.round(it.w * bm.height / bm.width);
+      bm.close?.();
+      change(() => { it.name = name; it.h = newH; });
+    } catch (err) { Shell.toast('Không thay được ảnh: ' + err.message); }
+  });
+
+  // ---------- Thanh ngữ cảnh khi chọn (Miro Context Bar) ----------
+  const barBtn = (act, iconOrText, label, cls = '') =>
+    `<button type="button" data-bar="${act}" class="${cls}" title="${esc(label)}" aria-label="${esc(label)}">${iconOrText}</button>`;
 
   function placeBar() {
     const list = [...S.sel].map(byIdItem).filter(Boolean);
-    if (!list.length || S.drag || S.editing) { bar.hidden = true; S.barPop = null; return; }
+    if (!list.length || S.drag || S.editing || S.presentIdx >= 0) { bar.hidden = true; S.barPop = null; return; }
     const one = list.length === 1 ? list[0] : null, t = one?.t;
     const allLocked = list.every(it => it.locked);
     const hasGroup = list.some(it => it.groupId);
@@ -485,20 +739,20 @@
         (one ? barBtn('copy-link', ICONS.link, 'Sao chép liên kết tới đối tượng') : '');
     } else {
       const parts = [];
-      // Màu nền / màu mực
-      if (t === 'note' || t === 'text' || t === 'line') {
-        const palette = t === 'note' ? NOTE_COLORS : INK_COLORS;
-        const curColor = one.color || palette[0];
+      if (t === 'note' || t === 'shape' || t === 'text' || isLineLike(one) || t === 'pen' || t === 'frame') {
+        const curColor = one.color && one.color !== 'transparent' ? one.color : (t === 'note' ? NOTE_COLORS[0] : t === 'shape' || t === 'frame' ? '#ffffff' : INK_COLORS[0]);
         parts.push(barBtn('pop-fill', `<span class="wb-color-dot" style="background:${curColor}"></span>`, t === 'note' ? 'Màu giấy ghi chú' : 'Màu sắc', S.barPop === 'fill' ? 'is-on' : ''));
       }
-      // Màu viền, độ dày, kiểu nét
-      if (t === 'note' || t === 'text' || t === 'img' || t === 'line') {
-        const bc = t === 'line' ? (one.color || '#111827') : (one.borderColor && one.borderColor !== 'transparent' ? one.borderColor : '#64748b');
+      if (t === 'text') {
+        const bgC = one.bgColor && one.bgColor !== 'transparent' ? one.bgColor : '#ffffff';
+        parts.push(barBtn('pop-bg', `<span class="wb-color-dot" style="background:${bgC};border-style:dashed"></span>`, 'Màu nền chữ', S.barPop === 'bg' ? 'is-on' : ''));
+      }
+      if (t === 'note' || t === 'shape' || t === 'text' || t === 'img' || isLineLike(one) || t === 'frame') {
+        const bc = isLineLike(one) ? (one.color || '#111827') : (one.borderColor && one.borderColor !== 'transparent' ? one.borderColor : '#64748b');
         parts.push(barBtn('pop-stroke', `<span class="wb-color-ring" style="border-color:${bc}"></span>`, 'Viền / Độ dày / Kiểu nét', S.barPop === 'stroke' ? 'is-on' : ''));
       }
-      // Cỡ chữ, B/I/U/S, căn lề
-      if (t === 'note' || t === 'text') {
-        const sz = one.size || (t === 'note' ? 22 : 28);
+      if (t === 'note' || t === 'text' || t === 'shape') {
+        const sz = one.size || (t === 'note' ? 22 : t === 'shape' ? 18 : 28);
         parts.push('<span class="wb-sep" aria-hidden="true"></span>');
         parts.push(barBtn('smaller', 'A−', 'Giảm cỡ chữ'));
         parts.push(`<span class="wb-size-val" title="Cỡ chữ">${Math.round(sz)}</span>`);
@@ -508,15 +762,26 @@
         parts.push(barBtn('underline', ICONS.underline, 'Gạch chân (Ctrl+U)', one.underline ? 'is-on' : ''));
         parts.push(barBtn('pop-align', ICONS[one.align === 'center' ? 'alignC' : one.align === 'right' ? 'alignR' : 'alignL'], 'Căn lề chữ', S.barPop === 'align' ? 'is-on' : ''));
       }
-      // Kiểu đầu mũi tên cho đường nối
-      if (t === 'line') {
+      if (isLineLike(one)) {
+        const rt = one.route || 'straight';
         parts.push('<span class="wb-sep" aria-hidden="true"></span>');
+        parts.push(barBtn('pop-route', ICONS[rt === 'elbow' ? 'routeElbow' : rt === 'curve' ? 'routeCurve' : 'routeStraight'], 'Kiểu đường nối (Thẳng / Vuông góc / Cong)', S.barPop === 'route' ? 'is-on' : ''));
         parts.push(barBtn('pop-arrow', ICONS.arrowHead, 'Kiểu đầu mũi tên', S.barPop === 'arrow' ? 'is-on' : ''));
+        parts.push(barBtn('conn-label', ICONS.text, 'Ghi nhãn chữ trên đường nối'));
       }
-      parts.push('<span class="wb-sep" aria-hidden="true"></span>');
+      if (t === 'img') {
+        parts.push('<span class="wb-sep" aria-hidden="true"></span>');
+        parts.push(barBtn('img-view', ICONS.zoomIn, 'Xem ảnh lớn (Nhấp đúp)'));
+        parts.push(barBtn('img-replace', ICONS.replace, 'Thay ảnh khác'));
+      }
+      if (list.length >= 2) {
+        parts.push('<span class="wb-sep" aria-hidden="true"></span>');
+        parts.push(barBtn('pop-arrange', ICONS.arrange, 'Căn lề & Chia đều đối tượng', S.barPop === 'arrange' ? 'is-on' : ''));
+      }
       if (list.length > 1 || hasGroup) {
         parts.push(barBtn('group', hasGroup ? ICONS.ungroup : ICONS.group, hasGroup ? 'Bỏ nhóm (Ctrl+Shift+G)' : 'Nhóm đối tượng (Ctrl+G)', hasGroup ? 'is-on' : ''));
       }
+      parts.push('<span class="wb-sep" aria-hidden="true"></span>');
       parts.push(barBtn('lock', ICONS.unlock, 'Khoá đối tượng (Ctrl+Shift+L)'));
       parts.push(barBtn('front', ICONS.front, 'Đưa lên lớp trên'));
       parts.push(barBtn('back', ICONS.back, 'Đưa xuống lớp dưới'));
@@ -526,30 +791,43 @@
 
       let pop = '';
       if (S.barPop === 'fill' && one) {
-        const palette = t === 'note' ? NOTE_COLORS : INK_COLORS;
+        const palette = (t === 'note' || t === 'shape' || t === 'frame') ? NOTE_COLORS : INK_COLORS;
         const cur = (one.color || palette[0]).toLowerCase();
         pop = `<div class="wb-bar-pop" role="region" aria-label="Bảng màu"><div class="wb-sw-grid">` +
+          ((t === 'shape' || t === 'frame') ? `<button type="button" class="wb-sw is-none${cur === 'transparent' ? ' is-on' : ''}" data-color="transparent" title="Không màu nền" aria-label="Không màu nền"></button>` : '') +
           palette.map(c => `<button type="button" class="wb-sw${cur === c.toLowerCase() ? ' is-on' : ''}" style="background:${c}" data-color="${c}" title="Màu ${c}" aria-label="Màu ${c}"></button>`).join('') +
+          `</div></div>`;
+      } else if (S.barPop === 'bg' && one) {
+        const cur = (one.bgColor || 'transparent').toLowerCase();
+        pop = `<div class="wb-bar-pop" role="region" aria-label="Màu nền chữ"><div class="wb-sw-grid">` +
+          `<button type="button" class="wb-sw is-none${cur === 'transparent' ? ' is-on' : ''}" data-bg-color="transparent" title="Không nền" aria-label="Không nền"></button>` +
+          NOTE_COLORS.slice(0, 15).map(c => `<button type="button" class="wb-sw${cur === c.toLowerCase() ? ' is-on' : ''}" style="background:${c}" data-bg-color="${c}" title="Nền ${c}" aria-label="Nền ${c}"></button>`).join('') +
           `</div></div>`;
       } else if (S.barPop === 'stroke' && one) {
         const curB = (one.borderColor || 'transparent').toLowerCase();
         pop = `<div class="wb-bar-pop" role="region" aria-label="Viền và kiểu nét">` +
-          (t !== 'line' ? `<div class="wb-sw-grid">` +
+          (!isLineLike(one) ? `<div class="wb-sw-grid">` +
             `<button type="button" class="wb-sw is-none${curB === 'transparent' ? ' is-on' : ''}" data-border-color="transparent" title="Không viền" aria-label="Không viền"></button>` +
             INK_COLORS.slice(0, 7).map(c => `<button type="button" class="wb-sw${curB === c.toLowerCase() ? ' is-on' : ''}" style="background:${c}" data-border-color="${c}" title="Viền ${c}" aria-label="Viền ${c}"></button>`).join('') +
             `</div>` : '') +
           `<div class="wb-stroke-row">` +
-          [1, 2, 4, 6].map(w => `<button type="button" data-stroke-w="${w}" class="${(t === 'line' ? (one.size || 3) : (one.borderWidth || 0)) === w ? 'is-on' : ''}" title="Độ dày ${w}px" aria-label="Độ dày ${w}px">${w}px</button>`).join('') +
+          [1, 2, 4, 6].map(w => `<button type="button" data-stroke-w="${w}" class="${(isLineLike(one) ? (one.size || 3) : (one.borderWidth ?? (t === 'shape' ? 2 : 0))) === w ? 'is-on' : ''}" title="Độ dày ${w}px" aria-label="Độ dày ${w}px">${w}px</button>`).join('') +
           `</div><div class="wb-stroke-row">` +
           [['solid', 'Liền'], ['dashed', 'Đứt'], ['dotted', 'Chấm']].map(([d, lb]) => `<button type="button" data-dash="${d}" class="${(one.dash || 'solid') === d ? 'is-on' : ''}" title="Nét ${lb}" aria-label="Nét ${lb}">${lb}</button>`).join('') +
           `</div></div>`;
       } else if (S.barPop === 'align' && one) {
         pop = `<div class="wb-bar-pop" role="region" aria-label="Căn lề"><div class="wb-stroke-row" style="margin:0;padding:0;border:0">` +
           [['left', 'alignL', 'Căn trái'], ['center', 'alignC', 'Căn giữa'], ['right', 'alignR', 'Căn phải']].map(([al, ic, lb]) =>
-            `<button type="button" data-align="${al}" class="${(one.align || 'left') === al ? 'is-on' : ''}" title="${lb}" aria-label="${lb}">${ICONS[ic]}</button>`
+            `<button type="button" data-align="${al}" class="${(one.align || (t === 'shape' ? 'center' : 'left')) === al ? 'is-on' : ''}" title="${lb}" aria-label="${lb}">${ICONS[ic]}</button>`
           ).join('') +
           `<button type="button" data-bar="strike" class="${one.strike ? 'is-on' : ''}" title="Gạch ngang chữ" aria-label="Gạch ngang chữ">${ICONS.strike}</button>` +
           `</div></div>`;
+      } else if (S.barPop === 'route' && one) {
+        const rt = one.route || 'straight';
+        pop = `<div class="wb-bar-pop" role="region" aria-label="Kiểu đường nối"><div class="wb-stroke-row" style="margin:0;padding:0;border:0">` +
+          [['straight', 'routeStraight', 'Thẳng'], ['elbow', 'routeElbow', 'Vuông góc'], ['curve', 'routeCurve', 'Cong']].map(([k, ic, lb]) =>
+            `<button type="button" data-route="${k}" class="${rt === k ? 'is-on' : ''}" title="Đường ${lb}" aria-label="Đường ${lb}">${ICONS[ic]} ${lb}</button>`
+          ).join('') + `</div></div>`;
       } else if (S.barPop === 'arrow' && one) {
         const sHead = one.arrowStart || 'none', eHead = one.arrowEnd || (one.arrow !== false ? 'arrow' : 'none');
         pop = `<div class="wb-bar-pop" role="region" aria-label="Đầu mũi tên">` +
@@ -560,8 +838,18 @@
           [['none', 'Không'], ['arrow', 'Tên'], ['circle', 'Tròn'], ['diamond', 'Thoi']].map(([k, lb]) =>
             `<button type="button" data-arrow-end="${k}" class="${eHead === k ? 'is-on' : ''}" title="Đầu kết thúc: ${lb}" aria-label="Đầu kết thúc: ${lb}">${lb}</button>`).join('') +
           `</div></div>`;
+      } else if (S.barPop === 'arrange') {
+        pop = `<div class="wb-bar-pop" role="region" aria-label="Căn chỉnh nhiều đối tượng">` +
+          `<div class="wb-flyout-title">Căn hàng</div><div class="wb-stroke-row" style="margin:0 0 8px;padding:0;border:0">` +
+          [['left', 'Trái'], ['center-x', 'Giữa ngang'], ['right', 'Phải']].map(([k, lb]) => `<button type="button" data-arrange="${k}" title="Căn ${lb}" aria-label="Căn ${lb}">${lb}</button>`).join('') +
+          `</div><div class="wb-stroke-row" style="margin:0 0 8px;padding:0;border:0">` +
+          [['top', 'Trên'], ['center-y', 'Giữa dọc'], ['bottom', 'Dưới']].map(([k, lb]) => `<button type="button" data-arrange="${k}" title="Căn ${lb}" aria-label="Căn ${lb}">${lb}</button>`).join('') +
+          `</div>` +
+          (list.length >= 3 ? `<div class="wb-flyout-title">Chia đều khoảng cách</div><div class="wb-stroke-row" style="margin:0;padding:0;border:0"><button type="button" data-arrange="dist-h" title="Chia đều ngang" aria-label="Chia đều ngang">Ngang</button><button type="button" data-arrange="dist-v" title="Chia đều dọc" aria-label="Chia đều dọc">Dọc</button></div>` : '') +
+          `</div>`;
       } else if (S.barPop === 'more') {
         pop = `<div class="wb-bar-pop" role="region" aria-label="Thêm tuỳ chọn"><div class="wb-menu-list">` +
+          `<button type="button" class="wb-menu-item" data-bar="copy" title="Sao chép (Ctrl+C)" aria-label="Sao chép (Ctrl+C)"><span class="wb-menu-left">${ICONS.copy} Sao chép</span><kbd>Ctrl+C</kbd></button>` +
           (one ? `<button type="button" class="wb-menu-item" data-bar="copy-link" title="Sao chép liên kết tới đối tượng" aria-label="Sao chép liên kết tới đối tượng"><span class="wb-menu-left">${ICONS.link} Copy link tới đối tượng</span></button>` : '') +
           `<button type="button" class="wb-menu-item" data-bar="dup" title="Nhân bản (Ctrl+D)" aria-label="Nhân bản (Ctrl+D)"><span class="wb-menu-left">${ICONS.dup} Nhân bản</span><kbd>Ctrl+D</kbd></button>` +
           `<button type="button" class="wb-menu-item" data-bar="del" title="Xoá (Delete)" aria-label="Xoá (Delete)"><span class="wb-menu-left">${ICONS.del} Xoá đối tượng</span><kbd>Del</kbd></button>` +
@@ -571,10 +859,12 @@
     }
 
     bar.hidden = false;
-    const b = bounds(list), [sx, sy] = toScreen(b.x0, b.y0), [ex, ey] = toScreen(b.x1, b.y1), r = board.getBoundingClientRect();
+    const b = bounds(list), r = board.getBoundingClientRect();
+    if (!b) { bar.hidden = true; return; }
+    const [sx, sy] = toScreen(b.x0, b.y0), [ex, ey] = toScreen(b.x1, b.y1);
     const left = Math.max(8, Math.min(r.width - bar.offsetWidth - 8, r.left + (sx + ex) / 2 - bar.offsetWidth / 2));
-    let top = r.top + sy - bar.offsetHeight - 14;
-    if (top < 62) top = Math.min(r.height - bar.offsetHeight - 68, r.top + ey + 14);
+    let top = r.top + sy - bar.offsetHeight - 22;
+    if (top < 62) top = Math.min(r.height - bar.offsetHeight - 68, r.top + ey + 18);
     bar.style.left = Math.round(left) + 'px';
     bar.style.top = Math.max(62, Math.round(top)) + 'px';
   }
@@ -585,33 +875,43 @@
     if (!list.length) return;
     const c = e.target.closest('[data-color]')?.dataset.color;
     if (c) { S.barPop = null; return change(() => list.forEach(it => { it.color = c; })); }
+    const bgc = e.target.closest('[data-bg-color]')?.dataset.bgColor;
+    if (bgc) { S.barPop = null; return change(() => list.forEach(it => { it.bgColor = bgc; })); }
     const bc = e.target.closest('[data-border-color]')?.dataset.borderColor;
     if (bc) return change(() => list.forEach(it => { it.borderColor = bc; if (bc !== 'transparent' && !it.borderWidth) it.borderWidth = 2; }));
     const sw = e.target.closest('[data-stroke-w]')?.dataset.strokeW;
     if (sw) return change(() => list.forEach(it => {
       const n = Number(sw);
-      if (it.t === 'line') it.size = n;
+      if (isLineLike(it) || it.t === 'pen') it.size = n;
       else { it.borderWidth = n; if (!it.borderColor || it.borderColor === 'transparent') it.borderColor = '#1e293b'; }
     }));
     const dsh = e.target.closest('[data-dash]')?.dataset.dash;
     if (dsh) return change(() => list.forEach(it => { it.dash = dsh === 'solid' ? undefined : dsh; }));
     const al = e.target.closest('[data-align]')?.dataset.align;
     if (al) { S.barPop = null; return change(() => list.forEach(it => { it.align = al; })); }
+    const rt = e.target.closest('[data-route]')?.dataset.route;
+    if (rt) { S.barPop = null; S.connRoute = rt; return change(() => list.forEach(it => { if (isLineLike(it)) it.route = rt; })); }
     const aStart = e.target.closest('[data-arrow-start]')?.dataset.arrowStart;
-    if (aStart) return change(() => list.forEach(it => { if (it.t === 'line') it.arrowStart = aStart; }));
+    if (aStart) return change(() => list.forEach(it => { if (isLineLike(it)) it.arrowStart = aStart; }));
     const aEnd = e.target.closest('[data-arrow-end]')?.dataset.arrowEnd;
-    if (aEnd) return change(() => list.forEach(it => { if (it.t === 'line') { it.arrowEnd = aEnd; it.arrow = aEnd !== 'none'; } }));
+    if (aEnd) return change(() => list.forEach(it => { if (isLineLike(it)) { it.arrowEnd = aEnd; it.arrow = aEnd !== 'none'; } }));
+    const arr = e.target.closest('[data-arrange]')?.dataset.arrange;
+    if (arr) { S.barPop = null; return arrangeItems(arr); }
 
     const act = e.target.closest('[data-bar]')?.dataset.bar;
     if (!act) return;
     if (act.startsWith('pop-')) { const p = act.slice(4); S.barPop = S.barPop === p ? null : p; return placeBar(); }
     if (act === 'del') return removeSel();
     if (act === 'dup') return duplicate();
+    if (act === 'copy') { S.barPop = null; copySel(); return; }
     if (act === 'bold' || act === 'italic' || act === 'underline' || act === 'strike') return change(() => { const v = !list[0][act]; list.forEach(it => { it[act] = v || undefined; }); });
-    if (act === 'smaller' || act === 'bigger') return change(() => list.forEach(it => { const d = {note: 22, text: 28, line: 3}[it.t] || 22; it.size = Math.max(it.t === 'line' ? 1 : 10, Math.round((it.size || d) * (act === 'bigger' ? 1.2 : 0.84))); }));
+    if (act === 'smaller' || act === 'bigger') return change(() => list.forEach(it => { const d = {note: 22, shape: 18, text: 28, line: 3, connector: 3}[it.t] || 20; it.size = Math.max(isLineLike(it) ? 1 : 10, Math.round((it.size || d) * (act === 'bigger' ? 1.2 : 0.84))); }));
     if (act === 'front' || act === 'back') return change(() => { const rest = S.items.filter(it => !S.sel.has(it.id)); S.items = act === 'front' ? [...rest, ...list] : [...list, ...rest]; });
     if (act === 'lock') return change(() => { const lock = !list.every(it => it.locked); list.forEach(it => { it.locked = lock || undefined; }); S.barPop = null; });
     if (act === 'group') return toggleGroup();
+    if (act === 'img-view' && list[0]) return viewLargeImage(list[0].id);
+    if (act === 'img-replace' && list[0]) { S.replaceTargetId = list[0].id; replaceInput.click(); return; }
+    if (act === 'conn-label' && list[0] && isLineLike(list[0])) return editConnectorLabel(list[0]);
     if (act === 'copy-link' && list[0]) {
       S.barPop = null; placeBar();
       const u = new URL(location.href); u.searchParams.set('focus', list[0].id);
@@ -620,13 +920,148 @@
     }
   });
 
+  async function editConnectorLabel(it) {
+    const val = await Shell.prompt('Nhãn chữ trên đường nối:', it.text || '', {placeholder: 'Nhập nhãn (để trống để xoá nhãn)…', okText: 'Lưu nhãn'});
+    if (val === null) return;
+    change(() => { it.text = val.trim(); });
+  }
+
   function toggleGroup() {
     const list = [...S.sel].map(byIdItem).filter(it => it && !it.locked);
     if (!list.length) return;
-    const hasGroup = list.some(it => it.groupId);
-    if (hasGroup) change(() => list.forEach(it => { delete it.groupId; }));
+    if (list.some(it => it.groupId)) change(() => list.forEach(it => { delete it.groupId; }));
     else if (list.length > 1) { const gid = 'grp-' + uid(); change(() => list.forEach(it => { it.groupId = gid; })); }
   }
+
+  // ---------- Copy / Cut / Paste nội bộ (xuyên dự án) ----------
+  function copySel(cut = false) {
+    const list = [...S.sel].map(byIdItem).filter(it => it && it.t !== 'survey');
+    if (!list.length) return;
+    const payload = {gdBoardClip: 1, items: JSON.parse(JSON.stringify(list))};
+    try { localStorage.setItem(CLIP_KEY, JSON.stringify(payload)); } catch { /* bỏ qua */ }
+    S.hasInternalClip = true;
+    S.pasteOffset = 0;
+    navigator.clipboard?.writeText('__GDBOARD__').catch(() => {});
+    if (cut) removeSel();
+    else Shell.toast(`Đã sao chép ${list.length} đối tượng.`);
+  }
+
+  function pasteFromClip(atWorld) {
+    if (!S.pid) return false;
+    let raw = null;
+    try { raw = JSON.parse(localStorage.getItem(CLIP_KEY) || 'null'); } catch { /* bỏ qua */ }
+    if (!raw?.gdBoardClip || !Array.isArray(raw.items) || !raw.items.length) return false;
+
+    S.pasteOffset += 30;
+    const b = bounds(raw.items);
+    const cx = b ? (b.x0 + b.x1) / 2 : 0, cy = b ? (b.y0 + b.y1) / 2 : 0;
+    const dx = atWorld ? Math.round(atWorld[0] - cx) : S.pasteOffset;
+    const dy = atWorld ? Math.round(atWorld[1] - cy) : S.pasteOffset;
+
+    const idMap = new Map(), grpMap = new Map();
+    for (const it of raw.items) {
+      idMap.set(it.id, uid());
+      if (it.groupId && !grpMap.has(it.groupId)) grpMap.set(it.groupId, 'grp-' + uid());
+    }
+    const copies = raw.items.map(orig => {
+      const c = JSON.parse(JSON.stringify(orig));
+      c.id = idMap.get(orig.id);
+      delete c.locked;
+      if (c.groupId) c.groupId = grpMap.get(c.groupId);
+      c.x = Math.round((c.x || 0) + dx);
+      c.y = Math.round((c.y || 0) + dy);
+      if (Array.isArray(c.pts)) c.pts = c.pts.map(p => [Math.round(p[0] + dx), Math.round(p[1] + dy)]);
+      if (c.from) { if (idMap.has(c.from.id)) c.from.id = idMap.get(c.from.id); else delete c.from; }
+      if (c.to) { if (idMap.has(c.to.id)) c.to.id = idMap.get(c.to.id); else delete c.to; }
+      return c;
+    });
+    change(() => { S.items.push(...copies); S.sel = new Set(copies.map(x => x.id)); });
+    return true;
+  }
+
+  // ---------- Menu chuột phải (Context Menu) ----------
+  function closeCtx() { ctxMenu.hidden = true; }
+  board.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    if (!S.pid || S.presentIdx >= 0) return;
+    closeFlyout();
+    const hitId = e.target.closest('[data-id]')?.dataset.id;
+    const w = toWorld(e.clientX, e.clientY);
+    ctxMenu.dataset.wx = String(w[0]);
+    ctxMenu.dataset.wy = String(w[1]);
+
+    if (hitId) {
+      if (!S.sel.has(hitId)) {
+        const hit = byIdItem(hitId);
+        const ids = hit?.groupId ? S.items.filter(x => x.groupId === hit.groupId).map(x => x.id) : [hitId];
+        S.sel = new Set(ids);
+        render();
+      }
+      const list = [...S.sel].map(byIdItem).filter(Boolean), one = list.length === 1 ? list[0] : null;
+      const locked = list.every(x => x.locked), hasGroup = list.some(x => x.groupId);
+      ctxMenu.innerHTML = `<div class="wb-menu-list">` +
+        `<button type="button" class="wb-menu-item" data-ctx="copy"><span class="wb-menu-left">${ICONS.copy} Sao chép</span><kbd>Ctrl+C</kbd></button>` +
+        (!locked ? `<button type="button" class="wb-menu-item" data-ctx="cut"><span class="wb-menu-left">${ICONS.copy} Cắt</span><kbd>Ctrl+X</kbd></button>` : '') +
+        (!locked ? `<button type="button" class="wb-menu-item" data-ctx="dup"><span class="wb-menu-left">${ICONS.dup} Nhân bản</span><kbd>Ctrl+D</kbd></button>` : '') +
+        `<hr>` +
+        `<button type="button" class="wb-menu-item" data-ctx="lock"><span class="wb-menu-left">${locked ? ICONS.unlock : ICONS.lock} ${locked ? 'Mở khoá' : 'Khoá đối tượng'}</span><kbd>Ctrl+Shift+L</kbd></button>` +
+        ((list.length > 1 || hasGroup) && !locked ? `<button type="button" class="wb-menu-item" data-ctx="group"><span class="wb-menu-left">${hasGroup ? ICONS.ungroup : ICONS.group} ${hasGroup ? 'Bỏ nhóm' : 'Nhóm đối tượng'}</span><kbd>Ctrl+G</kbd></button>` : '') +
+        (!locked ? `<button type="button" class="wb-menu-item" data-ctx="front"><span class="wb-menu-left">${ICONS.front} Đưa lên trên cùng</span></button>` : '') +
+        (!locked ? `<button type="button" class="wb-menu-item" data-ctx="back"><span class="wb-menu-left">${ICONS.back} Đưa xuống dưới cùng</span></button>` : '') +
+        (one?.t === 'img' ? `<hr><button type="button" class="wb-menu-item" data-ctx="img-view"><span class="wb-menu-left">${ICONS.zoomIn} Xem ảnh lớn</span></button>` +
+          (!locked ? `<button type="button" class="wb-menu-item" data-ctx="img-replace"><span class="wb-menu-left">${ICONS.replace} Thay ảnh…</span></button>` : '') : '') +
+        (one ? `<button type="button" class="wb-menu-item" data-ctx="copy-link"><span class="wb-menu-left">${ICONS.link} Copy link tới đối tượng</span></button>` : '') +
+        (!locked ? `<hr><button type="button" class="wb-menu-item" data-ctx="del" style="color:var(--wb-accent)"><span class="wb-menu-left">${ICONS.del} Xoá</span><kbd>Del</kbd></button>` : '') +
+        `</div>`;
+    } else {
+      ctxMenu.innerHTML = `<div class="wb-menu-list">` +
+        `<button type="button" class="wb-menu-item" data-ctx="paste"><span class="wb-menu-left">${ICONS.paste} Dán đối tượng</span><kbd>Ctrl+V</kbd></button>` +
+        `<hr>` +
+        `<button type="button" class="wb-menu-item" data-ctx="add-note"><span class="wb-menu-left">${ICONS.note} Thêm giấy ghi chú</span><kbd>N</kbd></button>` +
+        `<button type="button" class="wb-menu-item" data-ctx="add-text"><span class="wb-menu-left">${ICONS.text} Thêm chữ</span><kbd>T</kbd></button>` +
+        `<button type="button" class="wb-menu-item" data-ctx="add-frame"><span class="wb-menu-left">${ICONS.frame} Thêm khung (Frame)</span><kbd>F</kbd></button>` +
+        `<button type="button" class="wb-menu-item" data-ctx="add-comment"><span class="wb-menu-left">${ICONS.comment} Ghim bình luận</span><kbd>C</kbd></button>` +
+        `<hr>` +
+        `<button type="button" class="wb-menu-item" data-ctx="select-all"><span class="wb-menu-left">${ICONS.select} Chọn tất cả</span><kbd>Ctrl+A</kbd></button>` +
+        `<button type="button" class="wb-menu-item" data-ctx="fit"><span class="wb-menu-left">${ICONS.fit} Vừa màn hình</span><kbd>Shift+1</kbd></button>` +
+        `</div>`;
+    }
+    ctxMenu.hidden = false;
+    ctxMenu.style.left = Math.min(innerWidth - ctxMenu.offsetWidth - 10, Math.max(8, e.clientX)) + 'px';
+    ctxMenu.style.top = Math.min(innerHeight - ctxMenu.offsetHeight - 10, Math.max(8, e.clientY)) + 'px';
+  });
+
+  ctxMenu.addEventListener('pointerdown', e => e.stopPropagation());
+  ctxMenu.addEventListener('click', async e => {
+    const act = e.target.closest('[data-ctx]')?.dataset.ctx;
+    if (!act) return;
+    const at = [Number(ctxMenu.dataset.wx) || 0, Number(ctxMenu.dataset.wy) || 0];
+    closeCtx();
+    const list = [...S.sel].map(byIdItem).filter(Boolean);
+    if (act === 'copy') copySel(false);
+    else if (act === 'cut') copySel(true);
+    else if (act === 'paste') { if (!pasteFromClip(at)) Shell.toast('Chưa có đối tượng nào trong bộ nhớ tạm.'); }
+    else if (act === 'dup') duplicate();
+    else if (act === 'del') removeSel();
+    else if (act === 'lock') change(() => { const lk = !list.every(x => x.locked); list.forEach(x => { x.locked = lk || undefined; }); });
+    else if (act === 'group') toggleGroup();
+    else if (act === 'front' || act === 'back') change(() => { const rest = S.items.filter(it => !S.sel.has(it.id)); S.items = act === 'front' ? [...rest, ...list] : [...list, ...rest]; });
+    else if (act === 'img-view' && list[0]) viewLargeImage(list[0].id);
+    else if (act === 'img-replace' && list[0]) { S.replaceTargetId = list[0].id; replaceInput.click(); }
+    else if (act === 'copy-link' && list[0]) {
+      const u = new URL(location.href); u.searchParams.set('focus', list[0].id);
+      try { await navigator.clipboard.writeText(u.toString()); Shell.toast('Đã sao chép liên kết tới đối tượng.'); } catch { Shell.toast(u.toString()); }
+    }
+    else if (act === 'add-note') addAt('note', at);
+    else if (act === 'add-text') addAt('text', at);
+    else if (act === 'add-frame') {
+      const n = frameList().length + 1;
+      change(() => { const f = {id: 'fr-' + uid(), t: 'frame', title: 'Khung ' + n, x: Math.round(at[0] - 400), y: Math.round(at[1] - 260), w: 800, h: 520, color: '#ffffff', borderColor: '#cbd5e1', borderWidth: 2}; S.items.unshift(f); S.sel = new Set([f.id]); });
+    }
+    else if (act === 'add-comment') createCommentAt(at);
+    else if (act === 'select-all') { S.sel = new Set(S.items.map(x => x.id)); render(); }
+    else if (act === 'fit') fit();
+  });
 
   // ---------- Hoàn tác + Lưu ----------
   const snap = () => JSON.stringify(S.items);
@@ -639,9 +1074,20 @@
     if (unlocked.length) change(() => { const rm = new Set(unlocked); S.items = S.items.filter(it => !rm.has(it.id)); S.sel.clear(); S.barPop = null; });
   }
   function duplicate() {
-    const copies = [...S.sel].map(byIdItem).filter(it => it && it.t !== 'survey' && !it.locked)
-      .map(it => ({...JSON.parse(JSON.stringify(it)), id: uid(), x: it.x + 30, y: it.y + 30, ...(it.pts ? {pts: it.pts.map(p => [p[0] + 30, p[1] + 30])} : {})}));
-    if (copies.length) change(() => { S.items.push(...copies); S.sel = new Set(copies.map(c => c.id)); });
+    const src = [...S.sel].map(byIdItem).filter(it => it && it.t !== 'survey' && !it.locked);
+    if (!src.length) return;
+    const idMap = new Map(src.map(it => [it.id, uid()]));
+    const grpMap = new Map();
+    src.forEach(it => { if (it.groupId && !grpMap.has(it.groupId)) grpMap.set(it.groupId, 'grp-' + uid()); });
+    const copies = src.map(it => {
+      const c = {...JSON.parse(JSON.stringify(it)), id: idMap.get(it.id), x: it.x + 30, y: it.y + 30};
+      if (c.groupId) c.groupId = grpMap.get(c.groupId);
+      if (c.pts) c.pts = c.pts.map(p => [p[0] + 30, p[1] + 30]);
+      if (c.from) { if (idMap.has(c.from.id)) c.from.id = idMap.get(c.from.id); else delete c.from; }
+      if (c.to) { if (idMap.has(c.to.id)) c.to.id = idMap.get(c.to.id); else delete c.to; }
+      return c;
+    });
+    change(() => { S.items.push(...copies); S.sel = new Set(copies.map(c => c.id)); });
   }
 
   let saveTimer = 0;
@@ -662,15 +1108,17 @@
     }
   }
 
-  // ---------- Sửa chữ trực tiếp ----------
-  function startEdit(id, selectAll) {
+  // ---------- Sửa chữ trực tiếp trên Note / Text / Shape / Frame ----------
+  function startEdit(id, selectAll, editFrameTitle = false) {
     const it = byIdItem(id), el = world.querySelector(`[data-id="${id}"]`);
-    if (!it || !el || it.locked || (it.t !== 'note' && it.t !== 'text')) return;
+    if (!it || !el || it.locked) return;
+    if (it.t === 'frame' && !editFrameTitle) return;
+    if (!['note', 'text', 'shape', 'frame'].includes(it.t)) return;
     S.sel = new Set([id]); S.barPop = null; render();
-    const node = world.querySelector(`[data-id="${id}"]`);
-    S.editing = {id, before: snap()};
-    bar.hidden = true;
-    ghost.hidden = true;
+    const wrap = world.querySelector(`[data-id="${id}"]`);
+    const node = it.t === 'frame' ? wrap.querySelector('.wb-frame-head') : (wrap.querySelector('.wb-editable') || wrap);
+    S.editing = {id, before: snap(), frameTitle: it.t === 'frame'};
+    bar.hidden = true; ghost.hidden = true;
     node.contentEditable = 'true';
     node.focus();
     const range = document.createRange(); range.selectNodeContents(node); if (!selectAll) range.collapse(false);
@@ -678,12 +1126,20 @@
     node.addEventListener('blur', () => {
       const ed = S.editing; S.editing = null;
       const cur = byIdItem(id);
-      if (cur) { cur.text = node.innerText.replace(/\n$/, ''); if (cur.t === 'text') cur.h = node.offsetHeight; }
+      if (cur) {
+        const val = node.innerText.replace(/\n$/, '');
+        if (ed.frameTitle) cur.title = val.trim() || 'Khung';
+        else { cur.text = val; if (cur.t === 'text') cur.h = wrap.offsetHeight; }
+      }
       if (cur?.t === 'text' && !cur.text.trim()) S.items = S.items.filter(x => x.id !== id);
       if (snap() !== ed.before) { pushHist(ed.before); save(); }
       render();
     }, {once: true});
-    node.addEventListener('keydown', e => { if (e.key === 'Escape') node.blur(); e.stopPropagation(); });
+    node.addEventListener('keydown', e => {
+      if (e.key === 'Escape' || (edIsFrame() && e.key === 'Enter')) { e.preventDefault(); node.blur(); }
+      e.stopPropagation();
+    });
+    function edIsFrame() { return S.editing?.frameTitle; }
   }
 
   function addAt(t, [x, y]) {
@@ -702,6 +1158,7 @@
   async function addImages(files, at) {
     files = [...files].filter(f => /^image\//.test(f.type));
     if (!files.length || !S.pid) return S.pid || Shell.toast('Chọn dự án trước.');
+    S.hasInternalClip = false;
     Shell.toast('Đang tải ' + files.length + ' ảnh lên…');
     const added = [];
     for (const [i, file] of files.entries()) {
@@ -719,11 +1176,20 @@
   fileInput.addEventListener('change', () => { const files = [...fileInput.files]; fileInput.value = ''; addImages(files, pointerWorld()); });
   board.addEventListener('dragover', e => { e.preventDefault(); });
   board.addEventListener('drop', e => { e.preventDefault(); addImages(e.dataTransfer.files, toWorld(e.clientX, e.clientY)); });
+
+  let pasteHandledAt = 0;
   window.addEventListener('paste', e => {
-    if (S.editing || !S.pid || e.target.closest?.('input,textarea,select,[contenteditable=true]') || Shell.clipboardFiles(e.clipboardData).length) return;
+    if (S.editing || !S.pid || e.target.closest?.('input,textarea,select,[contenteditable=true],dialog')) return;
+    if (Shell.clipboardFiles(e.clipboardData).length) { S.hasInternalClip = false; pasteHandledAt = Date.now(); return; }
     const text = e.clipboardData.getData('text/plain').trim();
+    if ((S.hasInternalClip || text === '__GDBOARD__' || !text) && pasteFromClip(S.ptr ? pointerWorld() : null)) {
+      e.preventDefault();
+      pasteHandledAt = Date.now();
+      return;
+    }
     if (!text) return;
     e.preventDefault();
+    pasteHandledAt = Date.now();
     const [x, y] = pointerWorld();
     change(() => { const it = {id: uid(), t: 'text', x: Math.round(x), y: Math.round(y), w: 420, h: 40, text: text.slice(0, 8000), color: INK_COLORS[1], size: 22}; S.items.push(it); S.sel = new Set([it.id]); });
   });
@@ -735,16 +1201,46 @@
     toolsEl.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('is-on', b.dataset.tool === t));
     board.className = 'wb-board tool-' + t + (S.space ? ' is-space' : '');
     updateGhost();
+    render();
   }
 
   board.addEventListener('pointermove', e => {
     S.ptr = {x: e.clientX, y: e.clientY};
+    if (!S.drag) {
+      const hid = e.target.closest('[data-id]')?.dataset.id || e.target.closest('[data-port-item]')?.dataset.portItem || '';
+      if (hid !== S.hoverId) {
+        S.hoverId = hid;
+        if (!S.editing) updatePorts();
+      }
+    }
     updateGhost();
   }, {passive: true});
   board.addEventListener('pointerleave', () => { ghost.hidden = true; });
 
+  function collectMoveSet(seedIds) {
+    const moveIds = new Set();
+    for (const id of seedIds) {
+      const it = byIdItem(id);
+      if (!it || it.locked) continue;
+      moveIds.add(id);
+      // Nếu kéo 1 Khung (Frame): tất cả đối tượng không khoá nằm bên trong khung tự động đi theo!
+      if (it.t === 'frame') {
+        const fx0 = it.x, fy0 = it.y, fx1 = it.x + it.w, fy1 = it.y + it.h;
+        for (const sub of S.items) {
+          if (sub.id === it.id || sub.locked || sub.t === 'frame') continue;
+          if (isLineLike(sub) && (sub.from || sub.to)) continue; // connector có neo sẽ tự đi theo vật được neo
+          const sb = itemBounds(sub);
+          if (!sb) continue;
+          const cx = (sb.x0 + sb.x1) / 2, cy = (sb.y0 + sb.y1) / 2;
+          if (cx >= fx0 && cx <= fx1 && cy >= fy0 && cy <= fy1) moveIds.add(sub.id);
+        }
+      }
+    }
+    return moveIds;
+  }
+
   board.addEventListener('pointerdown', e => {
-    closeFlyout();
+    closeFlyout(); closeCtx();
     S.barPop = null;
     if (S.editing && e.target.closest('[contenteditable=true]')) return;
     if (e.button === 2) return;
@@ -756,29 +1252,99 @@
     board.focus({preventScroll: true});
     ghost.hidden = true;
 
-    const w = toWorld(e.clientX, e.clientY), before = snap(), h = e.target.closest('[data-h]')?.dataset.h;
-    const hitId = e.target.closest('[data-id]')?.dataset.id;
+    const w = toWorld(e.clientX, e.clientY), before = snap();
 
-    // Pan bằng chuột giữa, giữ phím Space, hoặc công cụ Bàn tay (H)
-    if (e.button === 1 || S.space || S.tool === 'hand') {
+    // Pan bằng chuột giữa, giữ Space, công cụ Bàn tay, hoặc đang Trình chiếu
+    if (e.button === 1 || S.space || S.tool === 'hand' || S.presentIdx >= 0) {
       S.drag = {type: 'pan', sx: e.clientX, sy: e.clientY, v: {...S.view}};
       board.classList.add('is-panning');
       return;
     }
+
+    // Kéo trực tiếp từ điểm neo cạnh (.wb-port) -> tạo Connector gắn sẵn vào điểm neo đó!
+    const portEl = e.target.closest('[data-port-item]');
+    if (portEl) {
+      const pidItem = portEl.dataset.portItem, port = portEl.dataset.port;
+      const src = byIdItem(pidItem), ports = src && Core.itemPorts(src, elH(src)), p = ports?.[port];
+      if (p) {
+        const p0 = [p.x, p.y];
+        const it = {id: 'cn-' + uid(), t: 'connector', x: 0, y: 0, w: 1, h: 1, pts: [p0, p0], from: {id: pidItem, port}, route: S.connRoute, arrow: true, arrowEnd: 'arrow', color: INK_COLORS[0], size: 3};
+        S.items.push(it);
+        S.drag = {type: 'pt', h: 'p1', it, base: JSON.parse(JSON.stringify(it)), w: p0, before, fresh: true};
+        return;
+      }
+    }
+
+    // Tay nắm resize / xoay / kéo đầu mút đường nối
+    const h = e.target.closest('[data-h]')?.dataset.h;
     if (h) {
       const it = byIdItem([...S.sel][0]);
-      if (it && !it.locked) { S.drag = {type: h === 'se' ? 'resize' : 'pt', h, it, base: JSON.parse(JSON.stringify(it)), w, before, hgt: elH(it)}; return; }
+      if (it && !it.locked) {
+        if (h === 'rot') {
+          const ih = elH(it), cx = it.x + it.w / 2, cy = it.y + ih / 2;
+          S.drag = {type: 'rotate', it, cx, cy, startAngle: Math.atan2(w[1] - cy, w[0] - cx), baseRot: it.rot || 0, before};
+          return;
+        }
+        S.drag = {type: h.startsWith('p') ? 'pt' : 'resize', h, it, base: JSON.parse(JSON.stringify(it)), w, before, hgt: elH(it)};
+        return;
+      }
     }
+
+    // Công cụ Bút vẽ / Bút dạ quang / Tẩy
+    if (S.tool === 'pen') {
+      if (S.penMode === 'eraser') {
+        S.drag = {type: 'erase', before, erased: false};
+        eraseAt(w);
+        return;
+      }
+      const p0 = [Math.round(w[0] * 10) / 10, Math.round(w[1] * 10) / 10];
+      const isHi = S.penMode === 'highlighter';
+      const it = {id: 'pen-' + uid(), t: 'pen', mode: S.penMode, color: S.penColor, size: isHi ? 18 : S.penSize, x: 0, y: 0, w: 1, h: 1, pts: [p0, p0]};
+      S.items.push(it);
+      S.drag = {type: 'draw-pen', it, raw: [p0], before};
+      return;
+    }
+
+    // Công cụ tạo Hình khối hoặc Khung (kéo hoặc bấm 1 cái)
+    if (S.tool === 'shape' || S.tool === 'frame') {
+      S.drag = {type: 'create-box', kind: S.tool, a: w, b: w, before};
+      return;
+    }
+
+    // Công cụ Giấy ghi chú / Chữ / Bình luận
     if (S.tool === 'note' || S.tool === 'text') { e.preventDefault(); addAt(S.tool, w); return; }
-    if (S.tool === 'line') {
-      const p0 = [Math.round(w[0]), Math.round(w[1])];
-      const it = {id: uid(), t: 'line', x: 0, y: 0, w: 1, h: 1, pts: [p0, p0], arrow: true, arrowEnd: 'arrow', color: INK_COLORS[0], size: 3};
+    if (S.tool === 'comment') { e.preventDefault(); createCommentAt(w); return; }
+
+    // Công cụ Đường nối / Mũi tên (L)
+    if (S.tool === 'line' || S.tool === 'connector') {
+      const snapStart = Core.snapAnchor(S.items, w, elH, 32 / S.view.k);
+      const p0 = snapStart ? [snapStart.x, snapStart.y] : [Math.round(w[0]), Math.round(w[1])];
+      const it = {
+        id: 'cn-' + uid(),
+        t: 'connector',
+        x: 0, y: 0, w: 1, h: 1,
+        pts: [p0, p0],
+        ...(snapStart ? {from: {id: snapStart.id, port: snapStart.port}} : {}),
+        route: S.connRoute,
+        arrow: true, arrowEnd: 'arrow', color: INK_COLORS[0], size: 3
+      };
       S.items.push(it);
       S.drag = {type: 'pt', h: 'p1', it, base: JSON.parse(JSON.stringify(it)), w: p0, before, fresh: true};
       return;
     }
+
+    // Chọn / kéo đối tượng
+    const hitId = e.target.closest('[data-id]')?.dataset.id;
     if (hitId) {
       const hitItem = byIdItem(hitId);
+      if (hitItem?.t === 'comment') {
+        S.sel = new Set([hitId]);
+        openCommentCard(hitId);
+        if (!hitItem.locked) S.drag = {type: 'move', w, before, base: new Map([[hitId, JSON.parse(JSON.stringify(hitItem))]]), primaryIds: new Set([hitId])};
+        render();
+        return;
+      }
+      closeCommentCard();
       const grpIds = hitItem?.groupId ? S.items.filter(x => x.groupId === hitItem.groupId).map(x => x.id) : [hitId];
       if (e.shiftKey) {
         const has = S.sel.has(hitId);
@@ -786,12 +1352,23 @@
       } else if (!S.sel.has(hitId)) {
         S.sel = new Set(grpIds);
       }
-      const movable = [...S.sel].map(byIdItem).filter(it => it && !it.locked);
-      if (movable.length) S.drag = {type: 'move', w, before, base: new Map(movable.map(it => [it.id, JSON.parse(JSON.stringify(it))]))};
+      const moveIds = collectMoveSet(S.sel);
+      if (moveIds.size) {
+        const staticBoxes = S.items
+          .filter(it => !moveIds.has(it.id) && !['frame', 'line', 'connector', 'pen', 'comment'].includes(it.t))
+          .map(itemBounds).filter(Boolean);
+        S.drag = {
+          type: 'move', w, before,
+          primaryIds: new Set([...S.sel].filter(id => !byIdItem(id)?.locked)),
+          base: new Map([...moveIds].map(id => [id, JSON.parse(JSON.stringify(byIdItem(id)))])),
+          staticBoxes
+        };
+      }
       render();
       return;
     }
-    // Trên điện thoại (chạm 1 ngón vào nền): pan cho tự nhiên; trên máy tính công cụ Chọn: kéo khung chọn (kiểu Miro)
+
+    closeCommentCard();
     if (e.pointerType === 'touch' && !e.shiftKey) {
       S.drag = {type: 'pan', sx: e.clientX, sy: e.clientY, v: {...S.view}, clear: true};
       return;
@@ -799,6 +1376,16 @@
     S.drag = {type: 'box', a: w, b: w, additive: e.shiftKey, prev: new Set(S.sel)};
     if (!e.shiftKey && S.sel.size) { S.sel.clear(); render(); }
   });
+
+  function eraseAt(w) {
+    const tol = 14 / S.view.k;
+    const hit = S.items.find(it => it.t === 'pen' && !it.locked && Core.hitPolyline(it.pts, w, tol + (it.size || 4) / 2));
+    if (hit) {
+      S.items = S.items.filter(x => x.id !== hit.id);
+      if (S.drag) S.drag.erased = true;
+      render();
+    }
+  }
 
   board.addEventListener('pointermove', e => {
     if (S.touches.has(e.pointerId)) S.touches.set(e.pointerId, [e.clientX, e.clientY]);
@@ -814,10 +1401,56 @@
       applyView();
       return;
     }
-    const w = toWorld(e.clientX, e.clientY), dx = w[0] - d.w?.[0], dy = w[1] - d.w?.[1];
+
+    const w = toWorld(e.clientX, e.clientY);
     d.moved = true;
-    if (d.type === 'box') d.b = w;
-    else if (d.type === 'move') {
+
+    if (d.type === 'erase') { eraseAt(w); return; }
+    if (d.type === 'draw-pen') {
+      const pt = [Math.round(w[0] * 10) / 10, Math.round(w[1] * 10) / 10];
+      const last = d.raw.at(-1);
+      if (Math.hypot(pt[0] - last[0], pt[1] - last[1]) >= 1.5 / S.view.k) {
+        d.raw.push(pt);
+        d.it.pts = d.raw;
+        render();
+      }
+      return;
+    }
+    if (d.type === 'create-box' || d.type === 'box') {
+      d.b = w;
+      render();
+      return;
+    }
+    if (d.type === 'rotate') {
+      let deg = d.baseRot + ((Math.atan2(w[1] - d.cy, w[0] - d.cx) - d.startAngle) * 180) / Math.PI;
+      if (e.shiftKey) deg = Math.round(deg / 15) * 15;
+      deg = ((Math.round(deg * 10) / 10 + 540) % 360) - 180;
+      d.it.rot = Math.abs(deg) < 0.5 ? undefined : deg;
+      render();
+      return;
+    }
+
+    const rawDx = w[0] - d.w[0], rawDy = w[1] - d.w[1];
+
+    if (d.type === 'move') {
+      let dx = rawDx, dy = rawDy;
+      S.guides = [];
+      // Tính Smart Guides dựa trên hộp bao các đối tượng đang chọn
+      if (!e.altKey && d.staticBoxes?.length && d.primaryIds?.size) {
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        for (const id of d.primaryIds) {
+          const b = d.base.get(id);
+          if (!b || isLineLike(b) || b.t === 'pen' || b.t === 'frame') continue;
+          const bh = b.h || 40;
+          x0 = Math.min(x0, b.x + rawDx); y0 = Math.min(y0, b.y + rawDy);
+          x1 = Math.max(x1, b.x + b.w + rawDx); y1 = Math.max(y1, b.y + bh + rawDy);
+        }
+        if (Number.isFinite(x0)) {
+          const sg = Core.calcSmartGuides({x0, y0, x1, y1}, d.staticBoxes, 7 / S.view.k);
+          dx += sg.dx; dy += sg.dy;
+          S.guides = sg.guides;
+        }
+      }
       for (const [id, b] of d.base) {
         const it = byIdItem(id);
         if (!it) continue;
@@ -826,14 +1459,34 @@
         if (b.pts) it.pts = b.pts.map(p => [Math.round(p[0] + dx), Math.round(p[1] + dy)]);
       }
     } else if (d.type === 'pt') {
-      const i = Number(d.h[1]), p = [Math.round(d.base.pts[i][0] + dx), Math.round(d.base.pts[i][1] + dy)];
-      if (e.shiftKey) { const o = d.base.pts[1 - i]; if (Math.abs(p[0] - o[0]) > Math.abs(p[1] - o[1])) p[1] = o[1]; else p[0] = o[0]; }
-      d.it.pts[i] = p;
+      const i = Number(d.h[1]);
+      const skipId = i === 1 ? d.it.from?.id : d.it.to?.id;
+      const snap = Core.snapAnchor(S.items, w, elH, 30 / S.view.k, skipId || '');
+      S.snapPort = snap;
+      if (snap) {
+        d.it.pts[i] = [snap.x, snap.y];
+        if (i === 0) d.it.from = {id: snap.id, port: snap.port};
+        else d.it.to = {id: snap.id, port: snap.port};
+      } else {
+        if (i === 0) delete d.it.from; else delete d.it.to;
+        const p = [Math.round(d.base.pts[i][0] + rawDx), Math.round(d.base.pts[i][1] + rawDy)];
+        if (e.shiftKey) { const o = d.it.pts[1 - i]; if (Math.abs(p[0] - o[0]) > Math.abs(p[1] - o[1])) p[1] = o[1]; else p[0] = o[0]; }
+        d.it.pts[i] = p;
+      }
     } else if (d.type === 'resize') {
-      const b = d.base, w2 = Math.max(30, Math.round(b.w + dx));
-      d.it.w = w2;
-      if (b.t === 'img') d.it.h = Math.round(w2 * b.h / b.w);
-      else if (b.t === 'note') d.it.h = Math.max(30, Math.round(d.hgt + dy));
+      const b = d.base, hk = d.h;
+      let nx = b.x, ny = b.y, nw = b.w, nh = d.hgt;
+      if (hk.includes('e')) nw = Math.max(30, Math.round(b.w + rawDx));
+      if (hk.includes('w')) { nw = Math.max(30, Math.round(b.w - rawDx)); nx = b.x + b.w - nw; }
+      if (hk.includes('s')) nh = Math.max(30, Math.round(d.hgt + rawDy));
+      if (hk.includes('n')) { nh = Math.max(30, Math.round(d.hgt - rawDy)); ny = b.y + d.hgt - nh; }
+      if (b.t === 'img' || (e.shiftKey && b.w && d.hgt)) {
+        const ratio = d.hgt / b.w;
+        nh = Math.max(20, Math.round(nw * ratio));
+        if (hk.includes('n')) ny = b.y + d.hgt - nh;
+      }
+      d.it.x = nx; d.it.y = ny; d.it.w = nw;
+      if (b.t !== 'text') d.it.h = nh;
     }
     render();
   });
@@ -843,22 +1496,58 @@
     const d = S.drag;
     if (!d || (d.type === 'pinch' && S.touches.size)) return;
     S.drag = null;
+    S.snapPort = null;
+    S.guides = [];
     board.classList.remove('is-panning');
+
     if (d.type === 'pan') { if (d.clear && !d.moved && S.sel.size) { S.sel.clear(); render(); } return; }
-    if (d.type === 'box') {
-      if (Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]) < 4) {
-        if (!d.additive) S.sel.clear();
-        return render();
+    if (d.type === 'erase') { if (d.erased && snap() !== d.before) { pushHist(d.before); save(); } return render(); }
+    if (d.type === 'draw-pen') {
+      d.it.pts = Core.simplifyPts(d.raw, Math.max(0.8, 1.6 / S.view.k));
+      if (d.it.pts.length < 2) S.items = S.items.filter(x => x !== d.it);
+      else { pushHist(d.before); save(); }
+      return render();
+    }
+    if (d.type === 'create-box') {
+      const dist = Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]);
+      const defW = d.kind === 'frame' ? 760 : 180, defH = d.kind === 'frame' ? 500 : 120;
+      const x = dist < 10 ? Math.round(d.a[0] - defW / 2) : Math.round(Math.min(d.a[0], d.b[0]));
+      const y = dist < 10 ? Math.round(d.a[1] - defH / 2) : Math.round(Math.min(d.a[1], d.b[1]));
+      const w = dist < 10 ? defW : Math.max(40, Math.round(Math.abs(d.b[0] - d.a[0])));
+      const h = dist < 10 ? defH : Math.max(40, Math.round(Math.abs(d.b[1] - d.a[1])));
+      if (d.kind === 'frame') {
+        const n = frameList().length + 1;
+        const fr = {id: 'fr-' + uid(), t: 'frame', title: 'Khung ' + n, x, y, w, h, color: '#ffffff', borderColor: '#cbd5e1', borderWidth: 2};
+        S.items.unshift(fr);
+        S.sel = new Set([fr.id]);
+      } else {
+        const sh = {id: 'sh-' + uid(), t: 'shape', shape: S.shapeKind, x, y, w, h, text: '', color: '#ffffff', borderColor: '#1e293b', borderWidth: 2};
+        S.items.push(sh);
+        S.sel = new Set([sh.id]);
       }
+      setTool('select');
+      pushHist(d.before); save(); render();
+      return;
+    }
+    if (d.type === 'box') {
+      if (Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]) < 4) { if (!d.additive) S.sel.clear(); return render(); }
       const x0 = Math.min(d.a[0], d.b[0]), x1 = Math.max(d.a[0], d.b[0]), y0 = Math.min(d.a[1], d.b[1]), y1 = Math.max(d.a[1], d.b[1]);
-      const hits = S.items.filter(it => { const b = bounds([it]); return b && b.x0 <= x1 && b.x1 >= x0 && b.y0 <= y1 && b.y1 >= y0; }).map(it => it.id);
+      const hits = S.items.filter(it => {
+        if (it.t === 'frame') return it.x >= x0 && it.x + it.w <= x1 && it.y >= y0 && it.y + it.h <= y1;
+        const b = itemBounds(it);
+        return b && b.x0 <= x1 && b.x1 >= x0 && b.y0 <= y1 && b.y1 >= y0;
+      }).map(it => it.id);
       S.sel = d.additive ? new Set([...d.prev, ...hits]) : new Set(hits);
       return render();
     }
     if (d.fresh) {
-      const [[ax, ay], [bx, by]] = d.it.pts;
-      if (Math.hypot(bx - ax, by - ay) < 8) { S.items = S.items.filter(it => it !== d.it); return render(); }
-      setTool('select'); S.sel = new Set([d.it.id]);
+      const g = Core.connectorGeom(d.it, byIdItem, elH);
+      if (Math.hypot(g.p2[0] - g.p1[0], g.p2[1] - g.p1[1]) < 8 && !d.it.to) {
+        S.items = S.items.filter(it => it !== d.it);
+        return render();
+      }
+      setTool('select');
+      S.sel = new Set([d.it.id]);
     }
     if (d.moved && snap() !== d.before) { pushHist(d.before); save(); }
     render();
@@ -868,9 +1557,18 @@
   board.addEventListener('pointercancel', endDrag);
 
   board.addEventListener('dblclick', e => {
-    if (!S.pid || S.editing) return;
+    if (!S.pid || S.editing || S.presentIdx >= 0) return;
+    const frameHead = e.target.closest('[data-frame-head]')?.dataset.frameHead;
+    if (frameHead) return startEdit(frameHead, true, true);
     const id = e.target.closest('[data-id]')?.dataset.id;
-    if (id) return startEdit(id, false);
+    if (id) {
+      const it = byIdItem(id);
+      if (!it) return;
+      if (it.t === 'img') return viewLargeImage(it.id);
+      if (isLineLike(it)) return editConnectorLabel(it);
+      if (it.t === 'frame') return;
+      return startEdit(id, false);
+    }
     addAt('text', toWorld(e.clientX, e.clientY));
   });
 
@@ -883,13 +1581,31 @@
   // ---------- Phím tắt ----------
   document.addEventListener('keydown', e => {
     if (S.editing || e.target.closest?.('input,textarea,select,[contenteditable=true],dialog')) return;
+    if (S.presentIdx >= 0) {
+      if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); stepPresentation(1); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); stepPresentation(-1); }
+      else if (e.key === 'Escape') { e.preventDefault(); stopPresentation(); }
+      return;
+    }
     if (e.code === 'Space' && !S.space) { e.preventDefault(); S.space = true; board.classList.add('is-space'); return; }
+
     const ctrl = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
     if (ctrl && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
     else if (ctrl && k === 'y') { e.preventDefault(); redo(); }
+    else if (ctrl && k === 'c') { if (S.sel.size) { e.preventDefault(); copySel(false); } }
+    else if (ctrl && k === 'x') { if (S.sel.size) { e.preventDefault(); copySel(true); } }
+    else if (ctrl && k === 'v') {
+      const mark = Date.now();
+      setTimeout(() => { if (pasteHandledAt < mark) pasteFromClip(S.ptr ? pointerWorld() : null); }, 40);
+    }
     else if (ctrl && k === 'd') { e.preventDefault(); duplicate(); }
     else if (ctrl && k === 'a') { e.preventDefault(); S.sel = new Set(S.items.map(it => it.id)); render(); }
-    else if (ctrl && k === 'g') { e.preventDefault(); toggleGroup(); }
+    else if (ctrl && k === 'g') {
+      e.preventDefault();
+      const list = [...S.sel].map(byIdItem).filter(it => it && !it.locked);
+      if (e.shiftKey) change(() => list.forEach(it => { delete it.groupId; }));
+      else if (list.length > 1) { const gid = 'grp-' + uid(); change(() => list.forEach(it => { it.groupId = gid; })); }
+    }
     else if (ctrl && e.shiftKey && k === 'l') {
       e.preventDefault();
       const list = [...S.sel].map(byIdItem).filter(Boolean);
@@ -897,14 +1613,29 @@
     }
     else if (ctrl && (k === 'b' || k === 'i' || k === 'u')) {
       const prop = {b: 'bold', i: 'italic', u: 'underline'}[k];
-      const list = [...S.sel].map(byIdItem).filter(it => it && !it.locked && (it.t === 'note' || it.t === 'text'));
+      const list = [...S.sel].map(byIdItem).filter(it => it && !it.locked && ['note', 'text', 'shape'].includes(it.t));
       if (list.length) { e.preventDefault(); change(() => { const v = !list[0][prop]; list.forEach(it => { it[prop] = v || undefined; }); }); }
     }
     else if (ctrl && k === '0') { e.preventDefault(); const r = board.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, 1 / S.view.k); }
     else if (ctrl) return;
+    else if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key) && S.sel.size) {
+      e.preventDefault();
+      const step = e.shiftKey ? 10 : 1;
+      const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
+      const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
+      const moveIds = collectMoveSet(S.sel);
+      if (moveIds.size) change(() => {
+        for (const id of moveIds) {
+          const it = byIdItem(id);
+          if (!it) continue;
+          it.x += dx; it.y += dy;
+          if (it.pts) it.pts = it.pts.map(p => [p[0] + dx, p[1] + dy]);
+        }
+      });
+    }
     else if (e.shiftKey && (e.key === '!' || e.code === 'Digit1')) { e.preventDefault(); fit(); }
     else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); removeSel(); }
-    else if (e.key === 'Escape') { closeFlyout(); S.barPop = null; S.sel.clear(); setTool('select'); render(); }
+    else if (e.key === 'Escape') { closeFlyout(); closeCtx(); closeCommentCard(); S.barPop = null; S.sel.clear(); setTool('select'); render(); }
     else if (e.key === 'Enter' && S.sel.size === 1) { e.preventDefault(); startEdit([...S.sel][0], false); }
     else if (k === 'm') { S.minimap = !S.minimap; render(); }
     else if (k === 'i') { if (S.pid) { S.ptr = null; fileInput.click(); } else Shell.toast('Chọn dự án trước.'); }
@@ -943,14 +1674,13 @@
   });
 
   document.addEventListener('click', e => {
-    if (!S.flyout || flyout.hidden) return;
-    if (e.target.closest('#wb-flyout, #wb-tools, #wb-btn-export, #wb-btn-share')) return;
-    closeFlyout();
+    if (S.flyout && !flyout.hidden && !e.target.closest('#wb-flyout, #wb-tools, #wb-btn-export, #wb-btn-share')) closeFlyout();
+    if (!ctxMenu.hidden && !e.target.closest('#wb-ctx')) closeCtx();
   });
 
   new ResizeObserver(() => applyView()).observe(board);
 
-  // ---------- Phiếu khảo sát: tự vào bảng, cập nhật mỗi lần mở ----------
+  // ---------- Phiếu khảo sát ----------
   async function syncSurvey(pid, name) {
     let info;
     try { info = await Shell.api('/api/surveys/' + encodeURIComponent(pid)); } catch { return; }
@@ -969,7 +1699,8 @@
   let projects = [];
   async function open(pid) {
     clearTimeout(saveTimer);
-    S.pid = pid; S.items = []; S.sel.clear(); S.hist = []; S.fut = []; S.updatedAt = 0; S.barPop = null; closeFlyout();
+    stopPresentation(); closeCommentCard(); closeFlyout(); closeCtx();
+    S.pid = pid; S.items = []; S.sel.clear(); S.hist = []; S.fut = []; S.updatedAt = 0; S.barPop = null;
     const url = new URL(location.href);
     const focusId = url.searchParams.get('focus') || '';
     pid ? url.searchParams.set('p', pid) : url.searchParams.delete('p');
@@ -1003,6 +1734,6 @@
     open(last);
   }
   $('wb-project').addEventListener('change', e => open(e.target.value));
-  window.GDBoard = {state: S, open, render, fit, setTool};
+  window.GDBoard = {state: S, open, render, fit, setTool, copySel, pasteFromClip};
   init();
 })();
