@@ -310,7 +310,14 @@
 .wb-board.tool-text { cursor: text; }
 .wb-board.tool-comment { cursor: cell; }
 
-.wb-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+.wb-world {
+  --wb-inv-k: 1;
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
 
 /* ---------- Preview bóng mờ (Ghost) theo chuột ---------- */
 .wb-ghost {
@@ -523,6 +530,7 @@
   cursor: pointer;
   z-index: 6;
   transform-origin: 0 100%;
+  transform: scale(var(--wb-inv-k, 1));
 }
 .wb-comment-pin.is-resolved { background: #16a34a; opacity: 0.85; }
 .wb-comment-pin.is-sel { outline: 2.5px solid var(--wb-sel); outline-offset: 2px; }
@@ -530,7 +538,7 @@
 
 /* Lớp SVG: Nét bút, Đường nối, Smart Guides */
 .wb-lines { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; z-index: 4; }
-.wb-lines .wb-hit { pointer-events: stroke; stroke: transparent; cursor: move; fill: none; }
+.wb-lines .wb-hit { pointer-events: stroke; stroke: transparent; cursor: move; fill: none; vector-effect: non-scaling-stroke; }
 .wb-conn-label {
   position: absolute;
   transform: translate(-50%, -50%);
@@ -559,6 +567,7 @@
   cursor: nwse-resize;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
   z-index: 7;
+  transform: scale(var(--wb-inv-k, 1));
 }
 .wb-handle[data-h="ne"], .wb-handle[data-h="sw"] { cursor: nesw-resize; }
 .wb-handle.is-pt { border-radius: 50%; cursor: move; width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; }
@@ -581,11 +590,12 @@
   box-sizing: border-box;
   cursor: crosshair;
   z-index: 7;
-  transition: transform 0.1s, background 0.1s;
+  transform: scale(var(--wb-inv-k, 1));
+  transition: background 0.1s;
 }
 .wb-port:hover, .wb-port.is-snap {
   background: var(--wb-sel);
-  transform: scale(1.35) !important;
+  transform: scale(calc(var(--wb-inv-k, 1) * 1.35)) !important;
 }
 
 .wb-box {

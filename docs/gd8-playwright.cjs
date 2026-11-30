@@ -7035,6 +7035,35 @@ cases['bang-trang'] = async (page, {browser}) => {
   }
   await page.keyboard.press('Escape');
 
+  // 11) GĐ25.4: Nhiều tab (tab sạch tự tải lại khi focus & server mới hơn) + Phiếu khảo sát tự cập nhật
+  const tab2Ctx = await browser.newContext({baseURL: new URL(page.url()).origin, viewport: {width: 1280, height: 800}});
+  const tab2 = await tab2Ctx.newPage();
+  try {
+    await tab2.goto('/bang-trang?p=' + encodeURIComponent(pid), {waitUntil: 'domcontentloaded'});
+    await tab2.locator('.wb-note').first().waitFor();
+    await tab2.evaluate(async p => {
+      const cur = GDBoard.state.items;
+      await GDHomeShell.api('/api/boards/' + encodeURIComponent(p), {
+        method: 'POST',
+        body: {items: [...cur, {id: 'note-tab2', t: 'note', x: -200, y: 500, w: 220, h: 180, text: 'Ghi chú từ Tab 2', color: '#fed7aa'}], baseAt: GDBoard.state.updatedAt}
+      });
+    }, pid);
+    // Focus lại tab 1 (đang sạch, không có thay đổi chưa lưu) -> tự tải bản mới nhất
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await page.waitForFunction(() => GDBoard.state.items.some(i => i.id === 'note-tab2'), null, {timeout: 6000});
+  } finally {
+    await tab2Ctx.close();
+  }
+
+  // Cập nhật câu trả lời phiếu khảo sát -> mở lại bảng tự đồng bộ nội dung mới, không nhân đôi
+  await page.evaluate(async p => {
+    const link = await GDHomeShell.api('/api/surveys/link', {method: 'POST', body: {projectId: p, name: 'Căn hộ Mẫu A'}});
+    await GDHomeShell.api('/api/survey/' + link.token, {method: 'POST', body: {answers: {dia_chi: 'Thanh Xuân, Hà Nội'}, submit: true}});
+  }, pid);
+  await page.goto('/bang-trang?p=' + encodeURIComponent(pid), {waitUntil: 'domcontentloaded'});
+  await page.waitForFunction(() => document.querySelector('.wb-survey')?.innerText.includes('Thanh Xuân, Hà Nội'));
+  assert.equal(await page.locator('.wb-survey').count(), 1, 'Phiếu khảo sát tự đồng bộ, không nhân đôi');
+
   // Kiểm tra đủ các kích thước 1280 / 1920 / 2560 / 390
   for (const width of [1280, 1920, 2560]) {
     await page.setViewportSize({width, height: 900});
@@ -7047,5 +7076,36 @@ cases['bang-trang'] = async (page, {browser}) => {
   await page.reload({waitUntil: 'domcontentloaded'});
   await page.locator('.wb-note').first().waitFor();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Không tràn ngang ở 390px');
-  await shot('25.3-bang-trang-390.png');
+  await shot('25.4-bang-trang-390.png');
+
+  // 12) GĐ25.4: Hiệu năng 1000 đối tượng – kéo 1 đối tượng giữ nguyên 999 DOM node khác & zoom mượt
+  await page.setViewportSize({width: 1440, height: 900});
+  const perf = await page.evaluate(() => {
+    const bulk = [];
+    for (let i = 0; i < 1000; i++) {
+      const col = i % 40, row = Math.floor(i / 40);
+      if (i % 5 === 0) bulk.push({id: 'pf-s-' + i, t: 'shape', shape: 'round', x: col * 220, y: row * 180, w: 180, h: 120, text: 'Hình ' + i, color: '#bfdbfe', borderColor: '#1e293b', borderWidth: 2});
+      else bulk.push({id: 'pf-n-' + i, t: 'note', x: col * 220, y: row * 180, w: 180, h: 140, text: 'Ghi chú #' + i, color: '#fde68a'});
+    }
+    GDBoard.state.items = bulk;
+    GDBoard.render();
+    const keepNode = document.querySelector('[data-id="pf-n-999"]');
+    const t0 = performance.now();
+    for (let step = 1; step <= 10; step++) {
+      bulk[1].x += 8;
+      GDBoard.render();
+    }
+    const dragAvgMs = (performance.now() - t0) / 10;
+    const sameNode = keepNode === document.querySelector('[data-id="pf-n-999"]') && keepNode.isConnected;
+    return {count: document.querySelectorAll('.wb-item').length, dragAvgMs, sameNode};
+  });
+  assert.equal(perf.count, 1000, 'Hiển thị đủ 1000 đối tượng');
+  assert.equal(perf.sameNode, true, 'Đối chiếu DOM từng phần: không dựng lại 999 node không đổi');
+  assert.ok(perf.dragAvgMs < 25, '1000 đối tượng kéo mượt (<25ms/khung hình): ' + perf.dragAvgMs.toFixed(2) + 'ms');
+  // Lăn chuột zoom trên bảng 1000 đối tượng
+  await page.mouse.move(720, 450);
+  const tZoom0 = Date.now();
+  for (let i = 0; i < 5; i++) await page.mouse.wheel(0, -120);
+  assert.ok(Date.now() - tZoom0 < 1500, 'Lăn chuột zoom 1000 đối tượng phản hồi tức thì');
+  await shot('25.4-bang-trang-1000-items.png');
 };

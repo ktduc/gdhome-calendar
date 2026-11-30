@@ -28,10 +28,19 @@
     flyout: null, barPop: null, framesOpen: false,
     searchOpen: false, searchQuery: '', searchHits: [], searchIdx: 0, searchFocusId: '',
     presentIdx: -1, activeComment: '', replaceTargetId: '',
-    hasInternalClip: false, pasteOffset: 0
+    hasInternalClip: false, pasteOffset: 0,
+    dirty: false, saving: false
   };
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-  const byIdItem = id => S.items.find(it => it.id === id);
+  let itemMap = new Map(), mappedRef = null, mappedLen = -1;
+  function syncIndex() {
+    if (mappedRef === S.items && mappedLen === S.items.length) return;
+    itemMap = new Map();
+    for (let i = 0; i < S.items.length; i++) itemMap.set(S.items[i].id, S.items[i]);
+    mappedRef = S.items;
+    mappedLen = S.items.length;
+  }
+  const byIdItem = id => { syncIndex(); const hit = itemMap.get(id); return hit || S.items.find(it => it.id === id); };
   const isLineLike = it => it?.t === 'line' || it?.t === 'connector';
 
   if (S.readOnly) document.body.classList.add('is-readonly');
@@ -124,18 +133,27 @@
 
   function applyView() {
     world.style.transform = `translate(${S.view.x}px, ${S.view.y}px) scale(${S.view.k})`;
+    world.style.setProperty('--wb-inv-k', String(1 / S.view.k));
     const step = Math.max(10, 24 * S.view.k);
     board.style.backgroundSize = step + 'px ' + step + 'px';
     board.style.backgroundPosition = S.view.x + 'px ' + S.view.y + 'px';
     $('wb-zoom').textContent = Math.round(S.view.k * 100) + '%';
     placeBar();
     placeCommentCard();
-    drawMinimap();
+    scheduleMinimap();
   }
 
+  const domNodes = new Map(), svgNodes = new Map(), heightCache = new Map();
   const elH = it => {
     if (!it) return 40;
-    if (it.t === 'text' || it.t === 'survey') return world.querySelector(`[data-id="${it.id}"]`)?.offsetHeight || it.h || 40;
+    if (it.t === 'text' || it.t === 'survey') {
+      const cached = heightCache.get(it.id);
+      if (cached && cached.sig === (it.text?.length + ':' + it.w + ':' + (it.size || 0))) return cached.h;
+      const node = domNodes.get(it.id);
+      const h = node?.offsetHeight || it.h || 40;
+      if (node?.offsetHeight) heightCache.set(it.id, {sig: it.text?.length + ':' + it.w + ':' + (it.size || 0), h});
+      return h;
+    }
     if (it.t === 'comment') return 32;
     return it.h || 40;
   };
@@ -185,7 +203,8 @@
   function zoomAt(cx, cy, f) {
     const r = board.getBoundingClientRect(), [wx, wy] = toWorld(cx, cy), k = Math.min(8, Math.max(0.03, S.view.k * f));
     S.view = {k, x: cx - r.left - wx * k, y: cy - r.top - wy * k};
-    render();
+    updateHandlesOnly();
+    applyView();
   }
 
   // ---------- Render đối tượng ----------
@@ -250,6 +269,24 @@
     return `<polygon points="${x},${y} ${(x - L * Math.cos(angle - 0.45)).toFixed(1)},${(y - L * Math.sin(angle - 0.45)).toFixed(1)} ${(x - L * Math.cos(angle + 0.45)).toFixed(1)},${(y - L * Math.sin(angle + 0.45)).toFixed(1)}" fill="${color}"/>`;
   }
 
+  // ---------- Lớp DOM bền vững & đối chiếu từng phần tử (Keyed Incremental Render cho ≥1000 đối tượng mượt 60fps) ----------
+  world.innerHTML =
+    '<div class="wb-l-frames"></div>' +
+    '<div class="wb-l-boxes"></div>' +
+    '<svg class="wb-lines" width="1" height="1"><g class="wb-g-pens"></g><g class="wb-g-conns"></g><g class="wb-g-guides"></g></svg>' +
+    '<div class="wb-l-labels"></div>' +
+    '<div class="wb-l-comments"></div>' +
+    '<div class="wb-l-handles"><div class="wb-ports-layer"></div><div class="wb-handles-sub"></div></div>';
+  const lFrames = world.querySelector('.wb-l-frames');
+  const lBoxes = world.querySelector('.wb-l-boxes');
+  const gPens = world.querySelector('.wb-g-pens');
+  const gConns = world.querySelector('.wb-g-conns');
+  const gGuides = world.querySelector('.wb-g-guides');
+  const lLabels = world.querySelector('.wb-l-labels');
+  const lComments = world.querySelector('.wb-l-comments');
+  const lPorts = world.querySelector('.wb-ports-layer');
+  const lHandlesSub = world.querySelector('.wb-handles-sub');
+
   function connectorSvgAndLabel(it) {
     const g = Core.connectorGeom(it, byIdItem, elH);
     const c = it.color || '#111827', w = it.size || 3;
@@ -261,9 +298,9 @@
       `<path d="${g.d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${dash}/>` +
       arrowHeadSvg(startKind, g.p1[0], g.p1[1], g.aStart, c, w) +
       arrowHeadSvg(endKind, g.p2[0], g.p2[1], g.aEnd, c, w) +
-      `<path class="wb-hit" data-id="${it.id}" d="${g.d}" stroke-width="${Math.max(16, w + 12) / S.view.k}"/>`;
+      `<path class="wb-hit" data-id="${it.id}" d="${g.d}" stroke-width="18"/>`;
     const labelPart = it.text ? `<div class="wb-conn-label" data-id="${it.id}" style="left:${g.mid[0]}px;top:${g.mid[1]}px">${esc(it.text)}</div>` : '';
-    return {svgPart, labelPart};
+    return {svgPart, labelPart, geomD: g.d};
   }
 
   function penSvg(it) {
@@ -274,92 +311,190 @@
     const sel = S.sel.has(it.id) ? `<path d="${d}" fill="none" stroke="#2563eb" stroke-width="${w + 6}" opacity=".25" stroke-linecap="round" stroke-linejoin="round"/>` : '';
     return sel +
       `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" opacity="${isHi ? 0.42 : 1}" stroke-linecap="round" stroke-linejoin="round"/>` +
-      `<path class="wb-hit" data-id="${it.id}" d="${d}" stroke-width="${Math.max(14, w + 10) / S.view.k}"/>`;
+      `<path class="wb-hit" data-id="${it.id}" d="${d}" stroke-width="16"/>`;
   }
 
   function commentPinHtml(it, idx) {
     const cls = (S.sel.has(it.id) || S.activeComment === it.id ? ' is-sel' : '') + (it.resolved ? ' is-resolved' : '');
-    return `<div class="wb-comment-pin${cls}" data-id="${it.id}" style="left:${it.x}px;top:${it.y}px;transform:scale(${1 / S.view.k})" title="${esc(it.author + ': ' + it.text)}">${it.resolved ? ICONS.check : idx}</div>`;
+    return `<div class="wb-comment-pin${cls}" data-id="${it.id}" style="left:${it.x}px;top:${it.y}px" title="${esc(it.author + ': ' + it.text)}">${it.resolved ? ICONS.check : idx}</div>`;
   }
 
   function portsOnlyHtml() {
     if (S.readOnly) return '';
     let out = '';
-    const inv = 1 / S.view.k;
     const showAllPorts = S.tool === 'line' || S.tool === 'connector' || S.drag?.type === 'pt';
-    for (const it of S.items) {
-      if (!CONNECTABLE.has(it.t)) continue;
-      if (!showAllPorts && S.hoverId !== it.id && !(S.sel.size === 1 && S.sel.has(it.id))) continue;
+    const candidates = showAllPorts
+      ? S.items
+      : [S.hoverId && byIdItem(S.hoverId), S.sel.size === 1 && byIdItem([...S.sel][0])].filter(Boolean);
+    const seen = new Set();
+    for (const it of candidates) {
+      if (!CONNECTABLE.has(it.t) || seen.has(it.id)) continue;
       if (it.t === 'frame' && !showAllPorts) continue;
+      seen.add(it.id);
       const ports = Core.itemPorts(it, elH(it));
       if (!ports) continue;
       for (const [port, p] of Object.entries(ports)) {
         const snapCls = S.snapPort && S.snapPort.id === it.id && S.snapPort.port === port ? ' is-snap' : '';
-        out += `<div class="wb-port${snapCls}" data-port-item="${it.id}" data-port="${port}" style="left:${p.x}px;top:${p.y}px;transform:scale(${inv})" title="Kéo để nối"></div>`;
+        out += `<div class="wb-port${snapCls}" data-port-item="${it.id}" data-port="${port}" style="left:${p.x}px;top:${p.y}px" title="Kéo để nối"></div>`;
       }
     }
     return out;
   }
 
   function updatePorts() {
-    const layer = world.querySelector('.wb-ports-layer');
-    if (layer) layer.innerHTML = portsOnlyHtml();
+    lPorts.innerHTML = portsOnlyHtml();
   }
 
-  function handlesAndPortsHtml() {
-    if (S.readOnly) return '';
-    let out = `<div class="wb-ports-layer">${portsOnlyHtml()}</div>`;
-    const inv = 1 / S.view.k;
-    const one = S.sel.size === 1 ? byIdItem([...S.sel][0]) : null;
-    if (one && !one.locked) {
-      if (isLineLike(one)) {
-        const g = Core.connectorGeom(one, byIdItem, elH);
-        out += [g.p1, g.p2].map((p, i) => `<div class="wb-handle is-pt" data-h="p${i}" style="left:${p[0]}px;top:${p[1]}px;transform:scale(${inv})"></div>`).join('');
-      } else if (one.t !== 'survey' && one.t !== 'pen' && one.t !== 'comment') {
-        const h = elH(one), cx = one.x + one.w / 2, cy = one.y + h / 2, deg = one.rot || 0;
-        const rotPt = (ox, oy) => {
-          const r = (deg * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r);
-          return [cx + ox * c - oy * s, cy + ox * s + oy * c];
-        };
-        const corners = [['nw', -one.w / 2, -h / 2], ['ne', one.w / 2, -h / 2], ['se', one.w / 2, h / 2], ['sw', -one.w / 2, h / 2]];
-        for (const [hk, ox, oy] of corners) {
-          if (one.t === 'text' && (hk === 'nw' || hk === 'sw')) continue;
-          const [px, py] = rotPt(ox, oy);
-          out += `<div class="wb-handle" data-h="${hk}" style="left:${px}px;top:${py}px;transform:scale(${inv})"></div>`;
-        }
-        if (one.t !== 'frame') {
-          const [rx, ry] = rotPt(0, -h / 2 - 26 * inv);
-          out += `<div class="wb-handle is-rot" data-h="rot" style="left:${rx}px;top:${ry}px;transform:scale(${inv})" title="Kéo để xoay (giữ Shift bắt góc 15°)"></div>`;
+  function handlesSubHtml() {
+    let out = '';
+    if (!S.readOnly) {
+      const inv = 1 / S.view.k;
+      const one = S.sel.size === 1 ? byIdItem([...S.sel][0]) : null;
+      if (one && !one.locked) {
+        if (isLineLike(one)) {
+          const g = Core.connectorGeom(one, byIdItem, elH);
+          out += [g.p1, g.p2].map((p, i) => `<div class="wb-handle is-pt" data-h="p${i}" style="left:${p[0]}px;top:${p[1]}px"></div>`).join('');
+        } else if (one.t !== 'survey' && one.t !== 'pen' && one.t !== 'comment') {
+          const h = elH(one), cx = one.x + one.w / 2, cy = one.y + h / 2, deg = one.rot || 0;
+          const rotPt = (ox, oy) => {
+            const r = (deg * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r);
+            return [cx + ox * c - oy * s, cy + ox * s + oy * c];
+          };
+          const corners = [['nw', -one.w / 2, -h / 2], ['ne', one.w / 2, -h / 2], ['se', one.w / 2, h / 2], ['sw', -one.w / 2, h / 2]];
+          for (const [hk, ox, oy] of corners) {
+            if (one.t === 'text' && (hk === 'nw' || hk === 'sw')) continue;
+            const [px, py] = rotPt(ox, oy);
+            out += `<div class="wb-handle" data-h="${hk}" style="left:${px}px;top:${py}px"></div>`;
+          }
+          if (one.t !== 'frame') {
+            const [rx, ry] = rotPt(0, -h / 2 - 26 * inv);
+            out += `<div class="wb-handle is-rot" data-h="rot" style="left:${rx}px;top:${ry}px" title="Kéo để xoay (giữ Shift bắt góc 15°)"></div>`;
+          }
         }
       }
     }
+    if (S.drag?.type === 'box' || S.drag?.type === 'create-box') out += boxHtml(S.drag);
     return out;
+  }
+
+  function updateHandlesOnly() {
+    lPorts.innerHTML = portsOnlyHtml();
+    lHandlesSub.innerHTML = handlesSubHtml();
+  }
+
+  function boxContentSig(it) {
+    const sel = S.sel.has(it.id) ? 1 : 0, foc = S.searchFocusId === it.id ? 1 : 0;
+    const u = it.t === 'img' ? (urls.get(it.name) || '') : '';
+    return `${it.t}|${it.w}|${it.h}|${it.color || ''}|${it.bgColor || ''}|${it.borderColor || ''}|${it.borderWidth || 0}|${it.dash || ''}|${it.size || 0}|${it.bold ? 1 : 0}${it.italic ? 1 : 0}${it.underline ? 1 : 0}${it.strike ? 1 : 0}|${it.align || ''}|${it.shape || ''}|${it.locked ? 1 : 0}|${sel}|${foc}|${u}|${it.title || ''}|${it.text || ''}`;
+  }
+
+  const tmpDiv = document.createElement('div');
+  function reconcileHtmlLayer(container, list) {
+    const wanted = new Set();
+    for (let i = 0; i < list.length; i++) {
+      const it = list[i];
+      wanted.add(it.id);
+      const cSig = boxContentSig(it);
+      const pSig = `${it.x},${it.y},${it.rot || 0}`;
+      let el = domNodes.get(it.id);
+      if (!el || el._cSig !== cSig) {
+        tmpDiv.innerHTML = itemHtml(it);
+        const fresh = tmpDiv.firstElementChild;
+        if (!fresh) continue;
+        fresh._cSig = cSig;
+        fresh._pSig = pSig;
+        if (el && el.parentNode === container) container.replaceChild(fresh, el);
+        else container.appendChild(fresh);
+        domNodes.set(it.id, fresh);
+        el = fresh;
+      } else if (el._pSig !== pSig) {
+        el.style.left = it.x + 'px';
+        el.style.top = it.y + 'px';
+        el.style.transform = it.rot ? `rotate(${it.rot}deg)` : '';
+        el._pSig = pSig;
+      }
+      if (container.children[i] !== el) container.insertBefore(el, container.children[i] || null);
+    }
+    for (let i = container.children.length - 1; i >= 0; i--) {
+      const ch = container.children[i], id = ch.dataset?.id;
+      if (!wanted.has(id)) { ch.remove(); domNodes.delete(id); }
+    }
+  }
+
+  function reconcileSvgGroup(gContainer, list, buildFn) {
+    const wanted = new Set();
+    for (let i = 0; i < list.length; i++) {
+      const it = list[i];
+      wanted.add(it.id);
+      const {sig, svgMarkup} = buildFn(it);
+      let gEl = svgNodes.get(it.id);
+      if (!gEl) {
+        gEl = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        gEl.dataset.svgId = it.id;
+        svgNodes.set(it.id, gEl);
+      }
+      if (gEl._sig !== sig) {
+        gEl.innerHTML = svgMarkup;
+        gEl._sig = sig;
+      }
+      if (gContainer.children[i] !== gEl) gContainer.insertBefore(gEl, gContainer.children[i] || null);
+    }
+    for (let i = gContainer.children.length - 1; i >= 0; i--) {
+      const ch = gContainer.children[i], id = ch.dataset?.svgId;
+      if (!wanted.has(id)) { ch.remove(); svgNodes.delete(id); }
+    }
+  }
+
+  let rafRender = 0, mmVer = 1;
+  function scheduleRender() {
+    if (rafRender) return;
+    rafRender = requestAnimationFrame(() => { rafRender = 0; render(); });
+  }
+  function flushRender() {
+    if (rafRender) { cancelAnimationFrame(rafRender); rafRender = 0; }
+    render();
   }
 
   function render() {
     if (S.editing) return;
-    const frames = S.items.filter(it => it.t === 'frame');
-    const boxes = S.items.filter(it => !['frame', 'line', 'connector', 'pen', 'comment'].includes(it.t));
-    const pens = S.items.filter(it => it.t === 'pen');
-    const conns = S.items.filter(isLineLike);
-    const comments = S.items.filter(it => it.t === 'comment');
-
-    let connSvgs = '', connLabels = '';
-    for (const c of conns) {
-      const r = connectorSvgAndLabel(c);
-      connSvgs += r.svgPart;
-      connLabels += r.labelPart;
+    syncIndex();
+    mmVer++;
+    const frames = [], boxes = [], pens = [], conns = [], comments = [];
+    for (let i = 0; i < S.items.length; i++) {
+      const it = S.items[i];
+      if (it.t === 'frame') frames.push(it);
+      else if (it.t === 'pen') pens.push(it);
+      else if (isLineLike(it)) conns.push(it);
+      else if (it.t === 'comment') comments.push(it);
+      else boxes.push(it);
     }
-    const guidesSvg = S.guides.map(g => `<line x1="${g.x1}" y1="${g.y1}" x2="${g.x2}" y2="${g.y2}" stroke="#2563eb" stroke-width="${1.5 / S.view.k}" stroke-dasharray="${4 / S.view.k} ${3 / S.view.k}"/>`).join('');
 
-    world.innerHTML =
-      frames.map(itemHtml).join('') +
-      boxes.map(itemHtml).join('') +
-      `<svg class="wb-lines" width="1" height="1">${pens.map(penSvg).join('')}${connSvgs}${guidesSvg}</svg>` +
-      connLabels +
-      comments.map((c, i) => commentPinHtml(c, i + 1)).join('') +
-      handlesAndPortsHtml() +
-      (S.drag?.type === 'box' || S.drag?.type === 'create-box' ? boxHtml(S.drag) : '');
+    reconcileHtmlLayer(lFrames, frames);
+    reconcileHtmlLayer(lBoxes, boxes);
+
+    reconcileSvgGroup(gPens, pens, it => ({
+      sig: `${it.pts.length}|${it.pts[0]}|${it.pts.at(-1)}|${it.color || ''}|${it.size || 0}|${it.mode || ''}|${S.sel.has(it.id) ? 1 : 0}`,
+      svgMarkup: penSvg(it)
+    }));
+
+    let connLabels = '';
+    reconcileSvgGroup(gConns, conns, it => {
+      const r = connectorSvgAndLabel(it);
+      connLabels += r.labelPart;
+      return {
+        sig: `${r.geomD}|${it.color || ''}|${it.size || 0}|${it.dash || ''}|${it.arrowStart || ''}|${it.arrowEnd || ''}|${it.arrow !== false ? 1 : 0}|${S.sel.has(it.id) ? 1 : 0}`,
+        svgMarkup: r.svgPart
+      };
+    });
+    if (lLabels._lastHtml !== connLabels) { lLabels.innerHTML = connLabels; lLabels._lastHtml = connLabels; }
+
+    const guidesSvg = S.guides.map(g => `<line x1="${g.x1}" y1="${g.y1}" x2="${g.x2}" y2="${g.y2}" stroke="#2563eb" stroke-width="${1.5 / S.view.k}" stroke-dasharray="${4 / S.view.k} ${3 / S.view.k}"/>`).join('');
+    if (gGuides._lastSvg !== guidesSvg) { gGuides.innerHTML = guidesSvg; gGuides._lastSvg = guidesSvg; }
+
+    const commentsHtml = comments.map((c, i) => commentPinHtml(c, i + 1)).join('');
+    if (lComments._lastHtml !== commentsHtml) { lComments.innerHTML = commentsHtml; lComments._lastHtml = commentsHtml; }
+
+    updateHandlesOnly();
 
     $('wb-empty').hidden = !!S.items.length;
     if (!S.items.length) {
@@ -380,8 +515,17 @@
 
   const boxHtml = d => { const [x0, y0] = d.a, [x1, y1] = d.b; return `<div class="wb-box" style="left:${Math.min(x0, x1)}px;top:${Math.min(y0, y1)}px;width:${Math.abs(x1 - x0)}px;height:${Math.abs(y1 - y0)}px"></div>`; };
 
-  // ---------- Bản đồ thu nhỏ (Minimap) ----------
-  let mmMeta = null;
+  // ---------- Bản đồ thu nhỏ (Minimap dùng requestAnimationFrame + bộ đệm ảnh tĩnh) ----------
+  let mmMeta = null, rafMm = 0, mmCachedKey = '';
+  const mmBgCv = document.createElement('canvas');
+  mmBgCv.width = minimapCv.width;
+  mmBgCv.height = minimapCv.height;
+
+  function scheduleMinimap() {
+    if (!S.minimap || minimapWrap.hidden || rafMm) return;
+    rafMm = requestAnimationFrame(() => { rafMm = 0; drawMinimap(); });
+  }
+
   function drawMinimap() {
     if (!S.minimap || minimapWrap.hidden) return;
     const ctx = minimapCv.getContext('2d');
@@ -398,26 +542,34 @@
     const ox = (W - spanW * s) / 2 - x0 * s, oy = (H - spanH * s) / 2 - y0 * s;
     mmMeta = {s, ox, oy, r};
 
-    for (const it of S.items) {
-      if (isLineLike(it)) {
-        const g = Core.connectorGeom(it, byIdItem, elH);
-        ctx.strokeStyle = it.color || '#334155'; ctx.lineWidth = 1.3;
-        ctx.beginPath(); ctx.moveTo(g.p1[0] * s + ox, g.p1[1] * s + oy); ctx.lineTo(g.p2[0] * s + ox, g.p2[1] * s + oy); ctx.stroke();
-      } else if (it.t === 'pen') {
-        ctx.strokeStyle = it.color || '#b91c1c'; ctx.lineWidth = 1.2;
-        ctx.beginPath(); it.pts.forEach((p, idx) => idx ? ctx.lineTo(p[0] * s + ox, p[1] * s + oy) : ctx.moveTo(p[0] * s + ox, p[1] * s + oy)); ctx.stroke();
-      } else if (it.t === 'frame') {
-        ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1;
-        ctx.strokeRect(it.x * s + ox, it.y * s + oy, Math.max(4, it.w * s), Math.max(4, it.h * s));
-      } else if (it.t === 'comment') {
-        ctx.fillStyle = it.resolved ? '#16a34a' : '#b91c1c';
-        ctx.beginPath(); ctx.arc(it.x * s + ox, it.y * s + oy, 2.5, 0, Math.PI * 2); ctx.fill();
-      } else {
-        const ih = elH(it);
-        ctx.fillStyle = it.t === 'note' ? (it.color || NOTE_COLORS[0]) : it.t === 'shape' ? (it.color && it.color !== 'transparent' ? it.color : '#cbd5e1') : it.t === 'survey' ? '#fee2e2' : '#94a3b8';
-        ctx.fillRect(it.x * s + ox, it.y * s + oy, Math.max(3, it.w * s), Math.max(3, ih * s));
+    const cacheKey = `${mmVer}|${s.toFixed(5)}|${ox.toFixed(1)}|${oy.toFixed(1)}`;
+    if (mmCachedKey !== cacheKey) {
+      mmCachedKey = cacheKey;
+      const bctx = mmBgCv.getContext('2d');
+      bctx.clearRect(0, 0, W, H);
+      for (let i = 0; i < S.items.length; i++) {
+        const it = S.items[i];
+        if (isLineLike(it)) {
+          const g = Core.connectorGeom(it, byIdItem, elH);
+          bctx.strokeStyle = it.color || '#334155'; bctx.lineWidth = 1.3;
+          bctx.beginPath(); bctx.moveTo(g.p1[0] * s + ox, g.p1[1] * s + oy); bctx.lineTo(g.p2[0] * s + ox, g.p2[1] * s + oy); bctx.stroke();
+        } else if (it.t === 'pen') {
+          bctx.strokeStyle = it.color || '#b91c1c'; bctx.lineWidth = 1.2;
+          bctx.beginPath(); it.pts.forEach((p, idx) => idx ? bctx.lineTo(p[0] * s + ox, p[1] * s + oy) : bctx.moveTo(p[0] * s + ox, p[1] * s + oy)); bctx.stroke();
+        } else if (it.t === 'frame') {
+          bctx.strokeStyle = '#94a3b8'; bctx.lineWidth = 1;
+          bctx.strokeRect(it.x * s + ox, it.y * s + oy, Math.max(4, it.w * s), Math.max(4, it.h * s));
+        } else if (it.t === 'comment') {
+          bctx.fillStyle = it.resolved ? '#16a34a' : '#b91c1c';
+          bctx.beginPath(); bctx.arc(it.x * s + ox, it.y * s + oy, 2.5, 0, Math.PI * 2); bctx.fill();
+        } else {
+          const ih = elH(it);
+          bctx.fillStyle = it.t === 'note' ? (it.color || NOTE_COLORS[0]) : it.t === 'shape' ? (it.color && it.color !== 'transparent' ? it.color : '#cbd5e1') : it.t === 'survey' ? '#fee2e2' : '#94a3b8';
+          bctx.fillRect(it.x * s + ox, it.y * s + oy, Math.max(3, it.w * s), Math.max(3, ih * s));
+        }
       }
     }
+    ctx.drawImage(mmBgCv, 0, 0);
     const rx = vx0 * s + ox, ry = vy0 * s + oy, rw = (vx1 - vx0) * s, rh = (vy1 - vy0) * s;
     ctx.fillStyle = 'rgba(37, 99, 235, 0.12)'; ctx.fillRect(rx, ry, rw, rh);
     ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 1.75; ctx.strokeRect(rx, ry, rw, rh);
@@ -1319,23 +1471,60 @@
   }
 
   let saveTimer = 0;
-  function save() { if (S.readOnly || !S.pid) return; clearTimeout(saveTimer); Shell.saveStatus($('save-status'), 'saving'); saveTimer = setTimeout(post, 800); }
+  function save() {
+    if (S.readOnly || !S.pid) return;
+    S.dirty = true;
+    clearTimeout(saveTimer);
+    Shell.saveStatus($('save-status'), 'saving');
+    saveTimer = setTimeout(() => { saveTimer = 0; post(); }, 800);
+  }
   async function post(force = false) {
     if (S.readOnly || !S.pid) return;
     const pid = S.pid;
+    S.saving = true;
     try {
       const res = await Shell.api('/api/boards/' + encodeURIComponent(pid), {method: 'POST', body: {items: S.items, baseAt: S.updatedAt, force}});
-      if (pid === S.pid) { S.updatedAt = res.updatedAt; S.sharePath = res.sharePath || S.sharePath; }
+      if (pid === S.pid) {
+        S.updatedAt = res.updatedAt;
+        S.sharePath = res.sharePath || S.sharePath;
+        if (!saveTimer) S.dirty = false;
+      }
       Shell.saveStatus($('save-status'), 'saved');
     } catch (error) {
       if (error.status === 409) {
+        S.saving = false;
         if (await Shell.ask({title: 'Bảng đã được sửa ở nơi khác', message: 'Máy hoặc tab khác vừa lưu bản mới hơn. Ghi đè bằng bản trên máy này?\nChọn Huỷ: tải lại bản mới nhất (bỏ thay đổi vừa rồi).', okText: 'Ghi đè', danger: true})) return post(true);
         return open(pid);
       }
       Shell.saveStatus($('save-status'), 'error');
       Shell.toast('Không lưu được bảng: ' + error.message);
+    } finally {
+      S.saving = false;
     }
   }
+
+  // Nhiều tab: khi tab được focus lại mà server có bản mới hơn & tab này chưa có thay đổi chưa lưu -> tự tải lại êm ái
+  async function checkRemoteFreshness() {
+    if (S.readOnly || !S.pid || S.dirty || saveTimer || S.saving || S.editing || S.drag) return false;
+    const pid = S.pid;
+    try {
+      const doc = await Shell.api('/api/boards/' + encodeURIComponent(pid));
+      if (pid !== S.pid || S.dirty || saveTimer || S.saving || S.editing || S.drag) return false;
+      if ((doc.updatedAt || 0) > S.updatedAt) {
+        S.items = doc.items || [];
+        S.updatedAt = doc.updatedAt || 0;
+        S.sharePath = doc.sharePath || '';
+        const valid = new Set(S.items.map(x => x.id));
+        S.sel = new Set([...S.sel].filter(id => valid.has(id)));
+        render();
+        Shell.toast('Đã tự tải bản mới nhất từ tab khác.');
+        return true;
+      }
+    } catch { /* bỏ qua lỗi mạng ngầm */ }
+    return false;
+  }
+  window.addEventListener('focus', () => { checkRemoteFreshness(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkRemoteFreshness(); });
 
   // ---------- Sửa chữ trực tiếp ----------
   function startEdit(id, selectAll, editFrameTitle = false) {
@@ -1642,17 +1831,17 @@
       const pt = [Math.round(w[0] * 10) / 10, Math.round(w[1] * 10) / 10];
       const last = d.raw.at(-1);
       if (Math.hypot(pt[0] - last[0], pt[1] - last[1]) >= 1.5 / S.view.k) {
-        d.raw.push(pt); d.it.pts = d.raw; render();
+        d.raw.push(pt); d.it.pts = d.raw; scheduleRender();
       }
       return;
     }
-    if (d.type === 'create-box' || d.type === 'box') { d.b = w; render(); return; }
+    if (d.type === 'create-box' || d.type === 'box') { d.b = w; updateHandlesOnly(); return; }
     if (d.type === 'rotate') {
       let deg = d.baseRot + ((Math.atan2(w[1] - d.cy, w[0] - d.cx) - d.startAngle) * 180) / Math.PI;
       if (e.shiftKey) deg = Math.round(deg / 15) * 15;
       deg = ((Math.round(deg * 10) / 10 + 540) % 360) - 180;
       d.it.rot = Math.abs(deg) < 0.5 ? undefined : deg;
-      render();
+      scheduleRender();
       return;
     }
 
@@ -1712,7 +1901,7 @@
       d.it.x = nx; d.it.y = ny; d.it.w = nw;
       if (b.t !== 'text') d.it.h = nh;
     }
-    render();
+    scheduleRender();
   });
 
   function endDrag(e) {
@@ -1723,6 +1912,7 @@
     S.snapPort = null;
     S.guides = [];
     board.classList.remove('is-panning');
+    if (rafRender) { cancelAnimationFrame(rafRender); rafRender = 0; }
 
     if (d.type === 'pan') { if (d.clear && !d.moved && S.sel.size) { S.sel.clear(); render(); } return; }
     if (d.type === 'erase') { if (d.erased && snap() !== d.before) { pushHist(d.before); save(); } return render(); }
@@ -1923,11 +2113,11 @@
   // ---------- Dự án / Mở bảng ----------
   let projects = [];
   async function open(pid) {
-    clearTimeout(saveTimer);
+    clearTimeout(saveTimer); saveTimer = 0;
     stopPresentation(); closeCommentCard(); closeFlyout(); closeCtx();
     S.pid = pid;
     S.projectName = projects.find(p => p.id === pid)?.name || pid;
-    S.items = []; S.sel.clear(); S.hist = []; S.fut = []; S.updatedAt = 0; S.sharePath = ''; S.barPop = null;
+    S.items = []; S.sel.clear(); S.hist = []; S.fut = []; S.updatedAt = 0; S.sharePath = ''; S.barPop = null; S.dirty = false; S.saving = false;
     const url = new URL(location.href);
     const focusId = url.searchParams.get('focus') || '';
     pid ? url.searchParams.set('p', pid) : url.searchParams.delete('p');
@@ -1991,7 +2181,7 @@
   $('wb-project').addEventListener('change', e => open(e.target.value));
   window.GDBoard = {
     state: S, open, render, fit, setTool, copySel, pasteFromClip,
-    insertTemplate, exportPngAll, exportPngFrame, exportPdf, runSearch
+    insertTemplate, exportPngAll, exportPngFrame, exportPdf, runSearch, checkRemoteFreshness
   };
   init();
 })();
