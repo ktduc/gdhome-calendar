@@ -169,3 +169,6 @@ tr:hover .tk-links { display: flex; }
 /* Phần thu gọn: 1/3 trái màu đậm, 2/3 phải nhạt */
 .tk-sec.is-collapsed .tk-sec-side { background: linear-gradient(90deg, var(--sec) 0 33%, color-mix(in srgb, var(--sec) 22%, #fff) 33%); }
 .tk-sec.is-collapsed .tk-sec-cfg { background: transparent; color: var(--sec); }
+/* Phần trống (thu gọn ngang 210px): nền đặc để chữ trắng không đè lên phần nhạt */
+.tk-sec.is-empty .tk-sec-side { background: var(--sec); }
+.tk-sec.is-empty .tk-sec-cfg { color: #fff; }

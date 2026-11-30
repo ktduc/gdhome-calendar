@@ -2665,7 +2665,7 @@ cases['thong-ke'] = async page => {
   await until(o => o.tableSchema.custom.some(c => c.label === 'Ngày bàn giao' && c.type === 'date'), 'Thêm cột từ ⚙ của phần');
   await page.locator('.tk-dialog').press('Escape');
   assert.equal(await page.locator('.tk-sec[data-sec=tc] th', {hasText: 'Ngày bàn giao'}).count(),1,'Cột mới hiện trong phần');
-  assert.equal(await page.locator('.tk-sec.is-collapsed .tk-sec-side').first().evaluate(el => getComputedStyle(el).backgroundImage.startsWith('linear-gradient')),true,'Thanh thu gọn 2 tông');
+  assert.equal(await page.locator('.tk-sec.is-collapsed:not(.is-empty) .tk-sec-side').first().evaluate(el => getComputedStyle(el).backgroundImage.startsWith('linear-gradient')),true,'Thanh thu gọn 2 tông');
   assert.equal(await page.locator('.tk-sec[data-sec=tk] th[data-sort=address]').count(),1,'Phần khác vẫn hiện cột');
   assert.deepEqual(await page.$$eval('.tk-sec', ss => ss.slice(0, 2).map(s => s.dataset.sec)), ['tc', 'tk'], 'Thiết kế ngay dưới Thi công');
   // Xoá dự án: ⋯ ở ô Dự án, gõ đúng tên

@@ -62,8 +62,9 @@ window.GDHomeShell = (() => {
     return out + (a < 1 ? ' / ' + +a.toFixed(3) + ')' : ')');
   }
   const COLOR_RE = /#[0-9a-f]{3,8}\b|rgba?\([^)]*\)|\b(?:white|black)\b/gi;
-  const ROLE = prop => /^(background|--gd-(page-bg|sidebar-background|overlay-bg|dialog-bg|ios-glass|surface))/.test(prop) ? 'bg'
-    : /^(color|fill|stroke|caret-color|-webkit-text-fill-color|--gd-ink)$/.test(prop) ? 'text' : /(border|outline|column-rule|--gd-.*(line|border))/.test(prop) ? 'line' : '';
+  // Biến màu của từng trang (--hub-text, --tk-bg…) cũng xét theo tên, để chữ/nền dùng var() không bị tối trên tối
+  const ROLE = prop => /^(background|--[\w-]*(bg|background|surface|ios-glass))/.test(prop) ? 'bg'
+    : /^(color|fill|stroke|caret-color|-webkit-text-fill-color|--[\w-]*(ink|-text|-fg)[\w-]*)$/.test(prop) ? 'text' : /(border|outline|column-rule|^--[\w-]*(line|border))/.test(prop) ? 'line' : '';
   // Chỉ đọc quy tắc 1 lần, mỗi lần kéo thanh trượt chỉ tính lại màu
   let colorRules = null;
   function collectRules(rules, out, media) {

@@ -909,6 +909,7 @@
     } finally {
       buildBtn.disabled = false;
       buildBtn.innerHTML = '<i data-lucide="file-check"></i> Tạo PDF';
+      window.lucide?.createIcons();
     }
   }
 
@@ -1050,6 +1051,7 @@
       GDHomeShell.layout();
     }
     initEvents();
+    window.lucide?.createIcons();
     loadData();
   });
 })();

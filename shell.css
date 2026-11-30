@@ -309,8 +309,8 @@
   border-right: 2px solid #107c41;
 }
 
-.sidebar-compact .sb-chip-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
-.sidebar-compact .sb-chip { display: flex; align-items: center; gap: 5px; padding: 4px 6px; border: 1px solid #e2e8f0; border-radius: var(--gd-radius); font-size: 11.5px; font-weight: 600; color: #334155; cursor: pointer; background: #fff; white-space: nowrap; overflow: hidden; }
+.sidebar-compact .sb-chip-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.sidebar-compact .sb-chip { display: flex; align-items: center; gap: 5px; padding: 4px 6px; border: 1px solid #e2e8f0; border-radius: var(--gd-radius); font-size: 11.5px; font-weight: 600; color: #334155; cursor: pointer; background: #fff; min-width: 0; line-height: 1.25; overflow-wrap: anywhere;   /* chữ dài xuống dòng thay vì bị cắt */ }
 .sidebar-compact .sb-chip:has(input:checked) { background: #f1f5f9; border-color: #94a3b8; }
 .sidebar-compact .sb-chip input { margin: 0; width: 13px; height: 13px; flex-shrink: 0; }
 
@@ -427,6 +427,7 @@
 .save-status.is-pending, .save-status.is-saving { color: #64748b; }
 .save-status.is-offline { color: #475569; background: #f1f5f9; }
 .save-status.is-error { color: #b91c1c; background: #fef2f2; border-color: #fecaca; }
+#save-status-indicator{left:auto;right:18px;bottom:64px}   /* Lịch: ô trạng thái nổi, không đè chữ thanh bên trái; nằm trên nút Việc cần làm */
 
 .msp-multisel-bar {
   display: flex;
@@ -541,6 +542,8 @@
 .shell-sidebar .sb-seg-btns{grid-template-columns:repeat(var(--gd-segments,4),minmax(0,1fr))}
 .shell-sidebar .sb-seg-btns [aria-pressed=true]{background:var(--gd-primary);color:white;border-color:var(--gd-primary)}
 .save-status.is-inline{position:static;box-shadow:none;flex:none;width:108px;box-sizing:border-box;text-align:center;overflow:hidden;text-overflow:ellipsis}   /* cố định độ rộng: "Đã lưu" / "Đang lưu…" đổi chữ không làm xô thanh trên; câu dài xem ở title */
+.save-status.is-inline:empty{visibility:hidden}   /* chưa có trạng thái: giữ chỗ, không hiện ô trống */
+a.btn,a.btn:hover{text-decoration:none}
 .shell-image-trigger{cursor:zoom-in}
 .shell-account{display:flex;align-items:center;justify-content:flex-end;gap:6px;min-width:0}
 .shell-account strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
