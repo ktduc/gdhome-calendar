@@ -117,7 +117,12 @@
   async function init() {
     try {
       const data = await S.api('/api/project-hub/overview');
-      state.projects = (data.projects || []).map(p => ({id: p.id, name: p.name || p.id}));
+      // chỉ dự án đang làm: bỏ dự án đã Hoàn thành (giai đoạn bên Thống kê), Thi công / Thiết kế lên đầu
+      const key = s => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z]/g, '');
+      const stageOf = p => key(p.profile?.stage || (p.profile?.constructionSignedAt ? 'Thi công' : 'Thiết kế'));
+      const rank = p => ({thicong: 0, thietke: 1}[stageOf(p)] ?? 2);
+      state.projects = (data.projects || []).filter(p => stageOf(p) !== 'hoanthanh' || p.id === state.id)
+        .sort((a, b) => rank(a) - rank(b)).map(p => ({id: p.id, name: p.name || p.id}));
     } catch (error) { return S.toast('Không tải được danh sách dự án: ' + error.message); }
     byId('sv-project').innerHTML = '<option value="">- Chọn dự án -</option>' + state.projects.map(p => '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>').join('');
     byId('sv-project').value = state.id;
