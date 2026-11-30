@@ -6681,3 +6681,26 @@ cases['vh-crop'] = async (page) => {
     assert.equal(await page.evaluate(() => { const S = GDPlanPage.state; return S.plan.floors[S.plan.active].pimgs.length; }), 0, 'Xoá được ảnh');
   }
 };
+
+cases['vh-giong'] = async (page) => {
+  // Vẽ tường: cạnh thứ 3 của hình chữ nhật, đưa chuột lệch 8px so với gióng điểm 1 -> bắt đúng x của điểm 1, có đường gióng
+  const shots = process.env.GD8_SHOTS;
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto('/ve-hien-trang',{waitUntil:'domcontentloaded'});
+  await page.locator('[data-home=sample]').click();
+  await page.locator('#vh-draw [data-hit^="seg:"]').first().waitFor({state:'attached'});
+  await page.evaluate(() => { GDPlanPage.state.view = {x:-800, y:150, k:0.05}; GDPlanPage.renderAll(); });
+  await page.locator('[data-tool=draw]').click();
+  const at = (wx, wy) => page.evaluate(([wx, wy]) => { const r = document.getElementById('vh-svg').getBoundingClientRect(), v = GDPlanPage.state.view; return [r.left + v.x + wx * v.k, r.top + v.y + wy * v.k]; }, [wx, wy]);
+  for (const p of [[20000,0],[24000,0],[24000,3000]]) { const [x,y] = await at(...p); await page.mouse.move(x,y); await page.mouse.click(x,y); }
+  const [x,y] = await at(20000,3000);
+  await page.mouse.move(x - 40, y, {steps:3}); await page.mouse.move(x + 8, y + 2, {steps:3});
+  const d = await page.evaluate(() => ({cursor:GDPlanPage.state.draft.cursor, guides:GDPlanPage.state.draft.guides}));
+  assert.deepEqual(d.cursor, [20000,3000], 'Gióng theo điểm 1: ' + JSON.stringify(d));
+  assert.deepEqual(d.guides, [[20000,0]], 'Hiện đường gióng từ điểm 1');
+  assert.ok(await page.locator('#vh-over line[stroke="#16a34a"]').count() >= 1, 'Vẽ đường gióng');
+  if (shots) await page.screenshot({path:path.join(shots,'vh-giong.png')});
+  await page.mouse.click(x + 8, y + 2);
+  const pts = await page.evaluate(() => GDPlanPage.state.draft.pts);
+  assert.deepEqual(pts.at(-1), [20000,3000], 'Pick điểm 4 đúng gióng');
+};

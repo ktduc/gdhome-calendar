@@ -356,6 +356,7 @@
         out.push(...C.dimLine(last, d.cursor, font * 1.3, fmt(C.len(C.sub(d.cursor, last))), font).map(p => ({...p, stroke: p.stroke && '#dc2626', fill: p.fill && '#dc2626'})));
       }
       out.push({t: 'circle', c: last, r: px(8), stroke: '#dc2626', w: 3, fill: '#fff'});
+      if (d.cursor) for (const q of d.guides || []) out.push({t: 'line', a: q, b: d.cursor, stroke: '#16a34a', w: 1.2, dash: '3 4'}, {t: 'circle', c: q, r: px(5), stroke: '#16a34a', w: 2, fill: '#fff'});
     }
     if (S.dimDraft) {
       const {a, b} = S.dimDraft, c = S.cursor || b || a;
@@ -471,8 +472,20 @@
     const s = S.plan.snap || 10;
     return [C.round(p[0], s), C.round(p[1], s)];
   }
+  // gióng: trục x / y của p trùng (trong 12px) với điểm đã pick hoặc góc phòng có sẵn -> bắt theo, ghi đường gióng để vẽ
+  function track(p, axes) {
+    const d = S.draft, tol = 12 / S.view.k, cands = [...d.pts.slice(0, -1), ...floor().rooms.flatMap(r => r.pts)], out = p.slice();
+    d.guides = [];
+    for (const k of axes) {
+      let best = null;
+      for (const q of cands) { const e = Math.abs(q[k] - p[k]); if (e < tol && (!best || e < best.e || (e === best.e && C.len(C.sub(q, p)) < C.len(C.sub(best.q, p))))) best = {q, e}; }
+      if (best) { out[k] = best.q[k]; d.guides.push(best.q); }
+    }
+    return out;
+  }
   function draftCursor(raw) {
     const d = S.draft, last = d.pts[d.pts.length - 1];
+    d.guides = [];
     if (!last) return snapPt(raw);
     let v = C.sub(raw, last);
     if (S.lock || d.arrow) {
@@ -483,9 +496,11 @@
       // bắt về điểm đầu nếu cùng hàng
       const first = d.pts[0];
       if (d.pts.length > 2 && C.len(C.sub(p, first)) < 12 / S.view.k) return first.slice();
-      return p;
+      return d.arrow ? p : track(p, v[1] === 0 ? [0] : [1]);   // đi ngang: gióng x; đi dọc: gióng y
     }
-    return snapPt(raw);
+    const q = snapPt(raw);
+    const onPt = [...floor().rooms.flatMap(r => r.pts), d.pts[0]].some(v => v[0] === q[0] && v[1] === q[1]);
+    return onPt ? q : track(q, [0, 1]);   // đã bắt đúng góc phòng / điểm đầu thì thôi gióng
   }
   function startDraft(p, ceilLine = S.tool === 'ceil-line') {
     S.draft = {pts: [p], kinds: [], lastV: null, lastH: null, dir: null, cursor: null, nextKind: null, arrow: null, ceilLine};
