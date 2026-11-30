@@ -465,7 +465,7 @@ async function verifyGoogleCredential(credential) {
   const email = String(info.email || '').toLowerCase();
   await access.load(store);
   if (!access.allowed(email)) {
-    throw Object.assign(new Error(`Email ${email} chưa được cấp quyền dùng ứng dụng này`), { status: 403 });
+    throw Object.assign(new Error(`Email ${email} đã hết hạn dùng thử, nhờ quản trị cấp quyền ở Trang chủ → Phân quyền`), { status: 403 });
   }
   return { email, name: info.name || email, picture: info.picture || '' };
 }
@@ -482,7 +482,9 @@ function resolveDataKey(req) {
     const auth = req.headers.authorization || '';
     const rawToken = auth.startsWith('Bearer ') ? auth.slice(7) : '';
     const sess = verifySession(rawToken);
-    return sess && access.allowed(sess.email) ? sess.email : null;   // bị gỡ quyền thì phiên cũ cũng hết hiệu lực
+    if (!sess || !access.allowed(sess.email)) return null;   // hết hạn / bị gỡ quyền thì phiên cũ cũng hết hiệu lực
+    if (store && !access.known(sess.email)) access.touch(store, sess.email, sess.name).catch(() => {});   // phiên có từ trước khi có Phân quyền: ghi vào danh sách
+    return sess.email;
   }
   if (AUTH_MODE === 'password') {
     return safeEqual(req.headers['x-app-key'] || '', APP_PASSWORD) ? SHARED_KEY : null;
@@ -681,6 +683,7 @@ async function handleApi(req, res, urlPath) {
     }
     const body = await readJsonBody(req);
     const user = await verifyGoogleCredential(String(body.credential || ''));
+    await access.touch(store, user.email, user.name);
     const token = signSession({ email: user.email, name: user.name, picture: user.picture, exp: Date.now() + SESSION_DAYS * 86400000 });
     const existing = await store.get(user.email);
     let legacyAvailable = false;
@@ -726,7 +729,7 @@ async function handleApi(req, res, urlPath) {
     return;
   }
   if (urlPath === '/api/access') return access.handle(req,res,{ store,email:AUTH_MODE === 'google' ? dataKey : '',readJsonBody,sendJson });
-  if (access.blockedApi(dataKey,urlPath)) return sendJson(res,403,{ success:false,message:'Tài khoản chưa được cấp quyền dùng mục này.' });
+  if (AUTH_MODE === 'google' && access.blockedApi(dataKey,urlPath)) return sendJson(res,403,{ success:false,message:'Tài khoản chưa được cấp quyền dùng mục này.' });
   if (urlPath === '/api/drive-backup' && req.method === 'GET') {
     return sendJson(res,200,await backups.status(store,dataKey));
   }

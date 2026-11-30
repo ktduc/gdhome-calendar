@@ -1,36 +1,42 @@
-// Phân quyền (admin quản lý ở Trang chủ): mail nào được đăng nhập, mỗi mail dùng được mục nào.
-// 'access-v1' = {owner, users:[{email, name, tools:['/thong-ke', ...]}]}. Dữ liệu mỗi người vẫn riêng (dataKey = email).
+// Phân quyền (admin quản lý ở Trang chủ): ai đã đăng nhập, ai được dùng tiếp, mỗi mail dùng được mục nào.
+// 'access-v1' = {owner, users:[{email, staff, tools}], seen:{email:{name, firstAt, lastAt}}}. Dữ liệu mỗi người vẫn riêng (dataKey = email).
+// Mail đã gán vào 1 nhân viên (staff) = được cấp quyền lâu dài; chưa gán = dùng thử TRIAL_DAYS ngày tính từ lần đăng nhập đầu.
 const KEY = 'access-v1';
 const HOME_KEY = 'home-v1';
+const TRIAL_DAYS = 7;
 const TOOLS = ['/thong-ke', '/mau-tra-loi', '/', '/chot-ma', '/du-an', '/giao-viec', '/so-sanh', '/du-lieu', '/ve-hien-trang', '/nhan-su'];
 // API riêng của từng mục: không có quyền mục đó thì server chặn luôn, không chỉ ẩn nút
 const API_TOOL = [['/api/library', '/du-lieu'], ['/api/staff', '/nhan-su'], ['/api/site-plans', '/ve-hien-trang'],
   ['/api/reply-templates', '/mau-tra-loi'], ['/api/surveys', '/mau-tra-loi'], ['/api/compare', '/so-sanh'], ['/api/work', '/giao-viec']];
 const EMAIL = /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/;
+const DAY = 864e5;
 
 let doc = null, homeOwner = '';
+const touching = new Set();
 
-function createAccess({envAllowed = [], envAdmins = []} = {}) {
+function createAccess({envAllowed = [], envAdmins = [], now = () => Date.now()} = {}) {
   const admins = () => envAdmins.length ? envAdmins : [homeOwner || doc?.owner].filter(Boolean);
   const isAdmin = email => !!email && admins().includes(email);
   const userOf = email => doc?.users?.find(u => u.email === email);
+  const trialLeft = email => { const s = doc?.seen?.[email]; return s ? s.firstAt + TRIAL_DAYS * DAY - now() : TRIAL_DAYS * DAY; };
   return {
     async load(store, force = false) {
       if (doc && !force) return;
       doc = (await store.get(KEY).catch(() => null)) || {users: []};
+      doc.users ||= []; doc.seen ||= {};
+      for (const u of doc.users) if (u.staff == null) { u.staff = u.name || ''; delete u.name; }   // bản đầu lưu "name": coi là đã gán nhân viên
       homeOwner = (await store.get(HOME_KEY).catch(() => null))?.owner || '';
     },
     isAdmin,
-    // Danh sách trống và không đặt ALLOWED_EMAILS = ai có Gmail cũng vào (như trước)
     allowed(email) {
       if (!email) return false;
-      if (isAdmin(email) || envAllowed.includes(email) || userOf(email)) return true;
-      return !envAllowed.length && !doc?.users?.length;
+      if (isAdmin(email) || envAllowed.includes(email) || userOf(email)?.staff) return true;
+      return trialLeft(email) > 0;
     },
-    // null = dùng mọi mục
+    // null = dùng mọi mục; chưa có dòng quyền riêng: mọi mục trừ Nhân viên
     toolsFor(email) {
-      if (isAdmin(email)) return null;
-      return userOf(email)?.tools || null;
+      if (!email || isAdmin(email)) return null;   // không đăng nhập Google (1 tài khoản chung): không giới hạn
+      return userOf(email)?.tools || TOOLS.filter(t => t !== '/nhan-su');
     },
     blockedApi(email, urlPath) {
       const tools = this.toolsFor(email);
@@ -38,27 +44,41 @@ function createAccess({envAllowed = [], envAdmins = []} = {}) {
       const hit = API_TOOL.find(([prefix]) => urlPath === prefix || urlPath.startsWith(prefix + '/'));
       return !!hit && !tools.includes(hit[1]);
     },
+    known: email => !!doc?.seen?.[email],
+    // Ghi lần đăng nhập (đầu tiên = mốc dùng thử). Lần cuối chỉ ghi lại khi cách >1 giờ để đỡ ghi Gist.
+    async touch(store, email, name = '') {
+      if (!email || touching.has(email)) return;
+      touching.add(email);
+      try {
+        await this.load(store);
+        const s = doc.seen[email], t = now();
+        if (s && t - s.lastAt < 3600e3 && (!name || s.name === name)) return;
+        doc.seen[email] = {name: String(name || s?.name || '').slice(0, 80), firstAt: s?.firstAt || t, lastAt: t};
+        await store.put(KEY, doc);
+      } finally { touching.delete(email); }
+    },
     async handle(req, res, {store, email, readJsonBody, sendJson}) {
       await this.load(store);
       const admin = isAdmin(email) || (!admins().length && !!email);   // chưa có admin: người lưu đầu tiên giữ quyền
-      if (req.method === 'GET') return sendJson(res, 200, {isAdmin: admin, tools: this.toolsFor(email), allTools: TOOLS, ...(admin ? {users: doc.users || []} : {})});
+      const view = () => ({isAdmin: admin, tools: this.toolsFor(email), allTools: TOOLS, trialDays: TRIAL_DAYS, ...(admin ? {users: doc.users, seen: doc.seen} : {})});
+      if (req.method === 'GET') return sendJson(res, 200, view());
       if (req.method !== 'POST') return sendJson(res, 405, {message: 'Phương thức không hỗ trợ'});
       if (!admin) return sendJson(res, 403, {message: 'Chỉ tài khoản quản trị được phân quyền.'});
       const body = await readJsonBody(req);
-      if (!Array.isArray(body?.users) || body.users.length > 200) return sendJson(res, 400, {message: 'Danh sách không hợp lệ.'});
+      if (!Array.isArray(body?.users) || body.users.length > 300) return sendJson(res, 400, {message: 'Danh sách không hợp lệ.'});
       const seen = new Set(), users = [];
       for (const u of body.users) {
         const mail = String(u?.email || '').trim().toLowerCase();
         if (!EMAIL.test(mail) || seen.has(mail)) continue;
         seen.add(mail);
-        users.push({email: mail, name: String(u?.name || '').trim().slice(0, 80), tools: (Array.isArray(u?.tools) ? u.tools : []).filter(t => TOOLS.includes(t))});
+        users.push({email: mail, staff: String(u?.staff || '').trim().slice(0, 120), tools: (Array.isArray(u?.tools) ? u.tools : []).filter(t => TOOLS.includes(t))});
       }
-      doc = {owner: doc.owner || (admins().length ? '' : email), users, updatedAt: Date.now()};
+      doc = {...doc, owner: doc.owner || (admins().length ? '' : email), users, updatedAt: now()};
       await store.put(KEY, doc);
-      return sendJson(res, 200, {isAdmin: true, tools: null, allTools: TOOLS, users});
+      return sendJson(res, 200, view());
     },
     reset() { doc = null; homeOwner = ''; },
   };
 }
 
-module.exports = {createAccess, TOOLS, KEY};
+module.exports = {createAccess, TOOLS, KEY, TRIAL_DAYS};

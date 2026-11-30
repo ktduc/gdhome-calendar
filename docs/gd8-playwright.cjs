@@ -2930,6 +2930,39 @@ cases['rd-lift'] = async page => {
   assert.equal(await page.locator('.shell-user-chip').count(),1,'Chỉ 1 nút tài khoản');
 };
 
+cases['phan-quyen'] = async page => {
+  // Bảng Phân quyền (admin): người đã đăng nhập tự hiện, chọn nhân viên từ danh sách Nhân viên, trạng thái dùng thử, lưu chỉ dòng đã sửa
+  const now = Date.now(), DAY = 864e5, TOOLS = ['/thong-ke','/mau-tra-loi','/','/chot-ma','/du-an','/giao-viec','/so-sanh','/du-lieu','/ve-hien-trang','/nhan-su'];
+  let posted = null;
+  await page.route('**/api/access',route => {
+    if (route.request().method() === 'POST') { posted = route.request().postDataJSON(); return route.fulfill({json:{isAdmin:true,tools:null,allTools:TOOLS,trialDays:7,users:posted.users,seen:{}}}); }
+    return route.fulfill({json:{isAdmin:true,tools:null,allTools:TOOLS,trialDays:7,users:[],
+      seen:{'moi@x.com':{name:'Người Mới',firstAt:now - DAY,lastAt:now},'cu@x.com':{name:'Người Cũ',firstAt:now - 9 * DAY,lastAt:now - 2 * DAY}}}});
+  });
+  await page.route('**/api/staff',route => route.fulfill({json:{items:[{name:'VŨ ĐÌNH KHIÊM'},{name:'BÙI MINH ĐỨC'}],options:{},updatedAt:1}}));
+  for (const width of [1280,2560]) {
+    await page.setViewportSize({width,height:900});
+    await page.goto('/tools',{waitUntil:'domcontentloaded'});
+    await page.locator('[data-act=access]').click();
+    const dlg = page.locator('dialog.pq-dialog[open]');
+    await dlg.locator('tbody tr').first().waitFor();
+    assert.equal(await dlg.locator('tbody tr').count(),2,'Người đã đăng nhập tự hiện');
+    assert.match(await dlg.locator('tbody tr').first().innerText(),/moi@x\.com[\s\S]*Dùng thử còn 6 ngày/,'Mới đăng nhập lên đầu, còn 6 ngày');
+    assert.match(await dlg.locator('tbody tr').nth(1).innerText(),/Hết hạn/);
+    assert.deepEqual(await dlg.locator('tbody tr').nth(1).locator('select option').allTextContents(),['— Chưa gán (dùng thử 7 ngày)','VŨ ĐÌNH KHIÊM','BÙI MINH ĐỨC'],'Chọn tên từ danh sách Nhân viên');
+    const box = await dlg.boundingBox();
+    assert.ok(box.x >= 0 && box.x + box.width <= width,'Hộp nằm trong màn ' + width);
+    await page.keyboard.press('Escape');
+  }
+  await page.locator('[data-act=access]').click();
+  const dlg = page.locator('dialog.pq-dialog[open]');
+  await dlg.locator('tbody tr').nth(1).locator('select').selectOption('VŨ ĐÌNH KHIÊM');
+  assert.match(await dlg.locator('tbody tr').nth(1).innerText(),/Đã cấp/);
+  await dlg.locator('[data-save]').click();
+  await page.waitForFunction(() => !document.querySelector('dialog.pq-dialog[open]'));
+  assert.deepEqual(posted.users.map(u => [u.email,u.staff]),[['cu@x.com','VŨ ĐÌNH KHIÊM']],'Chỉ lưu dòng đã sửa');
+};
+
 cases['ve-hien-trang'] = async (page,{browser}) => {
   // Vẽ hiện trạng: mở bản vẽ mẫu, vẽ phòng bằng ô lệnh, sửa số tường, đặt thiết bị / cửa, hoàn tác, tự lưu, xuất DXF, màn điện thoại
   const shots = process.env.GD8_SHOTS, shot = (p,name) => shots && p.screenshot({path:path.join(shots,name)});
