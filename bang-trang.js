@@ -16,7 +16,8 @@
   const shareRoute = /^\/bang-trang\/xem\/([A-Za-z0-9_-]+)$/.exec(location.pathname);
 
   const S = {
-    pid: '', projectName: '', items: [], updatedAt: 0,
+    pid: '', projectName: '', bid: 'default', boardName: 'Bảng trắng chính', mode: 'whiteboard', boards: [],
+    items: [], mindmap: null, updatedAt: 0,
     readOnly: !!shareRoute, shareToken: shareRoute?.[1] || '', sharePath: '',
     view: {x: 0, y: 0, k: 1},
     tool: 'select', shapeKind: 'rect',
@@ -31,6 +32,9 @@
     hasInternalClip: false, pasteOffset: 0,
     dirty: false, saving: false
   };
+  const boardApiUrl = (pid, bid = 'default') =>
+    '/api/boards/' + encodeURIComponent(pid) + (bid && bid !== 'default' ? '/' + encodeURIComponent(bid) : '');
+  const boardShareUrl = (pid, bid = 'default') => boardApiUrl(pid, bid) + '/share';
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   let itemMap = new Map(), mappedRef = null, mappedLen = -1;
   function syncIndex() {
@@ -55,11 +59,28 @@
   }
 
   // ---------- Khởi tạo các thanh công cụ bằng SVG chuẩn ----------
+  $('wb-btn-new-board').innerHTML = `${ICONS.plus}<span class="wb-btn-txt">Bảng mới</span>`;
   $('wb-btn-tpl').innerHTML = `${ICONS.template}<span class="wb-btn-txt">Mẫu</span>`;
   $('wb-btn-frames').innerHTML = `${ICONS.frame}<span class="wb-btn-txt">Khung</span>`;
   $('wb-btn-search').innerHTML = `${ICONS.search}<span class="wb-btn-txt">Tìm</span>`;
   $('wb-btn-export').innerHTML = `${ICONS.export}<span class="wb-btn-txt">Xuất</span>`;
   $('wb-btn-share').innerHTML = `${ICONS.share}<span class="wb-btn-txt">Chia sẻ</span>`;
+
+  function updateBoardHeader() {
+    const picker = $('wb-board-picker'), newBtn = $('wb-btn-new-board');
+    document.body.classList.toggle('is-mindmap', S.mode === 'mindmap');
+    if (S.readOnly || !S.pid) {
+      picker.hidden = true;
+      newBtn.hidden = true;
+      return;
+    }
+    picker.hidden = false;
+    newBtn.hidden = false;
+    const isMm = S.mode === 'mindmap';
+    picker.innerHTML = `${isMm ? ICONS.mindmap : ICONS.board}<span class="wb-bp-name">${esc(S.boardName || 'Bảng trắng chính')}</span>` +
+      `<span class="wb-board-mode-tag${isMm ? ' is-mm' : ''}">${isMm ? 'Sơ đồ' : 'Bảng'}</span>${ICONS.caret}`;
+    picker.title = `${S.boardName} (${isMm ? 'Sơ đồ tư duy' : 'Bảng trắng'}) · Bấm để đổi bảng`;
+  }
 
   const TOOL_MAIN = [
     {tool: 'select', icon: 'select', label: 'Chọn (V)'},
@@ -276,16 +297,20 @@
     '<svg class="wb-lines" width="1" height="1"><g class="wb-g-pens"></g><g class="wb-g-conns"></g><g class="wb-g-guides"></g></svg>' +
     '<div class="wb-l-labels"></div>' +
     '<div class="wb-l-comments"></div>' +
-    '<div class="wb-l-handles"><div class="wb-ports-layer"></div><div class="wb-handles-sub"></div></div>';
+    '<div class="wb-l-handles"><div class="wb-ports-layer"></div><div class="wb-handles-sub"></div></div>' +
+    '<div class="mm-layer" hidden></div>';
   const lFrames = world.querySelector('.wb-l-frames');
   const lBoxes = world.querySelector('.wb-l-boxes');
+  const linesSvg = world.querySelector('svg.wb-lines');
   const gPens = world.querySelector('.wb-g-pens');
   const gConns = world.querySelector('.wb-g-conns');
   const gGuides = world.querySelector('.wb-g-guides');
   const lLabels = world.querySelector('.wb-l-labels');
   const lComments = world.querySelector('.wb-l-comments');
+  const lHandles = world.querySelector('.wb-l-handles');
   const lPorts = world.querySelector('.wb-ports-layer');
   const lHandlesSub = world.querySelector('.wb-handles-sub');
+  const mmLayer = world.querySelector('.mm-layer');
 
   function connectorSvgAndLabel(it) {
     const g = Core.connectorGeom(it, byIdItem, elH);
@@ -457,6 +482,31 @@
 
   function render() {
     if (S.editing) return;
+    updateBoardHeader();
+    const isMm = S.mode === 'mindmap';
+    lFrames.hidden = isMm;
+    lBoxes.hidden = isMm;
+    linesSvg.style.display = isMm ? 'none' : '';
+    lLabels.hidden = isMm;
+    lComments.hidden = isMm;
+    lHandles.hidden = isMm;
+    mmLayer.hidden = !isMm;
+
+    if (isMm) {
+      bar.hidden = true;
+      minimapWrap.hidden = true;
+      $('wb-empty').hidden = !!S.mindmap?.root;
+      if (S.mindmap?.root) {
+        const countTopics = n => 1 + (n.children || []).reduce((s, c) => s + countTopics(c), 0);
+        mmLayer.innerHTML = `<div class="mm-node is-root" data-mm-id="${esc(S.mindmap.root.id)}" style="position:absolute;left:-140px;top:-28px;min-width:280px;padding:16px 24px;border-radius:14px;background:#d4845a;color:#fff;font-weight:700;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,0.22)">${esc(S.mindmap.root.text)}<div style="font-size:12px;font-weight:400;opacity:.88;margin-top:4px">${countTopics(S.mindmap.root)} chủ đề</div></div>`;
+      } else {
+        mmLayer.innerHTML = '';
+        $('wb-empty').textContent = S.readOnly ? (S.shareError || 'Sơ đồ tư duy trống.') : 'Chọn dự án để mở sơ đồ tư duy.';
+      }
+      applyView();
+      return;
+    }
+
     syncIndex();
     mmVer++;
     const frames = [], boxes = [], pens = [], conns = [], comments = [];
@@ -964,6 +1014,25 @@
         `</div>`;
     } else if (kind === 'share') {
       renderShareFlyout();
+    } else if (kind === 'boards') {
+      const timeFmt = t => t ? new Date(t).toLocaleString('vi-VN', {hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit'}) : 'Chưa lưu';
+      flyout.innerHTML = `<div class="wb-flyout-title">Danh sách bảng của dự án (${S.boards.length})</div>` +
+        `<div class="wb-board-list">` +
+        S.boards.map(b => {
+          const isMm = b.mode === 'mindmap';
+          const active = b.id === S.bid ? ' is-on' : '';
+          return `<div class="wb-board-row${active}" data-board-row="${esc(b.id)}">` +
+            `<button type="button" class="wb-board-open" data-board-open="${esc(b.id)}" title="Mở ${esc(b.name)}">` +
+            `<b>${esc(b.name)}</b>` +
+            `<small><span class="wb-board-mode-tag${isMm ? ' is-mm' : ''}">${isMm ? 'Sơ đồ tư duy' : 'Bảng trắng'}</span> · ${esc(timeFmt(b.updatedAt))}</small>` +
+            `</button>` +
+            `<div class="wb-board-acts">` +
+            `<button type="button" data-board-rename="${esc(b.id)}" title="Đổi tên bảng" aria-label="Đổi tên bảng">${ICONS.edit}</button>` +
+            (b.id !== 'default' ? `<button type="button" data-board-del="${esc(b.id)}" title="Xoá bảng" aria-label="Xoá bảng">${ICONS.del}</button>` : '') +
+            `</div></div>`;
+        }).join('') +
+        `</div>` +
+        `<button type="button" class="wb-top-btn is-accent" style="width:100%;justify-content:center" data-board-new="1" title="Tạo bảng mới" aria-label="Tạo bảng mới">${ICONS.plus} Tạo bảng mới…</button>`;
     }
     flyout.hidden = false;
     if (anchorEl && innerWidth > 768) {
@@ -980,11 +1049,46 @@
     } else { flyout.style.left = ''; flyout.style.top = ''; flyout.style.transform = ''; }
   }
 
+  $('wb-board-picker').addEventListener('click', e => { e.stopPropagation(); if (S.pid) openFlyout('boards', e.currentTarget); });
+  $('wb-btn-new-board').addEventListener('click', e => { e.stopPropagation(); openNewBoardDialog(); });
   $('wb-btn-tpl').addEventListener('click', e => { e.stopPropagation(); openFlyout('tpl', e.currentTarget); });
   $('wb-btn-export').addEventListener('click', e => { e.stopPropagation(); openFlyout('export', e.currentTarget); });
   $('wb-btn-share').addEventListener('click', e => { e.stopPropagation(); if (!S.pid) return Shell.toast('Chọn dự án trước khi chia sẻ.'); openFlyout('share', e.currentTarget); });
   flyout.addEventListener('pointerdown', e => e.stopPropagation());
   flyout.addEventListener('click', async e => {
+    const bOpen = e.target.closest('[data-board-open]')?.dataset.boardOpen;
+    if (bOpen) { closeFlyout(); if (bOpen !== S.bid) await open(S.pid, bOpen); return; }
+    if (e.target.closest('[data-board-new]')) { closeFlyout(); openNewBoardDialog(); return; }
+    const bRen = e.target.closest('[data-board-rename]')?.dataset.boardRename;
+    if (bRen) {
+      const target = S.boards.find(x => x.id === bRen);
+      closeFlyout();
+      const name = await Shell.prompt('Đổi tên bảng:', target?.name || '', {placeholder: 'Nhập tên bảng…', okText: 'Lưu tên'});
+      if (!name || !name.trim()) return;
+      try {
+        const res = await Shell.api(boardApiUrl(S.pid, bRen), {method: 'POST', body: {action: 'rename', name: name.trim()}});
+        S.boards = res.boards || S.boards;
+        if (bRen === S.bid) S.boardName = res.name || name.trim();
+        updateBoardHeader();
+        Shell.toast('Đã đổi tên bảng.');
+      } catch (err) { Shell.toast('Không đổi được tên bảng: ' + err.message); }
+      return;
+    }
+    const bDel = e.target.closest('[data-board-del]')?.dataset.boardDel;
+    if (bDel && bDel !== 'default') {
+      const target = S.boards.find(x => x.id === bDel);
+      closeFlyout();
+      const ok = await Shell.ask({title: 'Xoá bảng', message: `Bạn có chắc muốn xoá bảng "${target?.name || bDel}"? Dữ liệu trên bảng này sẽ mất vĩnh viễn.`, okText: 'Xoá bảng', danger: true});
+      if (!ok) return;
+      try {
+        const res = await Shell.api(boardApiUrl(S.pid, bDel), {method: 'POST', body: {action: 'delete'}});
+        S.boards = res.boards || S.boards.filter(x => x.id !== bDel);
+        Shell.toast('Đã xoá bảng.');
+        if (bDel === S.bid) await open(S.pid, 'default');
+      } catch (err) { Shell.toast('Không xoá được bảng: ' + err.message); }
+      return;
+    }
+
     const sh = e.target.closest('[data-shape]')?.dataset.shape;
     if (sh) { S.shapeKind = sh; setTool('shape'); closeFlyout(); return; }
     const pm = e.target.closest('[data-pen-mode]')?.dataset.penMode;
@@ -1009,7 +1113,7 @@
     if (sr === 'create-token') {
       try {
         if (saveTimer) { clearTimeout(saveTimer); await post(); }
-        const res = await Shell.api('/api/boards/' + encodeURIComponent(S.pid) + '/share', {method: 'POST', body: {action: 'create', projectName: S.projectName || S.pid}});
+        const res = await Shell.api(boardShareUrl(S.pid, S.bid), {method: 'POST', body: {action: 'create', projectName: S.projectName || S.pid}});
         S.sharePath = res.sharePath || '';
         renderShareFlyout();
         const full = location.origin + S.sharePath;
@@ -1022,7 +1126,7 @@
       catch { Shell.toast(full); }
     } else if (sr === 'revoke-token') {
       try {
-        await Shell.api('/api/boards/' + encodeURIComponent(S.pid) + '/share', {method: 'POST', body: {action: 'revoke'}});
+        await Shell.api(boardShareUrl(S.pid, S.bid), {method: 'POST', body: {action: 'revoke'}});
         S.sharePath = '';
         renderShareFlyout();
         Shell.toast('Đã thu hồi link chia sẻ.');
@@ -1480,13 +1584,17 @@
   }
   async function post(force = false) {
     if (S.readOnly || !S.pid) return;
-    const pid = S.pid;
+    const pid = S.pid, bid = S.bid;
     S.saving = true;
     try {
-      const res = await Shell.api('/api/boards/' + encodeURIComponent(pid), {method: 'POST', body: {items: S.items, baseAt: S.updatedAt, force}});
-      if (pid === S.pid) {
+      const payload = S.mode === 'mindmap'
+        ? {mode: 'mindmap', mindmap: S.mindmap, baseAt: S.updatedAt, force}
+        : {mode: 'whiteboard', items: S.items, baseAt: S.updatedAt, force};
+      const res = await Shell.api(boardApiUrl(pid, bid), {method: 'POST', body: payload});
+      if (pid === S.pid && bid === S.bid) {
         S.updatedAt = res.updatedAt;
         S.sharePath = res.sharePath || S.sharePath;
+        if (res.boards) S.boards = res.boards;
         if (!saveTimer) S.dirty = false;
       }
       Shell.saveStatus($('save-status'), 'saved');
@@ -1494,7 +1602,7 @@
       if (error.status === 409) {
         S.saving = false;
         if (await Shell.ask({title: 'Bảng đã được sửa ở nơi khác', message: 'Máy hoặc tab khác vừa lưu bản mới hơn. Ghi đè bằng bản trên máy này?\nChọn Huỷ: tải lại bản mới nhất (bỏ thay đổi vừa rồi).', okText: 'Ghi đè', danger: true})) return post(true);
-        return open(pid);
+        return open(pid, bid);
       }
       Shell.saveStatus($('save-status'), 'error');
       Shell.toast('Không lưu được bảng: ' + error.message);
@@ -1506,12 +1614,16 @@
   // Nhiều tab: khi tab được focus lại mà server có bản mới hơn & tab này chưa có thay đổi chưa lưu -> tự tải lại êm ái
   async function checkRemoteFreshness() {
     if (S.readOnly || !S.pid || S.dirty || saveTimer || S.saving || S.editing || S.drag) return false;
-    const pid = S.pid;
+    const pid = S.pid, bid = S.bid;
     try {
-      const doc = await Shell.api('/api/boards/' + encodeURIComponent(pid));
-      if (pid !== S.pid || S.dirty || saveTimer || S.saving || S.editing || S.drag) return false;
+      const doc = await Shell.api(boardApiUrl(pid, bid));
+      if (pid !== S.pid || bid !== S.bid || S.dirty || saveTimer || S.saving || S.editing || S.drag) return false;
+      if (doc.boards) S.boards = doc.boards;
       if ((doc.updatedAt || 0) > S.updatedAt) {
+        S.mode = doc.mode || S.mode;
+        S.boardName = doc.name || S.boardName;
         S.items = doc.items || [];
+        S.mindmap = doc.mindmap || S.mindmap;
         S.updatedAt = doc.updatedAt || 0;
         S.sharePath = doc.sharePath || '';
         const valid = new Set(S.items.map(x => x.id));
@@ -1687,7 +1799,7 @@
 
     const w = toWorld(e.clientX, e.clientY), before = snap();
 
-    if (e.button === 1 || S.space || S.tool === 'hand' || S.presentIdx >= 0) {
+    if (e.button === 1 || S.space || S.tool === 'hand' || S.presentIdx >= 0 || S.mode === 'mindmap') {
       S.drag = {type: 'pan', sx: e.clientX, sy: e.clientY, v: {...S.view}};
       board.classList.add('is-panning');
       return;
@@ -2088,19 +2200,75 @@
   });
 
   document.addEventListener('click', e => {
-    if (S.flyout && !flyout.hidden && !e.target.closest('#wb-flyout, #wb-tools, #wb-btn-tpl, #wb-btn-export, #wb-btn-share')) closeFlyout();
+    if (S.flyout && !flyout.hidden && !e.target.closest('#wb-flyout, #wb-tools, #wb-btn-tpl, #wb-btn-export, #wb-btn-share, #wb-board-picker')) closeFlyout();
     if (!ctxMenu.hidden && !e.target.closest('#wb-ctx')) closeCtx();
   });
 
   new ResizeObserver(() => applyView()).observe(board);
 
+  // ---------- Hộp tạo bảng mới (chọn chế độ Bảng trắng / Sơ đồ tư duy) ----------
+  function openNewBoardDialog(defaultMode = 'mindmap') {
+    if (S.readOnly || !S.pid) return Shell.toast('Chọn dự án trước khi tạo bảng mới.');
+    const dlg = $('wb-new-dlg');
+    let chosen = defaultMode === 'whiteboard' ? 'whiteboard' : 'mindmap';
+    const defName = m => m === 'mindmap'
+      ? `QT Thiết kế – Thi công (${S.boards.filter(b => b.mode === 'mindmap').length + 1})`
+      : `Bảng trắng ${S.boards.filter(b => b.mode === 'whiteboard').length + 1}`;
+    Shell.dialog(dlg,
+      `<h2>Tạo bảng mới cho dự án</h2>` +
+      `<div class="wb-mode-cards" role="radiogroup" aria-label="Chọn chế độ bảng">` +
+      `<button type="button" class="wb-mode-card${chosen === 'whiteboard' ? ' is-on' : ''}" data-new-mode="whiteboard" role="radio" aria-checked="${chosen === 'whiteboard'}">` +
+      `${ICONS.board}<strong>Bảng trắng</strong><span>Không gian tự do kiểu Miro: giấy ghi chú, hình khối, mũi tên nối, khung trình chiếu, ghim bình luận.</span></button>` +
+      `<button type="button" class="wb-mode-card${chosen === 'mindmap' ? ' is-on' : ''}" data-new-mode="mindmap" role="radio" aria-checked="${chosen === 'mindmap'}">` +
+      `${ICONS.mindmap}<strong>Sơ đồ tư duy</strong><span>Kiểu Xmind: cây chủ đề nhiều cấp, Timeline quy trình ngang, Logic, Fishbone, phím Tab / Enter, nhập dàn ý.</span></button>` +
+      `</div>` +
+      `<form id="wb-new-form">` +
+      `<div class="wb-new-field"><label for="wb-new-name">Tên bảng</label>` +
+      `<input id="wb-new-name" name="name" type="text" maxlength="140" value="${esc(defName(chosen))}" required></div>` +
+      `<div class="wb-new-actions">` +
+      `<button type="button" class="gd-ask-btn" data-new-cancel="1">Huỷ</button>` +
+      `<button type="submit" class="gd-ask-btn is-primary" id="wb-new-submit">Tạo bảng</button>` +
+      `</div></form>`
+    );
+    const inp = $('wb-new-name');
+    let dirtyName = false;
+    inp.addEventListener('input', () => { dirtyName = true; });
+    dlg.querySelectorAll('[data-new-mode]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        chosen = btn.dataset.newMode;
+        dlg.querySelectorAll('[data-new-mode]').forEach(b => {
+          const on = b.dataset.newMode === chosen;
+          b.classList.toggle('is-on', on);
+          b.setAttribute('aria-checked', String(on));
+        });
+        if (!dirtyName) inp.value = defName(chosen);
+        inp.focus(); inp.select();
+      });
+    });
+    dlg.querySelector('[data-new-cancel]')?.addEventListener('click', () => dlg.close());
+    $('wb-new-form').addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const name = inp.value.trim() || defName(chosen);
+      try {
+        if (saveTimer) { clearTimeout(saveTimer); saveTimer = 0; await post(); }
+        const created = await Shell.api('/api/boards/' + encodeURIComponent(S.pid) + '/create', {method: 'POST', body: {mode: chosen, name}});
+        dlg.close();
+        await open(S.pid, created.id);
+        Shell.toast(`Đã tạo ${chosen === 'mindmap' ? 'sơ đồ tư duy' : 'bảng trắng'} "${created.name}".`);
+      } catch (err) {
+        Shell.toast('Không tạo được bảng mới: ' + err.message);
+      }
+    });
+    setTimeout(() => { inp.focus(); inp.select(); }, 20);
+  }
+
   // ---------- Phiếu khảo sát ----------
   async function syncSurvey(pid, name) {
-    if (S.readOnly) return;
+    if (S.readOnly || S.mode !== 'whiteboard') return;
     let info;
     try { info = await Shell.api('/api/surveys/' + encodeURIComponent(pid)); } catch { return; }
     const text = window.GDHomeSurveyData?.summarize(info?.answers, name);
-    if (!text || pid !== S.pid) return;
+    if (!text || pid !== S.pid || S.mode !== 'whiteboard') return;
     const cur = S.items.find(it => it.t === 'survey');
     if (cur?.text === text) return;
     if (cur) cur.text = text;
@@ -2112,32 +2280,62 @@
 
   // ---------- Dự án / Mở bảng ----------
   let projects = [];
-  async function open(pid) {
+  async function open(pid, bid = 'default') {
+    if (saveTimer && S.pid) { clearTimeout(saveTimer); saveTimer = 0; await post(); }
     clearTimeout(saveTimer); saveTimer = 0;
     stopPresentation(); closeCommentCard(); closeFlyout(); closeCtx();
     S.pid = pid;
+    S.bid = bid || 'default';
     S.projectName = projects.find(p => p.id === pid)?.name || pid;
-    S.items = []; S.sel.clear(); S.hist = []; S.fut = []; S.updatedAt = 0; S.sharePath = ''; S.barPop = null; S.dirty = false; S.saving = false;
+    S.boardName = 'Bảng trắng chính';
+    S.mode = 'whiteboard';
+    S.boards = [];
+    S.items = []; S.mindmap = null; S.sel.clear(); S.hist = []; S.fut = []; S.updatedAt = 0; S.sharePath = ''; S.barPop = null; S.dirty = false; S.saving = false;
     const url = new URL(location.href);
     const focusId = url.searchParams.get('focus') || '';
     pid ? url.searchParams.set('p', pid) : url.searchParams.delete('p');
+    (pid && S.bid && S.bid !== 'default') ? url.searchParams.set('b', S.bid) : url.searchParams.delete('b');
     history.replaceState(null, '', url);
-    try { localStorage.setItem('gd-board-last', pid); } catch { /* bỏ qua */ }
+    try {
+      localStorage.setItem('gd-board-last', pid);
+      if (pid) localStorage.setItem('gd-board-last-b-' + pid, S.bid);
+    } catch { /* bỏ qua */ }
     if (pid) {
       try {
-        const doc = await Shell.api('/api/boards/' + encodeURIComponent(pid));
+        let doc;
+        try {
+          doc = await Shell.api(boardApiUrl(pid, S.bid));
+        } catch (err) {
+          if (err.status === 404 && S.bid !== 'default') {
+            S.bid = 'default';
+            url.searchParams.delete('b');
+            history.replaceState(null, '', url);
+            doc = await Shell.api(boardApiUrl(pid, 'default'));
+          } else throw err;
+        }
         if (pid !== S.pid) return;
+        S.bid = doc.id || S.bid;
+        S.boardName = doc.name || 'Bảng trắng chính';
+        S.mode = doc.mode || 'whiteboard';
+        S.boards = doc.boards || [];
         S.items = doc.items || [];
+        S.mindmap = doc.mindmap || null;
         S.updatedAt = doc.updatedAt || 0;
         S.sharePath = doc.sharePath || '';
       } catch (error) { Shell.toast('Không tải được bảng: ' + error.message); }
     }
     Shell.saveStatus($('save-status'), 'saved');
     render();
-    const focusItem = focusId && byIdItem(focusId);
-    if (focusItem) { S.sel = new Set([focusItem.id]); fit([focusItem]); }
-    else fit();
-    if (pid) syncSurvey(pid, S.projectName);
+    if (S.mode === 'mindmap') {
+      const r = board.getBoundingClientRect();
+      S.view = {x: r.width / 2, y: r.height / 2, k: 1};
+      applyView();
+    } else {
+      const focusItem = focusId && byIdItem(focusId);
+      if (focusItem) { S.sel = new Set([focusItem.id]); fit([focusItem]); }
+      else fit();
+      if (pid && S.bid === 'default') syncSurvey(pid, S.projectName);
+    }
   }
 
   async function initPublicShare() {
@@ -2149,12 +2347,19 @@
       const doc = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(doc.message || 'Liên kết không tồn tại hoặc đã bị thu hồi.');
       S.projectName = doc.projectName || 'Bảng trắng dự án';
+      S.boardName = doc.boardName || S.projectName;
+      S.mode = doc.mode || 'whiteboard';
       S.items = doc.items || [];
+      S.mindmap = doc.mindmap || null;
       S.updatedAt = doc.updatedAt || 0;
-      badge.textContent = 'Chỉ xem · ' + S.projectName;
+      badge.textContent = 'Chỉ xem · ' + S.projectName + (doc.boardName && doc.boardName !== 'Bảng trắng chính' ? ' · ' + doc.boardName : '');
       document.title = S.projectName + ' · Bảng trắng GD HOME';
       render();
-      fit();
+      if (S.mode === 'mindmap') {
+        const r = board.getBoundingClientRect();
+        S.view = {x: r.width / 2, y: r.height / 2, k: 1};
+        applyView();
+      } else fit();
     } catch (err) {
       S.shareError = err.message;
       badge.textContent = 'Liên kết không khả dụng';
@@ -2172,15 +2377,20 @@
       projects = (data.projects || []).sort((a, b) => rank(a) - rank(b)).map(p => ({id: p.id, name: p.name || p.id, done: stageOf(p) === 'hoanthanh'}));
     } catch (error) { Shell.toast('Không tải được danh sách dự án: ' + error.message); }
     $('wb-project').innerHTML = '<option value="">- Chọn dự án -</option>' + projects.map(p => `<option value="${esc(p.id)}">${esc(p.name)}${p.done ? ' (xong)' : ''}</option>`).join('');
-    let last = new URLSearchParams(location.search).get('p') || '';
+    const sp = new URLSearchParams(location.search);
+    let last = sp.get('p') || '';
     try { last ||= localStorage.getItem('gd-board-last') || ''; } catch { /* bỏ qua */ }
     if (!projects.some(p => p.id === last)) last = '';
+    let lastBid = sp.get('b') || '';
+    if (!lastBid && last && !sp.has('p')) {
+      try { lastBid = localStorage.getItem('gd-board-last-b-' + last) || 'default'; } catch { /* bỏ qua */ }
+    }
     $('wb-project').value = last;
-    open(last);
+    open(last, lastBid || 'default');
   }
-  $('wb-project').addEventListener('change', e => open(e.target.value));
+  $('wb-project').addEventListener('change', e => open(e.target.value, 'default'));
   window.GDBoard = {
-    state: S, open, render, fit, setTool, copySel, pasteFromClip,
+    state: S, open, render, fit, setTool, copySel, pasteFromClip, openNewBoardDialog,
     insertTemplate, exportPngAll, exportPngFrame, exportPdf, runSearch, checkRemoteFreshness
   };
   init();

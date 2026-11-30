@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Bảng trắng · GD HOME</title>
+  <title>Bảng trắng & Sơ đồ tư duy · GD HOME</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
@@ -26,11 +26,13 @@
       <details class="gd-tools-menu" data-shell-menu></details>
       <span class="wb-top-sep" aria-hidden="true"></span>
       <select id="wb-project" aria-label="Chọn dự án" title="Chọn dự án"><option value="">- Chọn dự án -</option></select>
+      <button type="button" id="wb-board-picker" class="wb-board-picker" title="Danh sách bảng của dự án" aria-label="Danh sách bảng của dự án" hidden></button>
+      <button type="button" id="wb-btn-new-board" class="wb-top-btn" title="Tạo bảng mới (Bảng trắng / Sơ đồ tư duy)" aria-label="Tạo bảng mới" hidden></button>
       <span id="wb-readonly-badge" class="wb-readonly-badge" hidden></span>
       <span id="save-status" class="save-status is-inline is-saved" role="status" title="Trạng thái lưu">✓ Đã lưu</span>
       <span class="wb-top-sep wb-hide-xs" aria-hidden="true"></span>
-      <button type="button" id="wb-btn-tpl" class="wb-top-btn wb-hide-xs" title="Mẫu bảng nội thất dựng sẵn" aria-label="Mẫu bảng nội thất dựng sẵn"></button>
-      <button type="button" id="wb-btn-frames" class="wb-top-btn wb-hide-xs" title="Danh sách khung & Trình chiếu" aria-label="Danh sách khung & Trình chiếu"></button>
+      <button type="button" id="wb-btn-tpl" class="wb-top-btn wb-hide-xs wb-only-wb" title="Mẫu bảng nội thất dựng sẵn" aria-label="Mẫu bảng nội thất dựng sẵn"></button>
+      <button type="button" id="wb-btn-frames" class="wb-top-btn wb-hide-xs wb-only-wb" title="Danh sách khung & Trình chiếu" aria-label="Danh sách khung & Trình chiếu"></button>
       <button type="button" id="wb-btn-search" class="wb-top-btn" title="Tìm chữ trên bảng (Ctrl+F)" aria-label="Tìm chữ trên bảng (Ctrl+F)"></button>
       <button type="button" id="wb-btn-export" class="wb-top-btn" title="Xuất bảng (PNG / PDF)" aria-label="Xuất bảng (PNG / PDF)"></button>
       <button type="button" id="wb-btn-share" class="wb-top-btn is-accent" title="Chia sẻ bảng" aria-label="Chia sẻ bảng"></button>
@@ -41,15 +43,20 @@
   </header>
 
   <main class="wb-main">
-    <div class="wb-board" id="wb-board" tabindex="0" aria-label="Bảng trắng: kéo chọn đối tượng, giữ Space hoặc chọn Bàn tay để di chuyển, lăn chuột để phóng to">
+    <div class="wb-board" id="wb-board" tabindex="0" aria-label="Không gian làm việc Bảng trắng / Sơ đồ tư duy">
       <div class="wb-world" id="wb-world"></div>
       <div class="wb-ghost" id="wb-ghost" hidden></div>
       <input type="file" id="wb-file" accept="image/*" multiple hidden>
       <input type="file" id="wb-file-replace" accept="image/*" hidden>
+      <input type="file" id="mm-file-xmind" accept=".xmind,.md,.txt" hidden>
       <p class="wb-empty" id="wb-empty" hidden></p>
     </div>
 
     <nav class="wb-tools" id="wb-tools" aria-label="Công cụ bảng trắng"></nav>
+    <div class="mm-toolbar" id="mm-toolbar" role="toolbar" aria-label="Công cụ sơ đồ tư duy" hidden></div>
+    <aside class="mm-panel" id="mm-panel" aria-label="Định dạng sơ đồ tư duy" hidden></aside>
+    <button type="button" class="mm-zen-exit" id="mm-zen-exit" title="Thoát chế độ tập trung ZEN (Esc)" aria-label="Thoát chế độ ZEN" hidden>Thoát ZEN</button>
+
     <div class="wb-flyout" id="wb-flyout" hidden></div>
 
     <div class="wb-search-panel" id="wb-search-panel" role="search" aria-label="Tìm kiếm trên bảng" hidden></div>
@@ -66,5 +73,7 @@
 
     <div class="wb-zoom" id="wb-zoom-bar" role="toolbar" aria-label="Thu phóng và bản đồ thu nhỏ"></div>
   </main>
+
+  <dialog id="wb-new-dlg" class="shell-dialog wb-new-dlg" aria-label="Tạo bảng mới"></dialog>
 </body>
 </html>

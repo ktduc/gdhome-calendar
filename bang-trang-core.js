@@ -64,7 +64,19 @@
     copy: svg('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>'),
     paste: svg('<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>'),
     arrange: svg('<path d="M4 4v16"/><rect x="8" y="6" width="10" height="4" rx="1"/><rect x="8" y="14" width="6" height="4" rx="1"/>'),
-    rotate: svg('<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>')
+    rotate: svg('<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>'),
+    board: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><rect x="6.5" y="7.5" width="5" height="4.5" rx="1"/><rect x="13" y="11" width="4.5" height="5.5" rx="1"/>'),
+    mindmap: svg('<rect x="3" y="9.5" width="6" height="5" rx="1.5"/><rect x="15" y="4" width="6" height="4.5" rx="1.2"/><rect x="15" y="15.5" width="6" height="4.5" rx="1.2"/><path d="M9 12h3m0 0V6.2h3M12 12v5.8h3"/>'),
+    edit: svg('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'),
+    caret: svg('<path d="M7 10l5 5 5-5"/>'),
+    topic: svg('<rect x="4" y="7" width="16" height="10" rx="2.5"/><path d="M12 10v4M10 12h4"/>'),
+    subtopic: svg('<rect x="3" y="9" width="6.5" height="6" rx="1.5"/><rect x="14" y="9" width="7" height="6" rx="1.5"/><path d="M9.5 12H14M17.5 10.5v3M16 12h3"/>'),
+    rel: svg('<circle cx="5" cy="17" r="2"/><circle cx="19" cy="7" r="2"/><path d="M6.8 15.8C10 9 14 15 17.2 8.2" stroke-dasharray="2.5 2.5"/><path d="M15 7h4v4"/>'),
+    summary: svg('<path d="M7 5h2a2 2 0 0 1 2 2v3a2 2 0 0 0 2 2 2 2 0 0 0-2 2v3a2 2 0 0 1-2 2H7"/><rect x="15" y="9.5" width="6" height="5" rx="1.2"/>'),
+    boundary: svg('<rect x="3.5" y="5.5" width="17" height="13" rx="3.5" stroke-dasharray="3 2.5"/>'),
+    marker: svg('<circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="3" fill="currentColor"/>'),
+    zen: svg('<circle cx="12" cy="12" r="8"/><path d="M9 12a3 3 0 0 0 6 0"/>'),
+    format: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14.5 4v16"/><path d="M6.5 9h5M6.5 13h5"/>')
   };
 
   const NOTE_COLORS = [

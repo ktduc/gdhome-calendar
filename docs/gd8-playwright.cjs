@@ -7126,3 +7126,90 @@ cases['bang-trang'] = async (page, {browser}) => {
   assert.ok(Date.now() - tZoom0 < 1500, 'Lăn chuột zoom 1000 đối tượng phản hồi tức thì');
   await shot('25.4-bang-trang-1000-items.png');
 };
+
+cases['so-do'] = async page => {
+  // GĐ26.1: Nhiều bảng mỗi dự án, hộp chọn chế độ (Bảng trắng / Sơ đồ tư duy), bảo toàn bảng cũ & toast 390px trên thanh đáy
+  const shots = process.env.GD8_SHOTS;
+  if (shots) await require('node:fs/promises').mkdir(shots, {recursive: true});
+  const shot = name => shots && page.screenshot({path: path.join(shots, name)});
+
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto('/bang-trang', {waitUntil: 'domcontentloaded'});
+
+  // Tạo dự án & ghi trước dữ liệu kiểu cũ vào /api/boards/<pid>
+  const pid = await page.evaluate(async () => {
+    const {project: p} = await GDHomeShell.api('/api/project-hub/project', {
+      method: 'POST',
+      body: {create: true, profile: {project: 'Dự án Quy trình Mẫu', stage: 'Thiết kế'}}
+    });
+    await GDHomeShell.api('/api/boards/' + encodeURIComponent(p.id), {
+      method: 'POST',
+      body: {items: [{id: 'nt-legacy', t: 'note', x: 120, y: 100, w: 220, h: 180, text: 'Ghi chú bảng mặc định cũ', color: '#fde68a'}]}
+    });
+    return p.id;
+  });
+
+  await page.goto('/bang-trang?p=' + encodeURIComponent(pid), {waitUntil: 'domcontentloaded'});
+  await page.locator('.wb-note').waitFor();
+  assert.match(await page.locator('.wb-note').innerText(), /Ghi chú bảng mặc định cũ/, 'Bảng mặc định cũ được giữ nguyên');
+  assert.equal(await page.locator('#wb-board-picker').isHidden(), false, 'Hiện nút chọn danh sách bảng');
+
+  // Mở hộp + Bảng mới -> chọn chế độ Sơ đồ tư duy
+  await page.locator('#wb-btn-new-board').click();
+  await page.locator('#wb-new-dlg[open]').waitFor();
+  await page.locator('#wb-new-dlg [data-new-mode="mindmap"]').click();
+  await page.locator('#wb-new-name').fill('QT THIẾT KẾ – THI CÔNG');
+  await page.locator('#wb-new-submit').click();
+
+  await page.waitForFunction(() => document.body.classList.contains('is-mindmap') && GDBoard.state.mode === 'mindmap');
+  assert.match(page.url(), /[?&]b=b-/, 'URL cập nhật mã bảng mới');
+  assert.match(await page.locator('#wb-board-picker').innerText(), /QT THIẾT KẾ – THI CÔNG/, 'Header hiển thị tên bảng sơ đồ tư duy');
+  assert.equal(await page.locator('.mm-node.is-root').count(), 1, 'Hiển thị chủ đề gốc sơ đồ tư duy');
+  const mmBid = await page.evaluate(() => GDBoard.state.bid);
+
+  // Tạo thêm 1 bảng trắng phụ -> đổi tên -> chuyển về bảng mặc định -> xoá bảng phụ
+  await page.locator('#wb-btn-new-board').click();
+  await page.locator('#wb-new-dlg[open]').waitFor();
+  await page.locator('#wb-new-dlg [data-new-mode="whiteboard"]').click();
+  await page.locator('#wb-new-name').fill('Bảng trắng phụ');
+  await page.locator('#wb-new-submit').click();
+  await page.waitForFunction(() => GDBoard.state.mode === 'whiteboard' && GDBoard.state.boardName === 'Bảng trắng phụ');
+  const subWbBid = await page.evaluate(() => GDBoard.state.bid);
+
+  await autoAccept(page, 'Bảng mặt bằng phụ', 1);
+  await page.locator('#wb-board-picker').click();
+  assert.equal(await page.locator('#wb-flyout .wb-board-row').count(), 3, 'Danh sách có đủ 3 bảng');
+  await page.locator(`#wb-flyout [data-board-rename="${subWbBid}"]`).click();
+  await page.waitForFunction(() => GDBoard.state.boardName === 'Bảng mặt bằng phụ');
+
+  // Chuyển lại về bảng mặc định -> ghi chú cũ còn nguyên
+  await page.locator('#wb-board-picker').click();
+  await page.locator('#wb-flyout [data-board-open="default"]').click();
+  await page.locator('.wb-note').waitFor();
+  assert.match(await page.locator('.wb-note').innerText(), /Ghi chú bảng mặc định cũ/, 'Quay lại bảng mặc định không mất dữ liệu');
+
+  // Xoá bảng phụ
+  await autoAccept(page, null, 1);
+  await page.locator('#wb-board-picker').click();
+  await page.locator(`#wb-flyout [data-board-del="${subWbBid}"]`).click();
+  await page.waitForFunction(() => GDBoard.state.boards.length === 2);
+
+  // Kiểm tra trên điện thoại 390px: toast thông báo nằm TRÊN thanh công cụ dưới đáy (.wb-tools & .wb-zoom)
+  await page.setViewportSize({width: 390, height: 844});
+  await page.evaluate(() => GDHomeShell.toast('Đã lưu bảng thành công trên điện thoại'));
+  await page.locator('.toast-notification.show').waitFor();
+  const toastPos = await page.evaluate(() => {
+    const t = document.querySelector('.toast-notification').getBoundingClientRect();
+    const tools = document.getElementById('wb-tools').getBoundingClientRect();
+    const zoom = document.getElementById('wb-zoom-bar').getBoundingClientRect();
+    return {toastBottom: Math.round(t.bottom), toolsTop: Math.round(tools.top), zoomTop: Math.round(zoom.top)};
+  });
+  assert.ok(toastPos.toastBottom <= toastPos.toolsTop, 'Toast 390px nằm trên thanh công cụ đáy: ' + JSON.stringify(toastPos));
+  await shot('26.1-toast-390.png');
+
+  // Mở lại bảng Sơ đồ tư duy để kiểm tra F5 giữ nguyên chế độ
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto(`/bang-trang?p=${encodeURIComponent(pid)}&b=${encodeURIComponent(mmBid)}`, {waitUntil: 'domcontentloaded'});
+  await page.waitForFunction(() => GDBoard.state.mode === 'mindmap');
+  assert.equal(await page.locator('.mm-node.is-root').count(), 1);
+};
