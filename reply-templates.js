@@ -23,7 +23,16 @@ function normalizeDoc(body) {
   const items = (Array.isArray(body?.items) ? body.items : []).slice(0, MAX_TEMPLATES).map(normalizeTemplate)
     .filter(t => t && !seen.has(t.id) && seen.add(t.id));
   const deleted = [...new Set((Array.isArray(body?.deleted) ? body.deleted : []).filter(id => ID.test(String(id))))].slice(0, MAX_TEMPLATES);
-  return {items, deleted};
+  return {items, deleted, notes: normalizeNotes(body?.notes)};
+}
+
+// Ghi chú chung: các vùng tự đặt tên, mỗi vùng là danh sách gạch đầu dòng (kho ý tưởng để phân loại sau)
+function normalizeNotes(notes) {
+  const zones = (Array.isArray(notes?.zones) ? notes.zones : []).slice(0, 30).filter(z => ID.test(String(z?.id || ''))).map(z => ({
+    id: z.id, name: str(z.name, 60).trim() || 'Vùng mới',
+    items: (Array.isArray(z.items) ? z.items : []).slice(0, 300).filter(i => ID.test(String(i?.id || ''))).map(i => ({id: i.id, text: str(i.text, 500)}))
+  }));
+  return {zones};
 }
 
 async function handleReplyTemplates(req, res, urlPath, {store, dataKey, readJsonBody, sendJson}) {

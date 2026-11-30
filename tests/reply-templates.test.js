@@ -62,3 +62,9 @@ test('kho mẫu theo mục menu: khách / văn bản lưu ý / quy cách / cộn
   const doc = normalizeDoc({items: [{id: 'a', title: 'A', kho: 'quy-cach'}, {id: 'b', title: 'B', kho: 'hack'}, {id: 'c', title: 'C'}]});
   assert.deepEqual(doc.items.map(x => x.kho), ['quy-cach', 'khach', 'khach']);
 });
+
+test('ghi chú chung: vùng đặt tên, gạch đầu dòng, lọc dữ liệu sai', () => {
+  const doc = normalizeDoc({items: [], notes: {zones: [{id: 'z1', name: '  ', items: [{id: 'i1', text: 'Ý tưởng'}, {id: 'bad id', text: 'x'}]}, {id: '../x', name: 'Hỏng'}]}});
+  assert.deepEqual(doc.notes, {zones: [{id: 'z1', name: 'Vùng mới', items: [{id: 'i1', text: 'Ý tưởng'}]}]});
+  assert.deepEqual(normalizeDoc({items: []}).notes, {zones: []});
+});

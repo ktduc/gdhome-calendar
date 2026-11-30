@@ -87,3 +87,24 @@
 .mt-tab-link:hover { color: #5a4e41; text-decoration: underline; }
 .mt-bar[hidden] { display: none; }
 @media (max-width: 860px) { .mt-layout { grid-template-columns: 1fr; } .mt-nav { position: static; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); } .mt-nav-h { grid-column: 1 / -1; } }
+/* Ghi chú chung: các vùng dạng cột, gạch đầu dòng kéo thả được */
+.nt-panel[hidden] { display: none; }
+.nt-hint { margin: 0 0 10px; color: #8a7f72; font-size: 12.5px; }
+.nt-zones { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; align-items: start; }
+.nt-zone { display: grid; gap: 6px; padding: 10px; background: #fff; border: 1px solid #d8d2c8; border-radius: 10px; min-height: 120px; align-content: start; }
+.nt-zone.is-drop { border-color: var(--gd-tone-accent, #7d2025); box-shadow: 0 0 0 2px color-mix(in srgb, var(--gd-tone-accent, #7d2025) 25%, transparent); }
+.nt-zone header { display: flex; align-items: center; gap: 6px; }
+.nt-zone-name { flex: 1; min-width: 0; height: 30px; padding: 0 6px; border: 1px solid transparent; border-radius: 6px; background: transparent; font: 600 14px Roboto, sans-serif; color: inherit; }
+.nt-zone-name:hover, .nt-zone-name:focus { border-color: #d8d2c8; outline: none; background: #faf8f5; }
+.nt-zone header small { color: #8a7f72; }
+.nt-zone ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+.nt-zone li { display: flex; align-items: flex-start; gap: 6px; padding: 4px 6px; border-radius: 6px; cursor: grab; }
+.nt-zone li::before { content: "•"; color: var(--gd-tone-accent, #7d2025); font-weight: 700; }
+.nt-zone li:hover { background: #f4f1ec; }
+.nt-text { flex: 1; min-width: 0; outline: none; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; }
+.nt-x { flex: none; width: 22px; height: 22px; border: 0; border-radius: 5px; background: none; color: #8a7f72; cursor: pointer; opacity: 0; font-size: 15px; line-height: 1; }
+.nt-zone li:hover .nt-x, .nt-zone header:hover .nt-x { opacity: 1; }
+.nt-x:hover { background: #ece7df; color: #b91c1c; }
+.nt-add { height: 30px; padding: 0 8px; border: 1px dashed #d8d2c8; border-radius: 6px; background: transparent; font: inherit; color: inherit; }
+.nt-new-zone { place-items: center; min-height: 120px; border-style: dashed; background: transparent; color: #8a7f72; font: 500 14px Roboto, sans-serif; cursor: pointer; }
+.nt-new-zone:hover { color: #5a4e41; background: #fff; }

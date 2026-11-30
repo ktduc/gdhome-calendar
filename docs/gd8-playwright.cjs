@@ -2974,7 +2974,7 @@ cases['giao-dien'] = async page => {
   await page.locator('.mt-item').first().waitFor();
   const [nav, side] = await Promise.all([page.locator('#mt-nav').boundingBox(), page.locator('.mt-side').boundingBox()]);
   assert.ok(nav.x + nav.width < side.x, 'Menu bên trái, cột nhóm dịch sang phải');
-  assert.deepEqual(await page.locator('#mt-nav button').allInnerTexts(), ['Phiếu khảo sát', 'Mẫu trả lời', 'Văn bản lưu ý', 'Quy cách làm việc', 'Mẫu trả lời']);
+  assert.deepEqual(await page.locator('#mt-nav button').allInnerTexts(), ['Phiếu khảo sát', 'Mẫu trả lời', 'Văn bản lưu ý', 'Quy cách làm việc', 'Mẫu trả lời', 'Ghi chú chung']);
   await page.locator('#mt-nav [data-kho=quy-cach]').click();
   assert.equal(await page.locator('.mt-item').count(), 0, 'Kho Quy cách làm việc riêng');
   await page.locator('#mt-new').click();
@@ -2988,6 +2988,30 @@ cases['giao-dien'] = async page => {
   await page.locator('#mt-nav [data-kho=khao-sat]').click();
   await page.locator('#sv-panel:not([hidden])').waitFor();
   await shot('giao-dien-trao-doi-1440.png');
+  // Ghi chú chung: vùng đặt tên, Enter thêm ý, kéo ý sang vùng khác, thả việc từ "Việc cần làm" thành gạch đầu dòng
+  await page.locator('#mt-nav [data-kho=note]').click();
+  await page.locator('#nt-panel:not([hidden])').waitFor();
+  assert.ok(await page.locator('.mt-grid').isHidden() && await page.locator('#sv-panel').isHidden());
+  assert.equal(await page.locator('.nt-zone[data-zone]').count(), 3);
+  await page.locator('.nt-zone-name').first().fill('Ý tưởng web');
+  await page.locator('.nt-add').first().fill('Thêm sơ đồ tư duy');
+  await page.locator('.nt-add').first().press('Enter');
+  await page.locator('.nt-zone[data-zone] li').first().dragTo(page.locator('.nt-zone[data-zone]').nth(1));
+  assert.equal(await page.locator('.nt-zone[data-zone]').nth(1).locator('li').count(), 1, 'Kéo ý sang vùng 2');
+  await page.locator('.nt-zone[data-zone]').nth(2).evaluate(zone => {
+    const dt = new DataTransfer(); dt.setData('text/plain', 'Gọi thợ đá');
+    zone.dispatchEvent(new DragEvent('drop', {dataTransfer: dt, bubbles: true, cancelable: true}));
+  });
+  await page.locator('.nt-zone[data-zone]').nth(2).locator('li', {hasText: 'Gọi thợ đá'}).waitFor();
+  await page.waitForFunction(() => document.getElementById('save-status').dataset.saveState === 'saved' && window.GDHomeReply.state.saved.notes?.zones[2]?.items.length === 1);
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await page.locator('.mt-item').first().waitFor();
+  await page.locator('#mt-nav [data-kho=note]').click();
+  assert.equal(await page.locator('.nt-zone-name').first().inputValue(), 'Ý tưởng web', 'Lưu tên vùng');
+  assert.match(await page.locator('.nt-zone[data-zone]').nth(1).innerText(), /Thêm sơ đồ tư duy/);
+  await shot('giao-dien-ghi-chu-1440.png');
+  await page.locator('#mt-nav [data-kho=khach]').click();
+  assert.ok(await page.locator('.mt-grid').isVisible() && await page.locator('#nt-panel').isHidden(), 'Quay lại mẫu trả lời');
   // Giao diện tối thật: không dùng filter đảo màu, nền/thẻ/header tối, chữ sáng, màu nhấn giữ nguyên
   const lum = c => { const [r, g, b] = c.match(/[\d.]+/g).map(Number); return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; };
   // Bảng tone: 7 tone dịu + thanh trượt Sáng ↔ Tối (giữa = dịu, chữ vẫn tối; cuối = tối)

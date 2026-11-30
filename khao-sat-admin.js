@@ -106,6 +106,7 @@
   }
 
   function setTab(tab) {
+    if (tab !== 'mau' && tab !== 'khao-sat') return;   // mục khác (Ghi chú chung) tự ẩn/hiện
     const survey = tab === 'khao-sat';
     document.querySelector('.mt-grid').hidden = survey;   // nút sáng ở cột menu do mau-tra-loi.js đặt
     document.querySelector('.mt-bar').hidden = survey;

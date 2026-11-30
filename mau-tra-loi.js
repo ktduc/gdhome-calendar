@@ -291,7 +291,8 @@
       const b = event.target.closest('button[data-kho]');
       if (!b) return;
       document.querySelectorAll('#mt-nav [data-kho]').forEach(x => x.classList.toggle('is-on', x === b));
-      if (b.dataset.kho === 'khao-sat') return;
+      byId('nt-panel').hidden = b.dataset.kho !== 'note';   // Ghi chú chung: mau-tra-loi-notes.js vẽ
+      if (b.dataset.kho === 'khao-sat' || b.dataset.kho === 'note') return;
       state.kho = b.dataset.kho; state.group = ''; state.q = ''; byId('mt-search').value = '';
       state.editing = null; state.off = new Set(); state.sel = inKho()[0]?.id || '';
       renderAll();
@@ -311,5 +312,6 @@
     state.sel = inKho()[0]?.id || '';
     renderAll();
   }
+  window.GDHomeReply = {state, persist};   // Ghi chú chung (mau-tra-loi-notes.js) lưu chung tài liệu này
   init();
 })();

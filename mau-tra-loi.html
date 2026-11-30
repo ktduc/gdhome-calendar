@@ -15,6 +15,9 @@
   <script src="/mau-tra-loi.js" defer></script>
   <script src="/khao-sat-data.js" defer></script>
   <script src="/khao-sat-admin.js" defer></script>
+  <script src="/mau-tra-loi-notes.js" defer></script>
+  <link rel="stylesheet" href="/timeline-todo.css">
+  <script src="/timeline-todo.js" defer></script>
 </head>
 <body class="mt-body">
   <header class="app-header">
@@ -44,6 +47,8 @@
       <div class="mt-nav-h">Trao đổi cộng tác viên</div>
       <button type="button" data-tab="mau" data-kho="quy-cach">Quy cách làm việc</button>
       <button type="button" data-tab="mau" data-kho="ctv">Mẫu trả lời</button>
+      <div class="mt-nav-h">Ghi chú</div>
+      <button type="button" data-tab="note" data-kho="note" title="Kho ý tưởng: chia vùng, kéo việc từ Việc cần làm vào">Ghi chú chung</button>
     </nav>
     <div class="mt-pane">
     <div class="mt-bar">
@@ -86,6 +91,10 @@
         <pre class="mt-preview" id="sv-summary" hidden></pre>
         <button type="button" class="btn btn-primary" id="sv-copy-summary">Copy tóm tắt nhu cầu</button>
       </div>
+    </section>
+    <section class="nt-panel" id="nt-panel" hidden aria-label="Ghi chú chung">
+      <p class="nt-hint">Kho lưu những gì đang nghĩ ra để phân loại và làm sau. Bấm tên vùng để đổi tên · Enter để thêm ý · kéo việc từ <b>Việc cần làm</b> (hoặc chữ bất kỳ) thả vào vùng · kéo ý giữa các vùng.</p>
+      <div class="nt-zones" id="nt-zones"></div>
     </section>
     </div>
    </div>
