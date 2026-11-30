@@ -2901,6 +2901,34 @@ cases['nhan-su'] = async page => {
   await page.keyboard.press('Escape');
 };
 
+cases['rd-lift'] = async page => {
+  // Hộp thoại modal đang mở: nút tài khoản vẫn bấm được, đóng hộp thì về chỗ cũ trên thanh trên
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto('/thong-ke',{waitUntil:'domcontentloaded'});
+  await page.locator('.shell-user-chip').waitFor();
+  const before = await page.locator('.shell-user-chip').boundingBox();
+  await page.evaluate(() => { GDHomeShell.ask({title:'Thử',message:'Hộp thoại'}); });
+  await page.locator('dialog.gd-ask[open]').waitFor();
+  const after = await page.locator('.shell-user-chip').boundingBox();
+  assert.ok(Math.abs(after.x - before.x) < 2 && Math.abs(after.y - before.y) < 2,'Nút giữ nguyên chỗ: ' + JSON.stringify([before,after]));
+  const hit = await page.evaluate(({x,y}) => !!document.elementFromPoint(x,y)?.closest('.shell-user-chip'),{x:after.x + after.width / 2,y:after.y + after.height / 2});
+  assert.ok(hit,'Nút tài khoản nằm trên hộp thoại');
+  await page.locator('.shell-user-chip').click();
+  assert.ok(await page.locator('.shell-account-dropdown').evaluate(d => d.open),'Mở được menu tài khoản khi hộp thoại đang mở');
+  // Bật R&D ngay trong menu tài khoản khi hộp thoại đang mở, rồi chọn chữ trong hộp thoại để góp ý
+  await page.locator('[data-shell-account-action=rd]').evaluate(b => { b.hidden = false; });
+  await page.locator('[data-shell-account-action=rd]').click();
+  await page.locator('.rd-panel').waitFor();
+  await page.locator('dialog.gd-ask .gd-ask-message').click();
+  await page.locator('.rd-pop textarea').fill('Chữ to hơn');
+  await page.locator('.rd-pop [data-act=ok]').click();
+  assert.match(await page.evaluate(() => GDHomeRd.prompt()),/Chữ to hơn\s+- Thành phần: `dialog[^`]*gd-ask-message`/,'Góp ý được thành phần trong hộp thoại');
+  await page.locator('.rd-panel [data-rd=exit]').click();
+  await page.evaluate(() => document.querySelector('dialog.gd-ask[open]')?.close());
+  await page.waitForFunction(() => document.querySelector('.app-header .shell-account') && !document.querySelector('.gd-lift-holder'));
+  assert.equal(await page.locator('.shell-user-chip').count(),1,'Chỉ 1 nút tài khoản');
+};
+
 cases['ve-hien-trang'] = async (page,{browser}) => {
   // Vẽ hiện trạng: mở bản vẽ mẫu, vẽ phòng bằng ô lệnh, sửa số tường, đặt thiết bị / cửa, hoàn tác, tự lưu, xuất DXF, màn điện thoại
   const shots = process.env.GD8_SHOTS, shot = (p,name) => shots && p.screenshot({path:path.join(shots,name)});

@@ -1070,3 +1070,7 @@ html[data-tone=dim],html[data-tone=dim] dialog{filter:brightness(.88) saturate(.
   .gd-tools-menu[open]>nav{position:fixed !important;left:8px !important;right:8px !important;top:58px !important;width:auto !important;max-height:calc(100dvh - 74px);overflow:auto}
 }
 .gd-no-access { max-width: 560px; margin: 40px auto 0; text-align: center; color: #6f675d; }
+/* Lớp nhấc nút tài khoản + R&D lên trên hộp thoại đang mở (shell.js relift) */
+.gd-lift, .gd-lift:popover-open { position: fixed; inset: 0; width: 100vw; height: 100vh; margin: 0; padding: 0; border: 0; background: transparent; overflow: visible; z-index: 2147482000; pointer-events: none; color: inherit; }
+.gd-lift > :not(.rd-hover) { pointer-events: auto; }
+.gd-lift > .shell-account { z-index: 1; }

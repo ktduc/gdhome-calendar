@@ -517,6 +517,40 @@ window.GDHomeShell = (() => {
       if (on) loadRd();
     }).catch(() => {});
   },0);
+  // Hộp thoại modal làm cả trang không bấm được: nhấc nút tài khoản (bật R&D) + giao diện R&D vào hộp thoại đang mở (top layer)
+  const liftLayer = document.createElement('div');
+  liftLayer.className = 'gd-lift';
+  // popover nằm trong hộp thoại: lên top layer trên hộp thoại, không bị hộp thoại cắt (overflow) và không bị khoá như phần còn lại
+  liftLayer.popover = 'manual';
+  let lifted = null;   // {el, holder}: khối tài khoản đang nhấc + chỗ giữ trên thanh trên
+  function relift() {
+    const top = [...document.querySelectorAll('dialog[open]')].filter(d => d.matches(':modal')).pop();
+    const host = top || document.body;
+    if (liftLayer.parentNode !== host) host.append(liftLayer);
+    try { if (!liftLayer.matches(':popover-open')) liftLayer.showPopover(); } catch { /* trình duyệt cũ không có popover */ }
+    const account = lifted?.el || document.querySelector('.app-header .shell-account');
+    if (top && account && !lifted) {
+      const r = account.getBoundingClientRect();
+      if (!r.width) return;
+      const holder = Object.assign(document.createElement('span'), {className: 'gd-lift-holder'});
+      holder.style.cssText = 'display:inline-block;width:' + r.width + 'px;height:' + r.height + 'px;flex:none';
+      account.replaceWith(holder);
+      for (const [k, v] of [['position', 'fixed'], ['left', r.left + 'px'], ['top', r.top + 'px'], ['margin', '0']]) account.style.setProperty(k, v, 'important');
+      liftLayer.append(account);
+      lifted = {el: account, holder};
+    } else if (!top && lifted) {
+      for (const k of ['position', 'left', 'top', 'margin']) lifted.el.style.removeProperty(k);
+      lifted.holder.replaceWith(lifted.el);
+      lifted = null;
+    }
+  }
+  const showModal = HTMLDialogElement.prototype.showModal;
+  HTMLDialogElement.prototype.showModal = function (...args) { const out = showModal.apply(this, args); relift(); return out; };
+  document.addEventListener('close', () => setTimeout(relift), true);
+  // hộp thoại bị gỡ khỏi trang mà không đóng: lớp nhấc rơi theo -> gắn lại
+  new MutationObserver(() => { if (!liftLayer.isConnected || (liftLayer.parentNode !== document.body && !liftLayer.parentNode.open)) relift(); }).observe(document.body, {childList: true, subtree: true});
+  relift();
+
   // Phân quyền: ẩn mục chưa được cấp (menu + trang chủ), mở thẳng link mục đó thì báo không có quyền
   setTimeout(() => {
     if (/^\/(khao-sat|duyet)\//.test(location.pathname)) return;
@@ -761,7 +795,7 @@ window.GDHomeShell = (() => {
 
       const headerRight = header.querySelector('.header-right');
       if (headerRight) {
-        let account = headerRight.querySelector('.shell-account');
+        let account = headerRight.querySelector('.shell-account') || lifted?.el;   // đang nhấc lên hộp thoại: không tạo nút thứ 2
         if (!account) {
           account = document.createElement('div');
           account.className = 'shell-account';
@@ -916,5 +950,5 @@ window.GDHomeShell = (() => {
   // Bảng màu dịu mắt dùng chung (= "default_soft" của Lịch, app-core.js): 2 hàng × 10
   const SOFT_COLORS = ['#C85A5A','#D06D4E','#D9884E','#C9A24D','#528C62','#478982','#4A86B0','#5B68A6','#825D9E','#B05574',
     '#9E4747','#A8643B','#B3863E','#658546','#3E756F','#3E6E91','#465E9C','#5D5499','#734C96','#526071'];
-  return { SOFT_COLORS,TOOL_ROWS,TONES,getTone,setTone,escape,icon,icons,googleSignIn,loginCard,menu,dropdown,closeMenus,toast,saveStatus,dialog,ask,confirm:confirmBox,alert:alertBox,prompt:promptBox,aiNotice,lightbox,initHubJobTracker,checkHubActiveJob,hubJobBody,hubJobRetryAction,api,authHeaders:getShellAuthHeaders,takePastedFiles,clipboardFiles,initSidebarToggle,toggleSidebar,layout,renderAccount,account:renderAccount };
+  return { SOFT_COLORS,TOOL_ROWS,TONES,getTone,setTone,escape,icon,icons,googleSignIn,loginCard,menu,dropdown,closeMenus,toast,saveStatus,dialog,ask,confirm:confirmBox,alert:alertBox,prompt:promptBox,aiNotice,lightbox,initHubJobTracker,checkHubActiveJob,hubJobBody,hubJobRetryAction,api,authHeaders:getShellAuthHeaders,takePastedFiles,clipboardFiles,initSidebarToggle,toggleSidebar,layout,renderAccount,account:renderAccount,liftLayer };
 })();

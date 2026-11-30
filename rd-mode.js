@@ -37,14 +37,17 @@
   }
   const findEl = note => { try { return note.page === page() && document.querySelector(note.selector); } catch { return null; } };
   // Hộp thoại đang mở (vd xác nhận "Xoá góp ý") phải bấm được, không bị chế độ chọn nuốt mất
-  const ours = el => el?.closest?.('.rd-ui, dialog[open]');
+  // Giao diện R&D nằm trong lớp nhấc của shell (luôn trên hộp thoại đang mở) nên chọn được cả thành phần trong hộp thoại
+  let asking = false;
+  const ours = el => el?.closest?.('.rd-ui, .gd-lift') || (asking && el?.closest?.('dialog[open]'));
+  const layer = () => window.GDHomeShell?.liftLayer || document.body;
 
   function ui() {
     box = document.createElement('div');
     box.className = 'rd-ui rd-hover';
     panel = document.createElement('div');
     panel.className = 'rd-ui rd-panel';
-    document.body.append(box, panel);
+    layer().append(box, panel);
     panel.addEventListener('click', onPanel);
     paint();
   }
@@ -74,7 +77,7 @@
       pin.style.left = Math.max(0, r.left - 9) + 'px';
       pin.style.top = Math.max(0, r.top - 9) + 'px';
       pin.onclick = () => edit(el, i);
-      document.body.append(pin);
+      layer().append(pin);
     });
   }
 
@@ -87,7 +90,7 @@
     pop.innerHTML = '<div class="rd-target">' + esc(info.selector) + (info.text ? '<br><i>“' + esc(info.text) + '”</i>' : '') + '</div>' +
       '<textarea placeholder="Góp ý cho thành phần này… (Ctrl+Enter để lưu)">' + esc(note?.comment || '') + '</textarea>' +
       '<div class="rd-actions">' + (!note && el.parentElement !== document.body ? '<button type="button" data-act="up" title="Chọn rộng ra khối chứa thành phần này">⬆ Khối cha</button>' : '') + (note ? '<button type="button" data-act="del">Xoá</button>' : '') + '<button type="button" data-act="cancel">Huỷ</button><button type="button" data-act="ok" class="rd-ok">Lưu</button></div>';
-    document.body.append(pop);
+    layer().append(pop);
     pop.style.left = Math.min(innerWidth - pop.offsetWidth - 8, Math.max(8, r.left)) + 'px';
     pop.style.top = (r.bottom + pop.offsetHeight + 8 < innerHeight ? r.bottom + 6 : Math.max(8, r.top - pop.offsetHeight - 6)) + 'px';
     const area = pop.querySelector('textarea');
@@ -100,7 +103,7 @@
       else notes.push({...info, page: page(), title: document.title, viewport: innerWidth + '×' + innerHeight, comment, at: Date.now()});
       save(notes); close(); paint();
     };
-    area.onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) commit(); if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+    area.onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) commit(); if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
     pop.onclick = e => {
       const act = e.target.dataset.act;
       if (act === 'ok') commit();
@@ -130,7 +133,9 @@
     if (act === 'pick') { picking = !picking; box.hidden = true; paint(); }
     if (act === 'copy') copy();
     if (act === 'list') { panel.classList.toggle('is-list'); paint(); }
+    if (act === 'clear') asking = true;
     if (act === 'clear' && await GDHomeShell.confirm({title: 'Xoá góp ý', message: 'Xoá hết ' + notes.length + ' góp ý R&D?', okText: 'Xoá', danger: true})) { notes = []; save(notes); paint(); }
+    asking = false;
     if (act === 'exit') stop();
   }
 
