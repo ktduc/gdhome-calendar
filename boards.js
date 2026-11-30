@@ -6,22 +6,39 @@ const sha = v => crypto.createHash('sha256').update(String(v)).digest('hex');
 const keyFor = (dataKey, projectId) => 'board-v1-' + sha(dataKey).slice(0, 16) + '-' + sha(projectId).slice(0, 16);
 const PROJECT_ID = /^[\w.-]{1,80}$/;
 const ASSET = /^[\w.-]{1,160}$/;
+const ID_RE = /^[\w-]{4,40}$/;
 const COLOR = /^#[0-9a-f]{6}$/i;
 const TYPES = ['note', 'text', 'img', 'line', 'survey'];
+const DASHES = ['solid', 'dashed', 'dotted'];
+const ALIGNS = ['left', 'center', 'right'];
+const HEADS = ['none', 'arrow', 'circle', 'diamond'];
 const MAX_ITEMS = 3000, MAX_BYTES = 2_000_000;
 const num = (v, lo = -1e7, hi = 1e7) => Number.isFinite(Number(v)) ? Math.min(hi, Math.max(lo, Math.round(Number(v) * 10) / 10)) : 0;
 
 function normalizeItem(x) {
   if (!TYPES.includes(x?.t)) return null;
-  const it = {id: /^[\w-]{4,40}$/.test(x.id) ? x.id : crypto.randomUUID(), t: x.t, x: num(x.x), y: num(x.y), w: num(x.w, 1), h: num(x.h, 1)};
+  const it = {id: ID_RE.test(x.id) ? x.id : crypto.randomUUID(), t: x.t, x: num(x.x), y: num(x.y), w: num(x.w, 1), h: num(x.h, 1)};
   if (typeof x.text === 'string') it.text = x.text.slice(0, 8000);
-  if (COLOR.test(x.color)) it.color = x.color;
+  if (COLOR.test(x.color)) it.color = x.color.toLowerCase();
+  if (x.bgColor === 'transparent' || COLOR.test(x.bgColor)) it.bgColor = x.bgColor.toLowerCase();
+  if (x.borderColor === 'transparent' || COLOR.test(x.borderColor)) it.borderColor = x.borderColor.toLowerCase();
+  if (x.borderWidth != null) it.borderWidth = num(x.borderWidth, 0, 24);
+  if (DASHES.includes(x.dash) && x.dash !== 'solid') it.dash = x.dash;
   if (x.size != null) it.size = num(x.size, 6, 600);
+  if (x.bold === true) it.bold = true;
+  if (x.italic === true) it.italic = true;
+  if (x.underline === true) it.underline = true;
+  if (x.strike === true) it.strike = true;
+  if (ALIGNS.includes(x.align)) it.align = x.align;
+  if (x.locked === true) it.locked = true;
+  if (ID_RE.test(x.groupId)) it.groupId = x.groupId;
   if (x.t === 'img') { if (!ASSET.test(x.name)) return null; it.name = x.name; }
   if (x.t === 'line') {
     if (!Array.isArray(x.pts) || x.pts.length !== 2) return null;
     it.pts = x.pts.map(p => [num(p?.[0]), num(p?.[1])]);
     it.arrow = x.arrow !== false;
+    if (HEADS.includes(x.arrowStart)) it.arrowStart = x.arrowStart;
+    if (HEADS.includes(x.arrowEnd)) it.arrowEnd = x.arrowEnd;
   }
   return it;
 }

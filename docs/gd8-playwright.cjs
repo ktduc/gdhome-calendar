@@ -6706,71 +6706,121 @@ cases['vh-giong'] = async (page) => {
 };
 
 cases['bang-trang'] = async (page) => {
-  // Bảng trắng theo dự án: phiếu khảo sát tự vào bảng; ghi chú, chữ, mũi tên, ảnh; kéo, hoàn tác, xoá; lưu và mở lại
-  const shots = process.env.GD8_SHOTS, shot = name => shots && page.screenshot({path:path.join(shots,name)});
-  await page.setViewportSize({width:1440,height:900});
-  await page.goto('/bang-trang',{waitUntil:'domcontentloaded'});
+  // GĐ25.1: Bảng trắng giao diện Miro (SVG 24x24 stroke 1.75, không emoji, thanh nổi, minimap, >=12 màu ghi chú, ghost preview)
+  const shots = process.env.GD8_SHOTS;
+  if (shots) await require('node:fs/promises').mkdir(shots, {recursive: true});
+  const shot = name => shots && page.screenshot({path: path.join(shots, name)});
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto('/bang-trang', {waitUntil: 'domcontentloaded'});
+
+  // Kiểm tra thanh công cụ Miro: không còn emoji, đủ icon SVG 24x24 nét 1.75, mọi nút đều có title & aria-label
+  const uiCheck = await page.evaluate(() => {
+    const tools = document.querySelector('.wb-tools');
+    const svgs = [...tools.querySelectorAll('svg')];
+    const btns = [...document.querySelectorAll('.wb-tools button, .wb-zoom button, #wb-btn-export, #wb-btn-share')];
+    const hasEmoji = /\p{Extended_Pictographic}/u.test(tools.textContent + document.querySelector('.wb-zoom').textContent);
+    const missingLabel = btns.filter(b => !b.getAttribute('title') || !b.getAttribute('aria-label')).length;
+    const strokeOk = svgs.every(s => s.getAttribute('stroke-width') === '1.75' && s.getAttribute('viewBox') === '0 0 24 24');
+    return {svgCount: svgs.length, btnCount: btns.length, hasEmoji, missingLabel, strokeOk};
+  });
+  assert.equal(uiCheck.hasEmoji, false, 'Không còn emoji trong thanh công cụ');
+  assert.ok(uiCheck.svgCount >= 13, 'Đếm đủ icon SVG trong .wb-tools: ' + uiCheck.svgCount);
+  assert.equal(uiCheck.missingLabel, 0, 'Mọi nút đều có title và aria-label');
+  assert.equal(uiCheck.strokeOk, true, 'Tất cả SVG đồng nhất 24x24 stroke 1.75');
+
   const pid = await page.evaluate(async () => {
-    const {project:p} = await GDHomeShell.api('/api/project-hub/project',{method:'POST',body:{create:true,profile:{project:'Chị Hồng Phú Thọ',stage:'Thiết kế'}}});
-    const link = await GDHomeShell.api('/api/surveys/link',{method:'POST',body:{projectId:p.id,name:'Chị Hồng Phú Thọ'}});
-    await GDHomeShell.api('/api/survey/' + link.token,{method:'POST',body:{answers:{dia_chi:'Việt Trì, Phú Thọ'},submit:true}});
+    const {project: p} = await GDHomeShell.api('/api/project-hub/project', {method: 'POST', body: {create: true, profile: {project: 'Căn hộ Mẫu A', stage: 'Thiết kế'}}});
+    const link = await GDHomeShell.api('/api/surveys/link', {method: 'POST', body: {projectId: p.id, name: 'Căn hộ Mẫu A'}});
+    await GDHomeShell.api('/api/survey/' + link.token, {method: 'POST', body: {answers: {dia_chi: 'Cầu Giấy, Hà Nội'}, submit: true}});
     return p.id;
   });
-  await page.goto('/bang-trang?p=' + encodeURIComponent(pid),{waitUntil:'domcontentloaded'});
+  await page.goto('/bang-trang?p=' + encodeURIComponent(pid), {waitUntil: 'domcontentloaded'});
   await page.locator('.wb-survey').waitFor();
-  assert.match(await page.locator('.wb-survey').innerText(),/Việt Trì, Phú Thọ/,'Phiếu khảo sát tự vào bảng');
-  const items = () => page.evaluate(() => GDBoard.state.items.map(({t,text,x,y,w,h,pts,name}) => ({t,text,x,y,w,h,pts,name})));
+  assert.match(await page.locator('.wb-survey').innerText(), /Cầu Giấy, Hà Nội/, 'Phiếu khảo sát tự vào bảng');
+
+  const items = () => page.evaluate(() => GDBoard.state.items.map(({t, text, x, y, w, h, pts, name, color, bold}) => ({t, text, x, y, w, h, pts, name, color, bold})));
   const center = async () => { const b = await page.locator('#wb-board').boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
-  const [cx,cy] = await center();
-  // giấy ghi chú
-  await page.locator('[data-tool=note]').click();
+  const [cx, cy] = await center();
+
+  // Ghost preview khi chọn công cụ Giấy ghi chú + tạo ghi chú
+  await page.locator('[data-tool="note"]').click();
+  await page.mouse.move(cx + 220, cy);
+  assert.equal(await page.locator('#wb-ghost').isHidden(), false, 'Hiện ghost preview theo chuột');
   await page.mouse.click(cx + 250, cy);
   await page.keyboard.type('Sofa giường');
   await page.keyboard.press('Escape');
-  // nhấp đúp nền: chữ
+
+  // Nhấp đúp nền: tạo chữ
   await page.mouse.dblclick(cx + 250, cy + 250);
   await page.keyboard.type('Tủ giày cao kịch trần');
   await page.mouse.click(cx - 300, cy + 300);
-  // mũi tên
-  await page.locator('[data-tool=line]').click();
-  await page.mouse.move(cx + 100, cy + 200); await page.mouse.down(); await page.mouse.move(cx + 220, cy + 120,{steps:4}); await page.mouse.up();
-  // ảnh (chọn tệp)
-  await page.locator('#wb-file').setInputFiles({name:'a.png',mimeType:'image/png',buffer:Buffer.from(imageFixture,'base64')});
-  await page.waitForFunction(() => GDBoard.state.items.some(i => i.t === 'img'),null,{timeout:15000});
+
+  // Mũi tên / đường nối
+  await page.locator('[data-tool="line"]').click();
+  await page.mouse.move(cx + 100, cy + 200); await page.mouse.down(); await page.mouse.move(cx + 220, cy + 120, {steps: 4}); await page.mouse.up();
+
+  // Ảnh (chọn tệp)
+  await page.locator('#wb-file').setInputFiles({name: 'a.png', mimeType: 'image/png', buffer: Buffer.from(imageFixture, 'base64')});
+  await page.waitForFunction(() => GDBoard.state.items.some(i => i.t === 'img'), null, {timeout: 15000});
   let list = await items();
-  assert.deepEqual(list.map(i => i.t).sort(),['img','line','note','survey','text']);
-  assert.equal(list.find(i => i.t === 'note').text,'Sofa giường');
-  assert.equal(list.find(i => i.t === 'text').text,'Tủ giày cao kịch trần');
+  assert.deepEqual(list.map(i => i.t).sort(), ['img', 'line', 'note', 'survey', 'text']);
+  assert.equal(list.find(i => i.t === 'note').text, 'Sofa giường');
+  assert.equal(list.find(i => i.t === 'text').text, 'Tủ giày cao kịch trần');
   await page.locator('.wb-img img').waitFor();
-  // kéo ghi chú, hoàn tác
+
+  // Kéo ghi chú, hoàn tác
   const note = page.locator('.wb-note'), nb = await note.boundingBox(), x0 = list.find(i => i.t === 'note').x;
-  await page.mouse.move(nb.x + 20, nb.y + 20); await page.mouse.down(); await page.mouse.move(nb.x + 260, nb.y + 60,{steps:5}); await page.mouse.up();
+  await page.mouse.move(nb.x + 20, nb.y + 20); await page.mouse.down(); await page.mouse.move(nb.x + 260, nb.y + 60, {steps: 5}); await page.mouse.up();
   const x1 = (await items()).find(i => i.t === 'note').x;
-  assert.ok(x1 > x0 + 50,'Kéo được ghi chú');
+  assert.ok(x1 > x0 + 50, 'Kéo được ghi chú');
   await page.keyboard.press('Control+z');
-  assert.equal((await items()).find(i => i.t === 'note').x,x0,'Hoàn tác');
-  // chọn ghi chú, đổi màu, xoá ảnh
+  assert.equal((await items()).find(i => i.t === 'note').x, x0, 'Hoàn tác');
+
+  // Thanh ngữ cảnh Miro: bảng màu tròn >= 12 màu, đổi màu, chữ đậm, kiểm tra nút có title/aria-label
   await note.click();
+  const barMissingLabel = await page.evaluate(() => [...document.querySelectorAll('#wb-bar button')].filter(b => !b.getAttribute('title') || !b.getAttribute('aria-label')).length);
+  assert.equal(barMissingLabel, 0, 'Mọi nút trên thanh ngữ cảnh có title/aria-label');
+  await page.locator('#wb-bar [data-bar="pop-fill"]').click();
+  const swCount = await page.locator('#wb-bar .wb-sw[data-color]').count();
+  assert.ok(swCount >= 12, 'Bảng màu ghi chú >= 12 ô tròn: ' + swCount);
   await page.locator('#wb-bar [data-color="#bbf7d0"]').click();
-  assert.equal(await page.evaluate(() => GDBoard.state.items.find(i => i.t === 'note').color),'#bbf7d0');
+  await page.locator('#wb-bar [data-bar="bold"]').click();
+  assert.equal(await page.evaluate(() => GDBoard.state.items.find(i => i.t === 'note').color), '#bbf7d0');
+  assert.equal(await page.evaluate(() => GDBoard.state.items.find(i => i.t === 'note').bold), true);
+
+  // Minimap: bật sẵn trên máy tính, kéo minimap di chuyển khung nhìn, bật/tắt bằng nút
+  assert.equal(await page.locator('#wb-minimap').isHidden(), false, 'Minimap hiển thị');
+  const vxBefore = await page.evaluate(() => GDBoard.state.view.x);
+  const mmBox = await page.locator('#wb-minimap-canvas').boundingBox();
+  await page.mouse.click(mmBox.x + 24, mmBox.y + 24);
+  const vxAfter = await page.evaluate(() => GDBoard.state.view.x);
+  assert.notEqual(vxAfter, vxBefore, 'Kéo / bấm minimap di chuyển vùng nhìn');
+  await page.locator('.wb-zoom [data-act="fit"]').click();
+
+  // Xoá ảnh rồi hoàn tác
   { const ib = await page.locator('.wb-img').boundingBox(); await page.mouse.click(ib.x + ib.width - 4, ib.y + ib.height - 4); }
   await page.keyboard.press('Delete');
-  assert.equal((await items()).some(i => i.t === 'img'),false,'Xoá ảnh');
+  assert.equal((await items()).some(i => i.t === 'img'), false, 'Xoá ảnh');
   await page.keyboard.press('Control+z');
-  await shot('bang-trang-1440.png');
-  await page.waitForFunction(() => document.getElementById('save-status').dataset.saveState === 'saved',null,{timeout:10000});
-  const saved = await page.evaluate(p => GDHomeShell.api('/api/boards/' + encodeURIComponent(p)),pid);
-  assert.deepEqual(saved.items.map(i => i.t).sort(),['img','line','note','survey','text'],'Đã lưu lên tài khoản');
-  // mở lại: còn nguyên, phiếu khảo sát không nhân đôi
-  for (const width of [1280,1920,2560]) {
-    await page.setViewportSize({width,height:900});
-    await page.goto('/bang-trang?p=' + encodeURIComponent(pid),{waitUntil:'domcontentloaded'});
+  await note.click();
+  await shot('25.1-bang-trang-1440.png');
+
+  await page.waitForFunction(() => document.getElementById('save-status').dataset.saveState === 'saved', null, {timeout: 10000});
+  const saved = await page.evaluate(p => GDHomeShell.api('/api/boards/' + encodeURIComponent(p)), pid);
+  assert.deepEqual(saved.items.map(i => i.t).sort(), ['img', 'line', 'note', 'survey', 'text'], 'Đã lưu lên tài khoản');
+
+  // Kiểm tra đủ các kích thước 1280 / 1440 / 1920 / 2560 / 390
+  for (const width of [1280, 1920, 2560]) {
+    await page.setViewportSize({width, height: 900});
+    await page.goto('/bang-trang?p=' + encodeURIComponent(pid), {waitUntil: 'domcontentloaded'});
     await page.locator('.wb-note').waitFor();
-    assert.equal(await page.locator('.wb-survey').count(),1);
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),'Không tràn ngang ở ' + width);
+    assert.equal(await page.locator('.wb-survey').count(), 1);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Không tràn ngang ở ' + width);
+    await shot('25.1-bang-trang-' + width + '.png');
   }
-  await page.setViewportSize({width:390,height:844});
-  await page.reload({waitUntil:'domcontentloaded'});
+  await page.setViewportSize({width: 390, height: 844});
+  await page.reload({waitUntil: 'domcontentloaded'});
   await page.locator('.wb-note').waitFor();
-  await shot('bang-trang-390.png');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Không tràn ngang ở 390px');
+  await shot('25.1-bang-trang-390.png');
 };

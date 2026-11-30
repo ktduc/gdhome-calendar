@@ -1,50 +1,739 @@
-/* Bảng trắng (/bang-trang) – kiểu Miro: nền lưới chấm, công cụ dọc bên trái, phóng to góc phải dưới */
-.wb-body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: #f4f1ec; font: 13px/1.4 Roboto, system-ui, sans-serif; overflow: hidden; }
-.wb-body #wb-project { font: inherit; padding: 6px 8px; border: 1px solid #d6cfc4; border-radius: 8px; background: #fff; max-width: 280px; }
-.wb-body > main.wb-main { position: relative; flex: 1; min-height: 0; width: 100%; max-width: none; margin: 0; padding: 0; box-sizing: border-box; }
-.wb-board { position: absolute; inset: 0; overflow: hidden; background-color: #fafaf8; background-image: radial-gradient(#d4d4d0 1px, transparent 1px); outline: none; touch-action: none; cursor: grab; user-select: none; }
-.wb-board.is-panning { cursor: grabbing; }
-.wb-board.tool-note, .wb-board.tool-text, .wb-board.tool-line { cursor: crosshair; }
-.wb-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+/* Bảng trắng (/bang-trang) – giao diện kiểu Miro, tông GD HOME (đỏ đô #b91c1c, vùng chọn #2563eb) */
+:root {
+  --wb-bg: #f6f5f2;
+  --wb-dot: #d4d2cc;
+  --wb-card: rgba(255, 255, 255, 0.96);
+  --wb-border: rgba(15, 23, 42, 0.1);
+  --wb-shadow: 0 4px 18px rgba(15, 23, 42, 0.1), 0 1px 3px rgba(15, 23, 42, 0.06);
+  --wb-text: #1e293b;
+  --wb-muted: #64748b;
+  --wb-hover: #f1f5f9;
+  --wb-sel: #2563eb;
+  --wb-sel-soft: #dbeafe;
+  --wb-accent: #b91c1c;
+  --wb-accent-hover: #991b1b;
+}
+[data-theme="dark"] {
+  --wb-bg: #181b22;
+  --wb-dot: #2e3442;
+  --wb-card: rgba(30, 35, 46, 0.96);
+  --wb-border: rgba(255, 255, 255, 0.12);
+  --wb-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+  --wb-text: #e2e8f0;
+  --wb-muted: #94a3b8;
+  --wb-hover: rgba(255, 255, 255, 0.08);
+  --wb-sel-soft: rgba(37, 99, 235, 0.25);
+}
+
+.wb-body {
+  margin: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--wb-bg);
+  color: var(--wb-text);
+  font: 13px/1.4 Roboto, system-ui, -apple-system, sans-serif;
+}
+
+/* ---------- Thanh nổi phía trên (Miro floating islands) ---------- */
+.wb-body > .app-header.wb-topbar {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  pointer-events: none;
+  z-index: 30;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.wb-topbar .wb-top-card {
+  pointer-events: auto;
+  flex: 0 1 auto !important;
+  width: auto !important;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 4px 8px;
+  background: var(--wb-card);
+  border: 1px solid var(--wb-border);
+  border-radius: 12px;
+  box-shadow: var(--wb-shadow);
+  backdrop-filter: blur(10px);
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.wb-topbar #wb-top-actions:empty { display: none; }
+.wb-topbar #btn-toggle-sidebar[style*="hidden"] {
+  display: none !important;
+}
+.wb-topbar .app-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--wb-text);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.wb-topbar .app-logo:hover { background: var(--wb-hover); }
+.wb-topbar .header-logo-img { width: 24px; height: 24px; object-fit: contain; }
+.wb-top-sep { width: 1px; height: 22px; background: var(--wb-border); flex: none; }
+
+.wb-body #wb-project {
+  font: 500 13.5px/1.3 Roboto, system-ui, sans-serif;
+  color: var(--wb-text);
+  padding: 6px 10px;
+  border: 1px solid var(--wb-border);
+  border-radius: 8px;
+  background: transparent;
+  max-width: 240px;
+  cursor: pointer;
+  outline: none;
+}
+.wb-body #wb-project:hover, .wb-body #wb-project:focus {
+  background: var(--wb-hover);
+  border-color: rgba(37, 99, 235, 0.45);
+}
+.wb-topbar #save-status {
+  font-size: 12px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.wb-top-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 11px;
+  border: 1px solid var(--wb-border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--wb-text);
+  font: 500 13px/1 Roboto, system-ui, sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+.wb-top-btn svg { width: 18px; height: 18px; flex: none; }
+.wb-top-btn:hover { background: var(--wb-hover); }
+.wb-top-btn.is-accent {
+  background: var(--wb-accent);
+  border-color: var(--wb-accent);
+  color: #fff;
+}
+.wb-top-btn.is-accent:hover {
+  background: var(--wb-accent-hover);
+  border-color: var(--wb-accent-hover);
+}
+
+/* ---------- Bảng vẽ tràn viền ---------- */
+.wb-body > main.wb-main {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+.wb-board {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background-color: var(--wb-bg);
+  background-image: radial-gradient(var(--wb-dot) 1.15px, transparent 1.15px);
+  outline: none;
+  touch-action: none;
+  user-select: none;
+  cursor: default;
+}
+.wb-board.tool-hand, .wb-board.is-space { cursor: grab; }
+.wb-board.is-panning { cursor: grabbing !important; }
+.wb-board.tool-note, .wb-board.tool-shape, .wb-board.tool-line, .wb-board.tool-frame, .wb-board.tool-pen { cursor: crosshair; }
+.wb-board.tool-text { cursor: text; }
+.wb-board.tool-comment { cursor: cell; }
+
+.wb-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+
+/* ---------- Preview bóng mờ (Ghost) theo chuột ---------- */
+.wb-ghost {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  z-index: 8;
+  opacity: 0.6;
+  transform-origin: 0 0;
+}
+.wb-ghost-note {
+  width: 120px;
+  height: 120px;
+  background: #fde68a;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.14);
+  border-radius: 3px;
+  border: 1.5px dashed rgba(37, 99, 235, 0.55);
+}
+.wb-ghost-shape {
+  width: 110px;
+  height: 76px;
+  border: 2px dashed var(--wb-sel);
+  background: rgba(37, 99, 235, 0.08);
+  border-radius: 6px;
+}
+.wb-ghost-shape.is-ellipse { border-radius: 50%; }
+.wb-ghost-frame {
+  width: 160px;
+  height: 110px;
+  border: 2px dashed #64748b;
+  background: rgba(255, 255, 255, 0.45);
+  border-radius: 6px;
+}
+.wb-ghost-text {
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(37, 99, 235, 0.1);
+  color: var(--wb-sel);
+  font-weight: 600;
+  font-size: 13px;
+  border: 1px dashed var(--wb-sel);
+}
+.wb-ghost-pin {
+  width: 28px;
+  height: 28px;
+  border-radius: 50% 50% 50% 4px;
+  background: var(--wb-accent);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 3px 10px rgba(185, 28, 28, 0.35);
+}
+.wb-ghost-dot {
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  background: var(--wb-accent);
+  border: 2px solid #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+}
+
+/* ---------- Đối tượng trên bảng ---------- */
 .wb-item { position: absolute; box-sizing: border-box; }
-.wb-item.is-sel { outline: 2px solid #2563eb; outline-offset: 2px; }
-.wb-note { padding: 14px; background: #fde68a; box-shadow: 0 2px 6px rgba(0,0,0,.15); white-space: pre-wrap; overflow-wrap: anywhere; overflow: hidden; color: #1f2937; line-height: 1.3; }
-.wb-text { white-space: pre-wrap; overflow-wrap: anywhere; font-weight: 500; line-height: 1.25; }
-.wb-img { display: block; }
+.wb-item.is-sel { outline: 2px solid var(--wb-sel); outline-offset: 2px; }
+.wb-item.is-locked.is-sel { outline: 2px dashed #64748b; }
+.wb-lock-badge {
+  position: absolute;
+  top: -11px;
+  right: -11px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  color: #475569;
+  border: 1px solid rgba(15, 23, 42, 0.15);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.wb-lock-badge svg { width: 13px; height: 13px; }
+
+.wb-note {
+  padding: 16px;
+  background: #fde68a;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12), 0 1px 2px rgba(15, 23, 42, 0.08);
+  border-radius: 3px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  color: #1f2937;
+  line-height: 1.35;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+}
+.wb-note::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 6px;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.05), transparent);
+  pointer-events: none;
+}
+.wb-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+  line-height: 1.3;
+  padding: 4px 6px;
+  border-radius: 4px;
+}
+.wb-img { display: block; border-radius: 2px; }
 .wb-img img { width: 100%; height: 100%; display: block; pointer-events: none; -webkit-user-drag: none; }
 .wb-img.is-missing { background: #e5e7eb; }
-.wb-item [contenteditable] { outline: none; cursor: text; user-select: text; min-height: 1em; }
-.wb-survey { background: #fff; border: 2px solid #b91c1c; border-radius: 10px; padding: 16px 18px; color: #1f2937; font-size: 15px; box-shadow: 0 2px 8px rgba(0,0,0,.1); }
-.wb-survey h3 { margin: 0 0 4px; color: #b91c1c; font-size: 20px; text-transform: uppercase; }
-.wb-survey small { display: block; color: #64748b; margin-bottom: 8px; }
-.wb-survey h4 { margin: 10px 0 2px; color: #b91c1c; font-size: 15px; }
-.wb-survey p { margin: 0 0 2px; white-space: pre-wrap; }
-.wb-lines { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
-.wb-lines .wb-hit { pointer-events: stroke; stroke: transparent; cursor: move; }
-.wb-handle { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; background: #fff; border: 2px solid #2563eb; border-radius: 3px; box-sizing: border-box; cursor: nwse-resize; }
-.wb-handle.is-pt { border-radius: 50%; cursor: move; }
-.wb-box { position: absolute; border: 1.5px dashed #2563eb; background: rgba(37,99,235,.08); pointer-events: none; }
-.wb-tools { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); display: grid; gap: 4px; padding: 6px; background: #fff; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,.15); }
-.wb-tools button, .wb-zoom button { width: 40px; height: 40px; border: 0; border-radius: 8px; background: none; font-size: 18px; cursor: pointer; color: #1f2937; }
-.wb-tools button:hover, .wb-zoom button:hover { background: #f1f5f9; }
-.wb-tools button.is-on { background: #dbeafe; color: #1d4ed8; }
-.wb-tools button:disabled { opacity: .35; cursor: default; }
-.wb-tools hr { width: 100%; margin: 2px 0; border: 0; border-top: 1px solid #e5e7eb; }
-.wb-zoom { position: absolute; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 2px; padding: 4px; background: #fff; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,.15); }
-.wb-zoom span { min-width: 48px; text-align: center; font-weight: 500; }
-.wb-bar { position: absolute; display: flex; align-items: center; gap: 4px; padding: 4px 6px; background: #fff; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,.2); z-index: 5; white-space: nowrap; }
-.wb-bar button { height: 30px; min-width: 30px; border: 0; border-radius: 6px; background: none; cursor: pointer; font: inherit; font-size: 14px; color: #1f2937; }
-.wb-bar button:hover { background: #f1f5f9; }
-.wb-bar .wb-sw { width: 22px; min-width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(0,0,0,.2); }
-.wb-bar .wb-sw.is-on { outline: 2px solid #2563eb; outline-offset: 1px; }
-.wb-bar .wb-sep { width: 1px; height: 20px; background: #e5e7eb; }
-.wb-hint { position: absolute; left: 12px; bottom: 8px; margin: 0; font-size: 12px; color: #78716c; pointer-events: none; }
-.wb-empty { position: absolute; inset: 0; margin: auto; height: fit-content; text-align: center; color: #78716c; font-size: 15px; pointer-events: none; }
-@media (max-width: 640px) {
-  .wb-hint { display: none; }
-  .wb-tools { top: auto; bottom: 12px; transform: none; grid-auto-flow: column; max-width: calc(100vw - 24px); overflow-x: auto; }
-  .wb-zoom { bottom: auto; top: 8px; }
-  .wb-tools hr { display: none; }
-  .wb-body #wb-project { max-width: 150px; }
+.wb-item [contenteditable] { outline: none; cursor: text; user-select: text; min-height: 1em; width: 100%; }
+
+.wb-survey {
+  background: #fff;
+  border: 2px solid var(--wb-accent);
+  border-radius: 10px;
+  padding: 16px 18px;
+  color: #1f2937;
+  font-size: 15px;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.1);
 }
-.wb-zoom .wb-fit { width: auto; padding: 0 8px; font-size: 13px; font-weight: 500; }
+.wb-survey h3 { margin: 0 0 4px; color: var(--wb-accent); font-size: 20px; text-transform: uppercase; }
+.wb-survey small { display: block; color: #64748b; margin-bottom: 8px; }
+.wb-survey h4 { margin: 10px 0 2px; color: var(--wb-accent); font-size: 15px; }
+.wb-survey p { margin: 0 0 2px; white-space: pre-wrap; }
+
+.wb-lines { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.wb-lines .wb-hit { pointer-events: stroke; stroke: transparent; cursor: move; fill: none; }
+
+.wb-handle {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  background: #fff;
+  border: 2px solid var(--wb-sel);
+  border-radius: 3px;
+  box-sizing: border-box;
+  cursor: nwse-resize;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+.wb-handle.is-pt { border-radius: 50%; cursor: move; width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; }
+.wb-box {
+  position: absolute;
+  border: 1.5px solid var(--wb-sel);
+  background: rgba(37, 99, 235, 0.1);
+  pointer-events: none;
+  border-radius: 2px;
+}
+
+/* ---------- Thanh công cụ dọc bên trái kiểu Miro ---------- */
+.wb-tools {
+  position: fixed;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 25;
+  pointer-events: none;
+}
+.wb-rail-card {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px;
+  background: var(--wb-card);
+  border: 1px solid var(--wb-border);
+  border-radius: 12px;
+  box-shadow: var(--wb-shadow);
+  backdrop-filter: blur(10px);
+}
+.wb-tools button {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--wb-text);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s, transform 0.08s;
+}
+.wb-tools button svg { width: 22px; height: 22px; display: block; }
+.wb-tools button:hover:not(:disabled) { background: var(--wb-hover); }
+.wb-tools button.is-on {
+  background: var(--wb-sel-soft);
+  color: var(--wb-sel);
+}
+.wb-tools button:disabled { opacity: 0.35; cursor: default; }
+
+/* Tooltip bên phải nút công cụ (kiểu Miro) */
+.wb-tools button[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: calc(100% + 12px);
+  top: 50%;
+  transform: translateY(-50%) translateX(-4px);
+  padding: 5px 9px;
+  border-radius: 7px;
+  background: #0f172a;
+  color: #f8fafc;
+  font: 500 12px/1.2 Roboto, system-ui, sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.14s, transform 0.14s;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+  z-index: 40;
+}
+.wb-tools button[data-tip]:hover:not(:disabled)::after {
+  opacity: 1;
+  transform: translateY(-50%) translateX(0);
+}
+
+/* ---------- Bảng phụ (chọn Hình, Bút, Thêm, Xuất, Chia sẻ) ---------- */
+.wb-flyout {
+  position: fixed;
+  left: 68px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: var(--wb-card);
+  border: 1px solid var(--wb-border);
+  border-radius: 12px;
+  box-shadow: var(--wb-shadow);
+  padding: 10px;
+  z-index: 32;
+  min-width: 196px;
+  max-width: min(320px, calc(100vw - 24px));
+  backdrop-filter: blur(10px);
+}
+.wb-flyout-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--wb-muted);
+  margin: 0 0 8px;
+}
+.wb-shape-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.wb-shape-grid button {
+  width: 42px;
+  height: 42px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--wb-text);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.wb-shape-grid button:hover { background: var(--wb-hover); }
+.wb-shape-grid button.is-on { background: var(--wb-sel-soft); color: var(--wb-sel); border-color: rgba(37, 99, 235, 0.35); }
+.wb-shape-grid button svg { width: 22px; height: 22px; }
+
+.wb-menu-list { display: flex; flex-direction: column; gap: 2px; }
+.wb-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--wb-text);
+  font: 500 13px/1.3 Roboto, system-ui, sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+.wb-menu-item:hover { background: var(--wb-hover); }
+.wb-menu-item span.wb-menu-left { display: inline-flex; align-items: center; gap: 8px; }
+.wb-menu-item svg { width: 18px; height: 18px; flex: none; color: var(--wb-muted); }
+.wb-menu-item kbd {
+  font: 500 11px/1 monospace;
+  color: var(--wb-muted);
+  background: var(--wb-hover);
+  padding: 3px 5px;
+  border-radius: 4px;
+}
+
+/* ---------- Góc phải dưới: Zoom + Vừa màn hình + Minimap ---------- */
+.wb-zoom {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 5px 6px;
+  background: var(--wb-card);
+  border: 1px solid var(--wb-border);
+  border-radius: 12px;
+  box-shadow: var(--wb-shadow);
+  z-index: 25;
+  backdrop-filter: blur(10px);
+}
+.wb-zoom button {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--wb-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font: 500 13px/1 Roboto, system-ui, sans-serif;
+}
+.wb-zoom button svg { width: 19px; height: 19px; }
+.wb-zoom button:hover { background: var(--wb-hover); }
+.wb-zoom button.is-on { background: var(--wb-sel-soft); color: var(--wb-sel); }
+.wb-zoom .wb-zoom-pct {
+  width: auto;
+  min-width: 52px;
+  padding: 0 6px;
+  font-variant-numeric: tabular-nums;
+}
+.wb-zoom .wb-sep { width: 1px; height: 20px; background: var(--wb-border); margin: 0 2px; }
+
+.wb-minimap {
+  position: fixed;
+  right: 12px;
+  bottom: 62px;
+  width: 208px;
+  height: 136px;
+  background: var(--wb-card);
+  border: 1px solid var(--wb-border);
+  border-radius: 12px;
+  box-shadow: var(--wb-shadow);
+  overflow: hidden;
+  z-index: 24;
+  cursor: grab;
+  touch-action: none;
+}
+.wb-minimap:active { cursor: grabbing; }
+.wb-minimap canvas { width: 100%; height: 100%; display: block; }
+
+/* ---------- Thanh ngữ cảnh nổi khi chọn (Miro Context Bar) ---------- */
+.wb-bar {
+  position: fixed;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 5px 7px;
+  background: var(--wb-card);
+  border: 1px solid var(--wb-border);
+  border-radius: 11px;
+  box-shadow: var(--wb-shadow);
+  z-index: 28;
+  white-space: nowrap;
+  max-width: calc(100vw - 16px);
+  box-sizing: border-box;
+  backdrop-filter: blur(10px);
+}
+.wb-bar[hidden] { display: none !important; }
+.wb-bar button {
+  height: 32px;
+  min-width: 32px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--wb-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  font: 500 13px/1 Roboto, system-ui, sans-serif;
+}
+.wb-bar button svg { width: 18px; height: 18px; flex: none; }
+.wb-bar button:hover { background: var(--wb-hover); }
+.wb-bar button.is-on { background: var(--wb-sel-soft); color: var(--wb-sel); }
+.wb-bar button.is-danger:hover { background: #fee2e2; color: var(--wb-accent); }
+.wb-bar .wb-sep { width: 1px; height: 20px; background: var(--wb-border); margin: 0 2px; flex: none; }
+
+.wb-color-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(15, 23, 42, 0.22);
+  box-sizing: border-box;
+  display: inline-block;
+}
+.wb-color-ring {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 3px solid currentColor;
+  box-sizing: border-box;
+  display: inline-block;
+}
+.wb-size-val {
+  min-width: 26px;
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--wb-text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Popover con bên dưới thanh ngữ cảnh (bảng màu tròn ≥12 màu, viền, đầu mũi tên, thêm) */
+.wb-bar-pop {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  background: var(--wb-card);
+  border: 1px solid var(--wb-border);
+  border-radius: 12px;
+  box-shadow: var(--wb-shadow);
+  padding: 10px;
+  z-index: 35;
+  min-width: 176px;
+}
+.wb-sw-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 28px);
+  gap: 8px;
+  justify-content: center;
+}
+.wb-bar .wb-sw {
+  width: 26px;
+  min-width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid rgba(15, 23, 42, 0.18);
+  cursor: pointer;
+  transition: transform 0.1s;
+}
+.wb-bar .wb-sw:hover { transform: scale(1.12); }
+.wb-bar .wb-sw.is-on { outline: 2.5px solid var(--wb-sel); outline-offset: 2px; }
+.wb-bar .wb-sw.is-none {
+  background: linear-gradient(135deg, #fff 45%, #ef4444 45%, #ef4444 55%, #fff 55%) !important;
+}
+
+.wb-stroke-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--wb-border);
+}
+.wb-stroke-row button { flex: 1; height: 30px; }
+
+.wb-empty {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: fit-content;
+  max-width: calc(100vw - 48px);
+  height: fit-content;
+  padding: 12px 18px;
+  border-radius: 12px;
+  background: var(--wb-card);
+  border: 1px solid var(--wb-border);
+  box-shadow: var(--wb-shadow);
+  text-align: center;
+  color: var(--wb-muted);
+  font-size: 14px;
+  pointer-events: none;
+}
+
+/* ---------- Đáp ứng màn hình điện thoại (390px) & máy tính bảng nhỏ ---------- */
+@media (max-width: 768px) {
+  .wb-body > .app-header.wb-topbar {
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .wb-topbar .wb-top-card {
+    min-height: 38px;
+    padding: 3px 6px;
+    gap: 4px;
+  }
+  .wb-topbar .gd-tools-menu > summary { padding: 4px 7px; font-size: 12px; }
+  .wb-brand-name, .wb-hide-xs, .wb-top-btn .wb-btn-txt, .wb-top-sep { display: none; }
+  .wb-top-btn { padding: 0 7px; height: 30px; }
+  .wb-body #wb-project { max-width: 104px; padding: 4px 5px; font-size: 12px; }
+  .wb-topbar #save-status {
+    width: 10px;
+    height: 10px;
+    min-width: 10px;
+    padding: 0;
+    font-size: 0;
+    border-radius: 50%;
+    overflow: hidden;
+  }
+  .wb-topbar #save-status.is-saved { background: #16a34a; }
+  .wb-topbar #save-status.is-saving, .wb-topbar #save-status.is-pending { background: #f59e0b; }
+  .wb-topbar #save-status.is-error { background: #dc2626; }
+
+  .wb-tools {
+    left: 8px;
+    right: 8px;
+    top: auto;
+    bottom: 8px;
+    transform: none;
+    flex-direction: row;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .wb-rail-card {
+    flex-direction: row;
+    overflow-x: auto;
+    flex: 1 1 auto;
+    min-width: 0;
+    scrollbar-width: none;
+    padding: 4px;
+  }
+  .wb-rail-card.wb-rail-history {
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+  .wb-rail-card::-webkit-scrollbar { display: none; }
+  .wb-tools button { width: 36px; height: 36px; flex: none; }
+  .wb-tools button[data-tip]::after { display: none; }
+
+  .wb-flyout {
+    left: 8px;
+    right: 8px;
+    top: auto;
+    bottom: 62px;
+    transform: none;
+    margin: 0 auto;
+  }
+  .wb-zoom {
+    right: 8px;
+    bottom: 62px;
+    padding: 3px 4px;
+  }
+  .wb-zoom button { width: 30px; height: 30px; }
+  .wb-zoom .wb-zoom-pct { min-width: 44px; font-size: 12px; }
+  .wb-minimap {
+    right: 8px;
+    bottom: 104px;
+    width: 164px;
+    height: 108px;
+  }
+  .wb-bar { overflow-x: auto; scrollbar-width: none; }
+  .wb-bar::-webkit-scrollbar { display: none; }
+}
