@@ -2989,8 +2989,24 @@ cases['giao-dien'] = async page => {
   await page.locator('#sv-panel:not([hidden])').waitFor();
   await shot('giao-dien-trao-doi-1440.png');
   // Giao diện tối thật: không dùng filter đảo màu, nền/thẻ/header tối, chữ sáng, màu nhấn giữ nguyên
-  await page.evaluate(() => GDHomeShell.setTone('night'));
   const lum = c => { const [r, g, b] = c.match(/[\d.]+/g).map(Number); return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; };
+  // Bảng tone: 7 tone dịu + thanh trượt Sáng ↔ Tối (giữa = dịu, chữ vẫn tối; cuối = tối)
+  await page.goto('/thong-ke', {waitUntil: 'domcontentloaded'});
+  await page.locator('.shell-tone summary').click();
+  assert.equal(await page.locator('.shell-tone-menu [data-tone-pick]').count(), 7);
+  await page.locator('[data-tone-pick=teal]').click();
+  const bright = lum(await page.evaluate(() => getComputedStyle(document.body).backgroundColor));
+  await page.locator('[data-light-range]').fill('70');
+  await page.waitForFunction(() => document.getElementById('gd-dark-sheet')?.textContent.length > 0);
+  const soft = await page.evaluate(() => ({bg: getComputedStyle(document.body).backgroundColor, text: getComputedStyle(document.body).color, theme: document.documentElement.dataset.theme}));
+  assert.ok(lum(soft.bg) < bright && lum(soft.bg) > 0.6 && soft.theme === 'light', 'Kéo 70: nền dịu xuống, vẫn sáng ' + JSON.stringify(soft));
+  await page.locator('[data-light-range]').fill('0');
+  await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
+  await page.keyboard.press('Escape');
+  await page.reload({waitUntil: 'domcontentloaded'});
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.tone + '/' + document.documentElement.dataset.theme), 'teal/dark', 'Nhớ tone + độ sáng');
+  await page.evaluate(() => GDHomeShell.setTone('sand'));
+  // Giao diện tối thật: không dùng filter đảo màu, nền/thẻ/header tối, chữ sáng, màu nhấn sáng lên cho dễ đọc
   for (const url of ['/tools', '/thong-ke', '/chot-ma', '/mau-tra-loi', '/', '/bang-trang']) {
     await page.goto(url, {waitUntil: 'domcontentloaded'});
     await page.locator('#gd-dark-sheet').waitFor({state: 'attached'});
@@ -3000,9 +3016,10 @@ cases['giao-dien'] = async page => {
     assert.equal(look.filter, 'none', url + ': không đảo màu');
     assert.ok(lum(look.body) < 0.25 && lum(look.text) > 0.7, url + ': nền tối, chữ sáng ' + JSON.stringify(look));
     if (!/rgba\(0, 0, 0, 0\)/.test(look.header)) assert.ok(lum(look.header) < 0.3, url + ': thanh trên tối ' + look.header);
+    assert.ok(lum(await page.locator('.gd-tools-menu summary').evaluate(n => getComputedStyle(n).color)) > 0.45, url + ': chữ màu nhấn đọc được trên nền tối');
     await shot('giao-dien-toi' + url.replace(/\//g, '-') + '.png');
   }
-  await page.evaluate(() => GDHomeShell.setTone('sand'));
+  await page.evaluate(() => GDHomeShell.setLight(100));
 };
 
 cases['phan-quyen'] = async page => {

@@ -540,7 +540,7 @@
 .shell-sidebar .sb-collapsible{background:white;border:1px solid var(--gd-section-border);border-radius:9px;margin-bottom:8px}
 .shell-sidebar .sb-seg-btns{grid-template-columns:repeat(var(--gd-segments,4),minmax(0,1fr))}
 .shell-sidebar .sb-seg-btns [aria-pressed=true]{background:var(--gd-primary);color:white;border-color:var(--gd-primary)}
-.save-status.is-inline{position:static;box-shadow:none}
+.save-status.is-inline{position:static;box-shadow:none;flex:none;width:108px;box-sizing:border-box;text-align:center;overflow:hidden;text-overflow:ellipsis}   /* cố định độ rộng: "Đã lưu" / "Đang lưu…" đổi chữ không làm xô thanh trên; câu dài xem ở title */
 .shell-image-trigger{cursor:zoom-in}
 .shell-account{display:flex;align-items:center;justify-content:flex-end;gap:6px;min-width:0}
 .shell-account strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1023,6 +1023,24 @@ body{-webkit-font-smoothing:antialiased}
 html[data-tone=mist]{--gd-page-bg:#eef2f6;--gd-sidebar-background:#e3e9f0;--gd-overlay-bg:#f2f5f9;--gd-dialog-bg:#f2f5f9;--gd-ios-glass:rgba(246,248,251,.82);--gd-tone-accent:#1f4f8a}
 html[data-tone=sage]{--gd-page-bg:#eef3ee;--gd-sidebar-background:#e1ebe1;--gd-overlay-bg:#f2f6f2;--gd-dialog-bg:#f2f6f2;--gd-ios-glass:rgba(246,250,246,.82);--gd-tone-accent:#2f6b3e;--gd-primary:#3d7a4c;--gd-primary-hover:#2f6b3e}
 html[data-tone=dusk]{--gd-page-bg:#f3eef5;--gd-sidebar-background:#e9e1ee;--gd-overlay-bg:#f6f1f8;--gd-dialog-bg:#f6f1f8;--gd-ios-glass:rgba(250,247,252,.82);--gd-tone-accent:#5b3a8c;--gd-primary:#7550b0;--gd-primary-hover:#5b3a8c}
+html[data-tone=peach]{--gd-page-bg:#f6efea;--gd-sidebar-background:#efe2d9;--gd-overlay-bg:#f9f3ef;--gd-dialog-bg:#f9f3ef;--gd-ios-glass:rgba(251,246,242,.82);--gd-tone-accent:#9a4a2e;--gd-primary:#b8603f;--gd-primary-hover:#9a4a2e}
+html[data-tone=teal]{--gd-page-bg:#ecf4f3;--gd-sidebar-background:#dcebe9;--gd-overlay-bg:#f1f7f6;--gd-dialog-bg:#f1f7f6;--gd-ios-glass:rgba(244,250,249,.82);--gd-tone-accent:#1f6b66;--gd-primary:#2a8079;--gd-primary-hover:#1f6b66}
+html[data-tone=stone]{--gd-page-bg:#f0f0ee;--gd-sidebar-background:#e4e4e0;--gd-overlay-bg:#f5f5f3;--gd-dialog-bg:#f5f5f3;--gd-ios-glass:rgba(248,248,246,.82);--gd-tone-accent:#3f4650;--gd-primary:#4b5563;--gd-primary-hover:#3f4650}
+/* Giao diện tối: màu nhấn của tone sáng lên cho dễ đọc trên nền tối (đỏ đô #7d2025 trên nền than rất khó nhìn) */
+html[data-theme=dark]{--gd-tone-accent:#e8939a} html[data-theme=dark][data-tone=mist]{--gd-tone-accent:#8db8ee} html[data-theme=dark][data-tone=sage]{--gd-tone-accent:#8fcf9f}
+html[data-theme=dark][data-tone=dusk]{--gd-tone-accent:#bfa3ec} html[data-theme=dark][data-tone=peach]{--gd-tone-accent:#f0a487} html[data-theme=dark][data-tone=teal]{--gd-tone-accent:#7fd0c8} html[data-theme=dark][data-tone=stone]{--gd-tone-accent:#c9ced6}
+html[data-theme=dark] .gd-tools-menu[open]>summary{color:#1c1d20}
+/* Bảng tone: lưới 7 màu + thanh trượt Sáng ↔ Tối */
+.shell-tone-menu{min-width:248px;padding:10px!important}
+.shell-tone-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.shell-tone-pick{display:grid;justify-items:center;gap:4px;padding:6px 2px;border:0;border-radius:10px;background:none;font:inherit;font-size:11.5px;color:inherit;cursor:pointer}
+.shell-tone-pick:hover{background:rgba(0,0,0,.05)}
+.shell-tone-pick .shell-tone-swatch{width:28px;height:28px}
+.shell-tone-pick[aria-pressed=true] .shell-tone-swatch{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--gd-tone-accent,#7d2025)}
+.shell-tone-pick[aria-pressed=true]{font-weight:600}
+.shell-light{display:flex;align-items:center;gap:8px;margin:10px 2px 4px;font-size:12px;color:#8e8e93}
+.shell-light input{flex:1;direction:rtl;accent-color:var(--gd-tone-accent,#7d2025);cursor:pointer}
+.shell-light-reset{display:block;margin:4px auto 0;border:0;background:none;color:#8e8e93;font:inherit;font-size:11.5px;cursor:pointer;text-decoration:underline}
 html[data-tone] body{background:var(--gd-page-bg)}
 html[data-tone] :is(.app-sidebar,.material-sidebar,.shell-sidebar){background-color:var(--gd-sidebar-background)}
 .gd-tools-menu summary{color:var(--gd-tone-accent)}
@@ -1033,12 +1051,7 @@ html[data-tone] :is(.app-sidebar,.material-sidebar,.shell-sidebar){background-co
 .shell-tone-dot{width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18),0 0 0 2px #fff,0 0 0 3px rgba(0,0,0,.12)}
 .shell-tone-menu{right:0;left:auto;min-width:190px}
 .shell-tone-title{padding:4px 8px 6px;color:#8e8e93;font-size:11.5px;font-weight:600}
-.shell-tone-menu .hdr-menu-item{display:flex;align-items:center;gap:10px;width:100%}
 .shell-tone-swatch{width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
-.shell-tone-menu [aria-pressed=true]{background:rgba(10,132,255,.1);font-weight:600}
-/* Giảm sáng: tone Cát, cả trang dịu xuống (không đảo màu như Đêm) */
-html[data-tone=dim]{--gd-page-bg:#e4ded4;--gd-sidebar-background:#d9d2c6;--gd-overlay-bg:#ece6dc;--gd-dialog-bg:#ece6dc;--gd-ios-glass:rgba(232,226,216,.88);--gd-tone-accent:#6b2a2d}
-html[data-tone=dim],html[data-tone=dim] dialog{filter:brightness(.88) saturate(.92)}
 /* Menu GD HOME Tools: bật ra (phóng nhẹ) và làm tối phần còn lại của trang */
 .gd-tools-menu[open]>summary{background:var(--gd-tone-accent,#7d2025);color:#fff;border-color:transparent;box-shadow:0 4px 14px rgba(0,0,0,.18)}
 .gd-tools-menu[open]>summary::after{color:rgba(255,255,255,.75)}

@@ -36,90 +36,100 @@ window.GDHomeShell = (() => {
   const icon = (name,fallback = '') => '<i data-lucide="' + escape(name) + '" aria-hidden="true">' + escape(fallback) + '</i>';
   const icons = () => window.lucide?.createIcons();
   const MENU_SVG = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
-  // Giao diện sáng/tối dùng chung mọi trang (nhớ trên trình duyệt, đồng bộ giữa các tab)
-  const THEME_KEY = 'gdhome_theme';
-  // Giao diện tối thật (không đảo màu): đọc mọi quy tắc CSS của trang, sinh bản tối – nền sáng → xám than, chữ tối → sáng,
-  // viền sáng → xám đậm; màu nhấn (đỏ đô, xanh…) và ảnh giữ nguyên. Màu viết trực tiếp trong style="" không đổi.
+  // Giao diện: tone màu (7 tone dịu mắt) + thanh trượt Sáng ↔ Tối, dùng chung mọi trang (nhớ trên trình duyệt, đồng bộ giữa các tab)
+  // Độ sáng 100 = bản gốc; 50–99 = nền dịu xuống, chữ vẫn tối; dưới 50 = giao diện tối (nền xám than ánh màu tone, chữ sáng).
+  // Không đảo màu: đọc mọi quy tắc CSS của trang rồi sinh bản đã chỉnh (#gd-dark-sheet); màu nhấn nền và ảnh giữ nguyên.
+  const THEME_KEY = 'gdhome_theme', TONE_KEY = 'gdhome_tone', LIGHT_KEY = 'gdhome_light';
   const hexRgb = h => { h = h.slice(1); if (h.length < 6) h = [...h].map(c => c + c).join(''); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)).concat(h.length === 8 ? parseInt(h.slice(6, 8), 16) / 255 : 1); };
-  function darkColor(css, role) {
+  function darkColor(css, role, level = 0) {
     const rgba = css[0] === '#' ? hexRgb(css) : css === 'white' ? [255, 255, 255, 1] : css === 'black' ? [0, 0, 0, 1] : css.match(/[\d.]+%?/g).map((v, i) => i === 3 && v.endsWith('%') ? parseFloat(v) / 100 : parseFloat(v));
     const [r, g, b] = rgba.map((v, i) => i < 3 ? v / 255 : v), a = rgba[3] ?? 1;
     const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
     let s = d ? d / (1 - Math.abs(2 * l - 1)) : 0, h = !d ? 0 : max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
     h = (h * 60 + 360) % 360;
     let L = l;
-    if (role === 'bg' && l > 0.62) { L = 0.11 + (1 - l) * 0.45; s *= 0.55; }
-    else if (role === 'line' && l > 0.62) { L = 0.22 + (1 - l) * 0.35; s *= 0.5; }
-    else if (role === 'text' && l < 0.5) { L = 0.9 - l * 0.5; s *= 0.7; }
-    else return css;
-    const out = 'hsl(' + h.toFixed(0) + ' ' + (s * 100).toFixed(0) + '% ' + (L * 100).toFixed(0) + '%';
+    if (level >= 50) {   // dịu: nền / viền sáng tối đi tối đa 16%, chữ giữ nguyên
+      const k = (100 - level) / 50;
+      if ((role === 'bg' || role === 'line') && l > 0.62) L = l * (1 - 0.16 * k); else return css;
+    } else {             // tối: kéo càng về 0 nền càng sâu
+      const t = level / 50;
+      if (role === 'bg' && l > 0.62) { L = 0.08 + 0.09 * t + (1 - l) * 0.45; s *= 0.55; }
+      else if (role === 'line' && l > 0.62) { L = 0.2 + 0.08 * t + (1 - l) * 0.35; s *= 0.5; }
+      else if (role === 'text' && l < 0.5) { L = 0.9 - l * 0.5; s *= 0.7; }
+      else return css;
+    }
+    const out = 'hsl(' + h.toFixed(0) + ' ' + (s * 100).toFixed(0) + '% ' + (L * 100).toFixed(1) + '%';
     return out + (a < 1 ? ' / ' + +a.toFixed(3) + ')' : ')');
   }
   const COLOR_RE = /#[0-9a-f]{3,8}\b|rgba?\([^)]*\)|\b(?:white|black)\b/gi;
   const ROLE = prop => /^(background|--gd-(page-bg|sidebar-background|overlay-bg|dialog-bg|ios-glass|surface))/.test(prop) ? 'bg'
     : /^(color|fill|stroke|caret-color|-webkit-text-fill-color|--gd-ink)$/.test(prop) ? 'text' : /(border|outline|column-rule|--gd-.*(line|border))/.test(prop) ? 'line' : '';
-  function darkRules(rules, out) {
+  // Chỉ đọc quy tắc 1 lần, mỗi lần kéo thanh trượt chỉ tính lại màu
+  let colorRules = null;
+  function collectRules(rules, out, media) {
     for (const rule of rules) {
-      if (rule.cssRules && rule.media) { if (/print/.test(rule.media.mediaText)) continue; const inner = []; darkRules(rule.cssRules, inner); if (inner.length) out.push('@media ' + rule.media.mediaText + '{' + inner.join('') + '}'); continue; }
-      if (rule.cssRules && !rule.selectorText) { darkRules(rule.cssRules, out); continue; }
-      if (!rule.style || !rule.selectorText || /data-theme|cs-sheet|@page/.test(rule.selectorText)) continue;
-      let decl = '';
+      if (rule.cssRules && rule.media) { if (!/print/.test(rule.media.mediaText)) collectRules(rule.cssRules, out, rule.media.mediaText); continue; }
+      if (rule.cssRules && !rule.selectorText) { collectRules(rule.cssRules, out, media); continue; }
+      if (!rule.style || !rule.selectorText || /data-theme|gd-look|cs-sheet|@page/.test(rule.selectorText)) continue;
+      const decls = [];
       for (const prop of rule.style) {
         const role = ROLE(prop), value = role && rule.style.getPropertyValue(prop);
         if (!value || !COLOR_RE.test(value)) continue;
         COLOR_RE.lastIndex = 0;
-        const next = value.replace(COLOR_RE, c => darkColor(c.toLowerCase(), role));
-        if (next !== value) decl += prop + ':' + next + (rule.style.getPropertyPriority(prop) ? ' !important' : '') + ';';
+        decls.push([prop, role, value, rule.style.getPropertyPriority(prop) ? ' !important' : '']);
       }
-      if (!decl) continue;
-      const sel = rule.selectorText.split(/,(?![^(]*\))/).map(x => { x = x.trim(); return /^(html|:root)\b/.test(x) ? x.replace(/^(html|:root)/, 'html[data-theme="dark"]') : 'html[data-theme="dark"] ' + x; }).join(',');
-      out.push(sel + '{' + decl + '}');
+      if (decls.length) out.push({media, decls, sel: rule.selectorText.split(/,(?![^(]*\))/).map(x => { x = x.trim(); return /^(html|:root)\b/.test(x) ? x.replace(/^(html|:root)/, 'html.gd-look') : 'html.gd-look ' + x; }).join(',')});
     }
   }
-  function buildDarkSheet() {
+  function buildLookSheet(level) {
+    if (!colorRules) { colorRules = []; for (const sheet of document.styleSheets) { try { collectRules(sheet.cssRules, colorRules); } catch { /* CSS khác tên miền (Google Fonts) */ } } }
+    const css = [];
+    for (const {media, decls, sel} of colorRules) {
+      let decl = '';
+      for (const [prop, role, value, imp] of decls) { const next = value.replace(COLOR_RE, c => darkColor(c.toLowerCase(), role, level)); if (next !== value) decl += prop + ':' + next + imp + ';'; }
+      if (decl) css.push(media ? '@media ' + media + '{' + sel + '{' + decl + '}}' : sel + '{' + decl + '}');
+    }
     let el = document.getElementById('gd-dark-sheet');
-    if (el) return;
-    const out = [];
-    for (const sheet of document.styleSheets) { try { darkRules(sheet.cssRules, out); } catch { /* CSS khác tên miền (Google Fonts) */ } }
-    el = Object.assign(document.createElement('style'), {id: 'gd-dark-sheet', textContent: out.join('\n')});
-    document.head.append(el);
+    if (!el) { el = Object.assign(document.createElement('style'), {id: 'gd-dark-sheet'}); document.head.append(el); }
+    el.textContent = css.join('\n');
   }
-  function applyTheme(theme) {
-    document.documentElement.dataset.theme = theme === 'dark' ? 'dark' : 'light';
-    if (theme === 'dark') buildDarkSheet();
-    document.querySelectorAll('.shell-theme-toggle').forEach(btn => {
-      btn.textContent = theme === 'dark' ? '☀' : '🌙';
-      btn.title = theme === 'dark' ? 'Chuyển giao diện sáng' : 'Chuyển giao diện tối';
-    });
+  const TONES = ['sand','mist','sage','dusk','peach','teal','stone'];
+  const TONE_INFO = {sand:['Cát','#efe9df'],mist:['Sương','#e6ecf3'],sage:['Lá','#e3ece3'],dusk:['Hoàng hôn','#ece3f0'],peach:['Đào','#f3e6de'],teal:['Ngọc','#ddecea'],stone:['Ghi','#e6e6e2']};
+  let look = {tone: 'sand', light: 100}, lookFrame = 0;
+  function applyLook(next = look) {
+    // tone cũ "Đêm" / "Giảm sáng" = tone Cát + thanh trượt
+    const legacy = {night: 0, dim: 72}[next.tone];
+    look = {tone: TONES.includes(next.tone) ? next.tone : 'sand', light: Math.max(0, Math.min(100, Math.round(legacy ?? (Number.isFinite(+next.light) ? +next.light : 100))))};
+    const root = document.documentElement;
+    root.dataset.tone = look.tone;
+    root.dataset.theme = look.light < 50 ? 'dark' : 'light';
+    root.classList.toggle('gd-look', look.light < 100);
+    cancelAnimationFrame(lookFrame);
+    if (look.light < 100) lookFrame = requestAnimationFrame(() => buildLookSheet(look.light));
+    document.querySelectorAll('.shell-tone-dot').forEach(dot => { dot.style.background = TONE_INFO[look.tone][1]; dot.style.filter = 'brightness(' + (0.35 + look.light * 0.0065) + ')'; });
+    document.querySelectorAll('[data-tone-pick]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tonePick === look.tone));
+    document.querySelectorAll('[data-light-range]').forEach(r => { if (+r.value !== look.light) r.value = look.light; });
+    return look.tone;
   }
-  try { applyTheme(localStorage.getItem(THEME_KEY)); } catch { applyTheme('light'); }
-  // Tone màu chung (chọn ở nút tròn trên thanh trên): đổi nền, thanh bên, hộp thoại, nút chính của mọi trang
-  const TONE_KEY = 'gdhome_tone', TONES = ['sand','mist','sage','dusk','dim','night'];
-  const TONE_INFO = {sand:['Cát','#efe9df'],mist:['Sương','#e6ecf3'],sage:['Lá','#e3ece3'],dusk:['Hoàng hôn','#ece3f0'],dim:['Giảm sáng','#9a948c'],night:['Đêm','#1f2430']};
-  function applyTone(tone) {
-    tone = TONES.includes(tone) ? tone : 'sand';
-    document.documentElement.dataset.tone = tone === 'night' ? 'sand' : tone;   // dim: tone Cát + giảm độ sáng (CSS)
-    document.querySelectorAll('.shell-tone-dot').forEach(dot => { dot.style.background = TONE_INFO[tone][1]; });
-    document.querySelectorAll('[data-tone-pick]').forEach(b => b.setAttribute('aria-pressed',b.dataset.tonePick === tone));
-    return tone;
-  }
-  function setTone(tone) {
-    tone = applyTone(tone);
-    try { localStorage.setItem(TONE_KEY,tone); localStorage.setItem(THEME_KEY,tone === 'night' ? 'dark' : 'light'); } catch {}
-    applyTheme(tone === 'night' ? 'dark' : 'light');
-    return tone;
-  }
-  const getTone = () => { try { return applyTone(localStorage.getItem(TONE_KEY) || localStorage.getItem('gdhome-home-bg')); } catch { return applyTone(); } };
+  const saveLook = () => { try { localStorage.setItem(TONE_KEY, look.tone); localStorage.setItem(LIGHT_KEY, look.light); localStorage.setItem(THEME_KEY, look.light < 50 ? 'dark' : 'light'); } catch {} };
+  const readLook = () => { try { const tone = localStorage.getItem(TONE_KEY) || localStorage.getItem('gdhome-home-bg'), light = localStorage.getItem(LIGHT_KEY); return {tone, light: light ?? (localStorage.getItem(THEME_KEY) === 'dark' ? 0 : 100)}; } catch { return {}; } };
+  function setTone(tone) { applyLook({tone, light: tone === 'night' || tone === 'dim' ? undefined : look.light}); saveLook(); return look.tone; }
+  function setLight(light) { applyLook({tone: look.tone, light}); saveLook(); return look.light; }
+  const getTone = () => applyLook(readLook());
+  const applyTheme = theme => setLight(theme === 'dark' ? 0 : 100);   // giữ cho mã cũ gọi bật/tắt tối
   getTone();
   const toneMenu = () => '<details class="hdr-dropdown shell-tone" data-popup><summary class="icon-btn shell-tone-btn" title="Tone màu toàn web" aria-label="Tone màu toàn web"><span class="shell-tone-dot"></span></summary>' +
-    '<div class="hdr-dropdown-menu shell-tone-menu"><div class="shell-tone-title">Tone màu (mọi trang)</div>' +
-    TONES.map(t => '<button type="button" class="hdr-menu-item" data-tone-pick="' + t + '"><span class="shell-tone-swatch" style="background:' + TONE_INFO[t][1] + '"></span><span>' + TONE_INFO[t][0] + '</span></button>').join('') + '</div></details>';
+    '<div class="hdr-dropdown-menu shell-tone-menu"><div class="shell-tone-title">Tone màu (mọi trang)</div><div class="shell-tone-grid">' +
+    TONES.map(t => '<button type="button" class="shell-tone-pick" data-tone-pick="' + t + '" title="' + TONE_INFO[t][0] + '"><span class="shell-tone-swatch" style="background:' + TONE_INFO[t][1] + '"></span><span>' + TONE_INFO[t][0] + '</span></button>').join('') +
+    '</div><label class="shell-light"><span>Sáng</span><input type="range" min="0" max="100" step="1" data-light-range aria-label="Độ sáng giao diện"><span>Tối</span></label>' +
+    '<button type="button" class="shell-light-reset" data-light-reset>Về mặc định</button></div></details>';
   document.addEventListener('click',event => {
     const pick = event.target.closest?.('[data-tone-pick]');
-    if (!pick) return;
-    setTone(pick.dataset.tonePick);
-    pick.closest('details')?.removeAttribute('open');
+    if (pick) return setTone(pick.dataset.tonePick);
+    if (event.target.closest?.('[data-light-reset]')) { applyLook({tone: 'sand', light: 100}); saveLook(); }
   });
+  // Thanh trượt: trái = sáng, phải = tối (ô range đảo chiều bằng CSS direction: rtl)
+  document.addEventListener('input',event => { if (event.target.matches?.('[data-light-range]')) setLight(+event.target.value); });
   // Icon nét đơn sắc (cùng kiểu Lucide) cho các công cụ
   const SVG = paths => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths + '</svg>';
   const TOOL_ICON = {
@@ -136,10 +146,7 @@ window.GDHomeShell = (() => {
     home: SVG('<path d="M3 10l9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>'),
     users: SVG('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>'),
     gear: SVG('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9L7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>')
-  };  window.addEventListener('storage', event => {
-    if (event.key === THEME_KEY) applyTheme(event.newValue);
-    if (event.key === TONE_KEY) applyTone(event.newValue);
-  });
+  };  window.addEventListener('storage', event => { if ([THEME_KEY, TONE_KEY, LIGHT_KEY].includes(event.key)) getTone(); });
 
   function menu(element) {
     if (!element) return;
@@ -744,7 +751,6 @@ window.GDHomeShell = (() => {
           '</div>' +
         '</details>' +
         '<strong id="identity" style="display:none;">' + escape(email) + '</strong>';
-      applyTheme(document.documentElement.dataset.theme);
       getTone();
     } else {
       const loginBtn = container.querySelector('.shell-guest-login-btn');
@@ -768,7 +774,6 @@ window.GDHomeShell = (() => {
 
         if (action === 'theme') {
           const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-          try { localStorage.setItem(THEME_KEY,next); } catch {}
           applyTheme(next);
           return;
         }
@@ -998,5 +1003,5 @@ window.GDHomeShell = (() => {
   // Bảng màu dịu mắt dùng chung (= "default_soft" của Lịch, app-core.js): 2 hàng × 10
   const SOFT_COLORS = ['#C85A5A','#D06D4E','#D9884E','#C9A24D','#528C62','#478982','#4A86B0','#5B68A6','#825D9E','#B05574',
     '#9E4747','#A8643B','#B3863E','#658546','#3E756F','#3E6E91','#465E9C','#5D5499','#734C96','#526071'];
-  return { SOFT_COLORS,TOOL_ROWS,TONES,getTone,setTone,escape,icon,icons,googleSignIn,loginCard,menu,dropdown,closeMenus,toast,saveStatus,dialog,ask,confirm:confirmBox,alert:alertBox,prompt:promptBox,aiNotice,lightbox,initHubJobTracker,checkHubActiveJob,hubJobBody,hubJobRetryAction,api,authHeaders:getShellAuthHeaders,takePastedFiles,clipboardFiles,initSidebarToggle,toggleSidebar,layout,renderAccount,account:renderAccount,liftLayer };
+  return { SOFT_COLORS,TOOL_ROWS,TONES,getTone,setTone,setLight,escape,icon,icons,googleSignIn,loginCard,menu,dropdown,closeMenus,toast,saveStatus,dialog,ask,confirm:confirmBox,alert:alertBox,prompt:promptBox,aiNotice,lightbox,initHubJobTracker,checkHubActiveJob,hubJobBody,hubJobRetryAction,api,authHeaders:getShellAuthHeaders,takePastedFiles,clipboardFiles,initSidebarToggle,toggleSidebar,layout,renderAccount,account:renderAccount,liftLayer };
 })();
