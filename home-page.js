@@ -3,8 +3,12 @@
 const KEY = 'home-v1';
 const MAX_COVER = 1_500_000;   // data URL ảnh JPEG/WebP đã nén ở trình duyệt (~1.1 MB ảnh)
 const IMAGE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
-// Thứ tự ô công cụ trang chủ (admin kéo thả): danh sách đường dẫn, lọc giá trị lạ
-const cleanOrder = list => Array.isArray(list) ? [...new Set(list.filter(h => typeof h === 'string' && /^\/[\w-]{0,40}$/.test(h)))].slice(0, 40) : [];
+// Thứ tự ô công cụ trang chủ (admin kéo thả): danh sách đường dẫn (không lặp) và "#Tên nhóm" (bắt đầu nhóm/hàng mới), lọc giá trị lạ
+const cleanOrder = list => {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set();
+  return list.filter(h => typeof h === 'string' && (/^#[^<>]{0,40}$/.test(h) || (/^\/[\w-]{0,40}$/.test(h) && !seen.has(h) && seen.add(h)))).slice(0, 60);
+};
 
 function adminOf(doc, admins) {
   return admins.length ? admins : (doc.owner ? [doc.owner] : []);

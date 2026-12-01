@@ -64,7 +64,7 @@ body.home-body{margin:0;min-height:100dvh;color:#1d1d1f;font:15px/1.45 var(--gd-
   background-color:#fff!important;padding-left:10px!important;position:relative}
 .has-custom .home-custom+.shell-account-dropdown .shell-user-chip::before{content:"";position:absolute;left:0;top:7px;bottom:7px;width:1px;background-color:#d8d2c8}
 .has-custom .home-custom+.shell-account-dropdown{margin-left:-6px!important}
-.home-custom-menu{left:0;right:auto;min-width:220px}
+.home-custom-menu{left:auto;right:0;min-width:220px}   /* mở sang trái: khối nằm sát mép phải, mở sang phải làm trang rộng ra (hiện thanh cuộn) */
 .home-custom-menu .hdr-menu-item{display:flex;width:100%;gap:8px}
 /* Sắp xếp trang chủ */
 .home-arrange-bar{display:flex;align-items:center;gap:8px;margin-top:18px;padding:10px 14px;border-radius:14px;background:rgba(255,255,255,.85);box-shadow:0 4px 16px rgba(0,0,0,.08)}
@@ -73,3 +73,15 @@ body.home-body{margin:0;min-height:100dvh;color:#1d1d1f;font:15px/1.45 var(--gd-
 .home-tools.is-arranging .home-tile.is-dragging{opacity:.4}
 /* Giao diện tối: ảnh bìa mặc định giữ đậm (màu nhấn tối đã sáng lên cho chữ, không hợp làm nền dưới chữ trắng) */
 html[data-theme=dark] .home-cover{background-image:linear-gradient(135deg,color-mix(in srgb,var(--gd-tone-accent) 38%,#1c1d20) 0%,#1c1d20 100%)}
+/* Nhóm trên trang chủ: tiêu đề nhóm = hàng mới; khi sắp xếp sửa tên được, nhóm trống có chỗ thả */
+.home-group-title{display:flex;align-items:center;gap:6px;margin:10px 0 -4px}
+.home-group-name{flex:1;min-width:0;border:0;background:none;padding:2px 0;font:600 13px var(--gd-font);letter-spacing:.06em;text-transform:uppercase;color:inherit;opacity:.7;outline:none}
+.home-group-name[readonly]{pointer-events:none}
+.home-group-title.is-blank:not(:has(input:not([readonly]))){display:none}
+.home-group-del{display:none;border:0;background:none;font-size:18px;line-height:1;cursor:pointer;color:inherit;opacity:.6}
+.home-tools.is-arranging .home-group-title{padding:4px 10px;border-radius:10px;outline:2px dashed rgba(0,0,0,.18);outline-offset:-2px}
+.home-tools.is-arranging .home-group-name{text-transform:none;letter-spacing:0;opacity:1}
+.home-tools.is-arranging .home-group-del{display:block}
+.home-row.is-empty{display:none;min-height:64px;border-radius:14px;outline:2px dashed rgba(0,0,0,.18);outline-offset:-6px}
+.home-tools.is-arranging .home-row.is-empty{display:grid}
+.home-tools.is-arranging .home-row.is-empty::after{content:"Kéo ô vào đây";grid-column:1/-1;align-self:center;text-align:center;opacity:.5}

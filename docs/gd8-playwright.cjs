@@ -2458,6 +2458,34 @@ cases['rd'] = async page => {
   await page.locator('[data-rd=exit]').click();
 };
 
+cases['home-nhom'] = async page => {
+  // Tùy chỉnh (admin): mở menu không làm trang rộng ra; Sắp xếp trang chủ tạo nhóm mới (hàng mới có tên), kéo ô vào nhóm, lưu cho mọi người
+  await page.route('**/api/access', r => r.fulfill({json:{isAdmin:true}}));
+  await page.setViewportSize({width:2752,height:991});
+  await page.goto('/tools',{waitUntil:'domcontentloaded'});
+  await page.locator('.home-custom-btn').click();
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),2752,'Mở Tùy chỉnh không hiện thanh cuộn ngang');
+  await page.locator('.home-custom [data-act=arrange]').click();
+  await page.locator('[data-arr=group]').click();
+  await page.keyboard.type('Thiết kế');
+  const tile = page.locator('.home-tile').first(), href = await tile.getAttribute('href');
+  await tile.dragTo(page.locator('.home-row.is-empty'));
+  await page.locator('[data-arr=save]').click();
+  await page.locator('.home-arrange-bar').waitFor({state:'detached'});
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.locator('.home-group-title').waitFor();
+  assert.equal(await page.locator('.home-group-name').inputValue(),'Thiết kế');
+  assert.equal(await page.locator('.home-group-title + .home-row .home-tile').first().getAttribute('href'),href,'Ô đã kéo nằm trong nhóm mới');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),'Không tràn ngang');
+  if (process.env.GD8_SHOTS) await page.screenshot({path: path.join(process.env.GD8_SHOTS,'home-nhom-2752.png')});
+  // Mặc định: bỏ nhóm
+  await page.locator('.home-custom-btn').click();
+  await page.locator('.home-custom [data-act=arrange]').click();
+  await page.locator('[data-arr=reset]').click();
+  await page.locator('[data-arr=save]').click();
+  await page.locator('.home-arrange-bar').waitFor({state:'detached'});
+  assert.equal(await page.locator('.home-group-title').count(),0);
+};
 cases['home'] = async page => {
   // Trang chủ: 2 hàng công cụ đúng thứ tự, menu cùng thứ tự, logo về trang chủ, ảnh bìa, đổi nền; /du-lieu là trang riêng; gộp dự án
   const order = ['/thong-ke','/mau-tra-loi','/','/chot-ma','/du-an','/giao-viec','/so-sanh','/ve-hien-trang','/bang-trang','/nhan-su'];   // Thư viện vật liệu (/du-lieu) mở từ Chốt mã

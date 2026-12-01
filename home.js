@@ -6,15 +6,38 @@
   tools.innerHTML = GDHomeShell.TOOL_ROWS.map(row => '<div class="home-row">' + row.map(([href, label, glyph, note]) =>
     '<a class="home-tile" href="' + href + '"><span class="home-tile-icon">' + glyph + '</span><strong>' + esc(label) + '</strong><small>' + esc(note) + '</small></a>').join('') + '</div>').join('');
   const defaultOrder = GDHomeShell.TOOL_ROWS.flat().map(([href]) => href);
-  // Xếp lại ô theo thứ tự admin đã kéo thả (giữ nguyên phần tử để không mất trạng thái ẩn theo Phân quyền), 4 ô mỗi hàng
-  function arrange(order) {
-    const tiles = [...tools.querySelectorAll('.home-tile')], rank = href => { const i = order.indexOf(href); return i < 0 ? 999 + defaultOrder.indexOf(href) : i; };
-    tiles.sort((a, b) => rank(a.getAttribute('href')) - rank(b.getAttribute('href')));
-    const rows = [];
-    for (let i = 0; i < tiles.length; i += 4) { const row = document.createElement('div'); row.className = 'home-row'; row.append(...tiles.slice(i, i + 4)); rows.push(row); }
-    tools.replaceChildren(...rows);
+  // Xếp lại ô theo thứ tự admin đã kéo thả (giữ nguyên phần tử để không mất trạng thái ẩn theo Phân quyền), 4 ô mỗi hàng.
+  // "#Tên" trong thứ tự = bắt đầu nhóm mới (hàng mới, có tiêu đề; "#" trống = chỉ xuống hàng)
+  let dragged = null, before = null, bar = null;
+  const GROUP = '#';
+  const rowOf = (tiles, empty) => { const row = document.createElement('div'); row.className = 'home-row' + (empty ? ' is-empty' : ''); row.append(...tiles); return row; };
+  function groupTitle(name) {
+    const title = document.createElement('div');
+    title.className = 'home-group-title' + (name ? '' : ' is-blank');
+    title.innerHTML = '<input class="home-group-name" maxlength="40" placeholder="Tên nhóm (để trống = chỉ xuống hàng)" aria-label="Tên nhóm">' +
+      '<button type="button" class="home-group-del" title="Bỏ nhóm (ô gộp vào nhóm trên)" aria-label="Bỏ nhóm">×</button>';
+    Object.assign(title.firstChild, {value: name, readOnly: !bar});
+    return title;
   }
-  const currentOrder = () => [...tools.querySelectorAll('.home-tile')].map(a => a.getAttribute('href'));
+  function arrange(order) {
+    const left = new Map([...tools.querySelectorAll('.home-tile')].map(t => [t.getAttribute('href'), t]));
+    const groups = [{name: null, tiles: []}];
+    for (const key of order) {
+      if (key.startsWith(GROUP)) groups.push({name: key.slice(1), tiles: []});
+      else if (left.has(key)) { groups.at(-1).tiles.push(left.get(key)); left.delete(key); }
+    }
+    // công cụ chưa có trong thứ tự (mới thêm): cuối cùng, theo thứ tự mặc định
+    groups.at(-1).tiles.push(...[...left.values()].sort((a, b) => defaultOrder.indexOf(a.getAttribute('href')) - defaultOrder.indexOf(b.getAttribute('href'))));
+    const out = [];
+    for (const g of groups) {
+      if (g.name !== null) out.push(groupTitle(g.name));
+      for (let i = 0; i < g.tiles.length; i += 4) out.push(rowOf(g.tiles.slice(i, i + 4)));
+      if (!g.tiles.length && g.name !== null) out.push(rowOf([], true));   // nhóm trống: chỗ thả ô vào
+    }
+    tools.replaceChildren(...out);
+  }
+  const currentOrder = () => [...tools.children].flatMap(el => el.matches('.home-group-title') ? [GROUP + el.querySelector('input').value.trim()]
+    : [...el.querySelectorAll('.home-tile')].map(a => a.getAttribute('href')));
 
   // Ảnh bìa
   const cover = $('#home-cover'), actions = cover.querySelector('.home-cover-actions');
@@ -79,7 +102,6 @@
   }).catch(() => {});
 
   // Sắp xếp trang chủ: kéo thả ô công cụ, Lưu cho mọi tài khoản (thứ tự lưu trên server cùng ảnh bìa)
-  let dragged = null, before = null, bar = null;
   function startArrange() {
     if (bar) return;
     before = currentOrder();
@@ -87,11 +109,14 @@
     tools.querySelectorAll('.home-tile').forEach(tile => { tile.draggable = true; });
     bar = document.createElement('div');
     bar.className = 'home-arrange-bar';
-    bar.innerHTML = '<span>Kéo thả các ô để đổi thứ tự trang chủ</span><button type="button" class="btn btn-outline" data-arr="reset">Mặc định</button>' +
+    bar.innerHTML = '<span>Kéo thả các ô để đổi thứ tự, kéo vào nhóm khác để chuyển hàng</span><button type="button" class="btn btn-outline" data-arr="group">+ Nhóm mới</button>' +
+      '<button type="button" class="btn btn-outline" data-arr="reset">Mặc định</button>' +
       '<button type="button" class="btn btn-outline" data-arr="cancel">Huỷ</button><button type="button" class="btn btn-primary" data-arr="save">Lưu</button>';
     tools.before(bar);
+    tools.querySelectorAll('.home-group-name').forEach(input => { input.readOnly = false; });
     bar.onclick = async event => {
       const act = event.target.closest('[data-arr]')?.dataset.arr;
+      if (act === 'group') { arrange([...currentOrder(), GROUP + 'Nhóm mới']); [...tools.querySelectorAll('.home-group-name')].at(-1)?.select(); }
       if (act === 'reset') arrange(defaultOrder);
       if (act === 'cancel') { arrange(before); stopArrange(); }
       if (act === 'save') { await save({order: currentOrder()}); stopArrange(); }
@@ -101,7 +126,13 @@
     tools.classList.remove('is-arranging');
     tools.querySelectorAll('.home-tile').forEach(tile => { tile.draggable = false; });
     bar?.remove(); bar = null;
+    arrange(currentOrder());   // vẽ lại: nhóm tên trống thành chỉ xuống hàng, ô tên chỉ đọc
   }
+  tools.addEventListener('click', event => {
+    const del = event.target.closest('.home-group-del');
+    if (bar && del) { del.parentElement.remove(); arrange(currentOrder()); }
+  });
+  tools.addEventListener('keydown', event => { if (event.key === 'Enter' && event.target.matches('.home-group-name')) event.target.blur(); });
   tools.addEventListener('click', event => { if (bar && event.target.closest('.home-tile')) event.preventDefault(); });
   tools.addEventListener('dragstart', event => {
     dragged = event.target.closest?.('.home-tile');
@@ -111,13 +142,25 @@
     dragged.classList.add('is-dragging');
   });
   tools.addEventListener('dragover', event => {
-    const target = event.target.closest?.('.home-tile');
-    if (!dragged || !target || target === dragged) return event.preventDefault();
+    if (!dragged) return;
     event.preventDefault();
-    const order = currentOrder(), from = order.indexOf(dragged.getAttribute('href'));
-    order.splice(from, 1);
-    const box = target.getBoundingClientRect(), to = order.indexOf(target.getAttribute('href')) + (event.clientX > box.left + box.width / 2 ? 1 : 0);
-    order.splice(to, 0, dragged.getAttribute('href'));
+    const target = event.target.closest?.('.home-tile');
+    if (target === dragged) return;
+    const href = dragged.getAttribute('href'), order = currentOrder();
+    order.splice(order.indexOf(href), 1);
+    let to;
+    if (target) {
+      const box = target.getBoundingClientRect();
+      to = order.indexOf(target.getAttribute('href')) + (event.clientX > box.left + box.width / 2 ? 1 : 0);
+    } else {
+      // thả vào chỗ trống của 1 nhóm (hàng / tiêu đề): xuống cuối nhóm đó = trước tiêu đề nhóm kế tiếp
+      let next = event.target.closest?.('.home-row, .home-group-title');
+      if (!next) return;
+      do next = next.nextElementSibling; while (next && !next.matches('.home-group-title'));
+      const k = [...tools.querySelectorAll('.home-group-title')].indexOf(next);
+      to = k < 0 ? order.length : order.findIndex((key, i) => key.startsWith(GROUP) && order.slice(0, i).filter(x => x.startsWith(GROUP)).length === k);
+    }
+    order.splice(to, 0, href);
     if (order.join() !== currentOrder().join()) arrange(order);
   });
   tools.addEventListener('dragend', () => { dragged?.classList.remove('is-dragging'); dragged = null; });
