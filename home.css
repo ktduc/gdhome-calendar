@@ -67,7 +67,12 @@ body.home-body{margin:0;min-height:100dvh;color:#1d1d1f;font:15px/1.45 var(--gd-
 .home-custom-menu{left:auto;right:0;min-width:220px}   /* mở sang trái: khối nằm sát mép phải, mở sang phải làm trang rộng ra (hiện thanh cuộn) */
 .home-custom-menu .hdr-menu-item{display:flex;width:100%;gap:8px}
 /* Sắp xếp trang chủ */
-.home-arrange-bar{display:flex;align-items:center;gap:8px;margin-top:18px;padding:10px 14px;border-radius:14px;background:rgba(255,255,255,.85);box-shadow:0 4px 16px rgba(0,0,0,.08)}
+/* Thanh sắp xếp nổi ở đáy màn hình (không đẩy trang) + luôn chừa chỗ thanh cuộn: bật sắp xếp / thêm nhóm không làm trang xô ngang, hiện thêm thanh cuộn */
+html:has(body.home-body){scrollbar-gutter:stable}
+.home-arrange-bar{position:fixed;left:50%;bottom:16px;z-index:500;transform:translateX(-50%);width:min(1100px,calc(100vw - 32px));box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;border-radius:14px;background:rgba(255,255,255,.92);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:0 8px 28px rgba(0,0,0,.18)}
+.home-tools.is-arranging{padding-bottom:90px}
+.home-new-row{display:grid;place-items:center;height:40px;border-radius:14px;outline:2px dashed rgba(0,0,0,.14);outline-offset:-4px;font-size:13px;opacity:.55}
+.home-new-row:hover{opacity:.9}
 .home-arrange-bar span{flex:1;font-weight:500}
 .home-tools.is-arranging .home-tile{cursor:grab;outline:2px dashed rgba(0,0,0,.18);outline-offset:-6px;transition:none}
 .home-tools.is-arranging .home-tile.is-dragging{opacity:.4}

@@ -2464,10 +2464,18 @@ cases['home-nhom'] = async page => {
   await page.setViewportSize({width:2752,height:991});
   await page.goto('/tools',{waitUntil:'domcontentloaded'});
   await page.locator('.home-custom-btn').click();
-  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),2752,'Mở Tùy chỉnh không hiện thanh cuộn ngang');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),'Mở Tùy chỉnh không hiện thanh cuộn ngang');
+  const width0 = await page.evaluate(() => document.documentElement.clientWidth);
   await page.locator('.home-custom [data-act=arrange]').click();
+  // Kéo ô cuối vào dải ＋ dưới nhóm đầu: thành hàng mới riêng (nhóm tên trống)
+  const lastHref = await page.locator('.home-tile').last().getAttribute('href');
+  await page.locator('.home-tile').last().dragTo(page.locator('.home-new-row').first());
+  assert.equal(await page.locator('.home-group-title').count(), 1, 'Thả vào dải ＋ tạo hàng mới');
+  assert.equal(await page.locator('.home-group-title + .home-row .home-tile').first().getAttribute('href'), lastHref);
+  await page.locator('.home-group-del').click();
   await page.locator('[data-arr=group]').click();
   await page.keyboard.type('Thiết kế');
+  assert.equal(await page.evaluate(() => document.documentElement.clientWidth), width0, 'Bật sắp xếp / thêm nhóm không làm trang xô ngang');
   const tile = page.locator('.home-tile').first(), href = await tile.getAttribute('href');
   await tile.dragTo(page.locator('.home-row.is-empty'));
   await page.locator('[data-arr=save]').click();

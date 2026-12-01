@@ -29,11 +29,12 @@
     // công cụ chưa có trong thứ tự (mới thêm): cuối cùng, theo thứ tự mặc định
     groups.at(-1).tiles.push(...[...left.values()].sort((a, b) => defaultOrder.indexOf(a.getAttribute('href')) - defaultOrder.indexOf(b.getAttribute('href'))));
     const out = [];
-    for (const g of groups) {
+    groups.forEach((g, k) => {
       if (g.name !== null) out.push(groupTitle(g.name));
       for (let i = 0; i < g.tiles.length; i += 4) out.push(rowOf(g.tiles.slice(i, i + 4)));
       if (!g.tiles.length && g.name !== null) out.push(rowOf([], true));   // nhóm trống: chỗ thả ô vào
-    }
+      if (bar) { const strip = Object.assign(document.createElement('div'), {className: 'home-new-row', textContent: '＋ Thả ô vào đây để tạo hàng / nhóm mới'}); strip.dataset.after = k; out.push(strip); }
+    });
     tools.replaceChildren(...out);
   }
   const currentOrder = () => [...tools.children].flatMap(el => el.matches('.home-group-title') ? [GROUP + el.querySelector('input').value.trim()]
@@ -109,11 +110,11 @@
     tools.querySelectorAll('.home-tile').forEach(tile => { tile.draggable = true; });
     bar = document.createElement('div');
     bar.className = 'home-arrange-bar';
-    bar.innerHTML = '<span>Kéo thả các ô để đổi thứ tự, kéo vào nhóm khác để chuyển hàng</span><button type="button" class="btn btn-outline" data-arr="group">+ Nhóm mới</button>' +
+    bar.innerHTML = '<span>Kéo thả ô để đổi chỗ; thả vào dải ＋ để tạo hàng / nhóm mới, bấm tên nhóm để đặt tên</span><button type="button" class="btn btn-outline" data-arr="group">+ Nhóm mới</button>' +
       '<button type="button" class="btn btn-outline" data-arr="reset">Mặc định</button>' +
       '<button type="button" class="btn btn-outline" data-arr="cancel">Huỷ</button><button type="button" class="btn btn-primary" data-arr="save">Lưu</button>';
     tools.before(bar);
-    tools.querySelectorAll('.home-group-name').forEach(input => { input.readOnly = false; });
+    arrange(currentOrder());   // vẽ lại: tên nhóm sửa được, có dải thả tạo hàng mới
     bar.onclick = async event => {
       const act = event.target.closest('[data-arr]')?.dataset.arr;
       if (act === 'group') { arrange([...currentOrder(), GROUP + 'Nhóm mới']); [...tools.querySelectorAll('.home-group-name')].at(-1)?.select(); }
@@ -141,9 +142,22 @@
     event.dataTransfer.setData('text/plain', dragged.getAttribute('href'));
     dragged.classList.add('is-dragging');
   });
+  // Thả vào dải "＋" sau nhóm k: ô thành hàng mới (nhóm tên trống, đặt tên được) ngay dưới nhóm đó
+  const groupEnd = (order, k) => { const i = order.findIndex((key, j) => key.startsWith(GROUP) && order.slice(0, j).filter(x => x.startsWith(GROUP)).length === k); return i < 0 ? order.length : i; };
+  tools.addEventListener('drop', event => {
+    const strip = event.target.closest?.('.home-new-row');
+    if (!dragged || !strip) return;
+    event.preventDefault();
+    const href = dragged.getAttribute('href'), order = currentOrder();
+    order.splice(order.indexOf(href), 1);
+    order.splice(groupEnd(order, +strip.dataset.after), 0, GROUP, href);
+    arrange(order);
+    tools.querySelector('.home-tile[href="' + CSS.escape(href) + '"]')?.closest('.home-row')?.previousElementSibling?.querySelector('.home-group-name')?.focus();
+  });
   tools.addEventListener('dragover', event => {
     if (!dragged) return;
     event.preventDefault();
+    if (event.target.closest?.('.home-new-row')) return;
     const target = event.target.closest?.('.home-tile');
     if (target === dragged) return;
     const href = dragged.getAttribute('href'), order = currentOrder();
@@ -158,7 +172,7 @@
       if (!next) return;
       do next = next.nextElementSibling; while (next && !next.matches('.home-group-title'));
       const k = [...tools.querySelectorAll('.home-group-title')].indexOf(next);
-      to = k < 0 ? order.length : order.findIndex((key, i) => key.startsWith(GROUP) && order.slice(0, i).filter(x => x.startsWith(GROUP)).length === k);
+      to = groupEnd(order, k);
     }
     order.splice(to, 0, href);
     if (order.join() !== currentOrder().join()) arrange(order);
