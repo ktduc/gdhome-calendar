@@ -6741,6 +6741,43 @@ cases['tool-nho'] = async page => {
     for (const [name,url] of Object.entries(keep)) require('node:fs').writeFileSync(path.join(process.env.GD8_SHOTS,'tn-' + name.slice(0,12).replace(/\W+/g,'_') + '.jpg'),Buffer.from(url.split(',')[1],'base64'));
     await page.screenshot({path:path.join(process.env.GD8_SHOTS,'tool-nho-bia.png')});
   }
+  // Góp ý 01/12: trang gốc không xoá được; cột danh sách tạo bìa hàng loạt + sửa danh sách; ô Công trình sổ danh sách; kéo đổi thứ tự
+  await page.locator('#tn-all').uncheck();
+  await page.locator('.tn-card').first().locator('.tn-card-h .tn-more').click();
+  await page.locator('.tn-menu [data-m=del]').click();
+  assert.equal(await page.locator('dialog.gd-ask[open]').count(),0,'Trang gốc: không hỏi xoá');
+  assert.equal(await page.locator('.tn-card').count(),4,'Trang gốc không xoá được');
+  const tangList = page.locator('.tn-list[data-list=tang]');
+  for (const v of ['TẦNG 3','TẦNG 4']) await tangList.locator('[data-pick][value="' + v + '"]').check();
+  await tangList.locator('[data-make]').click();
+  assert.equal(await page.locator('.tn-card').count(),6,'Tạo 2 bìa tầng từ danh sách');
+  assert.equal(await page.locator('.tn-card').last().locator('[data-f=t]').innerText(),'TẦNG 4');
+  const v2 = page.locator('.tn-card').first().locator('[data-f=v2]');
+  await v2.click();
+  await page.locator('.tn-menu [data-ct="nhà phố"]').click();
+  assert.equal(await page.locator('.tn-card').first().locator('[data-f=v2]').innerText(),'Thiết kế thi công nội thất nhà phố');
+  await page.locator('.tn-card').first().locator('[data-f=v2]').dblclick();
+  assert.equal(await page.evaluate(() => document.activeElement?.dataset.f),'v2','Nháy đúp để gõ tay');
+  const phong = page.locator('.tn-list[data-list=phong]');
+  await phong.locator('[data-edit-list]').click();
+  await phong.locator('textarea').fill('PHÒNG A\nPHÒNG B');
+  await page.locator('.tn-list[data-list=phong] [data-edit-list]').click();
+  assert.deepEqual(await page.locator('.tn-list[data-list=phong] [data-pick]').evaluateAll(l => l.map(i => i.value)),['PHÒNG A','PHÒNG B']);
+  await page.setViewportSize({width:1440,height:3400}); await page.waitForTimeout(100);   // khỏi cuộn giữa lúc kéo (Playwright cuộn tới đích làm lệch điểm bắt đầu kéo)
+  await page.waitForTimeout(900); await page.waitForFunction(() => /Đã lưu/.test(document.querySelector('#save-status').textContent));
+  await page.reload({waitUntil:'domcontentloaded'}); await page.locator('.tn-card').nth(5).waitFor();   // tải lại: thấy đủ 6 bìa đã lưu, rồi kéo
+  await page.locator('.tn-card').last().locator('.tn-grip').dragTo(page.locator('.tn-card').first(),{targetPosition:{x:5,y:40}});
+  assert.equal(await page.locator('.tn-card').first().locator('[data-f=t]').innerText(),'TẦNG 4','Kéo thả đổi thứ tự');
+  assert.match(await page.locator('.tn-card').first().locator('.tn-card-h').innerText(),/^⠿\s*1\. Bìa tầng/);
+  for (let i = 0; i < 30 && saved.pages[0]?.f?.t !== 'TẦNG 4'; i++) { await page.waitForTimeout(300); saved = await page.evaluate(() => GDHomeShell.api('/api/tool-nho')); }
+  assert.equal(saved.pages[0].f.t,'TẦNG 4','Lưu thứ tự mới');
+  assert.deepEqual(saved.lists.phong,['PHÒNG A','PHÒNG B'],'Lưu danh sách đã sửa');
+  assert.ok(saved.pages.some(p => p.id === 'goc-bia-du-an'),'Có trang gốc');
+  for (const width of [1280,1920,2560,390]) {
+    await page.setViewportSize({width,height:900});
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),'Cột danh sách không làm tràn ngang ở ' + width);
+  }
+  if (process.env.GD8_SHOTS) { await page.setViewportSize({width:1440,height:900}); await page.screenshot({path:path.join(process.env.GD8_SHOTS,'tool-nho-danh-sach.png')}); }
 };
 
 async function main() {

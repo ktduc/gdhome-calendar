@@ -19,11 +19,19 @@ function normalizePage(p) {
     img: pick(p.img, v => ASSET.test(v), 20)};
 }
 
+// Danh sách soạn sẵn: {tang|phong|ct: [chữ]}; null = dùng mặc định
+function normalizeLists(lists) {
+  if (!lists || typeof lists !== 'object') return null;
+  const out = {};
+  for (const k of ['tang', 'phong', 'ct']) if (Array.isArray(lists[k])) out[k] = lists[k].filter(v => typeof v === 'string').map(v => v.replace(/\s+/g, ' ').trim().slice(0, 120)).filter(Boolean).slice(0, 80);
+  return Object.keys(out).length ? out : null;
+}
+
 function normalizeDoc(body) {
   const seen = new Set();
   const pages = (Array.isArray(body?.pages) ? body.pages : []).slice(0, MAX_PAGES).map(normalizePage)
     .filter(p => p && !seen.has(p.id) && seen.add(p.id));
-  return {pages, updatedAt: Number(body?.updatedAt) || 0};
+  return {pages, lists: normalizeLists(body?.lists), updatedAt: Number(body?.updatedAt) || 0};
 }
 
 async function handleToolNho(req, res, urlPath, {store, dataKey, readJsonBody, sendJson}) {

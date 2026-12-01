@@ -42,6 +42,13 @@
       f: {t: 'TIẾN ĐỘ TRIỂN KHAI THI CÔNG NỘI THẤT VÀ PHẦN THÔ', i: 'Thời gian thi công được thống nhất theo hiện trạng, khối lượng công việc và điều kiện thực tế. Mỗi giai đoạn cần thời gian thực hiện, kiểm tra và nghiệm thu để bảo đảm chất lượng, an toàn và tiến độ chung.'}}
   };
   const CATS = [['bia', 'Bìa 3D'], ['luu-y', 'Văn bản lưu ý']];
+  // Danh sách soạn sẵn (anh sửa được ở cột bên trái): tick tầng / phòng để tạo bìa hàng loạt; loại công trình cho ô "Công trình"
+  const LISTS = {
+    tang: {name: 'Tầng', tpl: 'bia-tang', items: ['TẦNG HẦM', 'TẦNG 1', 'TẦNG LỬNG', 'TẦNG 2', 'TẦNG 3', 'TẦNG 4', 'TẦNG 5', 'TẦNG TUM', 'TẦNG MÁI']},
+    phong: {name: 'Phòng', tpl: 'bia-phong', items: ['PHÒNG KHÁCH', 'PHÒNG KHÁCH BẾP', 'PHÒNG BẾP ĂN', 'PHÒNG NGỦ MASTER', 'PHÒNG NGỦ 1', 'PHÒNG NGỦ 2', 'PHÒNG NGỦ CON', 'PHÒNG THỜ', 'PHÒNG LÀM VIỆC', 'PHÒNG VỆ SINH', 'SẢNH', 'HÀNH LANG CẦU THANG', 'BAN CÔNG', 'PHÒNG GIẶT PHƠI']},
+    ct: {name: 'Loại công trình', items: ['căn hộ chung cư', 'nhà phố', 'căn hộ liền kề', 'biệt thự', 'shophouse', 'penthouse', 'văn phòng']}
+  };
+  const CT_PREFIX = 'Thiết kế thi công nội thất ';
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
   function defaults(tpl) {
@@ -98,7 +105,7 @@
     return bytes;
   }
 
-  const api = {TEMPLATES, CATS, defaults, value, render, fileName, setJpegDpi};
+  const api = {TEMPLATES, CATS, LISTS, CT_PREFIX, defaults, value, render, fileName, setJpegDpi};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GDHomeToolPages = api;
 })(typeof window !== 'undefined' ? window : globalThis);

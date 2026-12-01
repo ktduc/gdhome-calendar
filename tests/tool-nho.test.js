@@ -12,6 +12,11 @@ test('tool nhỏ: chỉ giữ trang đúng mẫu, chữ và tên ảnh hợp l�
   assert.deepEqual(doc.pages[0], {id: 'p1', tpl: 'bia-tang', f: {t: 'TẦNG 2\n'}, img: {s1: name}});
 });
 
+test('tool nhỏ: danh sách soạn sẵn chỉ giữ tầng / phòng / công trình là chữ', () => {
+  assert.deepEqual(normalizeDoc({lists: {tang: [' TẦNG  9 ', 3, ''], x: ['a']}}).lists, {tang: ['TẦNG 9']});
+  assert.equal(normalizeDoc({lists: 'x'}).lists, null);
+});
+
 test('tool nhỏ: tên file theo chữ chính, ghi PPI vào JPG', () => {
   const P = require('../tool-nho-page');
   assert.equal(P.fileName({tpl: 'bia-tang', f: {t: 'TẦNG 2'}}, 0), '01 - Bìa tầng - TẦNG 2.jpg');

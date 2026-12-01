@@ -8,6 +8,11 @@
   const uid = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const tplOf = page => P.TEMPLATES[page.tpl];
   const inCat = () => state.doc.pages.filter(p => tplOf(p).cat === state.cat);
+  const esc = Shell.escape;
+  // Trang gốc: mỗi mẫu 1 trang cố định (id goc-<mẫu>), luôn có, không xoá được
+  const GOC = tpl => 'goc-' + tpl, isGoc = page => page.id === GOC(page.tpl);
+  const listOf = k => state.doc.lists?.[k] || P.LISTS[k].items;
+  let editingList = null;
   const pageOf = el => state.doc.pages.find(p => p.id === el?.closest('[data-id]')?.dataset.id);
 
   // ---------- ảnh trong kho chung (cần đăng nhập nên tải bằng fetch rồi dùng blob URL) ----------
@@ -34,13 +39,26 @@
   }
   function cardHtml(page, i) {
     return '<article class="tn-card' + (state.sel.has(page.id) ? ' is-sel' : '') + ' tn-card-' + tplOf(page).cat + '" data-id="' + page.id + '">' +
-      '<header class="tn-card-h"><label class="tn-check"><input type="checkbox" data-sel' + (state.sel.has(page.id) ? ' checked' : '') + '>' +
-      '<span>' + (i + 1) + '. ' + tplOf(page).name + '</span></label>' +
+      '<header class="tn-card-h" draggable="true" title="Kéo để đổi thứ tự (tên file tải về theo thứ tự này)"><span class="tn-grip" aria-hidden="true">⠿</span><label class="tn-check"><input type="checkbox" data-sel' + (state.sel.has(page.id) ? ' checked' : '') + '>' +
+      '<span>' + (i + 1) + '. ' + tplOf(page).name + (isGoc(page) ? ' <em class="tn-goc">gốc</em>' : '') + '</span></label>' +
       '<button type="button" class="tn-more" data-more title="Nhân đôi, tải ảnh, xoá (hoặc chuột phải vào trang)" aria-label="Thao tác trang">⋯</button></header>' +
       '<div class="tn-stage">' + P.render(page, imgUrl) + '</div></article>';
   }
+  function renderLists() {
+    const box = byId('tn-lists');
+    box.hidden = state.cat !== 'bia';
+    if (box.hidden) return;
+    box.innerHTML = '<div class="tn-nav-h">Danh sách soạn sẵn</div>' + Object.entries(P.LISTS).map(([k, l]) => '<section class="tn-list" data-list="' + k + '">' +
+      '<div class="tn-list-h"><b>' + l.name + '</b><button type="button" class="tn-link" data-edit-list>' + (editingList === k ? 'Xong' : 'Sửa') + '</button></div>' +
+      (editingList === k ? '<textarea rows="9" data-list-text aria-label="' + l.name + ', mỗi dòng một mục">' + esc(listOf(k).join('\n')) + '</textarea><small>Mỗi dòng một mục</small>'
+        : l.tpl ? '<div class="tn-picks">' + listOf(k).map(v => '<label class="tn-check"><input type="checkbox" data-pick value="' + esc(v) + '"> ' + esc(v) + '</label>').join('') + '</div>' +
+          '<button type="button" class="btn btn-outline btn-sm" data-make>Tạo bìa ' + l.name.toLowerCase() + ' đã tick</button>'
+        : '<p class="tn-list-note">' + listOf(k).map(esc).join(' · ') + '</p><small>Bấm ô “Công trình” trên Bìa dự án để chọn</small>') +
+      '</section>').join('');
+  }
   function render() {
     renderNav();
+    renderLists();
     const list = inCat();
     byId('tn-grid').className = 'tn-grid tn-grid-' + state.cat;
     byId('tn-grid').innerHTML = list.length ? list.map(cardHtml).join('') : '<p class="tn-empty">Chưa có trang nào. Bấm nút “+ …” ở trên để thêm.</p>';
@@ -70,7 +88,7 @@
   }
   async function post(force = false) {
     try {
-      const res = await Shell.api('/api/tool-nho', {method: 'POST', body: {pages: state.doc.pages, baseAt: state.doc.updatedAt, force}});
+      const res = await Shell.api('/api/tool-nho', {method: 'POST', body: {pages: state.doc.pages, lists: state.doc.lists, baseAt: state.doc.updatedAt, force}});
       state.doc.updatedAt = res.updatedAt;
       Shell.saveStatus(byId('save-status'), 'saved');
     } catch (error) {
@@ -92,6 +110,8 @@
     byId('tn-grid').querySelector('[data-id="' + page.id + '"]')?.scrollIntoView({block: 'nearest', behavior: 'smooth'});
   }
   async function removePages(pages) {
+    if (pages.some(isGoc)) Shell.toast('Trang gốc không xoá được (chỉ sửa).');
+    pages = pages.filter(p => !isGoc(p));
     if (!pages.length || !await Shell.ask({title: 'Xoá ' + pages.length + ' trang?', message: 'Trang đã xoá không lấy lại được.', okText: 'Xoá', danger: true})) return;
     state.doc.pages = state.doc.pages.filter(p => !pages.includes(p));
     pages.forEach(p => state.sel.delete(p.id));
@@ -160,6 +180,29 @@
   // ---------- menu chuột phải ----------
   let menu = null;
   const closeMenu = () => { menu?.remove(); menu = null; };
+  function place(x, y) {
+    document.body.append(menu);
+    const r = menu.getBoundingClientRect();
+    menu.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + 'px';
+    menu.style.top = Math.max(8, Math.min(y, innerHeight - r.height - 8)) + 'px';
+  }
+  // Ô "Công trình" (bìa dự án): bấm sổ danh sách loại công trình, nháy đúp để gõ tay
+  function openCtMenu(page, el) {
+    closeMenu();
+    menu = document.createElement('div');
+    menu.className = 'tn-menu'; menu.setAttribute('role', 'menu');
+    menu.innerHTML = listOf('ct').map(v => '<button type="button" role="menuitem" data-ct="' + esc(v) + '">' + esc(v) + '</button>').join('') +
+      '<small class="tn-menu-note">Nháy đúp vào ô để gõ tay · sửa danh sách ở cột trái</small>';
+    const r = el.getBoundingClientRect();
+    place(r.left, r.bottom + 4);
+    menu.onclick = e => {
+      const b = e.target.closest('[data-ct]');
+      if (!b) return;
+      closeMenu();
+      page.f = {...page.f, v2: P.CT_PREFIX + b.dataset.ct};
+      rerenderCard(page); save();
+    };
+  }
   function openMenu(page, x, y) {
     closeMenu();
     const many = state.sel.has(page.id) && state.sel.size > 1 ? inCat().filter(p => state.sel.has(p.id)) : [page];
@@ -168,10 +211,7 @@
     menu.innerHTML = '<button type="button" role="menuitem" data-m="dup">⧉ Nhân đôi trang</button>' +
       '<button type="button" role="menuitem" data-m="dl">⤓ Tải ' + (many.length > 1 ? many.length + ' ảnh đã chọn' : 'ảnh trang này') + '</button>' +
       '<button type="button" role="menuitem" data-m="del" class="is-danger">🗑 Xoá ' + (many.length > 1 ? many.length + ' trang đã chọn' : 'trang') + '</button>';
-    document.body.append(menu);
-    const r = menu.getBoundingClientRect();
-    menu.style.left = Math.min(x, innerWidth - r.width - 8) + 'px';
-    menu.style.top = Math.min(y, innerHeight - r.height - 8) + 'px';
+    place(x, y);
     menu.onclick = e => {
       const m = e.target.closest('[data-m]')?.dataset.m;
       if (!m) return;
@@ -235,6 +275,72 @@
     });
     document.addEventListener('pointerdown', e => { if (menu && !menu.contains(e.target)) closeMenu(); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
+    grid.addEventListener('pointerdown', e => {
+      const el = e.target.closest('[data-f="v2"]');
+      if (!el || e.button !== 0 || document.activeElement === el) return;
+      e.preventDefault();   // chưa vào chế độ gõ: bấm = chọn trong danh sách
+      setTimeout(() => openCtMenu(pageOf(el), el));
+    });
+    grid.addEventListener('dblclick', e => {
+      const el = e.target.closest('[data-f="v2"]');
+      if (!el) return;
+      closeMenu(); el.focus(); getSelection().selectAllChildren(el);
+    });
+    // Kéo thanh đầu thẻ để đổi thứ tự trang (số thứ tự = tên file khi tải)
+    let dragId = null;
+    const clearDrop = () => grid.querySelectorAll('.is-drop-before, .is-drop-after').forEach(c => c.classList.remove('is-drop-before', 'is-drop-after'));
+    grid.addEventListener('dragstart', e => {
+      const h = e.target.closest?.('.tn-card-h');
+      if (!h) return;
+      dragId = pageOf(h).id;
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', dragId);
+      h.closest('.tn-card').classList.add('is-dragging');
+    });
+    grid.addEventListener('dragover', e => {
+      const card = dragId && e.target.closest('.tn-card');
+      if (!card) return;
+      e.preventDefault();
+      clearDrop();
+      if (card.dataset.id === dragId) return;
+      const r = card.getBoundingClientRect(), wide = r.width > grid.clientWidth * 0.6;
+      card.classList.add((wide ? e.clientY < r.top + r.height / 2 : e.clientX < r.left + r.width / 2) ? 'is-drop-before' : 'is-drop-after');
+    });
+    grid.addEventListener('drop', e => {
+      const card = dragId && e.target.closest('.tn-card');
+      if (!card) return;
+      e.preventDefault();
+      const list = state.doc.pages, moving = list.find(p => p.id === dragId), target = pageOf(card), after = card.classList.contains('is-drop-after');
+      if (!moving || !target || moving === target) return;
+      list.splice(list.indexOf(moving), 1);
+      list.splice(list.indexOf(target) + (after ? 1 : 0), 0, moving);
+      render(); save();
+    });
+    grid.addEventListener('dragend', () => { dragId = null; clearDrop(); grid.querySelector('.is-dragging')?.classList.remove('is-dragging'); });
+    // Cột danh sách soạn sẵn: tick để tạo bìa hàng loạt, Sửa để đổi danh sách
+    byId('tn-lists').addEventListener('click', e => {
+      const sec = e.target.closest('[data-list]');
+      if (!sec) return;
+      const k = sec.dataset.list;
+      if (e.target.closest('[data-edit-list]')) {
+        if (editingList === k) {
+          state.doc.lists = {...state.doc.lists, [k]: sec.querySelector('[data-list-text]').value.split('\n').map(v => v.trim()).filter(Boolean)};
+          editingList = null; save();
+        } else editingList = k;
+        renderLists();
+        byId('tn-lists').querySelector('[data-list-text]')?.focus();
+        return;
+      }
+      if (e.target.closest('[data-make]')) {
+        const picks = [...sec.querySelectorAll('[data-pick]:checked')].map(i => i.value);
+        if (!picks.length) return Shell.toast('Tick ít nhất 1 mục trong danh sách.');
+        const made = picks.map(t => ({id: uid(), tpl: P.LISTS[k].tpl, f: {t}, img: {}}));
+        state.doc.pages.push(...made);
+        render(); save();
+        byId('tn-grid').querySelector('[data-id="' + made[0].id + '"]')?.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+        Shell.toast('Đã tạo ' + made.length + ' bìa.');
+      }
+    });
     new ResizeObserver(fitAll).observe(grid);
   }
 
@@ -244,8 +350,13 @@
     } catch (error) {
       Shell.toast('Không tải được dữ liệu: ' + error.message);
     }
-    // lần đầu: mỗi mẫu 1 trang để sửa luôn (chỉ lưu khi anh sửa)
-    if (!state.doc.pages?.length) state.doc = {pages: Object.keys(P.TEMPLATES).map(tpl => ({id: uid(), tpl, f: {}, img: {}})), updatedAt: state.doc.updatedAt || 0};
+    state.doc.pages ||= [];
+    // mỗi mẫu luôn có 1 trang gốc (chỉ lưu khi anh sửa); bản cũ chưa có thì lấy trang đầu tiên của mẫu đó làm gốc
+    for (const tpl of Object.keys(P.TEMPLATES).reverse()) {
+      if (state.doc.pages.some(p => p.id === GOC(tpl))) continue;
+      const first = state.doc.pages.find(p => p.tpl === tpl);
+      if (first) first.id = GOC(tpl); else state.doc.pages.unshift({id: GOC(tpl), tpl, f: {}, img: {}});
+    }
     render();
     document.fonts?.ready.then(fitAll);
   }
