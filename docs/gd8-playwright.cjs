@@ -6804,6 +6804,20 @@ cases['tool-nho'] = async page => {
   for (let i = 0; i < 30 && saved.pages.length !== 5; i++) { await page.waitForTimeout(300); saved = await page.evaluate(() => GDHomeShell.api('/api/tool-nho')); }
   assert.equal(saved.base['bia-du-an'].f.v1,'Anh Mẫu','Lưu trạng thái gốc');
   if (process.env.GD8_SHOTS) await page.screenshot({path:path.join(process.env.GD8_SHOTS,'tool-nho-reset.png')});
+  // Góp ý 01/12 (3): bìa 3 cột, lưu ý nhiều cột ở màn 2139; Shift tick cả đoạn; 1 nút thêm trang theo mẫu điển hình
+  await page.setViewportSize({width:2139,height:1043});
+  const cols = () => page.locator('#tn-grid').evaluate(g => getComputedStyle(g).gridTemplateColumns.split(' ').length);
+  assert.equal(await cols(),3,'Bìa 3 cột');
+  const tl = page.locator('.tn-list[data-list=tang]');
+  await tl.locator('[data-pick][value="TẦNG 1"]').click();
+  await tl.locator('[data-pick][value="TẦNG 4"]').click({modifiers:['Shift']});
+  assert.deepEqual(await tl.locator('[data-pick]:checked').evaluateAll(l => l.map(i => i.value)),['TẦNG 1','TẦNG LỬNG','TẦNG 2','TẦNG 3','TẦNG 4'],'Shift tick cả đoạn');
+  assert.equal(await page.locator('#tn-add button').count(),1,'Chỉ 1 nút thêm');
+  await page.locator('#tn-add button').click();
+  assert.equal(await page.locator('.tn-card').last().locator('[data-f=t]').innerText(),'TẦNG 1','Thêm theo mẫu điển hình');
+  await page.locator('[data-cat=luu-y]').click();
+  assert.ok(await cols() >= 3,'Văn bản lưu ý nhiều cột');
+  if (process.env.GD8_SHOTS) await page.screenshot({path:path.join(process.env.GD8_SHOTS,'tool-nho-2139.png')});
 };
 
 async function main() {

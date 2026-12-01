@@ -12,7 +12,8 @@
   // Trang gốc: mỗi mẫu 1 trang cố định (id goc-<mẫu>), luôn có, không xoá được
   const GOC = tpl => 'goc-' + tpl, isGoc = page => page.id === GOC(page.tpl);
   const listOf = k => state.doc.lists?.[k] || P.LISTS[k].items;
-  let editingList = null;
+  let editingList = null, lastPick = null;
+  const TYPICAL = {bia: 'bia-tang', 'luu-y': 'luu-y-tk'};
   const pageOf = el => state.doc.pages.find(p => p.id === el?.closest('[data-id]')?.dataset.id);
 
   // ---------- ảnh trong kho chung (cần đăng nhập nên tải bằng fetch rồi dùng blob URL) ----------
@@ -29,8 +30,10 @@
   // ---------- vẽ ----------
   function renderNav() {
     byId('tn-nav').querySelectorAll('[data-cat]').forEach(b => b.classList.toggle('is-on', b.dataset.cat === state.cat));
-    byId('tn-add').innerHTML = Object.entries(P.TEMPLATES).filter(([, t]) => t.cat === state.cat)
-      .map(([id, t]) => '<button type="button" class="btn btn-outline btn-sm" data-add="' + id + '">+ ' + t.name + '</button>').join('');
+    // 1 nút: tạo theo mẫu điển hình (trạng thái gốc đã lưu); mẫu khác thì nhân đôi trang gốc của mẫu đó
+    const typical = TYPICAL[state.cat];
+    byId('tn-add').innerHTML = '<button type="button" class="btn btn-outline btn-sm" data-add="' + typical + '" title="Tạo theo trạng thái gốc của ' + P.TEMPLATES[typical].name +
+      '. Mẫu khác: chuột phải trang gốc → Nhân đôi">+ Thêm trang (' + P.TEMPLATES[typical].name + ')</button>';
     const n = inCat().filter(p => state.sel.has(p.id)).length;
     byId('tn-download').textContent = n ? 'Tải ' + n + ' ảnh đã chọn' : 'Tải ảnh đã chọn';
     byId('tn-download').disabled = !n;
@@ -103,7 +106,8 @@
 
   // ---------- thao tác trang ----------
   function addPage(tpl, after) {
-    const page = after ? {id: uid(), tpl: after.tpl, f: {...after.f}, img: {...after.img}} : {id: uid(), tpl, f: {}, img: {}};
+    const base = state.doc.base?.[tpl];
+    const page = after ? {id: uid(), tpl: after.tpl, f: {...after.f}, img: {...after.img}} : {id: uid(), tpl, f: {...base?.f}, img: {...base?.img}};
     const list = state.doc.pages, at = after ? list.indexOf(after) + 1 : list.length;
     list.splice(at, 0, page);
     render(); save();
@@ -371,8 +375,18 @@
       render(); save();
     });
     grid.addEventListener('dragend', () => { dragId = null; clearDrop(); grid.querySelector('.is-dragging')?.classList.remove('is-dragging'); });
-    // Cột danh sách soạn sẵn: tick để tạo bìa hàng loạt, Sửa để đổi danh sách
+    // Cột danh sách soạn sẵn: tick để tạo bìa hàng loạt (giữ Shift để tick cả đoạn như Windows), Sửa để đổi danh sách
     byId('tn-lists').addEventListener('click', e => {
+      const pick = e.target.closest('[data-pick]');
+      if (pick) {
+        const all = [...pick.closest('.tn-picks').querySelectorAll('[data-pick]')];
+        if (e.shiftKey && lastPick && all.includes(lastPick)) {
+          const [a, b] = [all.indexOf(lastPick), all.indexOf(pick)].sort((x, y) => x - y);
+          all.slice(a, b + 1).forEach(i => { i.checked = pick.checked; });
+        }
+        lastPick = pick;
+        return;
+      }
       const sec = e.target.closest('[data-list]');
       if (!sec) return;
       const k = sec.dataset.list;
