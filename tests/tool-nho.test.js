@@ -17,6 +17,14 @@ test('tool nhỏ: danh sách soạn sẵn chỉ giữ tầng / phòng / công tr
   assert.equal(normalizeDoc({lists: 'x'}).lists, null);
 });
 
+test('tool nhỏ: trạng thái gốc chỉ giữ mẫu hợp lệ; bìa dự án điền từ hồ sơ dự án', () => {
+  assert.deepEqual(normalizeDoc({base: {'bia-tang': {f: {t: 'TẦNG 1'}, id: '../x'}, hack: {f: {t: 'x'}}}}).base, {'bia-tang': {f: {t: 'TẦNG 1'}, img: {}}});
+  const P = require('../tool-nho-page');
+  assert.deepEqual(P.fromProject({name: 'Dự án X', profile: {customer: 'Anh A', buildingType: 'Nhà phố', address: 'Hà Nội'}}),
+    {v1: 'Anh A', v2: 'Thiết kế thi công nội thất nhà phố', v3: 'Hà Nội'});
+  assert.deepEqual(P.fromProject({name: 'Dự án X', profile: {}}), {v3: 'Dự án X'});
+});
+
 test('tool nhỏ: tên file theo chữ chính, ghi PPI vào JPG', () => {
   const P = require('../tool-nho-page');
   assert.equal(P.fileName({tpl: 'bia-tang', f: {t: 'TẦNG 2'}}, 0), '01 - Bìa tầng - TẦNG 2.jpg');

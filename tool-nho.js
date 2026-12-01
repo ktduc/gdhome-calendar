@@ -27,11 +27,22 @@ function normalizeLists(lists) {
   return Object.keys(out).length ? out : null;
 }
 
+// Trạng thái gốc của từng mẫu (Lưu làm trạng thái gốc / Reset): {mẫu: {f, img}}
+function normalizeBase(base) {
+  if (!base || typeof base !== 'object') return null;
+  const out = {};
+  for (const tpl of TPLS) {
+    const p = base[tpl] && normalizePage({...base[tpl], id: 'base', tpl});
+    if (p) out[tpl] = {f: p.f, img: p.img};
+  }
+  return Object.keys(out).length ? out : null;
+}
+
 function normalizeDoc(body) {
   const seen = new Set();
   const pages = (Array.isArray(body?.pages) ? body.pages : []).slice(0, MAX_PAGES).map(normalizePage)
     .filter(p => p && !seen.has(p.id) && seen.add(p.id));
-  return {pages, lists: normalizeLists(body?.lists), updatedAt: Number(body?.updatedAt) || 0};
+  return {pages, lists: normalizeLists(body?.lists), base: normalizeBase(body?.base), updatedAt: Number(body?.updatedAt) || 0};
 }
 
 async function handleToolNho(req, res, urlPath, {store, dataKey, readJsonBody, sendJson}) {

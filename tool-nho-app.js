@@ -50,7 +50,7 @@
     if (box.hidden) return;
     box.innerHTML = '<div class="tn-nav-h">Danh sách soạn sẵn</div>' + Object.entries(P.LISTS).map(([k, l]) => '<section class="tn-list" data-list="' + k + '">' +
       '<div class="tn-list-h"><b>' + l.name + '</b><button type="button" class="tn-link" data-edit-list>' + (editingList === k ? 'Xong' : 'Sửa') + '</button></div>' +
-      (editingList === k ? '<textarea rows="9" data-list-text aria-label="' + l.name + ', mỗi dòng một mục">' + esc(listOf(k).join('\n')) + '</textarea><small>Mỗi dòng một mục</small>'
+      (editingList === k ? '<textarea rows="' + (listOf(k).length + 1) + '" data-list-text aria-label="' + l.name + ', mỗi dòng một mục">' + esc(listOf(k).join('\n')) + '</textarea><small>Mỗi dòng một mục</small>'
         : l.tpl ? '<div class="tn-picks">' + listOf(k).map(v => '<label class="tn-check"><input type="checkbox" data-pick value="' + esc(v) + '"> ' + esc(v) + '</label>').join('') + '</div>' +
           '<button type="button" class="btn btn-outline btn-sm" data-make>Tạo bìa ' + l.name.toLowerCase() + ' đã tick</button>'
         : '<p class="tn-list-note">' + listOf(k).map(esc).join(' · ') + '</p><small>Bấm ô “Công trình” trên Bìa dự án để chọn</small>') +
@@ -88,7 +88,7 @@
   }
   async function post(force = false) {
     try {
-      const res = await Shell.api('/api/tool-nho', {method: 'POST', body: {pages: state.doc.pages, lists: state.doc.lists, baseAt: state.doc.updatedAt, force}});
+      const res = await Shell.api('/api/tool-nho', {method: 'POST', body: {pages: state.doc.pages, lists: state.doc.lists, base: state.doc.base, baseAt: state.doc.updatedAt, force}});
       state.doc.updatedAt = res.updatedAt;
       Shell.saveStatus(byId('save-status'), 'saved');
     } catch (error) {
@@ -208,8 +208,11 @@
     const many = state.sel.has(page.id) && state.sel.size > 1 ? inCat().filter(p => state.sel.has(p.id)) : [page];
     menu = document.createElement('div');
     menu.className = 'tn-menu'; menu.setAttribute('role', 'menu');
-    menu.innerHTML = '<button type="button" role="menuitem" data-m="dup">⧉ Nhân đôi trang</button>' +
+    menu.innerHTML = (page.tpl === 'bia-du-an' && many.length === 1 ? '<button type="button" role="menuitem" data-m="project">⇩ Nhập từ dự án…</button>' : '') +
+      '<button type="button" role="menuitem" data-m="dup">⧉ Nhân đôi trang</button>' +
       '<button type="button" role="menuitem" data-m="dl">⤓ Tải ' + (many.length > 1 ? many.length + ' ảnh đã chọn' : 'ảnh trang này') + '</button>' +
+      (isGoc(page) && many.length === 1 ? '<button type="button" role="menuitem" data-m="base-save">★ Lưu làm trạng thái gốc</button>' +
+        '<button type="button" role="menuitem" data-m="base-load">↺ Về trạng thái gốc</button>' : '') +
       '<button type="button" role="menuitem" data-m="del" class="is-danger">🗑 Xoá ' + (many.length > 1 ? many.length + ' trang đã chọn' : 'trang') + '</button>';
     place(x, y);
     menu.onclick = e => {
@@ -219,8 +222,58 @@
       if (m === 'dup') addPage(null, page);
       if (m === 'dl') downloadPages(many);
       if (m === 'del') removePages(many);
+      if (m === 'project') openProjectMenu(page, x, y);
+      if (m === 'base-save') { state.doc.base = {...state.doc.base, [page.tpl]: {f: {...page.f}, img: {...page.img}}}; save(); Shell.toast('Đã lưu trạng thái gốc của ' + tplOf(page).name + '.'); }
+      if (m === 'base-load') { restoreBase(page); rerenderCard(page); save(); }
     };
     menu.querySelector('button').focus();
+  }
+
+  // ---------- trạng thái gốc, reset ----------
+  function restoreBase(page) {
+    const b = state.doc.base?.[page.tpl];
+    page.f = {...b?.f}; page.img = {...b?.img};
+  }
+  async function resetAll() {
+    const gone = inCat().filter(p => !isGoc(p)), gocs = Object.keys(P.TEMPLATES).filter(t => tplOf({tpl: t}).cat === state.cat).length;
+    if (!await Shell.ask({title: 'Reset toàn bộ ' + P.CATS.find(c => c[0] === state.cat)[1] + '?', message: 'Xoá ' + gone.length + ' trang, chỉ giữ ' + gocs + ' trang gốc (đưa về trạng thái gốc đã lưu). Không lấy lại được.', okText: 'Reset', danger: true})) return;
+    const keep = state.doc.pages.filter(p => tplOf(p).cat !== state.cat);
+    const gocPages = Object.keys(P.TEMPLATES).filter(t => tplOf({tpl: t}).cat === state.cat).map(t => {
+      const page = state.doc.pages.find(p => p.id === GOC(t)) || {id: GOC(t), tpl: t};
+      restoreBase(page); return page;
+    });
+    state.doc.pages = state.cat === 'bia' ? [...gocPages, ...keep] : [...keep, ...gocPages];
+    state.sel.clear();
+    render(); save();
+  }
+
+  // ---------- nhập từ dự án (Bảng thống kê): chủ đầu tư, loại công trình, địa điểm ----------
+  let projects = null;
+  async function openProjectMenu(page, x, y) {
+    try { projects ||= (await Shell.api('/api/projects')).projects || []; } catch (error) { return Shell.toast('Không tải được danh sách dự án: ' + error.message); }
+    closeMenu();
+    menu = document.createElement('div');
+    menu.className = 'tn-menu tn-projects'; menu.setAttribute('role', 'menu');
+    menu.innerHTML = '<input type="search" placeholder="Tìm dự án…" aria-label="Tìm dự án"><div class="tn-projects-list"></div>';
+    const list = menu.querySelector('.tn-projects-list'), input = menu.querySelector('input');
+    const fold = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
+    const paint = () => {
+      const q = fold(input.value), hit = projects.filter(p => fold(p.name + ' ' + p.profile?.customer + ' ' + p.profile?.address).includes(q)).slice(0, 60);
+      list.innerHTML = hit.length ? hit.map(p => '<button type="button" role="menuitem" data-pid="' + esc(p.id) + '">' + esc(p.name) + (p.profile?.customer ? '<small>' + esc(p.profile.customer) + '</small>' : '') + '</button>').join('')
+        : '<small class="tn-menu-note">' + (projects.length ? 'Không thấy dự án.' : 'Chưa có dự án nào ở Bảng thống kê.') + '</small>';
+    };
+    paint();
+    input.oninput = paint;
+    place(x, y);
+    input.focus();
+    menu.onclick = e => {
+      const project = projects.find(p => p.id === e.target.closest('[data-pid]')?.dataset.pid);
+      if (!project) return;
+      closeMenu();
+      page.f = {...page.f, ...P.fromProject(project)};
+      rerenderCard(page); save();
+      Shell.toast('Đã điền theo dự án ' + project.name + '.');
+    };
   }
 
   // ---------- sự kiện ----------
@@ -234,6 +287,7 @@
     });
     byId('tn-add').addEventListener('click', e => { const b = e.target.closest('[data-add]'); if (b) addPage(b.dataset.add); });
     byId('tn-all').addEventListener('change', e => { inCat().forEach(p => e.target.checked ? state.sel.add(p.id) : state.sel.delete(p.id)); render(); });
+    byId('tn-reset').addEventListener('click', resetAll);
     byId('tn-download').addEventListener('click', () => downloadPages(inCat().filter(p => state.sel.has(p.id))));
     const grid = byId('tn-grid');
     grid.addEventListener('input', e => {

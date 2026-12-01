@@ -49,6 +49,14 @@
     ct: {name: 'Loại công trình', items: ['căn hộ chung cư', 'nhà phố', 'căn hộ liền kề', 'biệt thự', 'shophouse', 'penthouse', 'văn phòng']}
   };
   const CT_PREFIX = 'Thiết kế thi công nội thất ';
+  // Bìa dự án lấy từ hồ sơ dự án (Bảng thống kê): chủ đầu tư, loại công trình, địa điểm (thiếu ô nào thì giữ chữ đang có)
+  function fromProject(project) {
+    const p = project?.profile || {}, out = {};
+    if (p.customer) out.v1 = p.customer;
+    if (p.buildingType) out.v2 = CT_PREFIX + p.buildingType.trim().toLowerCase();
+    if (p.address || project?.name) out.v3 = p.address || project.name;
+    return out;
+  }
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
   function defaults(tpl) {
@@ -105,7 +113,7 @@
     return bytes;
   }
 
-  const api = {TEMPLATES, CATS, LISTS, CT_PREFIX, defaults, value, render, fileName, setJpegDpi};
+  const api = {TEMPLATES, CATS, LISTS, CT_PREFIX, fromProject, defaults, value, render, fileName, setJpegDpi};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GDHomeToolPages = api;
 })(typeof window !== 'undefined' ? window : globalThis);

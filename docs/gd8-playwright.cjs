@@ -6778,6 +6778,32 @@ cases['tool-nho'] = async page => {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),'Cột danh sách không làm tràn ngang ở ' + width);
   }
   if (process.env.GD8_SHOTS) { await page.setViewportSize({width:1440,height:900}); await page.screenshot({path:path.join(process.env.GD8_SHOTS,'tool-nho-danh-sach.png')}); }
+  // Góp ý 01/12 (2): bìa dự án nhập từ dự án; lưu trạng thái gốc; reset toàn bộ chỉ còn 3 trang gốc; ô sửa danh sách không co
+  await page.setViewportSize({width:1440,height:900});
+  await page.evaluate(() => GDHomeShell.api('/api/projects',{method:'POST',body:{projectId:'p1',profile:{customer:'Anh Mẫu',buildingType:'Biệt thự',address:'Khu đô thị mẫu'}}}));
+  const duAn = page.locator('.tn-card[data-id=goc-bia-du-an]');
+  await duAn.locator('[data-more]').click();
+  await page.locator('.tn-menu [data-m=project]').click();
+  await page.locator('.tn-projects input').fill('mau gd8');
+  await page.locator('.tn-projects [data-pid=p1]').click();
+  assert.deepEqual(await duAn.locator('[data-f=v1], [data-f=v2], [data-f=v3]').allInnerTexts(),['Anh Mẫu','Thiết kế thi công nội thất biệt thự','Khu đô thị mẫu'],'Nhập từ dự án');
+  await duAn.locator('[data-more]').click();
+  await page.locator('.tn-menu [data-m=base-save]').click();
+  await duAn.locator('[data-f=v1]').click();
+  await page.keyboard.press('Control+A'); await page.keyboard.type('Gõ thử');
+  await page.locator('#tn-reset').click();
+  await page.locator('dialog.gd-ask [data-ask="ok"]').click();
+  assert.deepEqual(await page.locator('.tn-card').evaluateAll(l => l.map(c => c.dataset.id)),['goc-bia-du-an','goc-bia-tang','goc-bia-phong'],'Reset chỉ còn 3 trang gốc');
+  assert.equal(await page.locator('.tn-card[data-id=goc-bia-du-an] [data-f=v1]').innerText(),'Anh Mẫu','Về trạng thái gốc đã lưu');
+  assert.equal(await page.locator('.tn-card[data-id=goc-bia-tang] [data-f=t]').innerText(),'TẦNG 1','Trang gốc chưa lưu trạng thái: về mặc định');
+  const ph = page.locator('.tn-list[data-list=phong]'), before = await ph.boundingBox();
+  await ph.locator('[data-edit-list]').click();
+  const after = await page.locator('.tn-list[data-list=phong]').boundingBox(), ta = page.locator('.tn-list[data-list=phong] textarea');
+  assert.ok(after.height >= before.height - 40,'Bấm Sửa không co cụm lại: ' + before.height + ' → ' + after.height);
+  assert.ok(await ta.evaluate(t => t.scrollHeight <= t.clientHeight + 1),'Ô sửa không cuộn bên trong');
+  for (let i = 0; i < 30 && saved.pages.length !== 5; i++) { await page.waitForTimeout(300); saved = await page.evaluate(() => GDHomeShell.api('/api/tool-nho')); }
+  assert.equal(saved.base['bia-du-an'].f.v1,'Anh Mẫu','Lưu trạng thái gốc');
+  if (process.env.GD8_SHOTS) await page.screenshot({path:path.join(process.env.GD8_SHOTS,'tool-nho-reset.png')});
 };
 
 async function main() {

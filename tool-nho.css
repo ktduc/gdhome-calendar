@@ -104,3 +104,10 @@
 .tn-bia-du-an [data-f="v2"]:focus { cursor: text; }
 @media (max-width: 1100px) { .tn-main:has(.tn-lists:not([hidden])) { grid-template-columns: 180px minmax(0, 1fr); } .tn-lists { grid-column: 1; grid-row: 2; position: static; max-height: none; } .tn-lists:not([hidden]) + .tn-pane { grid-column: 2; grid-row: 1 / span 2; } }
 @media (max-width: 860px) { .tn-main:has(.tn-lists:not([hidden])) { grid-template-columns: 1fr; } .tn-lists { grid-row: auto; } .tn-lists:not([hidden]) + .tn-pane { grid-column: auto; grid-row: auto; } }
+/* Ô sửa danh sách: cao theo nội dung, không co lại khi bấm Sửa, không cuộn bên trong */
+.tn-list textarea { field-sizing: content; min-height: 6em; overflow: hidden; }
+/* Chọn dự án để điền bìa dự án */
+.tn-projects { width: 320px; }
+.tn-projects input { height: 32px; margin-bottom: 4px; padding: 0 10px; border: 1px solid #d8d2c8; border-radius: 6px; font: 13px Roboto, sans-serif; }
+.tn-projects-list { display: grid; max-height: min(50vh, 420px); overflow: auto; }
+.tn-projects-list small { display: block; color: #8a7f72; font-size: 11.5px; }
