@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tool nhỏ · GD HOME</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Condensed:wght@400;500;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/shell.css">
+  <link rel="stylesheet" href="/tools.css">
+  <link rel="stylesheet" href="/tool-nho.css">
+  <script src="/shell.js" defer></script>
+  <script src="/image-compression.js" defer></script>
+  <script src="/tool-nho-page.js" defer></script>
+  <script src="/tool-nho-app.js" defer></script>
+</head>
+<body class="tn-body">
+  <header class="app-header">
+    <div class="header-left">
+      <a class="app-logo" href="/tool-nho">
+        <img src="/gdhome-icon.png" class="header-logo-img" alt="GD HOME">
+        <span>Tool nhỏ</span>
+      </a>
+      <details class="gd-tools-menu" data-shell-menu></details>
+    </div>
+    <div class="header-right">
+      <div class="shell-toolbar">
+        <span id="save-status" class="save-status is-inline is-saved" role="status">✓ Đã lưu</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="tn-main">
+    <nav class="tn-nav" id="tn-nav" aria-label="Danh mục tool nhỏ">
+      <div class="tn-nav-h">Danh mục</div>
+      <button type="button" data-cat="bia">Bìa 3D</button>
+      <button type="button" data-cat="luu-y">Văn bản lưu ý</button>
+    </nav>
+    <section class="tn-pane">
+      <div class="tn-bar">
+        <label class="tn-check"><input type="checkbox" id="tn-all"> Chọn tất cả</label>
+        <button type="button" class="btn btn-primary btn-sm" id="tn-download" disabled>Tải ảnh đã chọn</button>
+        <span class="tn-bar-gap"></span>
+        <span class="tn-add" id="tn-add"></span>
+      </div>
+      <p class="tn-hint">Bấm vào chữ trên trang để sửa. Rê chuột vào ô ảnh rồi Ctrl+V để dán. Chuột phải vào trang: nhân đôi, tải ảnh, xoá.</p>
+      <div class="tn-grid" id="tn-grid"></div>
+    </section>
+  </main>
+</body>
+</html>

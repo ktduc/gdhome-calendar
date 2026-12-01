@@ -2488,18 +2488,18 @@ cases['home-nhom'] = async page => {
 };
 cases['home'] = async page => {
   // Trang chủ: 2 hàng công cụ đúng thứ tự, menu cùng thứ tự, logo về trang chủ, ảnh bìa, đổi nền; /du-lieu là trang riêng; gộp dự án
-  const order = ['/thong-ke','/mau-tra-loi','/','/chot-ma','/du-an','/giao-viec','/so-sanh','/ve-hien-trang','/bang-trang','/nhan-su'];   // Thư viện vật liệu (/du-lieu) mở từ Chốt mã
+  const order = ['/thong-ke','/mau-tra-loi','/','/chot-ma','/du-an','/giao-viec','/so-sanh','/ve-hien-trang','/bang-trang','/nhan-su','/tool-nho'];   // Thư viện vật liệu (/du-lieu) mở từ Chốt mã
   for (const width of [1280,1440,1920,2560]) {
     await page.setViewportSize({width,height:900});
     await page.goto('/tools',{waitUntil:'domcontentloaded'});
     await page.locator('.home-tile').first().waitFor();
-    assert.deepEqual(await page.$$eval('.home-row', rows => rows.map(r => r.querySelectorAll('.home-tile').length)),[4,4,2]);
+    assert.deepEqual(await page.$$eval('.home-row', rows => rows.map(r => r.querySelectorAll('.home-tile').length)),[4,4,3]);
     assert.deepEqual(await page.$$eval('.home-tile', a => a.map(x => x.getAttribute('href'))),order);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),'Không tràn ngang ở ' + width);
   }
   assert.equal(await page.locator('#projects').count(),0,'Bỏ danh sách Dự án của tôi');
   await page.locator('.gd-tools-menu summary').click();
-  assert.deepEqual((await page.$$eval('.gd-tools-menu nav a', a => a.map(x => x.getAttribute('href')))).slice(0,10),order);
+  assert.deepEqual((await page.$$eval('.gd-tools-menu nav a', a => a.map(x => x.getAttribute('href')))).slice(0,11),order);
   await page.keyboard.press('Escape');
   // Ảnh bìa (chế độ không đăng nhập = 1 tài khoản, được sửa)
   await page.locator('.home-cover-actions:not([hidden])').waitFor();
@@ -2513,7 +2513,7 @@ cases['home'] = async page => {
   assert.equal(await page.locator('[data-tone-pick=sage]').getAttribute('aria-pressed'),'true','Tone nhớ trên máy');
   await page.locator('.gd-tools-menu summary').click();
   assert.match(await page.locator('.gd-tools-menu nav').evaluate(n => getComputedStyle(n).boxShadow),/\d{3,}px/,'Menu mở làm tối nền');
-  assert.equal(await page.locator('.gd-tools-menu nav svg').count(),12,'Icon đơn sắc SVG');
+  assert.equal(await page.locator('.gd-tools-menu nav svg').count(),13,'Icon đơn sắc SVG');
   await page.keyboard.press('Escape');
   // Logo ở trang khác về trang chủ
   await page.goto('/thong-ke',{waitUntil:'domcontentloaded'});
@@ -3004,7 +3004,7 @@ cases['giao-dien'] = async page => {
   assert.ok(nav.x + nav.width < side.x, 'Menu bên trái, cột nhóm dịch sang phải');
   assert.deepEqual(await page.locator('#mt-nav button').allInnerTexts(), ['Phiếu khảo sát', 'Mẫu trả lời', 'Văn bản lưu ý', 'Quy cách làm việc', 'Mẫu trả lời', 'Ghi chú chung']);
   await page.locator('#mt-nav [data-kho=quy-cach]').click();
-  assert.equal(await page.locator('.mt-item').count(), 0, 'Kho Quy cách làm việc riêng');
+  assert.equal(await page.locator('.mt-item').count(), 3, 'Kho Quy cách làm việc riêng: 3 văn bản gốc Chung / 3D / 2D');
   await page.locator('#mt-new').click();
   await page.locator('#mt-form [name=title]').fill('Quy cách nộp bản vẽ');
   await page.locator('#mt-form [name=body]').fill('Nộp PDF trước 17h.');
@@ -3110,7 +3110,7 @@ cases['phan-quyen'] = async page => {
   assert.deepEqual(posted.guestTools,[],'Dòng Khách: mặc định không mục nào');
   // Khách chưa đăng nhập: chỉ thấy mục quản trị tick ở dòng Khách (menu + trang chủ)
   await page.unroute('**/api/access');
-  await page.route('**/api/access',route => route.fulfill({json:{isAdmin:false,guest:true,tools:['/so-sanh'],allTools:[...TOOLS,'/bang-trang']}}));
+  await page.route('**/api/access',route => route.fulfill({json:{isAdmin:false,guest:true,tools:['/so-sanh'],allTools:[...TOOLS,'/bang-trang','/tool-nho']}}));
   await page.goto('/tools',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(() => document.querySelector('#home-tools a[href="/thong-ke"]')?.style.display === 'none');
   assert.deepEqual(await page.$$eval('#home-tools a[href]', a => a.filter(x => x.style.display !== 'none').map(x => x.getAttribute('href'))),['/so-sanh']);
@@ -6672,6 +6672,67 @@ cases['21.7'] = async page => {
   assert.ok(timing.search < 100,JSON.stringify(timing));
   await page.waitForFunction(() => document.querySelector('.asset-library-dialog .asset-card img')?.naturalWidth);
   console.log('21.7 720 mẫu '+JSON.stringify({...opening,...timing,initialReads}));
+};
+
+cases['tool-nho'] = async page => {
+  // Tool nhỏ: Bìa 3D / Văn bản lưu ý – sửa chữ, nhân đôi bằng chuột phải, dán ảnh vào ô chờ, chọn nhiều trang tải ảnh lẻ (JPG đúng rộng + PPI)
+  for (const width of [1280,1440,1920,2560,390]) {
+    await page.setViewportSize({width,height:900});
+    await page.goto('/tool-nho',{waitUntil:'domcontentloaded'});
+    await page.locator('.tn-card').first().waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),width,'Trang không rộng ra ở ' + width);
+    assert.ok(await page.locator('.tn-stage').first().evaluate(el => el.offsetHeight > 50),'Trang bìa hiện thu nhỏ ở ' + width);
+  }
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto('/tool-nho',{waitUntil:'domcontentloaded'});
+  await page.locator('[data-cat=bia]').click();
+  assert.equal(await page.locator('.tn-card').count(),3,'3 mẫu bìa');
+  const tang = page.locator('.tn-card').nth(1);
+  await tang.locator('[data-f=t]').click();
+  await page.keyboard.press('Control+A');
+  await page.keyboard.type('TẦNG 2');
+  await tang.locator('.tn-stage').click({button:'right'});
+  await page.locator('.tn-menu [data-m=dup]').click();
+  assert.equal(await page.locator('.tn-card').count(),4,'Nhân đôi trang');
+  let saved;
+  for (let i = 0; i < 30 && saved?.pages?.length !== 6; i++) { await page.waitForTimeout(300); saved = await page.evaluate(() => GDHomeShell.api('/api/tool-nho')); }
+  assert.deepEqual(saved.pages.filter(p => p.tpl === 'bia-tang').map(p => p.f.t),['TẦNG 2','TẦNG 2'],'Lưu chữ + bản nhân đôi');
+  // Văn bản lưu ý: dán ảnh vào ô chờ
+  await page.locator('[data-cat=luu-y]').click();
+  const tk = page.locator('.tn-card').first();
+  const png = await page.evaluate(async () => { const c = document.createElement('canvas'); c.width = 600; c.height = 400; const g = c.getContext('2d'); g.fillStyle = '#3a7'; g.fillRect(0,0,600,400);
+    return [...new Uint8Array(await (await new Promise(r => c.toBlob(r,'image/png'))).arrayBuffer())]; });
+  await tk.locator('[data-slot=s1] input').setInputFiles({name:'render.png',mimeType:'image/png',buffer:Buffer.from(png)});
+  await tk.locator('[data-slot=s1].has-img img').waitFor();
+  for (let i = 0; i < 30 && !saved.pages.find(p => p.tpl === 'luu-y-tk')?.img?.s1; i++) { await page.waitForTimeout(300); saved = await page.evaluate(() => GDHomeShell.api('/api/tool-nho')); }
+  assert.match(saved.pages.find(p => p.tpl === 'luu-y-tk').img.s1,/^[a-f0-9]{64}\.\w+$/,'Ảnh dán lưu vào kho');
+  if (process.env.GD8_SHOTS) await page.screenshot({path:path.join(process.env.GD8_SHOTS,'tool-nho-luu-y.png')});
+  // chọn 2 trang -> tải 2 ảnh lẻ
+  await page.evaluate(() => { window.__dl = []; const click = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () { if (!this.download) return click.call(this);
+      window.__dl.push(fetch(this.href).then(r => r.blob()).then(async b => { const bm = await createImageBitmap(b); const head = [...new Uint8Array(await b.slice(0,18).arrayBuffer())];
+        if (window.__keep) window.__keep[this.download] = await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); });
+        return {name:this.download,w:bm.width,h:bm.height,head}; })); }; window.__keep = {}; });
+  await page.locator('#tn-all').check();
+  await page.locator('#tn-download').click();
+  await page.waitForFunction(() => window.__dl.length === 2,null,{timeout:30000});
+  let files = await page.evaluate(() => Promise.all(window.__dl));
+  assert.deepEqual(files.map(f => f.name),['01 - Lưu ý thiết kế - TIẾN ĐỘ TRIỂN KHAI - LƯU Ý TRONG QUÁ TRÌNH THIẾT KẾ.jpg','02 - Lưu ý thi công - TIẾN ĐỘ TRIỂN KHAI THI CÔNG NỘI THẤT VÀ PHẦN THÔ.jpg']);
+  assert.equal(files[0].w,2601,'Văn bản lưu ý rộng 2601px');
+  await page.locator('[data-cat=bia]').click();
+  await page.evaluate(() => { window.__dl.length = 0; });
+  await page.locator('#tn-all').check();
+  await page.locator('#tn-download').click();
+  await page.waitForFunction(() => window.__dl.length === 4,null,{timeout:30000});
+  files = await page.evaluate(() => Promise.all(window.__dl));
+  assert.deepEqual(files.map(f => [f.w,f.h]),[[2000,800],[2000,800],[2000,800],[2000,800]],'Bìa 2000×800');
+  assert.deepEqual(files[1].head.slice(13,18),[1,0,240,0,240],'Bìa ghi 240 ppi');
+  assert.equal(files[1].name,'02 - Bìa tầng - TẦNG 2.jpg');
+  if (process.env.GD8_SHOTS) {
+    const keep = await page.evaluate(() => window.__keep);
+    for (const [name,url] of Object.entries(keep)) require('node:fs').writeFileSync(path.join(process.env.GD8_SHOTS,'tn-' + name.slice(0,12).replace(/\W+/g,'_') + '.jpg'),Buffer.from(url.split(',')[1],'base64'));
+    await page.screenshot({path:path.join(process.env.GD8_SHOTS,'tool-nho-bia.png')});
+  }
 };
 
 async function main() {

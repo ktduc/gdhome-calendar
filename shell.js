@@ -155,6 +155,7 @@ window.GDHomeShell = (() => {
     layers: SVG('<path d="M12 2l10 5-10 5L2 7z"/><path d="M2 12l10 5 10-5"/><path d="M2 17l10 5 10-5"/>'),
     home: SVG('<path d="M3 10l9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>'),
     users: SVG('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>'),
+    wrench: SVG('<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/>'),
     gear: SVG('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9L7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>')
   };  window.addEventListener('storage', event => { if ([THEME_KEY, TONE_KEY, LIGHT_KEY].includes(event.key)) getTone(); });
 
@@ -176,7 +177,7 @@ window.GDHomeShell = (() => {
       ['/','Lập tiến độ',TOOL_ICON.calendar,'Lịch thiết kế và Timeline thi công.'],['/chot-ma','Chốt mã vật liệu',TOOL_ICON.tag,'Chọn, xác nhận và đặt vật liệu.']],
     [['/du-an','Quản lý dự án',TOOL_ICON.folder,'Hồ sơ dự án, HSKT và phối cảnh 3D.'],['/giao-viec','Giao việc thầu',TOOL_ICON.clipboard,'Nhà thầu, phiếu giao việc, ghép PDF hồ sơ.'],
       ['/so-sanh','Bảng so sánh',TOOL_ICON.compare,'Soạn bảng so sánh phương án, vật liệu cho khách.'],['/ve-hien-trang','Vẽ hiện trạng',TOOL_ICON.plan,'Khảo sát đo vẽ mặt bằng hiện trạng, xuất DXF.']],
-    [['/bang-trang','Bảng trắng',TOOL_ICON.board,'Mỗi dự án 1 bảng: ảnh, ghi chú, mặt bằng, phiếu khảo sát.'],['/nhan-su','Nhân viên',TOOL_ICON.users,'Thông tin nhân viên, bộ phận, chuyên môn, TAG.']]
+    [['/bang-trang','Bảng trắng',TOOL_ICON.board,'Mỗi dự án 1 bảng: ảnh, ghi chú, mặt bằng, phiếu khảo sát.'],['/nhan-su','Nhân viên',TOOL_ICON.users,'Thông tin nhân viên, bộ phận, chuyên môn, TAG.'],['/tool-nho','Tool nhỏ',TOOL_ICON.wrench,'Công cụ lặt vặt hằng ngày: bìa 3D, văn bản lưu ý.']]
   ];
 
   function dropdown(command,label,glyph,body,variant = 'outline') {
