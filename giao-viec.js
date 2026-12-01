@@ -100,7 +100,7 @@
     const projSelect = byId('work-project-select');
     if (projSelect) {
       projSelect.innerHTML = '<option value="">-- Tất cả dự án (' + state.projects.length + ') --</option>' +
-        state.projects.map(p => '<option value="' + escape(p.id) + '"' + (state.filterProject === p.id ? ' selected' : '') + '>' +
+        GDHomeShell.activeProjects(state.projects, [state.filterProject]).map(p => '<option value="' + escape(p.id) + '"' + (state.filterProject === p.id ? ' selected' : '') + '>' +
           escape(p.name) + '</option>').join('');
     }
 
@@ -400,7 +400,7 @@
     // Dự án select
     const pSelect = byId('assign-project');
     pSelect.innerHTML = '<option value="">-- Chọn dự án --</option>' +
-      state.projects.map(p => '<option value="' + escape(p.id) + '">' + escape(p.name) + '</option>').join('');
+      GDHomeShell.activeProjects(state.projects, [assignment?.projectId, state.filterProject]).map(p => '<option value="' + escape(p.id) + '">' + escape(p.name) + '</option>').join('');
     pSelect.value = assignment?.projectId || state.filterProject || (state.projects[0]?.id || '');
 
     // Nhà thầu select
@@ -542,7 +542,7 @@
     // Dự án select
     const pSelect = byId('pdf-project-select');
     pSelect.innerHTML = '<option value="">-- Chọn dự án --</option>' +
-      state.projects.map(p => '<option value="' + escape(p.id) + '">' + escape(p.name) + '</option>').join('');
+      GDHomeShell.activeProjects(state.projects, [assignment?.projectId, state.filterProject]).map(p => '<option value="' + escape(p.id) + '">' + escape(p.name) + '</option>').join('');
 
     const activePid = assignment?.projectId || state.filterProject || state.projects[0]?.id || '';
     pSelect.value = activePid;

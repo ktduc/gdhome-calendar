@@ -1974,3 +1974,10 @@
     max-height: 54vh;
   }
 }
+/* Nút chuyển chế độ Bảng trắng | Sơ đồ tư duy trên thanh trên */
+.wb-mode-switch{display:inline-flex;flex:none;height:34px;padding:2px;border:1px solid var(--wb-border);border-radius:9px;background:var(--wb-hover);gap:2px}
+.wb-mode-switch[hidden]{display:none!important}
+.wb-mode-switch button{display:inline-flex;align-items:center;gap:5px;padding:0 10px;border:0;border-radius:7px;background:none;color:var(--wb-text);font:600 12.5px inherit;font-family:inherit;cursor:pointer;white-space:nowrap}
+.wb-mode-switch button svg{width:15px;height:15px;flex:none}
+.wb-mode-switch button.is-on{background:var(--wb-accent);color:#fff}
+@media (max-width:1260px){.wb-mode-switch .wb-btn-txt{display:none}.wb-mode-switch button{padding:0 8px}}

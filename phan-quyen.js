@@ -27,29 +27,34 @@
     const tools = state.allTools;
     const options = r => '<option value="">— Chưa gán (dùng thử ' + state.trialDays + ' ngày)</option>' +
       [...new Set([...staffNames, r.staff].filter(Boolean))].map(n => '<option' + (n === r.staff ? ' selected' : '') + '>' + esc(n) + '</option>').join('');
-    dlg.querySelector('.pq-body').innerHTML = rows.length ? '<table class="pq-table"><thead><tr><th>Email</th><th>Nhân viên</th><th>Trạng thái</th><th>Lần cuối</th>' +
+    dlg.querySelector('.pq-body').innerHTML = '<table class="pq-table"><thead><tr><th>Email</th><th>Nhân viên</th><th>Trạng thái</th><th>Lần cuối</th>' +
       tools.map(t => '<th>' + esc(labelOf(t)) + '</th>').join('') + '<th></th></tr></thead><tbody>' +
+      // Khách chưa đăng nhập (bấm "Dùng thử không đăng nhập"): chỉ thấy mục được tick, không có dữ liệu trên server
+      '<tr class="pq-guest"><td><b>Khách</b><small>Chưa đăng nhập</small></td><td class="pq-muted">—</td><td><span class="pq-muted">Chỉ thấy mục được tick</span></td><td></td>' +
+        tools.map(t => '<td class="pq-c"><input type="checkbox" data-guest="' + esc(t) + '" ' + (state.guestTools.includes(t) ? 'checked' : '') + ' aria-label="Khách: ' + esc(labelOf(t)) + '"></td>').join('') + '<td></td></tr>' +
       rows.map((r, i) => {
         const s = state.seen[r.email];
         return '<tr data-i="' + i + '"><td>' + (s ? '<b>' + esc(r.email) + '</b>' + (s.name ? '<small>' + esc(s.name) + '</small>' : '') : '<input data-k="email" type="email" value="' + esc(r.email) + '" placeholder="ten@gmail.com" aria-label="Email">') + '</td>' +
           '<td><select data-k="staff" aria-label="Nhân viên">' + options(r) + '</select></td><td>' + status(r) + '</td><td class="pq-muted">' + when(s?.lastAt) + '</td>' +
           tools.map(t => '<td class="pq-c"><input type="checkbox" data-t="' + esc(t) + '" ' + (r.tools.includes(t) || (state.admins || []).includes(r.email) ? 'checked' : '') + ((state.admins || []).includes(r.email) ? ' disabled' : '') + ' aria-label="' + esc(labelOf(t)) + '"></td>').join('') +
           '<td>' + (s ? '' : '<button type="button" class="btn btn-sm" data-del aria-label="Bỏ dòng">🗑</button>') + '</td></tr>';
-      }).join('') + '</tbody></table>'
-      : '<p class="pq-empty">Chưa có ai đăng nhập. Ai đăng nhập Gmail sẽ tự hiện ở đây.</p>';
+      }).join('') + '</tbody></table>' +
+      (rows.length ? '' : '<p class="pq-empty">Chưa có ai đăng nhập. Ai đăng nhập Gmail sẽ tự hiện ở đây.</p>');
   }
   async function open() {
     try { state = await Shell.api('/api/access'); } catch (error) { return Shell.toast(error.message); }
-    state.users ||= []; state.seen ||= {};
+    state.users ||= []; state.seen ||= {}; state.guestTools ||= [];
     try { staffNames = ((await Shell.api('/api/staff')).items || []).map(x => x.name).filter(Boolean); } catch { staffNames = []; }
     rows = buildRows();
     if (!dlg) {
       dlg = document.body.appendChild(document.createElement('dialog'));
       dlg.className = 'pq-dialog';
-      dlg.innerHTML = '<h2>Phân quyền</h2><p class="pq-note">Ai đăng nhập Gmail sẽ tự hiện ở đây. Gán mail vào <b>nhân viên</b> (danh sách ở mục Nhân viên) thì được dùng lâu dài; chưa gán thì chỉ dùng thử ' + state.trialDays + ' ngày kể từ lần đăng nhập đầu, hết hạn tự bị chặn. Tick mục nào thì người đó thấy và dùng mục đó. Dữ liệu mỗi người là riêng; tài khoản quản trị luôn dùng được tất cả.</p>' +
+      dlg.innerHTML = '<h2>Phân quyền</h2><p class="pq-note">Ai đăng nhập Gmail sẽ tự hiện ở đây. Gán mail vào <b>nhân viên</b> (danh sách ở mục Nhân viên) thì được dùng lâu dài; chưa gán thì chỉ dùng thử ' + state.trialDays + ' ngày kể từ lần đăng nhập đầu, hết hạn tự bị chặn. Tick mục nào thì người đó thấy và dùng mục đó. Dòng <b>Khách</b> = người chưa đăng nhập (mặc định không thấy mục nào). Dữ liệu mỗi người là riêng; tài khoản quản trị luôn dùng được tất cả.</p>' +
         '<div class="pq-body"></div>' +
         '<div class="pq-actions"><button type="button" class="btn btn-outline" data-add>+ Thêm mail trước</button><span></span><button type="button" class="btn" data-close>Đóng</button><button type="button" class="btn btn-primary" data-save>Lưu</button></div>';
       dlg.addEventListener('change', e => {
+        const g = e.target.dataset.guest;
+        if (g) { state.guestTools = e.target.checked ? [...state.guestTools, g] : state.guestTools.filter(t => t !== g); return; }
         const tr = e.target.closest('tr[data-i]'), r = tr && rows[tr.dataset.i];
         if (!r) return;
         r.auto = false;
@@ -65,7 +70,7 @@
           const keep = rows.filter(r => !r.auto);   // dòng tự hiện chưa sửa gì: không cần lưu quyền riêng
           const bad = keep.find(r => !EMAIL.test(r.email));
           if (bad) return Shell.toast('Email chưa đúng: ' + (bad.email || '(trống)'));
-          try { state = {...state, ...await Shell.api('/api/access', {method: 'POST', body: {users: keep.map(({email, staff, tools}) => ({email, staff, tools}))}})}; Shell.toast('Đã lưu phân quyền'); dlg.close(); }
+          try { state = {...state, ...await Shell.api('/api/access', {method: 'POST', body: {users: keep.map(({email, staff, tools}) => ({email, staff, tools})), guestTools: state.guestTools}})}; Shell.toast('Đã lưu phân quyền'); dlg.close(); }
           catch (error) { Shell.toast(error.message); }
         }
       });

@@ -3090,11 +3090,11 @@ cases['phan-quyen'] = async page => {
     await page.locator('.home-custom summary').click();
     await page.locator('[data-act=access]').click();
     const dlg = page.locator('dialog.pq-dialog[open]');
-    await dlg.locator('tbody tr').first().waitFor();
-    assert.equal(await dlg.locator('tbody tr').count(),2,'Người đã đăng nhập tự hiện');
-    assert.match(await dlg.locator('tbody tr').first().innerText(),/moi@x\.com[\s\S]*Dùng thử còn 6 ngày/,'Mới đăng nhập lên đầu, còn 6 ngày');
-    assert.match(await dlg.locator('tbody tr').nth(1).innerText(),/Hết hạn/);
-    assert.deepEqual(await dlg.locator('tbody tr').nth(1).locator('select option').allTextContents(),['— Chưa gán (dùng thử 7 ngày)','VŨ ĐÌNH KHIÊM','BÙI MINH ĐỨC'],'Chọn tên từ danh sách Nhân viên');
+    await dlg.locator('tbody tr:not(.pq-guest)').first().waitFor();
+    assert.equal(await dlg.locator('tbody tr:not(.pq-guest)').count(),2,'Người đã đăng nhập tự hiện');
+    assert.match(await dlg.locator('tbody tr:not(.pq-guest)').first().innerText(),/moi@x\.com[\s\S]*Dùng thử còn 6 ngày/,'Mới đăng nhập lên đầu, còn 6 ngày');
+    assert.match(await dlg.locator('tbody tr:not(.pq-guest)').nth(1).innerText(),/Hết hạn/);
+    assert.deepEqual(await dlg.locator('tbody tr:not(.pq-guest)').nth(1).locator('select option').allTextContents(),['— Chưa gán (dùng thử 7 ngày)','VŨ ĐÌNH KHIÊM','BÙI MINH ĐỨC'],'Chọn tên từ danh sách Nhân viên');
     const box = await dlg.boundingBox();
     assert.ok(box.x >= 0 && box.x + box.width <= width,'Hộp nằm trong màn ' + width);
     await page.keyboard.press('Escape');
@@ -3102,11 +3102,18 @@ cases['phan-quyen'] = async page => {
   await page.locator('.home-custom summary').click();
   await page.locator('[data-act=access]').click();
   const dlg = page.locator('dialog.pq-dialog[open]');
-  await dlg.locator('tbody tr').nth(1).locator('select').selectOption('VŨ ĐÌNH KHIÊM');
-  assert.match(await dlg.locator('tbody tr').nth(1).innerText(),/Đã cấp/);
+  await dlg.locator('tbody tr:not(.pq-guest)').nth(1).locator('select').selectOption('VŨ ĐÌNH KHIÊM');
+  assert.match(await dlg.locator('tbody tr:not(.pq-guest)').nth(1).innerText(),/Đã cấp/);
   await dlg.locator('[data-save]').click();
   await page.waitForFunction(() => !document.querySelector('dialog.pq-dialog[open]'));
   assert.deepEqual(posted.users.map(u => [u.email,u.staff]),[['cu@x.com','VŨ ĐÌNH KHIÊM']],'Chỉ lưu dòng đã sửa');
+  assert.deepEqual(posted.guestTools,[],'Dòng Khách: mặc định không mục nào');
+  // Khách chưa đăng nhập: chỉ thấy mục quản trị tick ở dòng Khách (menu + trang chủ)
+  await page.unroute('**/api/access');
+  await page.route('**/api/access',route => route.fulfill({json:{isAdmin:false,guest:true,tools:['/so-sanh'],allTools:[...TOOLS,'/bang-trang']}}));
+  await page.goto('/tools',{waitUntil:'domcontentloaded'});
+  await page.waitForFunction(() => document.querySelector('#home-tools a[href="/thong-ke"]')?.style.display === 'none');
+  assert.deepEqual(await page.$$eval('#home-tools a[href]', a => a.filter(x => x.style.display !== 'none').map(x => x.getAttribute('href'))),['/so-sanh']);
 };
 
 cases['ve-hien-trang'] = async (page,{browser}) => {
@@ -7205,6 +7212,17 @@ cases['so-do'] = async page => {
   await page.locator('.wb-note').waitFor();
   assert.match(await page.locator('.wb-note').innerText(), /Ghi chú bảng mặc định cũ/, 'Bảng mặc định cũ được giữ nguyên');
   assert.equal(await page.locator('#wb-board-picker').isHidden(), false, 'Hiện nút chọn danh sách bảng');
+  // Nút chuyển chế độ luôn thấy trên thanh trên: chưa có sơ đồ thì mở hộp tạo với Sơ đồ tư duy chọn sẵn
+  assert.equal(await page.locator('#wb-mode-switch [data-switch-mode=whiteboard]').getAttribute('aria-pressed'), 'true');
+  await page.locator('#wb-mode-switch [data-switch-mode=mindmap]').click();
+  await page.locator('#wb-new-dlg[open] [data-new-mode=mindmap].is-on').waitFor();
+  await page.locator('#wb-new-dlg [data-new-cancel]').click();
+  // Ô chọn dự án: dự án đã Hoàn thành không hiện (trừ dự án đang mở)
+  await page.evaluate(() => GDHomeShell.api('/api/project-hub/project', {method: 'POST', body: {create: true, profile: {project: 'Nhà đã bàn giao', stage: 'Hoàn thành'}}}));
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await page.locator('.wb-note').waitFor();
+  const names = await page.$$eval('#wb-project option', o => o.map(x => x.textContent));
+  assert.ok(names.includes('Dự án Quy trình Mẫu') && !names.includes('Nhà đã bàn giao'), 'Chỉ dự án đang làm: ' + names);
 
   // Mở hộp + Bảng mới -> chọn chế độ Sơ đồ tư duy
   await page.locator('#wb-btn-new-board').click();

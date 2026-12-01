@@ -58,3 +58,12 @@ test('phân quyền: admin luôn toàn quyền; mail dùng từ trước hiện 
   assert.deepEqual(res.seen['cu@x.com'], {name: '', firstAt: null, lastAt: null});
   assert.deepEqual(res.admins, [mx]);
 });
+
+test('phân quyền: khách chưa đăng nhập mặc định không thấy mục nào; admin tick mục cho khách', async () => {
+  const {store, access, call} = setup();
+  assert.deepEqual((await access.guestView(store)).tools, []);
+  assert.equal((await call('boss@x.com', 'POST', {users: [], guestTools: ['/so-sanh', '/khong-co', '/so-sanh']})).status, 200);
+  const view = await access.guestView(store);
+  assert.deepEqual([view.guest, view.tools], [true, ['/so-sanh']]);
+  assert.deepEqual((await call('boss@x.com', 'POST', {users: []})).data.guestTools, ['/so-sanh'], 'Lưu quyền không gửi dòng Khách thì giữ nguyên');
+});

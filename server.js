@@ -741,6 +741,8 @@ async function handleApi(req, res, urlPath) {
   }
 
   const dataKey = resolveDataKey(req);
+  // Khách chưa đăng nhập: chỉ được biết mục nào hiện cho khách (ẩn menu / ô trang chủ)
+  if (!dataKey && AUTH_MODE === 'google' && urlPath === '/api/access' && req.method === 'GET') return sendJson(res, 200, await access.guestView(store));
   if (!dataKey) {
     sendJson(res, 401, { success: false, message: AUTH_MODE === 'google' ? 'Cần đăng nhập Google' : 'Cần mật khẩu', authMode: AUTH_MODE });
     return;

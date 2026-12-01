@@ -85,9 +85,10 @@
 
   // ================= Danh sách =================
   async function loadProjects() {
-    try { S.projects = ((await Shell.api('/api/project-hub/overview')).projects || []).map(p => ({id: p.id, name: p.name || p.id})); }
+    try { S.projects = ((await Shell.api('/api/project-hub/overview')).projects || []).map(p => ({id: p.id, name: p.name || p.id, profile: p.profile})); }
     catch { S.projects = []; }
-    const opts = '<option value="">- Không gắn -</option>' + S.projects.map(p => '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>').join('');
+    const keep = [...document.querySelectorAll('select[name=projectId]')].map(s => s.value);   // dự án đã gắn vẫn giữ trong ô chọn
+    const opts = '<option value="">- Không gắn -</option>' + Shell.activeProjects(S.projects, keep).map(p => '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>').join('');
     document.querySelectorAll('select[name=projectId]').forEach(s => { const v = s.value; s.innerHTML = opts; s.value = v; });
   }
   async function showHome() {

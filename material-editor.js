@@ -75,10 +75,11 @@ function renderMaterialApp(selectedProject) {
   if (byId('save-label')) byId('save-label').hidden = true;
   const query = new URLSearchParams(location.search);
   const requested = selectedProject || byId('project-filter')?.value || query.get('project') || materialView.projectId;
-  const projectId = materials.projects.some(p => p.id === requested) ? requested : materials.projects[0]?.id;
+  const shownProjects = GDHomeShell.activeProjects(materials.projects, [requested]);   // chỉ dự án đang Thiết kế / Thi công
+  const projectId = materials.projects.some(p => p.id === requested) ? requested : (shownProjects[0] || materials.projects[0])?.id;
   const inProject = item => item.projectId === projectId || !materials.projects.some(p => p.id === item.projectId);
   const archived = (materials.archivedSheets || []).filter(inProject).sort((a,b) => b.archivedAt-a.archivedAt);
-  box().innerHTML = '<div class="panel"><label>Dự án <select id="project-filter">' + materials.projects.map(p => option(p.id,p.name,projectId)).join('') +
+  box().innerHTML = '<div class="panel"><label>Dự án <select id="project-filter">' + GDHomeShell.activeProjects(materials.projects, [projectId]).map(p => option(p.id,p.name,projectId)).join('') +
     '</select></label> <a class="button" href="/du-an?project=' + encodeURIComponent(projectId || '') + '" title="Mở Hồ sơ dự án & Soát bản vẽ">📁 Hồ sơ dự án</a> <button class="primary" data-action="new">Tạo từ mẫu</button> <button data-action="copy">Sao chép bảng</button> <span id="import-action"></span> <button data-action="notion">Lấy từ Notion</button> <span id="ai-actions"></span></div>' +
     materials.sheets.filter(inProject).map(item => '<article class="material-sheet-list-item"><button data-action="open" data-id="' +
       html(item.id) + '">' + html(item.title) + '</button> <span>' + counts(item) + '</span><button data-action="remove-sheet" data-id="' +

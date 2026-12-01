@@ -162,7 +162,9 @@
         return;
       }
 
-      projects.forEach(p => {
+      let shown = GDHomeShell.activeProjects(projects, [preferredId, currentProjectId]);   // chỉ dự án đang làm
+      if (!shown.length) shown = projects;
+      shown.forEach(p => {
         const opt = document.createElement('option');
         opt.value = p.id;
         opt.textContent = p.name || 'Dự án không tên';
@@ -171,7 +173,7 @@
 
       const targetId = preferredId && projects.some(p => p.id === preferredId)
         ? preferredId
-        : projects[0].id;
+        : (shown[0] || projects[0]).id;
 
       sel.value = targetId;
       sel.onchange = () => selectProject(sel.value);

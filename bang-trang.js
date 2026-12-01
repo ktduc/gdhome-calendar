@@ -69,16 +69,21 @@
   $('wb-btn-share').innerHTML = `${ICONS.share}<span class="wb-btn-txt">Chia sẻ</span>`;
 
   function updateBoardHeader() {
-    const picker = $('wb-board-picker'), newBtn = $('wb-btn-new-board');
+    const picker = $('wb-board-picker'), newBtn = $('wb-btn-new-board'), sw = $('wb-mode-switch');
     document.body.classList.toggle('is-mindmap', S.mode === 'mindmap');
     if (S.readOnly || !S.pid) {
       picker.hidden = true;
       newBtn.hidden = true;
+      sw.hidden = true;
       return;
     }
     picker.hidden = false;
     newBtn.hidden = false;
+    sw.hidden = false;
     const isMm = S.mode === 'mindmap';
+    // Nút chuyển chế độ luôn thấy: sang Sơ đồ tư duy (kiểu Xmind) mở sơ đồ có sẵn của dự án, chưa có thì tạo
+    sw.innerHTML = [['whiteboard', ICONS.board, 'Bảng trắng'], ['mindmap', ICONS.mindmap, 'Sơ đồ tư duy']].map(([m, icon, label]) =>
+      `<button type="button" data-switch-mode="${m}" class="${S.mode === m ? 'is-on' : ''}" aria-pressed="${S.mode === m}" title="${label}">${icon}<span class="wb-btn-txt">${label}</span></button>`).join('');
     picker.innerHTML = `${isMm ? ICONS.mindmap : ICONS.board}<span class="wb-bp-name">${esc(S.boardName || 'Bảng trắng chính')}</span>` +
       `<span class="wb-board-mode-tag${isMm ? ' is-mm' : ''}">${isMm ? 'Sơ đồ' : 'Bảng'}</span>${ICONS.caret}`;
     picker.title = `${S.boardName} (${isMm ? 'Sơ đồ tư duy' : 'Bảng trắng'}) · Bấm để đổi bảng`;
@@ -573,7 +578,7 @@
         ? (S.shareError || 'Bảng trắng này đang trống.')
         : S.pid
           ? 'Bảng đang trống · Chọn Giấy ghi chú (N), Hình khối (S), Mẫu (trên thanh đầu), hoặc dán ảnh (Ctrl+V).'
-          : 'Chọn dự án ở thanh góc trái trên để mở bảng trắng.';
+          : 'Chọn dự án ở thanh góc trái trên để mở bảng trắng hoặc sơ đồ tư duy.';
     }
     toolsEl.querySelector('[data-act="undo"]').disabled = !S.hist.length;
     toolsEl.querySelector('[data-act="redo"]').disabled = !S.fut.length;
@@ -1173,6 +1178,12 @@
 
   $('wb-board-picker').addEventListener('click', e => { e.stopPropagation(); if (S.pid) openFlyout('boards', e.currentTarget); });
   $('wb-btn-new-board').addEventListener('click', e => { e.stopPropagation(); openNewBoardDialog(); });
+  $('wb-mode-switch').addEventListener('click', e => {
+    const m = e.target.closest('[data-switch-mode]')?.dataset.switchMode;
+    if (!m || m === S.mode || !S.pid) return;
+    const b = S.boards.find(x => x.mode === m);
+    if (b) open(S.pid, b.id); else openNewBoardDialog(m);
+  });
   $('wb-btn-tpl').addEventListener('click', e => { e.stopPropagation(); openFlyout('tpl', e.currentTarget); });
   $('wb-btn-export').addEventListener('click', e => { e.stopPropagation(); openFlyout('export', e.currentTarget); });
   $('wb-btn-share').addEventListener('click', e => { e.stopPropagation(); if (!S.pid) return Shell.toast('Chọn dự án trước khi chia sẻ.'); openFlyout('share', e.currentTarget); });
@@ -3877,12 +3888,9 @@
     if (S.readOnly) return initPublicShare();
     try {
       const data = await Shell.api('/api/project-hub/overview');
-      const key = s => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z]/g, '');
-      const stageOf = p => key(p.profile?.stage || (p.profile?.constructionSignedAt ? 'Thi công' : 'Thiết kế'));
-      const rank = p => ({thicong: 0, thietke: 1, hoanthanh: 3}[stageOf(p)] ?? 2);
-      projects = (data.projects || []).sort((a, b) => rank(a) - rank(b)).map(p => ({id: p.id, name: p.name || p.id, done: stageOf(p) === 'hoanthanh'}));
+      projects = Shell.activeProjects(data.projects, [new URLSearchParams(location.search).get('p')]).map(p => ({id: p.id, name: p.name || p.id}));
     } catch (error) { Shell.toast('Không tải được danh sách dự án: ' + error.message); }
-    $('wb-project').innerHTML = '<option value="">- Chọn dự án -</option>' + projects.map(p => `<option value="${esc(p.id)}">${esc(p.name)}${p.done ? ' (xong)' : ''}</option>`).join('');
+    $('wb-project').innerHTML = '<option value="">- Chọn dự án -</option>' + projects.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
     const sp = new URLSearchParams(location.search);
     let last = sp.get('p') || '';
     try { last ||= localStorage.getItem('gd-board-last') || ''; } catch { /* bỏ qua */ }

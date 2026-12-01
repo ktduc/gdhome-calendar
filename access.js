@@ -1,5 +1,5 @@
 // Phân quyền (admin quản lý ở Trang chủ): ai đã đăng nhập, ai được dùng tiếp, mỗi mail dùng được mục nào.
-// 'access-v1' = {owner, users:[{email, staff, tools}], seen:{email:{name, firstAt, lastAt}}}. Dữ liệu mỗi người vẫn riêng (dataKey = email).
+// 'access-v1' = {owner, users:[{email, staff, tools}], guestTools:[], seen:{email:{name, firstAt, lastAt}}}. guestTools = mục khách chưa đăng nhập được thấy (mặc định không mục nào). Dữ liệu mỗi người vẫn riêng (dataKey = email).
 // Mail đã gán vào 1 nhân viên (staff) = được cấp quyền lâu dài; chưa gán = dùng thử TRIAL_DAYS ngày tính từ lần đăng nhập đầu.
 const KEY = 'access-v1';
 const HOME_KEY = 'home-v1';
@@ -48,6 +48,11 @@ function createAccess({envAllowed = [], envAdmins = [], now = () => Date.now()} 
       return !!hit && !tools.includes(hit[1]);
     },
     known: email => !!doc?.seen?.[email],
+    // Khách chưa đăng nhập: chỉ thấy mục quản trị đã tick ở dòng "Khách" (menu + trang chủ)
+    async guestView(store) {
+      await this.load(store);
+      return {isAdmin: false, guest: true, tools: (doc.guestTools || []).filter(t => TOOLS.includes(t)), allTools: TOOLS};
+    },
     // Ghi lần đăng nhập (đầu tiên = mốc dùng thử). Lần cuối chỉ ghi lại khi cách >1 giờ để đỡ ghi Gist.
     async touch(store, email, name = '') {
       if (!email || touching.has(email)) return;
@@ -68,7 +73,7 @@ function createAccess({envAllowed = [], envAdmins = [], now = () => Date.now()} 
         // mail đã có dữ liệu trên server từ trước khi có Phân quyền: hiện luôn (chưa có mốc dùng thử)
         const seen = {...doc.seen};
         for (const mail of await pastUsers().catch(() => [])) seen[mail] ||= {name: '', firstAt: null, lastAt: null};
-        return {isAdmin: true, tools: null, allTools: TOOLS, trialDays: TRIAL_DAYS, users: doc.users, seen, admins: Object.keys(seen).filter(isAdmin)};
+        return {isAdmin: true, tools: null, allTools: TOOLS, trialDays: TRIAL_DAYS, users: doc.users, guestTools: doc.guestTools || [], seen, admins: Object.keys(seen).filter(isAdmin)};
       };
       if (req.method === 'GET') return sendJson(res, 200, await view());
       if (req.method !== 'POST') return sendJson(res, 405, {message: 'Phương thức không hỗ trợ'});
@@ -82,7 +87,8 @@ function createAccess({envAllowed = [], envAdmins = [], now = () => Date.now()} 
         seen.add(mail);
         users.push({email: mail, staff: String(u?.staff || '').trim().slice(0, 120), tools: (Array.isArray(u?.tools) ? u.tools : []).filter(t => TOOLS.includes(t))});
       }
-      doc = {...doc, owner: doc.owner || (admins().length ? '' : email), users, updatedAt: now()};
+      const guestTools = Array.isArray(body.guestTools) ? [...new Set(body.guestTools.filter(t => TOOLS.includes(t)))] : doc.guestTools || [];
+      doc = {...doc, owner: doc.owner || (admins().length ? '' : email), users, guestTools, updatedAt: now()};
       await store.put(KEY, doc);
       return sendJson(res, 200, await view());
     },

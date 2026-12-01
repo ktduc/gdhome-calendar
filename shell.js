@@ -30,6 +30,15 @@ window.GDHomeShell = (() => {
       '<button type="button" class="btn btn-outline login-guest-btn">👤 Dùng thử – chế độ khách (không cần đăng nhập)</button>' +
       '<div class="login-msg" role="status"></div></div>';
   }
+  // Ô chọn dự án ở các trang: chỉ dự án đang Thi công / Thiết kế (và giai đoạn chờ tự đặt), Thi công lên đầu.
+  // Dự án đã xong (Hoàn thành, Tạm dừng, TC/TK xong chưa QT) ẩn, trừ dự án đang mở (keep).
+  const stageKey = s => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z]/g, '');
+  const DONE_STAGES = ['hoanthanh', 'tamdung', 'tcxongchuaqt', 'tkxongchuaqt'];
+  function activeProjects(list, keep = []) {
+    const stage = p => stageKey(p.profile?.stage || (p.profile?.constructionSignedAt ? 'Thi công' : 'Thiết kế'));
+    const rank = p => ({thicong: 0, thietke: 1}[stage(p)] ?? 2);
+    return (list || []).filter(p => !DONE_STAGES.includes(stage(p)) || keep.includes(p.id)).sort((a, b) => rank(a) - rank(b));
+  }
   const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({
     '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
   }[c]));
@@ -616,10 +625,11 @@ window.GDHomeShell = (() => {
       const hide = () => document.querySelectorAll('.gd-tools-menu nav a[href], #home-tools a[href]').forEach(a => { const href = a.getAttribute('href'); if (managed.has(href) && !allowed.has(href)) a.style.display = 'none'; });
       hide();
       document.querySelectorAll('.gd-tools-menu').forEach(m => m.addEventListener('toggle',hide));
+      if (data.guest && !data.tools.length) document.querySelector('#home-tools')?.insertAdjacentHTML('beforebegin','<p class="gd-no-access">Đăng nhập Gmail để dùng các công cụ GD HOME.</p>');
       const here = location.pathname.replace(/\.html$/,'').replace(/^\/index$/,'/');
       if (managed.has(here) && !allowed.has(here)) {
         const main = document.querySelector('main') || document.body;
-        main.innerHTML = '<p class="gd-no-access">Tài khoản này chưa được cấp quyền dùng mục này. Nhờ quản trị bật quyền ở Trang chủ → Phân quyền.</p><p class="gd-no-access"><a href="/tools">← Về Trang chủ</a></p>';
+        main.innerHTML = '<p class="gd-no-access">' + (data.guest ? 'Mục này cần đăng nhập Gmail để dùng.' : 'Tài khoản này chưa được cấp quyền dùng mục này. Nhờ quản trị bật quyền ở Trang chủ → Phân quyền.') + '</p><p class="gd-no-access"><a href="/tools">← Về Trang chủ</a></p>';
       }
     }).catch(() => {});
   },0);
@@ -1004,5 +1014,5 @@ window.GDHomeShell = (() => {
   // Bảng màu dịu mắt dùng chung (= "default_soft" của Lịch, app-core.js): 2 hàng × 10
   const SOFT_COLORS = ['#C85A5A','#D06D4E','#D9884E','#C9A24D','#528C62','#478982','#4A86B0','#5B68A6','#825D9E','#B05574',
     '#9E4747','#A8643B','#B3863E','#658546','#3E756F','#3E6E91','#465E9C','#5D5499','#734C96','#526071'];
-  return { SOFT_COLORS,TOOL_ROWS,TONES,getTone,setTone,setLight,escape,icon,icons,googleSignIn,loginCard,menu,dropdown,closeMenus,toast,saveStatus,dialog,ask,confirm:confirmBox,alert:alertBox,prompt:promptBox,aiNotice,lightbox,initHubJobTracker,checkHubActiveJob,hubJobBody,hubJobRetryAction,api,authHeaders:getShellAuthHeaders,takePastedFiles,clipboardFiles,initSidebarToggle,toggleSidebar,layout,renderAccount,account:renderAccount,liftLayer };
+  return { activeProjects,SOFT_COLORS,TOOL_ROWS,TONES,getTone,setTone,setLight,escape,icon,icons,googleSignIn,loginCard,menu,dropdown,closeMenus,toast,saveStatus,dialog,ask,confirm:confirmBox,alert:alertBox,prompt:promptBox,aiNotice,lightbox,initHubJobTracker,checkHubActiveJob,hubJobBody,hubJobRetryAction,api,authHeaders:getShellAuthHeaders,takePastedFiles,clipboardFiles,initSidebarToggle,toggleSidebar,layout,renderAccount,account:renderAccount,liftLayer };
 })();
