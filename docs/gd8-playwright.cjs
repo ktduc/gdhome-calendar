@@ -3008,8 +3008,10 @@ cases['giao-dien'] = async page => {
   await page.goto('/mau-tra-loi', {waitUntil: 'domcontentloaded'});
   assert.match(await page.locator('.app-logo span').innerText(), /Dữ liệu trao đổi/);
   await page.locator('.mt-item').first().waitFor();
-  const [nav, side] = await Promise.all([page.locator('#mt-nav').boundingBox(), page.locator('.mt-side').boundingBox()]);
-  assert.ok(nav.x + nav.width < side.x, 'Menu bên trái, cột nhóm dịch sang phải');
+  // Khung chuẩn kiểu Lịch: menu + nhóm mẫu trong thanh bên trái 260px cuộn riêng, danh sách mẫu ở vùng nội dung
+  const [bar, nav, side, list] = await Promise.all(['#mt-sidebar', '#mt-nav', '.mt-side', '.mt-list'].map(s => page.locator(s).boundingBox()));
+  assert.ok(bar.width === 260 && nav.y < side.y && bar.x + bar.width <= list.x, 'Thanh bên trái chứa menu + nhóm mẫu: ' + JSON.stringify([bar, nav, side, list]));
+  assert.equal(await page.locator('#mt-sidebar').evaluate(el => getComputedStyle(el).overflowY), 'auto', 'Thanh bên cuộn riêng');
   assert.deepEqual(await page.locator('#mt-nav button').allInnerTexts(), ['Phiếu khảo sát', 'Mẫu trả lời', 'Văn bản lưu ý', 'Quy cách làm việc', 'Mẫu trả lời', 'Ghi chú chung']);
   await page.locator('#mt-nav [data-kho=quy-cach]').click();
   assert.equal(await page.locator('.mt-item').count(), 3, 'Kho Quy cách làm việc riêng: 3 văn bản gốc Chung / 3D / 2D');

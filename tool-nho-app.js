@@ -13,6 +13,7 @@
   const GOC = tpl => 'goc-' + tpl, isGoc = page => page.id === GOC(page.tpl);
   const listOf = k => state.doc.lists?.[k] || P.LISTS[k].items;
   let editingList = null, lastPick = null;
+  const closedLists = new Set();
   const TYPICAL = {bia: 'bia-tang', 'luu-y': 'luu-y-tk'};
   const pageOf = el => state.doc.pages.find(p => p.id === el?.closest('[data-id]')?.dataset.id);
 
@@ -51,13 +52,14 @@
     const box = byId('tn-lists');
     box.hidden = state.cat !== 'bia';
     if (box.hidden) return;
-    box.innerHTML = '<div class="tn-nav-h">Danh sách soạn sẵn</div>' + Object.entries(P.LISTS).map(([k, l]) => '<section class="tn-list" data-list="' + k + '">' +
-      '<div class="tn-list-h"><b>' + l.name + '</b><button type="button" class="tn-link" data-edit-list>' + (editingList === k ? 'Xong' : 'Sửa') + '</button></div>' +
+    // mỗi danh sách là 1 nhóm thu gọn được của thanh bên (nhớ nhóm đang thu gọn khi vẽ lại)
+    box.innerHTML = Object.entries(P.LISTS).map(([k, l]) => '<details class="sb-collapsible tn-list" data-list="' + k + '"' + (closedLists.has(k) ? '' : ' open') + '>' +
+      '<summary class="sb-head">' + l.name + '<button type="button" class="tn-link" data-edit-list>' + (editingList === k ? 'Xong' : 'Sửa') + '</button></summary><div class="sb-body">' +
       (editingList === k ? '<textarea rows="' + (listOf(k).length + 1) + '" data-list-text aria-label="' + l.name + ', mỗi dòng một mục">' + esc(listOf(k).join('\n')) + '</textarea><small>Mỗi dòng một mục</small>'
         : l.tpl ? '<div class="tn-picks">' + listOf(k).map(v => '<label class="tn-check"><input type="checkbox" data-pick value="' + esc(v) + '"> ' + esc(v) + '</label>').join('') + '</div>' +
           '<button type="button" class="btn btn-outline btn-sm" data-make>Tạo bìa ' + l.name.toLowerCase() + ' đã tick</button>'
         : '<p class="tn-list-note">' + listOf(k).map(esc).join(' · ') + '</p><small>Bấm ô “Công trình” trên Bìa dự án để chọn</small>') +
-      '</section>').join('');
+      '</div></details>').join('');
   }
   function render() {
     renderNav();
@@ -375,6 +377,7 @@
       render(); save();
     });
     grid.addEventListener('dragend', () => { dragId = null; clearDrop(); grid.querySelector('.is-dragging')?.classList.remove('is-dragging'); });
+    byId('tn-lists').addEventListener('toggle', e => { const k = e.target.dataset?.list; if (k) e.target.open ? closedLists.delete(k) : closedLists.add(k); }, true);
     // Cột danh sách soạn sẵn: tick để tạo bìa hàng loạt (giữ Shift để tick cả đoạn như Windows), Sửa để đổi danh sách
     byId('tn-lists').addEventListener('click', e => {
       const pick = e.target.closest('[data-pick]');
@@ -391,6 +394,8 @@
       if (!sec) return;
       const k = sec.dataset.list;
       if (e.target.closest('[data-edit-list]')) {
+        e.preventDefault();   // nút nằm trên tiêu đề nhóm: không thu gọn nhóm
+        closedLists.delete(k);
         if (editingList === k) {
           state.doc.lists = {...state.doc.lists, [k]: sec.querySelector('[data-list-text]').value.split('\n').map(v => v.trim()).filter(Boolean)};
           editingList = null; save();

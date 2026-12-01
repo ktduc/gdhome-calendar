@@ -1085,3 +1085,19 @@ html[data-tone] :is(.app-sidebar,.material-sidebar,.shell-sidebar){background-co
 .gd-lift, .gd-lift:popover-open { position: fixed; inset: 0; width: 100vw; height: 100vh; margin: 0; padding: 0; border: 0; background: transparent; overflow: visible; z-index: 2147482000; pointer-events: none; color: inherit; }
 .gd-lift > :not(.rd-hover) { pointer-events: auto; }
 .gd-lift > .shell-account { z-index: 1; }
+
+/* ===== Khung chuẩn mọi trang (kiểu Lịch, chốt 01/12/2026): thanh bên trái 260px cuộn riêng | vùng nội dung cuộn riêng =====
+   Dùng: <body class="gd-layout-body"> <header class="app-header">…</header> <div class="gd-app-layout"> <aside class="shell-sidebar sidebar-compact"> các <details class="sb-collapsible"> </aside> <main class="gd-app-main">…</main> </div> */
+body.gd-layout-body{height:100vh;height:100dvh;overflow:hidden;display:flex;flex-direction:column;margin:0;font:15px/1.5 var(--gd-font);color:#253142}
+body.gd-layout-body>.app-header{flex:none}
+.gd-app-layout{display:flex;flex:1;min-height:0}
+.gd-app-layout>.shell-sidebar{flex:0 0 var(--gd-sidebar-width);border-right:1px solid var(--gd-section-border)}
+.gd-app-layout>.shell-sidebar.collapsed{display:none}
+.gd-app-main{flex:1;min-width:0;overflow:auto;box-sizing:border-box;padding:16px 24px 24px}
+.gd-app-layout .sb-body{display:flex;flex-direction:column;gap:6px;padding:2px 8px 9px}
+.shell-sidebar .sb-nav{display:grid;gap:2px}
+.shell-sidebar .sb-nav>button{display:flex;justify-content:space-between;align-items:center;gap:6px;width:100%;padding:6px 10px;border:0;border-radius:7px;background:transparent;color:var(--gd-ink);font:500 13px var(--gd-font);text-align:left;cursor:pointer}
+.shell-sidebar .sb-nav>button:hover{background:var(--gd-page-bg)}
+.shell-sidebar .sb-nav>button.is-on{background:var(--gd-primary);color:#fff}
+.shell-sidebar .sb-nav>button b{font-weight:400;opacity:.7}
+@media(max-width:860px){body.gd-layout-body{height:auto;overflow:visible}.gd-app-layout{flex-direction:column}.gd-app-layout>.shell-sidebar{flex:none;width:auto;border-right:0;padding-bottom:4px}.gd-app-layout>.shell-sidebar.collapsed{display:none}.gd-app-main{overflow:visible;padding:12px}}

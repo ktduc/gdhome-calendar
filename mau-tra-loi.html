@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="/timeline-todo.css">
   <script src="/timeline-todo.js" defer></script>
 </head>
-<body class="mt-body">
+<body class="mt-body gd-layout-body">
   <header class="app-header">
     <div class="header-left">
       <a class="app-logo" href="/mau-tra-loi">
@@ -36,20 +36,42 @@
     </div>
   </header>
 
-  <main class="mt-main">
-   <div class="mt-layout">
+  <div class="gd-app-layout">
+   <aside class="shell-sidebar sidebar-compact" id="mt-sidebar" aria-label="Dữ liệu trao đổi">
     <nav class="mt-nav mt-tabs" id="mt-nav" aria-label="Dữ liệu trao đổi">
-      <div class="mt-nav-h">Trao đổi khách</div>
-      <button type="button" data-tab="khao-sat" data-kho="khao-sat">Phiếu khảo sát</button>
-      <a class="mt-tab-link" href="/khao-sat/mau" target="_blank" rel="noopener" title="Mở phiếu khảo sát khách ở chế độ xem thử để góp ý (không lưu)">Phiếu mẫu ↗</a>
-      <button type="button" data-tab="mau" data-kho="khach" class="is-on">Mẫu trả lời</button>
-      <button type="button" data-tab="mau" data-kho="luu-y">Văn bản lưu ý</button>
-      <div class="mt-nav-h">Trao đổi cộng tác viên</div>
-      <button type="button" data-tab="mau" data-kho="quy-cach">Quy cách làm việc</button>
-      <button type="button" data-tab="mau" data-kho="ctv">Mẫu trả lời</button>
-      <div class="mt-nav-h">Ghi chú</div>
-      <button type="button" data-tab="note" data-kho="note" title="Kho ý tưởng: chia vùng, kéo việc từ Việc cần làm vào">Ghi chú chung</button>
+      <details class="sb-collapsible" open>
+        <summary class="sb-head">Trao đổi khách</summary>
+        <div class="sb-body sb-nav">
+          <button type="button" data-tab="khao-sat" data-kho="khao-sat">Phiếu khảo sát</button>
+          <a class="mt-tab-link" href="/khao-sat/mau" target="_blank" rel="noopener" title="Mở phiếu khảo sát khách ở chế độ xem thử để góp ý (không lưu)">Phiếu mẫu ↗</a>
+          <button type="button" data-tab="mau" data-kho="khach" class="is-on">Mẫu trả lời</button>
+          <button type="button" data-tab="mau" data-kho="luu-y">Văn bản lưu ý</button>
+        </div>
+      </details>
+      <details class="sb-collapsible" open>
+        <summary class="sb-head">Trao đổi cộng tác viên</summary>
+        <div class="sb-body sb-nav">
+          <button type="button" data-tab="mau" data-kho="quy-cach">Quy cách làm việc</button>
+          <button type="button" data-tab="mau" data-kho="ctv">Mẫu trả lời</button>
+        </div>
+      </details>
+      <details class="sb-collapsible" open>
+        <summary class="sb-head">Ghi chú</summary>
+        <div class="sb-body sb-nav">
+          <button type="button" data-tab="note" data-kho="note" title="Kho ý tưởng: chia vùng, kéo việc từ Việc cần làm vào">Ghi chú chung</button>
+        </div>
+      </details>
     </nav>
+    <details class="sb-collapsible mt-side" open>
+      <summary class="sb-head">Nhóm mẫu</summary>
+      <div class="sb-body">
+        <input type="search" id="mt-search" placeholder="Tìm mẫu…" aria-label="Tìm mẫu">
+        <nav id="mt-groups" class="sb-nav" aria-label="Nhóm mẫu"></nav>
+        <button type="button" class="btn btn-outline btn-sm" id="mt-restore" hidden></button>
+      </div>
+    </details>
+   </aside>
+   <main class="mt-main gd-app-main">
     <div class="mt-pane">
     <div class="mt-bar">
       <div class="mt-seg" id="mt-kh" role="group" aria-label="Cách gọi khách">
@@ -64,11 +86,6 @@
       <span class="mt-hint" id="mt-who"></span>
     </div>
     <div class="mt-grid">
-      <aside class="mt-side">
-        <input type="search" id="mt-search" placeholder="Tìm mẫu…" aria-label="Tìm mẫu">
-        <nav id="mt-groups" aria-label="Nhóm mẫu"></nav>
-        <button type="button" class="btn btn-outline btn-sm" id="mt-restore" hidden></button>
-      </aside>
       <section class="mt-list" id="mt-list" aria-label="Danh sách mẫu"></section>
       <section class="mt-view" id="mt-view" aria-label="Xem trước"></section>
     </div>
@@ -98,7 +115,7 @@
       <div class="nt-zones" id="nt-zones"></div>
     </section>
     </div>
-   </div>
-  </main>
+   </main>
+  </div>
 </body>
 </html>
