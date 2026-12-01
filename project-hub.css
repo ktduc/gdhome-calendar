@@ -22,7 +22,6 @@ body.hub-body {
 
 .hub-header {
   border-bottom: 1px solid var(--hub-border);
-  background: #ffffff;
 }
 
 .hub-app-layout {

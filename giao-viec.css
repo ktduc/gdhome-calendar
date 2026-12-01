@@ -15,7 +15,6 @@ body.work-body {
   height: 52px;
   flex-shrink: 0;
   border-bottom: 1px solid #dadce0;
-  background: #ffffff;
   padding: 0 16px;
   display: flex;
   align-items: center;
@@ -69,8 +68,8 @@ body.work-body {
 }
 
 .work-tab-btn.active {
-  color: var(--gd-primary, #1a73e8);
-  border-bottom-color: var(--gd-primary, #1a73e8);
+  color: var(--gd-primary);
+  border-bottom-color: var(--gd-primary);
 }
 
 .work-panel-toolbar {
@@ -191,7 +190,7 @@ body.work-body {
   user-select: none;
 }
 .pdf-thumb-item.selected {
-  border-color: var(--gd-primary, #1a73e8);
+  border-color: var(--gd-primary);
   background: #eff6ff;
 }
 .pdf-thumb-item canvas,

@@ -19,7 +19,7 @@ body {
 
 /* Header Bar Google Calendar Style */
 .logo-icon {
-  color: #1a73e8;
+  color: var(--gd-primary);
   width: 26px;
   height: 26px;
 }
@@ -151,7 +151,7 @@ body {
   align-items: center;
   gap: 8px;
   font-size: 13px;
-  color: #1a73e8;
+  color: var(--gd-primary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -209,8 +209,8 @@ body {
 }
 
 .calendar-list-item.active-selected {
-  background-color: #e8f0fe;
-  border-color: #1a73e8;
+  background-color: var(--gd-primary-soft);
+  border-color: var(--gd-primary);
 }
 
 .cal-item-left {
@@ -246,7 +246,7 @@ body {
 
 .calendar-list-item.active-selected .cal-item-name {
   font-weight: 700;
-  color: #174ea6;
+  color: var(--gd-primary-hover);
 }
 
 .cal-item-actions {
@@ -359,7 +359,7 @@ body {
   border-radius: 6px;
   font-size: 13px;
   font-weight: 500;
-  color: #1a73e8;
+  color: var(--gd-primary);
   background-color: #f0f6ff;
   border: 1px solid #d2e3fc;
   cursor: pointer;
@@ -368,16 +368,16 @@ body {
 
 .expander-btn:hover {
   background-color: #e2eeff;
-  border-color: #1a73e8;
+  border-color: var(--gd-primary);
 }
 
 .expander-btn.primary-expander {
-  background-color: #1a73e8;
+  background-color: var(--gd-primary);
   color: #ffffff;
 }
 
 .expander-btn.primary-expander:hover {
-  background-color: #1557b0;
+  background-color: var(--gd-primary-hover);
 }
 
 .expander-btn.expander-sub {
@@ -400,7 +400,7 @@ body {
   display: none;
   align-items: center;
   justify-content: space-between;
-  background-color: #1a73e8;
+  background-color: var(--gd-primary);
   color: #ffffff;
   padding: 10px 24px;
   flex-shrink: 0;
@@ -558,7 +558,7 @@ body {
 
 .customer-name-inline-input:hover,
 .customer-name-inline-input:focus {
-  border-bottom-color: #1a73e8;
+  border-bottom-color: var(--gd-primary);
   background-color: #f8fafd;
   border-radius: 4px 4px 0 0;
 }
@@ -657,7 +657,7 @@ body {
 }
 
 .day-cell.today .day-number-circle {
-  background-color: #1a73e8;
+  background-color: var(--gd-primary);
   color: #ffffff;
   border-radius: 50%;
 }
@@ -730,7 +730,7 @@ body {
 
 .day-cell.drag-selected {
   background-color: #d2e3fc !important;
-  outline: 2px solid #1a73e8;
+  outline: 2px solid var(--gd-primary);
   outline-offset: -2px;
 }
 
@@ -910,7 +910,7 @@ body {
 .popover-heading-label {
   font-size: 12px;
   font-weight: 700;
-  color: #1a73e8;
+  color: var(--gd-primary);
   text-transform: uppercase;
   letter-spacing: 0.4px;
 }
@@ -1009,8 +1009,8 @@ body {
 }
 
 #popover-task-title:focus {
-  border-color: #1a73e8;
-  box-shadow: 0 0 0 2px rgba(26,115,232,0.18);
+  border-color: var(--gd-primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--gd-primary) 18%, transparent);
 }
 
 /* Các nút Tag trong Modal */
@@ -1036,8 +1036,8 @@ body {
 }
 
 .stage-tag-btn:hover {
-  background-color: #e8f0fe;
-  border-color: #1a73e8;
+  background-color: var(--gd-primary-soft);
+  border-color: var(--gd-primary);
 }
 
 .tag-dot {
@@ -1196,8 +1196,8 @@ body {
 }
 
 .form-select:focus {
-  border-color: #1a73e8;
-  box-shadow: 0 0 0 2px rgba(26,115,232,0.2);
+  border-color: var(--gd-primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--gd-primary) 20%, transparent);
 }
 
 .brand-text {
@@ -1225,7 +1225,7 @@ body {
 }
 
 #footer-note-text:hover {
-  border-bottom-color: #1a73e8;
+  border-bottom-color: var(--gd-primary);
   background-color: #f1f3f4;
 }
 
@@ -1261,8 +1261,8 @@ body {
 
 .form-group input:focus,
 .form-group textarea:focus {
-  border-color: #1a73e8;
-  box-shadow: 0 0 0 2px rgba(26,115,232,0.2);
+  border-color: var(--gd-primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--gd-primary) 20%, transparent);
 }
 
 .form-row {
@@ -1393,7 +1393,7 @@ body {
 }
 
 .duration-badge-box {
-  background: #e8f0fe;
+  background: var(--gd-primary-soft);
   border: 1px solid #d2e3fc;
   padding: 8px 12px;
   border-radius: 6px;
@@ -3480,7 +3480,7 @@ body {
 /* GĐ24. Both notes remain inside the board when printed or captured. */
 .schedule-extra-note{display:block;margin-top:7px;white-space:pre-wrap;overflow-wrap:anywhere}
 .schedule-extra-note[contenteditable],.banner-prefix[contenteditable],.msp-inline-title-prefix-input[contenteditable]{border-bottom:1px dashed transparent;border-radius:4px;min-width:1ch;cursor:text}
-.schedule-extra-note[contenteditable]:focus,.banner-prefix[contenteditable]:focus,.msp-inline-title-prefix-input[contenteditable]:focus{outline:1px solid #a8b8cc;border-bottom-color:#1a73e8}
+.schedule-extra-note[contenteditable]:focus,.banner-prefix[contenteditable]:focus,.msp-inline-title-prefix-input[contenteditable]:focus{outline:1px solid #a8b8cc;border-bottom-color:var(--gd-primary)}
 
 /* Thanh bên: nút thao tác chỉ phủ đuôi hàng khi rê chuột (không chiếm chỗ của tên) */
 .project-owner-header, .calendar-list-item { position: relative; }
@@ -3499,5 +3499,5 @@ body {
 .project-owner-header:hover .project-owner-actions { background: linear-gradient(90deg, transparent, #e2e8f0 18px); }
 .calendar-list-item .cal-item-actions { background: linear-gradient(90deg, transparent, #ffffff 18px); }
 .calendar-list-item:hover .cal-item-actions { background: linear-gradient(90deg, transparent, #f1f3f4 18px); }
-.calendar-list-item.active-selected .cal-item-actions { background: linear-gradient(90deg, transparent, #e8f0fe 18px); }
+.calendar-list-item.active-selected .cal-item-actions { background: linear-gradient(90deg, transparent, var(--gd-primary-soft) 18px); }
 .project-owner-title, .cal-item-name { min-width: 0; }

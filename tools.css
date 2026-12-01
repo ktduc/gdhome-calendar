@@ -8,7 +8,7 @@ button,.button,input,select,textarea{font:inherit}
 button,.button{display:inline-block;padding:6px 10px;color:#273245;border:1px solid #c7ced9;background:#fff;border-radius:var(--gd-radius, 6px);text-decoration:none;cursor:pointer}
 /* GĐ18B.1: chỉ nút lệnh (thanh công cụ, hộp thoại) cao 32px; KHÔNG áp cho nút ảnh/ô trong bảng */
 :is(.toolbar,.shell-toolbar,.material-toolbar,.material-sidebar-actions,dialog form>.toolbar) > :is(button,.button):not(.image-open):not(.icon-btn){display:inline-flex;align-items:center;justify-content:center;height:var(--gd-btn-height, 32px);padding:0 14px;box-sizing:border-box;line-height:1}
-button.primary,.button.primary{background:var(--gd-primary, #1a73e8);border-color:var(--gd-primary, #1a73e8);color:#fff}
+button.primary,.button.primary{background:var(--gd-primary);border-color:var(--gd-primary);color:#fff}
 [role=status]{white-space:pre-wrap;color:#7d2025}
 label{cursor:pointer}
 [hidden]{display:none!important}
@@ -185,7 +185,7 @@ body>main.material-main{max-width:none;padding:0 10px}.material-main #notice:emp
 .shell-copy-controls{width:100%}
 .shell-copy-controls>.hdr-split-main{justify-content:center;flex:1}
 .material-density button{padding:4px 0;font-size:11px}
-.material-density button[aria-pressed=true]{background:#1a73e8;color:white;border-color:#1a73e8}
+.material-density button[aria-pressed=true]{background:var(--gd-primary);color:white;border-color:var(--gd-primary)}
 .material-sheet .sheet-grid thead th{font-size:11px;font-weight:800;text-transform:uppercase;color:#1e293b;border-color:#cbd5e1}
 .material-sheet .msp-col-resizer{right:0;touch-action:none}
 .material-sheet .msp-col-resizer:focus-visible{outline:2px solid #107c41;outline-offset:-2px}
@@ -202,11 +202,11 @@ body>main.material-main{max-width:none;padding:0 10px}.material-main #notice:emp
 .material-sheet .material-paper:not(.material-paper-output) .sheet-grid:has(thead th[data-column=select]:first-child + th[data-column=name]) [data-column=name]{position:sticky;left:46px}
 .material-sheet .sheet-grid td[data-column=name]{background:#fff;z-index:2}
 .material-sheet .sheet-grid th[data-column=name]{z-index:7}
-.material-sheet .sheet-grid .material-selected td{background:#e8f0fe}
+.material-sheet .sheet-grid .material-selected td{background:var(--gd-primary-soft)}
 #material-multiselect{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:95;
   display:flex;align-items:center;gap:7px;flex-wrap:wrap;width:max-content;max-width:94vw;
   padding:8px 12px;border:1px solid #a9c7f5;border-radius:9px;background:#fff;box-shadow:0 6px 22px #1e3a5f24}
-.image-cell:focus{outline:2px solid #1a73e8;outline-offset:1px}
+.image-cell:focus{outline:2px solid var(--gd-primary);outline-offset:1px}
 .paste-cell-hint{display:none;position:absolute;left:0;bottom:0;background:#fff;color:#1756a9;font-size:10px;white-space:nowrap;pointer-events:none}
 .image-cell:focus .paste-cell-hint,.image-cell:hover .paste-cell-hint{display:block}
 .material-main:has(.material-workspace) #notice:not(:has(button)){display:none}

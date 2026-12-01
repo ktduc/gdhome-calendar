@@ -6793,6 +6793,7 @@ cases['tool-nho'] = async page => {
   await page.keyboard.press('Control+A'); await page.keyboard.type('Gõ thử');
   await page.locator('#tn-reset').click();
   await page.locator('dialog.gd-ask [data-ask="ok"]').click();
+  await page.waitForFunction(() => document.querySelectorAll('.tn-card').length === 3);
   assert.deepEqual(await page.locator('.tn-card').evaluateAll(l => l.map(c => c.dataset.id)),['goc-bia-du-an','goc-bia-tang','goc-bia-phong'],'Reset chỉ còn 3 trang gốc');
   assert.equal(await page.locator('.tn-card[data-id=goc-bia-du-an] [data-f=v1]').innerText(),'Anh Mẫu','Về trạng thái gốc đã lưu');
   assert.equal(await page.locator('.tn-card[data-id=goc-bia-tang] [data-f=t]').innerText(),'TẦNG 1','Trang gốc chưa lưu trạng thái: về mặc định');
