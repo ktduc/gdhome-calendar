@@ -10,8 +10,9 @@
   const minimapWrap = $('wb-minimap'), minimapCv = $('wb-minimap-canvas');
   const searchPanel = $('wb-search-panel'), framesPanel = $('wb-frames-panel'), presentBar = $('wb-present-bar');
   const commentCard = $('wb-comment-card'), ctxMenu = $('wb-ctx');
-  const fileInput = $('wb-file'), replaceInput = $('wb-file-replace');
-  const CLIP_KEY = 'gd-board-clip';
+  const fileInput = $('wb-file'), replaceInput = $('wb-file-replace'), xmindInput = $('mm-file-xmind');
+  const mmToolbar = $('mm-toolbar'), mmPanel = $('mm-panel'), mmZenExit = $('mm-zen-exit');
+  const CLIP_KEY = 'gd-board-clip', MM_CLIP_KEY = 'gd-mm-clip';
 
   const shareRoute = /^\/bang-trang\/xem\/([A-Za-z0-9_-]+)$/.exec(location.pathname);
 
@@ -24,6 +25,7 @@
     penMode: 'pen', penColor: '#b91c1c', penSize: 4,
     connRoute: 'straight',
     sel: new Set(), hist: [], fut: [],
+    mmSel: 'root', mmSubSel: null, mmRelFrom: '', mmFormatOpen: innerWidth >= 1024, mmTab: 'map', mmZen: false, mmPitchIdx: -1, mmLayout: null, mmTasks: [],
     editing: null, drag: null, ptr: null, hoverId: '', snapPort: null, guides: [],
     touches: new Map(), space: false, minimap: innerWidth >= 768,
     flyout: null, barPop: null, framesOpen: false,
@@ -104,6 +106,7 @@
     `<div class="wb-rail-card wb-rail-history" role="group" aria-label="Lịch sử">${TOOL_HIST.map(toolBtnHtml).join('')}</div>`;
 
   zoomBar.innerHTML =
+    `<span id="mm-topic-count" class="mm-topic-count" hidden>Topics: 0</span>` +
     `<button type="button" data-act="out" title="Thu nhỏ (-)" aria-label="Thu nhỏ (-)">${ICONS.minus}</button>` +
     `<button type="button" data-act="reset" id="wb-zoom" class="wb-zoom-pct" title="Đặt lại 100% (Ctrl+0)" aria-label="Tỷ lệ thu phóng, bấm để về 100%">100%</button>` +
     `<button type="button" data-act="in" title="Phóng to (+)" aria-label="Phóng to (+)">${ICONS.plus}</button>` +
@@ -212,7 +215,25 @@
   }
 
   function fit(targetList = S.items) {
-    const b = bounds(targetList), r = board.getBoundingClientRect();
+    const r = board.getBoundingClientRect();
+    if (S.mode === 'mindmap' && targetList === S.items) {
+      if (!S.mindmap?.root) { S.view = {x: r.width / 2, y: r.height / 2, k: 1}; return applyView(); }
+      const lay = S.mmLayout || Core.computeMindmapLayout(S.mindmap);
+      const b = lay.bounds;
+      const rightInset = (!S.readOnly && S.mmFormatOpen && !S.mmZen && S.mmPitchIdx < 0 && innerWidth > 900) ? 304 : 0;
+      const topInset = (!S.mmZen && S.mmPitchIdx < 0 && innerWidth > 768) ? 116 : 0;
+      const availW = Math.max(240, r.width - rightInset - 100);
+      const availH = Math.max(200, r.height - topInset - 100);
+      const k = Math.min(1.15, Math.max(0.08, Math.min(availW / Math.max(b.x1 - b.x0, 160), availH / Math.max(b.y1 - b.y0, 120))));
+      S.view = {
+        k,
+        x: (r.width - rightInset - (b.x1 - b.x0) * k) / 2 - b.x0 * k,
+        y: topInset + (r.height - topInset - (b.y1 - b.y0) * k) / 2 - b.y0 * k
+      };
+      render();
+      return;
+    }
+    const b = bounds(targetList);
     if (!b) { S.view = {x: r.width / 2, y: r.height / 2, k: 1}; return applyView(); }
     const padX = S.presentIdx >= 0 ? 80 : 140, padY = S.presentIdx >= 0 ? 90 : 120;
     const k = Math.min(1.5, Math.max(0.04, Math.min((r.width - padX) / Math.max(b.x1 - b.x0, 180), (r.height - padY) / Math.max(b.y1 - b.y0, 180))));
@@ -495,17 +516,17 @@
     if (isMm) {
       bar.hidden = true;
       minimapWrap.hidden = true;
-      $('wb-empty').hidden = !!S.mindmap?.root;
-      if (S.mindmap?.root) {
-        const countTopics = n => 1 + (n.children || []).reduce((s, c) => s + countTopics(c), 0);
-        mmLayer.innerHTML = `<div class="mm-node is-root" data-mm-id="${esc(S.mindmap.root.id)}" style="position:absolute;left:-140px;top:-28px;min-width:280px;padding:16px 24px;border-radius:14px;background:#d4845a;color:#fff;font-weight:700;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,0.22)">${esc(S.mindmap.root.text)}<div style="font-size:12px;font-weight:400;opacity:.88;margin-top:4px">${countTopics(S.mindmap.root)} chủ đề</div></div>`;
-      } else {
-        mmLayer.innerHTML = '';
-        $('wb-empty').textContent = S.readOnly ? (S.shareError || 'Sơ đồ tư duy trống.') : 'Chọn dự án để mở sơ đồ tư duy.';
-      }
-      applyView();
+      renderMindmapMode();
       return;
     }
+
+    document.body.classList.remove('is-mm-dark', 'is-mm-zen');
+    board.style.backgroundColor = '';
+    board.style.backgroundImage = '';
+    mmToolbar.hidden = true;
+    mmPanel.hidden = true;
+    mmZenExit.hidden = true;
+    $('mm-topic-count').hidden = true;
 
     syncIndex();
     mmVer++;
@@ -688,10 +709,24 @@
       renderSearchResults(); render();
       return;
     }
-    S.searchHits = S.items.filter(it => {
-      const txt = itemSearchText(it);
-      return txt && (txt.toLowerCase().includes(q.trim().toLowerCase()) || normStr(txt).includes(nq));
-    });
+    if (S.mode === 'mindmap') {
+      const hits = [];
+      const walk = n => {
+        if (!n) return;
+        const txt = [n.text, n.note, ...(n.labels || [])].filter(Boolean).join(' · ');
+        if (txt && (txt.toLowerCase().includes(q.trim().toLowerCase()) || normStr(txt).includes(nq))) {
+          hits.push({id: n.id, t: 'Chủ đề', text: n.text || 'Chủ đề'});
+        }
+        for (const c of n.children || []) walk(c);
+      };
+      walk(S.mindmap?.root);
+      S.searchHits = hits;
+    } else {
+      S.searchHits = S.items.filter(it => {
+        const txt = itemSearchText(it);
+        return txt && (txt.toLowerCase().includes(q.trim().toLowerCase()) || normStr(txt).includes(nq));
+      });
+    }
     S.searchIdx = 0;
     renderSearchResults();
     if (jump && S.searchHits.length) jumpToSearchHit(0);
@@ -703,6 +738,20 @@
     S.searchIdx = (idx + S.searchHits.length) % S.searchHits.length;
     const hit = S.searchHits[S.searchIdx];
     S.searchFocusId = hit.id;
+    if (S.mode === 'mindmap') {
+      mmUnfoldAncestors(hit.id);
+      if (!S.readOnly) S.mmSel = hit.id;
+      S.mmLayout = Core.computeMindmapLayout(S.mindmap);
+      const vn = S.mmLayout.nodeMap.get(hit.id);
+      const r = board.getBoundingClientRect();
+      if (vn) {
+        const k = Math.min(1.2, Math.max(0.7, S.view.k));
+        S.view = {k, x: r.width / 2 - vn.cx * k, y: r.height / 2 - vn.cy * k};
+      }
+      renderSearchResults();
+      render();
+      return;
+    }
     if (!S.readOnly) S.sel = new Set([hit.id]);
     const b = itemBounds(hit), r = board.getBoundingClientRect();
     if (b) {
@@ -817,6 +866,19 @@
     render();
   }
   function renderPresentBar() {
+    if (S.mode === 'mindmap' && S.mmPitchIdx >= 0) {
+      const order = mmPitchOrderList();
+      if (!order.length) { presentBar.hidden = true; return; }
+      const id = order[S.mmPitchIdx] || order[0];
+      const node = mmFind(id)?.node;
+      presentBar.hidden = false;
+      presentBar.innerHTML =
+        `<button type="button" data-pres="prev" ${S.mmPitchIdx <= 0 ? 'disabled' : ''} title="Chủ đề trước (←)" aria-label="Chủ đề trước">${ICONS.prev}</button>` +
+        `<span class="wb-present-title">${S.mmPitchIdx + 1} / ${order.length} · ${esc((node?.text || 'Chủ đề').replace(/\s+/g, ' '))}</span>` +
+        `<button type="button" data-pres="next" ${S.mmPitchIdx >= order.length - 1 ? 'disabled' : ''} title="Chủ đề tiếp (→)" aria-label="Chủ đề tiếp">${ICONS.next}</button>` +
+        `<button type="button" data-pres="exit" title="Thoát trình chiếu Pitch (Esc)" aria-label="Thoát trình chiếu">${ICONS.close} Thoát</button>`;
+      return;
+    }
     const frames = frameList();
     if (S.presentIdx < 0 || !frames.length) { presentBar.hidden = true; return; }
     const f = frames[S.presentIdx];
@@ -829,6 +891,12 @@
   }
   presentBar.addEventListener('click', e => {
     const act = e.target.closest('[data-pres]')?.dataset.pres;
+    if (S.mode === 'mindmap' && S.mmPitchIdx >= 0) {
+      if (act === 'prev') mmStepPitch(-1);
+      else if (act === 'next') mmStepPitch(1);
+      else if (act === 'exit') mmStopPitch();
+      return;
+    }
     if (act === 'prev') stepPresentation(-1);
     else if (act === 'next') stepPresentation(1);
     else if (act === 'exit') stopPresentation();
@@ -924,7 +992,23 @@
     if (isBlob) setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
 
+  async function ensureMindmapBitmaps(mm) {
+    const names = [];
+    const walk = n => { if (!n) return; if (n.image?.name) names.push(n.image.name); for (const c of n.children || []) walk(c); };
+    walk(mm?.root);
+    await ensureAllBitmaps(names.map(name => ({t: 'img', name})));
+  }
+
   async function exportPngAll() {
+    if (S.mode === 'mindmap') {
+      if (!S.mindmap?.root) { Shell.toast('Sơ đồ tư duy đang trống.'); return null; }
+      await ensureMindmapBitmaps(S.mindmap);
+      const cv = Core.renderMindmapCanvas(S.mindmap, imgBitmaps, 1.8);
+      const blob = await new Promise(ok => cv.toBlob(ok, 'image/png'));
+      triggerDownload((S.boardName || S.projectName || 'so-do-tu-duy') + '.png', blob);
+      Shell.toast('Đã xuất ảnh PNG sơ đồ tư duy.');
+      return {width: cv.width, height: cv.height, size: blob.size};
+    }
     const b = bounds();
     if (!b) { Shell.toast('Bảng đang trống, chưa có nội dung để xuất.'); return null; }
     await ensureAllBitmaps(S.items);
@@ -947,6 +1031,15 @@
   }
 
   async function exportPdf() {
+    if (S.mode === 'mindmap') {
+      if (!S.mindmap?.root) { Shell.toast('Sơ đồ tư duy đang trống.'); return null; }
+      await ensureMindmapBitmaps(S.mindmap);
+      const cv = Core.renderMindmapCanvas(S.mindmap, imgBitmaps, 1.8);
+      const pdfBlob = Core.buildPdfFromCanvases([cv]);
+      triggerDownload((S.boardName || S.projectName || 'so-do-tu-duy') + '.pdf', pdfBlob);
+      Shell.toast('Đã xuất PDF sơ đồ tư duy.');
+      return {pages: 1, size: pdfBlob.size, blob: pdfBlob};
+    }
     const frames = frameList();
     const b = bounds();
     if (!frames.length && !b) { Shell.toast('Bảng đang trống, chưa có nội dung để xuất PDF.'); return null; }
@@ -1005,13 +1098,42 @@
         `<button type="button" class="wb-menu-item" data-more="survey" title="Đồng bộ lại phiếu khảo sát" aria-label="Đồng bộ lại phiếu khảo sát"><span class="wb-menu-left">${ICONS.paste} Đồng bộ khảo sát</span></button>` +
         `</div>`;
     } else if (kind === 'export') {
-      const selFr = [...S.sel].map(byIdItem).find(it => it?.t === 'frame') || frameList()[0];
-      const frCount = frameList().length;
-      flyout.innerHTML = `<div class="wb-flyout-title">Xuất bảng trắng</div><div class="wb-menu-list">` +
-        `<button type="button" class="wb-menu-item" data-export="png-all" title="Xuất ảnh PNG cả bảng" aria-label="Xuất ảnh PNG cả bảng"><span class="wb-menu-left">${ICONS.export} Xuất PNG cả bảng</span></button>` +
-        `<button type="button" class="wb-menu-item" data-export="png-frame" ${selFr ? '' : 'disabled'} title="Xuất ảnh PNG khung đang chọn" aria-label="Xuất ảnh PNG khung đang chọn"><span class="wb-menu-left">${ICONS.frame} Xuất PNG khung${selFr ? ` (${esc(selFr.title)})` : ''}</span></button>` +
-        `<button type="button" class="wb-menu-item" data-export="pdf" title="Xuất PDF mỗi khung 1 trang" aria-label="Xuất PDF mỗi khung 1 trang"><span class="wb-menu-left">${ICONS.paste} Xuất PDF (${frCount ? frCount + ' khung = ' + frCount + ' trang' : '1 trang'})</span></button>` +
+      if (S.mode === 'mindmap') {
+        flyout.innerHTML = `<div class="wb-flyout-title">Xuất / Nhập sơ đồ tư duy</div><div class="wb-menu-list">` +
+          `<button type="button" class="wb-menu-item" data-export="png-all" title="Xuất ảnh PNG sơ đồ tư duy" aria-label="Xuất ảnh PNG sơ đồ tư duy"><span class="wb-menu-left">${ICONS.export} Xuất PNG sơ đồ</span></button>` +
+          `<button type="button" class="wb-menu-item" data-export="pdf" title="Xuất PDF sơ đồ tư duy" aria-label="Xuất PDF sơ đồ tư duy"><span class="wb-menu-left">${ICONS.paste} Xuất PDF sơ đồ</span></button>` +
+          (!S.readOnly ? `<button type="button" class="wb-menu-item" data-mm-act="md-outline" title="Nhập hoặc xuất dàn ý Markdown" aria-label="Nhập hoặc xuất dàn ý Markdown"><span class="wb-menu-left">${ICONS.text} Dàn ý Markdown (Nhập / Xuất)…</span></button>` +
+            `<button type="button" class="wb-menu-item" data-mm-act="import-xmind" title="Nhập tệp .xmind" aria-label="Nhập tệp .xmind"><span class="wb-menu-left">${ICONS.mindmap} Nhập tệp .xmind…</span></button>` : '') +
+          `</div>`;
+      } else {
+        const selFr = [...S.sel].map(byIdItem).find(it => it?.t === 'frame') || frameList()[0];
+        const frCount = frameList().length;
+        flyout.innerHTML = `<div class="wb-flyout-title">Xuất bảng trắng</div><div class="wb-menu-list">` +
+          `<button type="button" class="wb-menu-item" data-export="png-all" title="Xuất ảnh PNG cả bảng" aria-label="Xuất ảnh PNG cả bảng"><span class="wb-menu-left">${ICONS.export} Xuất PNG cả bảng</span></button>` +
+          `<button type="button" class="wb-menu-item" data-export="png-frame" ${selFr ? '' : 'disabled'} title="Xuất ảnh PNG khung đang chọn" aria-label="Xuất ảnh PNG khung đang chọn"><span class="wb-menu-left">${ICONS.frame} Xuất PNG khung${selFr ? ` (${esc(selFr.title)})` : ''}</span></button>` +
+          `<button type="button" class="wb-menu-item" data-export="pdf" title="Xuất PDF mỗi khung 1 trang" aria-label="Xuất PDF mỗi khung 1 trang"><span class="wb-menu-left">${ICONS.paste} Xuất PDF (${frCount ? frCount + ' khung = ' + frCount + ' trang' : '1 trang'})</span></button>` +
+          `</div>`;
+      }
+    } else if (kind === 'mm-insert') {
+      flyout.innerHTML = `<div class="wb-flyout-title">Chèn vào chủ đề đang chọn</div><div class="wb-menu-list">` +
+        `<button type="button" class="wb-menu-item" data-mm-act="ins-image"><span class="wb-menu-left">${ICONS.image} Ảnh thu nhỏ</span><kbd>I</kbd></button>` +
+        `<button type="button" class="wb-menu-item" data-mm-act="ins-note"><span class="wb-menu-left">${ICONS.note} Ghi chú chi tiết…</span></button>` +
+        `<button type="button" class="wb-menu-item" data-mm-act="ins-label"><span class="wb-menu-left">${ICONS.text} Nhãn (Label)…</span></button>` +
+        `<button type="button" class="wb-menu-item" data-mm-act="ins-link"><span class="wb-menu-left">${ICONS.link} Liên kết (Link)…</span></button>` +
+        `<button type="button" class="wb-menu-item" data-mm-act="ins-task"><span class="wb-menu-left">${ICONS.check} Gắn việc từ Lịch dự án…</span></button>` +
+        `<hr style="margin:4px 0;border:0;border-top:1px solid var(--wb-border)">` +
+        `<button type="button" class="wb-menu-item" data-mm-act="sample-process"><span class="wb-menu-left">${ICONS.template} Mẫu QT Thiết kế – Thi công</span></button>` +
+        `<button type="button" class="wb-menu-item" data-mm-act="md-outline"><span class="wb-menu-left">${ICONS.paste} Dàn ý Markdown (Nhập / Xuất)…</span></button>` +
+        `<button type="button" class="wb-menu-item" data-mm-act="import-xmind"><span class="wb-menu-left">${ICONS.mindmap} Nhập tệp .xmind…</span></button>` +
         `</div>`;
+    } else if (kind === 'mm-markers') {
+      const curNode = mmFind(S.mmSel)?.node;
+      const curMks = new Set(curNode?.markers || []);
+      flyout.innerHTML = `<div class="wb-flyout-title">Đánh dấu chủ đề (Marker)</div>` +
+        `<div style="display:grid;grid-template-columns:repeat(6,30px);gap:6px;padding:4px 2px">` +
+        Core.MM_MARKERS.map(m => `<button type="button" data-mm-marker="${m.id}" class="wb-sw${curMks.has(m.id) ? ' is-on' : ''}" style="background:${m.color};color:#fff;font:700 11px/1 Roboto,sans-serif;display:grid;place-items:center" title="${esc(m.label)}" aria-label="${esc(m.label)}">${esc(m.text)}</button>`).join('') +
+        `</div>` +
+        (curMks.size ? `<button type="button" class="wb-top-btn" data-mm-marker="__clear__" style="width:100%;justify-content:center;margin-top:8px">Xoá đánh dấu</button>` : '');
     } else if (kind === 'share') {
       renderShareFlyout();
     } else if (kind === 'boards') {
@@ -1037,7 +1159,7 @@
     flyout.hidden = false;
     if (anchorEl && innerWidth > 768) {
       const ar = anchorEl.getBoundingClientRect();
-      if (anchorEl.closest('.wb-topbar')) {
+      if (anchorEl.closest('.wb-topbar, .mm-toolbar')) {
         flyout.style.top = (ar.bottom + 8) + 'px';
         flyout.style.left = Math.min(innerWidth - flyout.offsetWidth - 12, Math.max(12, ar.left)) + 'px';
         flyout.style.transform = 'none';
@@ -1108,6 +1230,11 @@
     if (ex === 'png-all') { closeFlyout(); await exportPngAll(); return; }
     if (ex === 'png-frame') { closeFlyout(); await exportPngFrame(); return; }
     if (ex === 'pdf') { closeFlyout(); await exportPdf(); return; }
+
+    const mmAct = e.target.closest('[data-mm-act]')?.dataset.mmAct;
+    if (mmAct) { closeFlyout(); await handleMindmapInsertAction(mmAct); return; }
+    const mmMk = e.target.closest('[data-mm-marker]')?.dataset.mmMarker;
+    if (mmMk) { mmToggleMarker(mmMk); closeFlyout(); return; }
 
     const sr = e.target.closest('[data-share]')?.dataset.share;
     if (sr === 'create-token') {
@@ -1465,8 +1592,45 @@
   function closeCtx() { ctxMenu.hidden = true; }
   board.addEventListener('contextmenu', e => {
     e.preventDefault();
-    if (S.readOnly || !S.pid || S.presentIdx >= 0) return;
+    if (S.readOnly || !S.pid || S.presentIdx >= 0 || S.mmPitchIdx >= 0) return;
     closeFlyout();
+    if (S.mode === 'mindmap') {
+      const mmId = e.target.closest('[data-mm-id]')?.dataset.mmId;
+      if (mmId) {
+        S.mmSel = mmId;
+        S.mmSubSel = null;
+        render();
+        const found = mmFind(mmId);
+        const isRoot = mmId === 'root';
+        const hasKids = (found?.node?.children?.length || 0) > 0;
+        const folded = !!found?.node?.collapsed;
+        ctxMenu.innerHTML = `<div class="wb-menu-list">` +
+          `<button type="button" class="wb-menu-item" data-ctx="mm-sub"><span class="wb-menu-left">${ICONS.subtopic} Thêm chủ đề con</span><kbd>Tab</kbd></button>` +
+          (!isRoot ? `<button type="button" class="wb-menu-item" data-ctx="mm-sib"><span class="wb-menu-left">${ICONS.topic} Thêm chủ đề ngang hàng</span><kbd>Enter</kbd></button>` : '') +
+          `<button type="button" class="wb-menu-item" data-ctx="mm-edit"><span class="wb-menu-left">${ICONS.edit} Sửa nội dung</span><kbd>F2</kbd></button>` +
+          `<hr>` +
+          `<button type="button" class="wb-menu-item" data-ctx="mm-rel"><span class="wb-menu-left">${ICONS.rel} Nối quan hệ (Relationship)</span></button>` +
+          `<button type="button" class="wb-menu-item" data-ctx="mm-sum"><span class="wb-menu-left">${ICONS.summary} Thêm tóm tắt (Summary)</span></button>` +
+          `<button type="button" class="wb-menu-item" data-ctx="mm-bd"><span class="wb-menu-left">${ICONS.boundary} Khung bao (Boundary)</span></button>` +
+          (hasKids && !isRoot ? `<button type="button" class="wb-menu-item" data-ctx="mm-fold"><span class="wb-menu-left">${ICONS.caret} ${folded ? 'Mở nhánh' : 'Gập nhánh'}</span><kbd>/</kbd></button>` : '') +
+          `<hr>` +
+          `<button type="button" class="wb-menu-item" data-ctx="mm-copy"><span class="wb-menu-left">${ICONS.copy} Sao chép nhánh</span><kbd>Ctrl+C</kbd></button>` +
+          (!isRoot ? `<button type="button" class="wb-menu-item" data-ctx="mm-cut"><span class="wb-menu-left">${ICONS.copy} Cắt nhánh</span><kbd>Ctrl+X</kbd></button>` : '') +
+          `<button type="button" class="wb-menu-item" data-ctx="mm-paste"><span class="wb-menu-left">${ICONS.paste} Dán nhánh con</span><kbd>Ctrl+V</kbd></button>` +
+          (!isRoot ? `<hr><button type="button" class="wb-menu-item" data-ctx="mm-del" style="color:var(--wb-accent)"><span class="wb-menu-left">${ICONS.del} Xoá chủ đề</span><kbd>Del</kbd></button>` : '') +
+          `</div>`;
+      } else {
+        ctxMenu.innerHTML = `<div class="wb-menu-list">` +
+          `<button type="button" class="wb-menu-item" data-ctx="mm-md"><span class="wb-menu-left">${ICONS.text} Dàn ý Markdown…</span></button>` +
+          `<button type="button" class="wb-menu-item" data-ctx="mm-sample"><span class="wb-menu-left">${ICONS.template} Nạp mẫu QT Thiết kế – Thi công</span></button>` +
+          `<button type="button" class="wb-menu-item" data-ctx="fit"><span class="wb-menu-left">${ICONS.fit} Vừa màn hình</span><kbd>Shift+1</kbd></button>` +
+          `</div>`;
+      }
+      ctxMenu.hidden = false;
+      ctxMenu.style.left = Math.min(innerWidth - ctxMenu.offsetWidth - 10, Math.max(8, e.clientX)) + 'px';
+      ctxMenu.style.top = Math.min(innerHeight - ctxMenu.offsetHeight - 10, Math.max(8, e.clientY)) + 'px';
+      return;
+    }
     const hitId = e.target.closest('[data-id]')?.dataset.id;
     const w = toWorld(e.clientX, e.clientY);
     ctxMenu.dataset.wx = String(w[0]);
@@ -1519,6 +1683,19 @@
     if (!act) return;
     const at = [Number(ctxMenu.dataset.wx) || 0, Number(ctxMenu.dataset.wy) || 0];
     closeCtx();
+    if (act === 'mm-sub') return mmAddSubtopic(S.mmSel, true);
+    if (act === 'mm-sib') return mmAddSibling(S.mmSel, true);
+    if (act === 'mm-edit') return mmEditTopic(S.mmSel, true);
+    if (act === 'mm-rel') return mmStartRelationship();
+    if (act === 'mm-sum') return mmAddSummary();
+    if (act === 'mm-bd') return mmToggleBoundary();
+    if (act === 'mm-fold') return mmToggleFold(S.mmSel);
+    if (act === 'mm-copy') return mmCopySubtree(false);
+    if (act === 'mm-cut') return mmCopySubtree(true);
+    if (act === 'mm-paste') { if (!mmPasteSubtree()) Shell.toast('Chưa có nhánh nào trong bộ nhớ tạm.'); return; }
+    if (act === 'mm-del') return mmDeleteSelection();
+    if (act === 'mm-md') return openMarkdownOutlineDialog();
+    if (act === 'mm-sample') return handleMindmapInsertAction('sample-process');
     const list = [...S.sel].map(byIdItem).filter(Boolean);
     if (act === 'copy') copySel(false);
     else if (act === 'cut') copySel(true);
@@ -1546,11 +1723,25 @@
   });
 
   // ---------- Hoàn tác + Lưu ----------
-  const snap = () => JSON.stringify(S.items);
+  const snap = () => JSON.stringify(S.mode === 'mindmap' ? S.mindmap : S.items);
   function pushHist(before) { S.hist.push(before); if (S.hist.length > 100) S.hist.shift(); S.fut = []; }
   function change(fn) { if (S.readOnly) return; const before = snap(); fn(); if (snap() !== before) { pushHist(before); save(); } render(); }
-  function undo() { if (S.readOnly || !S.hist.length) return; S.fut.push(snap()); S.items = JSON.parse(S.hist.pop()); S.sel.clear(); S.barPop = null; save(); render(); }
-  function redo() { if (S.readOnly || !S.fut.length) return; S.hist.push(snap()); S.items = JSON.parse(S.fut.pop()); S.sel.clear(); S.barPop = null; save(); render(); }
+  function undo() {
+    if (S.readOnly || !S.hist.length) return;
+    S.fut.push(snap());
+    const prev = JSON.parse(S.hist.pop());
+    if (S.mode === 'mindmap') { S.mindmap = prev; if (!mmFind(S.mmSel)) S.mmSel = 'root'; S.mmSubSel = null; }
+    else { S.items = prev; S.sel.clear(); S.barPop = null; }
+    save(); render();
+  }
+  function redo() {
+    if (S.readOnly || !S.fut.length) return;
+    S.hist.push(snap());
+    const next = JSON.parse(S.fut.pop());
+    if (S.mode === 'mindmap') { S.mindmap = next; if (!mmFind(S.mmSel)) S.mmSel = 'root'; S.mmSubSel = null; }
+    else { S.items = next; S.sel.clear(); S.barPop = null; }
+    save(); render();
+  }
   function removeSel() {
     if (S.readOnly) return;
     const unlocked = [...S.sel].filter(id => !byIdItem(id)?.locked);
@@ -1690,6 +1881,20 @@
     if (S.readOnly) return;
     files = [...files].filter(f => /^image\//.test(f.type));
     if (!files.length || !S.pid) return S.pid || Shell.toast('Chọn dự án trước.');
+    if (S.mode === 'mindmap') {
+      const target = mmFind(S.mmSel || 'root')?.node;
+      if (!target) return;
+      try {
+        Shell.toast('Đang tải ảnh vào chủ đề…');
+        const {full} = await window.GDHomeImages.compress(files[0]);
+        const res = await window.GDHomeImages.uploadAsset(full, Shell.authHeaders), name = typeof res === 'string' ? res : res?.name;
+        const bm = await createImageBitmap(full), s = Math.min(1, 220 / bm.width), w = Math.round(bm.width * s), h = Math.round(bm.height * s);
+        imgBitmaps.set(name, bm);
+        change(() => { target.image = {name, w, h}; });
+        Shell.toast('Đã chèn ảnh thu nhỏ vào chủ đề.');
+      } catch (err) { Shell.toast('Không tải được ảnh: ' + err.message); }
+      return;
+    }
     S.hasInternalClip = false;
     Shell.toast('Đang tải ' + files.length + ' ảnh lên…');
     const added = [];
@@ -1714,6 +1919,19 @@
     if (S.readOnly || S.editing || !S.pid || e.target.closest?.('input,textarea,select,[contenteditable=true],dialog')) return;
     if (Shell.clipboardFiles(e.clipboardData).length) { S.hasInternalClip = false; pasteHandledAt = Date.now(); return; }
     const text = e.clipboardData.getData('text/plain').trim();
+    if (S.mode === 'mindmap') {
+      if ((text === '__GDMINDMAP__' || !text) && mmPasteSubtree()) {
+        e.preventDefault();
+        pasteHandledAt = Date.now();
+        return;
+      }
+      if (text) {
+        e.preventDefault();
+        pasteHandledAt = Date.now();
+        mmPasteOutlineUnderSelected(text);
+      }
+      return;
+    }
     if ((S.hasInternalClip || text === '__GDBOARD__' || !text) && pasteFromClip(S.ptr ? pointerWorld() : null)) {
       e.preventDefault();
       pasteHandledAt = Date.now();
@@ -1782,9 +2000,17 @@
 
     // Chế độ chỉ xem (/bang-trang/xem/<token>): bấm ghim bình luận để đọc, còn lại kéo để pan
     if (S.readOnly) {
-      const hitId = e.target.closest('[data-id]')?.dataset.id;
-      const hit = hitId && byIdItem(hitId);
-      if (hit?.t === 'comment') { openCommentCard(hit.id); return; }
+      if (S.mode === 'mindmap') {
+        const foldId = e.target.closest('[data-mm-fold]')?.dataset.mmFold;
+        if (foldId) { e.stopPropagation(); mmToggleFold(foldId, true); return; }
+        const noteId = e.target.closest('[data-mm-badge="note"]')?.dataset.mmNode;
+        if (noteId) { e.stopPropagation(); mmViewNoteReadOnly(noteId); return; }
+        if (e.target.closest('a[data-mm-link]')) return;
+      } else {
+        const hitId = e.target.closest('[data-id]')?.dataset.id;
+        const hit = hitId && byIdItem(hitId);
+        if (hit?.t === 'comment') { openCommentCard(hit.id); return; }
+      }
       closeCommentCard();
       board.setPointerCapture(e.pointerId);
       S.drag = {type: 'pan', sx: e.clientX, sy: e.clientY, v: {...S.view}};
@@ -1793,13 +2019,55 @@
     }
 
     if (!S.pid) return;
+    if (S.mode === 'mindmap') {
+      if (e.target.closest('a[data-mm-link]')) return;
+      const foldId = e.target.closest('[data-mm-fold]')?.dataset.mmFold;
+      if (foldId) { e.stopPropagation(); mmToggleFold(foldId); return; }
+      const badgeEl = e.target.closest('[data-mm-badge]');
+      if (badgeEl) { e.stopPropagation(); mmHandleBadgeClick(badgeEl.dataset.mmBadge, badgeEl.dataset.mmNode); return; }
+    }
     board.setPointerCapture(e.pointerId);
     board.focus({preventScroll: true});
     ghost.hidden = true;
 
     const w = toWorld(e.clientX, e.clientY), before = snap();
 
-    if (e.button === 1 || S.space || S.tool === 'hand' || S.presentIdx >= 0 || S.mode === 'mindmap') {
+    if (S.mode === 'mindmap') {
+      if (e.button === 1 || S.space || S.mmPitchIdx >= 0) {
+        S.drag = {type: 'pan', sx: e.clientX, sy: e.clientY, v: {...S.view}};
+        board.classList.add('is-panning');
+        return;
+      }
+      const mmId = e.target.closest('[data-mm-id]')?.dataset.mmId;
+      if (mmId) {
+        if (S.mmRelFrom) {
+          mmFinishRelationship(mmId);
+          return;
+        }
+        S.mmSel = mmId;
+        S.mmSubSel = null;
+        if (mmId !== 'root') {
+          const found = mmFind(mmId);
+          const freePos = found?.node?.freePos ? [...found.node.freePos] : [0, 0];
+          S.drag = {type: 'mm-drag', id: mmId, sx: e.clientX, sy: e.clientY, w, freeBase: freePos, before, moved: false, drop: null};
+        }
+        render();
+        return;
+      }
+      const relId = e.target.closest('[data-mm-rel]')?.dataset.mmRel;
+      if (relId) { S.mmSubSel = {kind: 'rel', id: relId}; render(); return; }
+      const sumId = e.target.closest('[data-mm-sum]')?.dataset.mmSum;
+      if (sumId) { S.mmSubSel = {kind: 'sum', id: sumId}; render(); return; }
+      const bdId = e.target.closest('[data-mm-bd]')?.dataset.mmBd;
+      if (bdId) { S.mmSubSel = {kind: 'bd', id: bdId}; render(); return; }
+      if (S.mmRelFrom) { S.mmRelFrom = ''; render(); }
+      S.mmSubSel = null;
+      S.drag = {type: 'pan', sx: e.clientX, sy: e.clientY, v: {...S.view}};
+      board.classList.add('is-panning');
+      return;
+    }
+
+    if (e.button === 1 || S.space || S.tool === 'hand' || S.presentIdx >= 0) {
       S.drag = {type: 'pan', sx: e.clientX, sy: e.clientY, v: {...S.view}};
       board.classList.add('is-panning');
       return;
@@ -1936,6 +2204,40 @@
     }
 
     const w = toWorld(e.clientX, e.clientY);
+    if (d.type === 'mm-drag') {
+      if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 6) return;
+      d.moved = true;
+      if (S.mindmap?.mapStyle?.freePositioning) {
+        const found = mmFind(d.id);
+        if (found?.node) {
+          found.node.freePos = [Math.round(d.freeBase[0] + w[0] - d.w[0]), Math.round(d.freeBase[1] + w[1] - d.w[1])];
+          scheduleRender();
+        }
+        return;
+      }
+      // Tìm chủ đề đích để đổi cha hoặc đổi thứ tự
+      mmClearDropHighlight();
+      d.drop = null;
+      const lay = S.mmLayout;
+      if (lay) {
+        for (const vn of lay.nodes) {
+          if (vn.id === d.id || mmIsDescendant(d.id, vn.id)) continue;
+          if (w[0] >= vn.x - 10 && w[0] <= vn.x + vn.w + 10 && w[1] >= vn.y - 8 && w[1] <= vn.y + vn.h + 8) {
+            let mode = 'child';
+            if (vn.id !== 'root') {
+              const relY = (w[1] - vn.y) / Math.max(1, vn.h);
+              if (relY < 0.24) mode = 'before';
+              else if (relY > 0.76) mode = 'after';
+            }
+            d.drop = {targetId: vn.id, mode};
+            const el = mmLayer.querySelector(`[data-mm-id="${vn.id}"]`);
+            if (el) el.classList.add(mode === 'child' ? 'is-drop-child' : mode === 'before' ? 'is-drop-before' : 'is-drop-after');
+            break;
+          }
+        }
+      }
+      return;
+    }
     d.moved = true;
 
     if (d.type === 'erase') { eraseAt(w); return; }
@@ -2027,6 +2329,18 @@
     if (rafRender) { cancelAnimationFrame(rafRender); rafRender = 0; }
 
     if (d.type === 'pan') { if (d.clear && !d.moved && S.sel.size) { S.sel.clear(); render(); } return; }
+    if (d.type === 'mm-drag') {
+      mmClearDropHighlight();
+      if (d.moved) {
+        if (S.mindmap?.mapStyle?.freePositioning) {
+          if (snap() !== d.before) { pushHist(d.before); save(); }
+          render();
+        } else if (d.drop) {
+          mmReparentOrReorder(d.id, d.drop.targetId, d.drop.mode);
+        }
+      }
+      return;
+    }
     if (d.type === 'erase') { if (d.erased && snap() !== d.before) { pushHist(d.before); save(); } return render(); }
     if (d.type === 'draw-pen') {
       d.it.pts = Core.simplifyPts(d.raw, Math.max(0.8, 1.6 / S.view.k));
@@ -2080,6 +2394,18 @@
   board.addEventListener('pointercancel', endDrag);
 
   board.addEventListener('dblclick', e => {
+    if (S.mode === 'mindmap') {
+      if (S.readOnly || !S.pid || S.editing || S.mmPitchIdx >= 0) return;
+      const mmId = e.target.closest('[data-mm-id]')?.dataset.mmId;
+      if (mmId) return mmEditTopic(mmId, true);
+      const relId = e.target.closest('[data-mm-rel]')?.dataset.mmRel;
+      if (relId) return mmEditSubLabel('rel', relId);
+      const sumId = e.target.closest('[data-mm-sum]')?.dataset.mmSum;
+      if (sumId) return mmEditSubLabel('sum', sumId);
+      const bdId = e.target.closest('[data-mm-bd]')?.dataset.mmBd;
+      if (bdId) return mmEditSubLabel('bd', bdId);
+      return;
+    }
     const id = e.target.closest('[data-id]')?.dataset.id;
     if (id && byIdItem(id)?.t === 'img') return viewLargeImage(id); // cả chế độ chỉ xem cũng nhấp đúp xem ảnh lớn được
     if (S.readOnly || !S.pid || S.editing || S.presentIdx >= 0) return;
@@ -2106,6 +2432,50 @@
     const ctrl = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
     if (ctrl && k === 'f') { e.preventDefault(); toggleSearch(true); return; }
     if (S.editing || e.target.closest?.('input,textarea,select,[contenteditable=true],dialog')) return;
+    if (S.mode === 'mindmap') {
+      if (S.mmPitchIdx >= 0) {
+        if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter') { e.preventDefault(); mmStepPitch(1); }
+        else if (e.key === 'ArrowLeft') { e.preventDefault(); mmStepPitch(-1); }
+        else if (e.key === 'Escape') { e.preventDefault(); mmStopPitch(); }
+        return;
+      }
+      if (e.shiftKey && (e.key === '!' || e.code === 'Digit1')) { e.preventDefault(); fit(); return; }
+      if (e.key === 'Escape') {
+        if (S.mmZen) { mmToggleZen(false); return; }
+        if (S.mmRelFrom) { S.mmRelFrom = ''; render(); return; }
+        closeFlyout(); closeCtx();
+        if (S.searchOpen) toggleSearch(false);
+        S.mmSubSel = null;
+        render();
+        return;
+      }
+      if (ctrl && k === '0') { e.preventDefault(); const r = board.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, 1 / S.view.k); return; }
+      if (!ctrl && (e.key === '+' || e.key === '=')) { const r = board.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, 1.25); return; }
+      if (!ctrl && e.key === '-') { const r = board.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, 0.8); return; }
+      if (S.readOnly || !S.pid) return;
+
+      if (ctrl && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+      if (ctrl && k === 'y') { e.preventDefault(); redo(); return; }
+      if (ctrl && k === 'c') { e.preventDefault(); mmCopySubtree(false); return; }
+      if (ctrl && k === 'x') { e.preventDefault(); mmCopySubtree(true); return; }
+      if (ctrl && k === 'v') {
+        const mark = Date.now();
+        setTimeout(() => { if (pasteHandledAt < mark) mmPasteSubtree(); }, 40);
+        return;
+      }
+      if (e.key === '/' || (ctrl && e.key === '/')) { e.preventDefault(); mmToggleFold(S.mmSel); return; }
+      if (ctrl) return;
+      if (e.key === 'Tab') { e.preventDefault(); mmAddSubtopic(S.mmSel, true); return; }
+      if (e.key === 'Enter') { e.preventDefault(); mmAddSibling(S.mmSel, true); return; }
+      if (e.key === 'F2' || e.code === 'Space') { e.preventDefault(); mmEditTopic(S.mmSel, true); return; }
+      if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); mmDeleteSelection(); return; }
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) { e.preventDefault(); mmNavigate(e.key); return; }
+      if (e.key.length === 1 && !e.altKey) {
+        e.preventDefault();
+        mmEditTopic(S.mmSel, true, e.key);
+      }
+      return;
+    }
     if (S.presentIdx >= 0) {
       if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); stepPresentation(1); }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); stepPresentation(-1); }
@@ -2200,16 +2570,1157 @@
   });
 
   document.addEventListener('click', e => {
-    if (S.flyout && !flyout.hidden && !e.target.closest('#wb-flyout, #wb-tools, #wb-btn-tpl, #wb-btn-export, #wb-btn-share, #wb-board-picker')) closeFlyout();
+    if (S.flyout && !flyout.hidden && !e.target.closest('#wb-flyout, #wb-tools, #wb-btn-tpl, #wb-btn-export, #wb-btn-share, #wb-board-picker, #mm-toolbar')) closeFlyout();
     if (!ctxMenu.hidden && !e.target.closest('#wb-ctx')) closeCtx();
   });
 
   new ResizeObserver(() => applyView()).observe(board);
 
+  // =========================================================================
+  // GĐ26.2: SƠ ĐỒ TƯ DUY KIỂU XMIND (Render, Toolbar, Format Panel, Phím tắt, Kéo thả, Markdown, .xmind)
+  // =========================================================================
+  function mmEnsure() {
+    if (!S.mindmap || !S.mindmap.root) {
+      S.mindmap = {
+        root: {
+          id: 'root',
+          text: S.boardName || 'CHỦ ĐỀ TRUNG TÂM',
+          children: [
+            {id: 'tp-1', text: 'Nhánh chính 1', children: []},
+            {id: 'tp-2', text: 'Nhánh chính 2', children: []},
+            {id: 'tp-3', text: 'Nhánh chính 3', children: []}
+          ]
+        },
+        relationships: [],
+        summaries: [],
+        boundaries: [],
+        mapStyle: {layout: 'timeline', theme: 'islands', branchWidth: 2, coloredBranch: false, compact: false, equalWidth: false, freePositioning: false},
+        pitch: {order: []}
+      };
+    }
+    S.mindmap.relationships ||= [];
+    S.mindmap.summaries ||= [];
+    S.mindmap.boundaries ||= [];
+    S.mindmap.mapStyle ||= {layout: 'timeline', theme: 'islands', branchWidth: 2, coloredBranch: false, compact: false, equalWidth: false, freePositioning: false};
+    S.mindmap.pitch ||= {order: []};
+    return S.mindmap;
+  }
+
+  function mmFind(id, node = S.mindmap?.root, parent = null, index = -1, path = []) {
+    if (!node) return null;
+    if (node.id === id) return {node, parent, index, path};
+    const nextPath = [...path, node];
+    for (let i = 0; i < (node.children || []).length; i++) {
+      const hit = mmFind(id, node.children[i], node, i, nextPath);
+      if (hit) return hit;
+    }
+    return null;
+  }
+
+  function mmUnfoldAncestors(id) {
+    const f = mmFind(id);
+    if (!f) return;
+    for (const anc of f.path) {
+      if (anc.collapsed) delete anc.collapsed;
+    }
+  }
+
+  function mmIsDescendant(ancId, targetId) {
+    const f = mmFind(targetId);
+    return !!f?.path.some(n => n.id === ancId);
+  }
+
+  function mmCollectIds(node, out = new Set()) {
+    if (!node) return out;
+    out.add(node.id);
+    for (const c of node.children || []) mmCollectIds(c, out);
+    return out;
+  }
+
+  function mmPruneOrphans() {
+    const mm = mmEnsure();
+    const ids = mmCollectIds(mm.root);
+    mm.relationships = (mm.relationships || []).filter(r => ids.has(r.from) && ids.has(r.to) && r.from !== r.to);
+    mm.summaries = (mm.summaries || []).filter(s => {
+      const p = mmFind(s.parentId)?.node;
+      return p && (p.children?.length || 0) > 0;
+    });
+    mm.boundaries = (mm.boundaries || []).filter(b => ids.has(b.topicId));
+    if (mm.pitch?.order) mm.pitch.order = mm.pitch.order.filter(id => ids.has(id));
+  }
+
+  function mmCloneWithNewIds(node) {
+    const copy = JSON.parse(JSON.stringify(node));
+    const reid = n => {
+      n.id = 'tp-' + uid();
+      for (const c of n.children || []) reid(c);
+    };
+    reid(copy);
+    return copy;
+  }
+
+  function mmClearDropHighlight() {
+    mmLayer.querySelectorAll('.is-drop-child,.is-drop-before,.is-drop-after').forEach(el => {
+      el.classList.remove('is-drop-child', 'is-drop-before', 'is-drop-after');
+    });
+  }
+
+  function mmAddSubtopic(parentId = S.mmSel || 'root', startEditNow = true) {
+    if (S.readOnly) return null;
+    mmEnsure();
+    const f = mmFind(parentId) || mmFind('root');
+    if (!f) return null;
+    const newNode = {id: 'tp-' + uid(), text: 'Chủ đề con', children: []};
+    change(() => {
+      if (f.node.collapsed) delete f.node.collapsed;
+      (f.node.children ||= []).push(newNode);
+      S.mmSel = newNode.id;
+      S.mmSubSel = null;
+    });
+    if (startEditNow) mmEditTopic(newNode.id, true);
+    return newNode;
+  }
+
+  function mmAddSibling(id = S.mmSel || 'root', startEditNow = true) {
+    if (S.readOnly) return null;
+    mmEnsure();
+    if (!id || id === 'root') return mmAddSubtopic('root', startEditNow);
+    const f = mmFind(id);
+    if (!f || !f.parent) return mmAddSubtopic('root', startEditNow);
+    const newNode = {id: 'tp-' + uid(), text: 'Chủ đề mới', children: []};
+    change(() => {
+      f.parent.children.splice(f.index + 1, 0, newNode);
+      S.mmSel = newNode.id;
+      S.mmSubSel = null;
+    });
+    if (startEditNow) mmEditTopic(newNode.id, true);
+    return newNode;
+  }
+
+  function mmDeleteSelection() {
+    if (S.readOnly) return;
+    const mm = mmEnsure();
+    if (S.mmSubSel) {
+      const {kind, id} = S.mmSubSel;
+      change(() => {
+        if (kind === 'rel') mm.relationships = mm.relationships.filter(r => r.id !== id);
+        else if (kind === 'sum') mm.summaries = mm.summaries.filter(s => s.id !== id);
+        else if (kind === 'bd') mm.boundaries = mm.boundaries.filter(b => b.id !== id);
+        S.mmSubSel = null;
+      });
+      return;
+    }
+    if (!S.mmSel || S.mmSel === 'root') return Shell.toast('Không thể xoá chủ đề trung tâm.');
+    const f = mmFind(S.mmSel);
+    if (!f || !f.parent) return;
+    change(() => {
+      f.parent.children.splice(f.index, 1);
+      const nextSel = f.parent.children[f.index] || f.parent.children[f.index - 1] || f.parent;
+      S.mmSel = nextSel.id;
+      mmPruneOrphans();
+    });
+  }
+
+  function mmToggleFold(id = S.mmSel, viewOnly = false) {
+    if (!id || id === 'root') return;
+    const f = mmFind(id);
+    if (!f?.node?.children?.length) return;
+    if (viewOnly || S.readOnly) {
+      if (f.node.collapsed) delete f.node.collapsed;
+      else f.node.collapsed = true;
+      render();
+      return;
+    }
+    change(() => {
+      if (f.node.collapsed) delete f.node.collapsed;
+      else f.node.collapsed = true;
+    });
+  }
+
+  function mmEditTopic(id = S.mmSel || 'root', selectAll = true, initialChar = null) {
+    if (S.readOnly) return;
+    mmUnfoldAncestors(id);
+    S.mmSel = id;
+    S.mmSubSel = null;
+    render();
+    const titleEl = mmLayer.querySelector(`[data-mm-id="${id}"] .mm-title`);
+    const found = mmFind(id);
+    if (!titleEl || !found) return;
+    const before = snap();
+    S.editing = {mmId: id, before};
+    titleEl.contentEditable = 'true';
+    if (initialChar !== null) titleEl.textContent = initialChar;
+    titleEl.focus();
+    const range = document.createRange();
+    range.selectNodeContents(titleEl);
+    if (!selectAll || initialChar !== null) range.collapse(false);
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);
+
+    let committed = false;
+    const commit = () => {
+      if (committed) return;
+      committed = true;
+      const ed = S.editing;
+      S.editing = null;
+      titleEl.contentEditable = 'false';
+      const cur = mmFind(id)?.node;
+      if (cur) {
+        const val = titleEl.innerText.replace(/\r\n/g, '\n').replace(/\n$/, '');
+        cur.text = val.trim() ? val : (id === 'root' ? 'CHỦ ĐỀ TRUNG TÂM' : 'Chủ đề');
+      }
+      if (ed && snap() !== ed.before) { pushHist(ed.before); save(); }
+      render();
+    };
+    titleEl.addEventListener('blur', commit, {once: true});
+    titleEl.addEventListener('keydown', e => {
+      e.stopPropagation();
+      if (e.key === 'Escape') { e.preventDefault(); titleEl.blur(); }
+      else if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); titleEl.blur(); }
+      else if (e.key === 'Tab') { e.preventDefault(); commit(); mmAddSubtopic(id, true); }
+    });
+  }
+
+  function mmCopySubtree(cut = false) {
+    if (S.readOnly) return;
+    const f = mmFind(S.mmSel);
+    if (!f) return;
+    try {
+      localStorage.setItem(MM_CLIP_KEY, JSON.stringify({gdMindmapClip: 1, node: f.node}));
+    } catch { /* bỏ qua */ }
+    navigator.clipboard?.writeText('__GDMINDMAP__').catch(() => {});
+    if (cut && f.node.id !== 'root') mmDeleteSelection();
+    else Shell.toast('Đã sao chép nhánh chủ đề.');
+  }
+
+  function mmPasteSubtree() {
+    if (S.readOnly) return false;
+    let raw = null;
+    try { raw = JSON.parse(localStorage.getItem(MM_CLIP_KEY) || 'null'); } catch { /* bỏ qua */ }
+    if (!raw?.gdMindmapClip || !raw.node) return false;
+    const target = mmFind(S.mmSel || 'root')?.node || mmEnsure().root;
+    const clone = mmCloneWithNewIds(raw.node);
+    change(() => {
+      if (target.collapsed) delete target.collapsed;
+      (target.children ||= []).push(clone);
+      S.mmSel = clone.id;
+      S.mmSubSel = null;
+    });
+    return true;
+  }
+
+  function mmPasteOutlineUnderSelected(text) {
+    if (S.readOnly || !text.trim()) return;
+    const parsed = Core.parseMarkdownOutline(text, uid, 'Nhánh dán');
+    const target = mmFind(S.mmSel || 'root')?.node || mmEnsure().root;
+    const toInsert = parsed.children?.length && parsed.text === 'Nhánh dán' ? parsed.children : [parsed];
+    change(() => {
+      if (target.collapsed) delete target.collapsed;
+      for (const n of toInsert) {
+        const clone = mmCloneWithNewIds(n);
+        (target.children ||= []).push(clone);
+        S.mmSel = clone.id;
+      }
+    });
+    Shell.toast('Đã dán dàn ý vào chủ đề đang chọn.');
+  }
+
+  function mmToggleMarker(mkId) {
+    if (S.readOnly) return;
+    const node = mmFind(S.mmSel || 'root')?.node;
+    if (!node) return;
+    change(() => {
+      if (mkId === '__clear__') { delete node.markers; return; }
+      const mk = Core.MARKER_MAP.get(mkId);
+      if (!mk) return;
+      const cur = new Set(node.markers || []);
+      if (cur.has(mkId)) {
+        cur.delete(mkId);
+      } else {
+        // Mỗi nhóm ưu tiên / trạng thái chỉ giữ 1 đánh dấu gọn gàng như Xmind
+        if (mk.group === 'prio' || mk.group === 'chk') {
+          for (const id of [...cur]) {
+            if (Core.MARKER_MAP.get(id)?.group === mk.group) cur.delete(id);
+          }
+        }
+        cur.add(mkId);
+      }
+      if (cur.size) node.markers = [...cur].slice(0, 8);
+      else delete node.markers;
+    });
+  }
+
+  function mmStartRelationship() {
+    if (S.readOnly) return;
+    const fromId = S.mmSel || 'root';
+    if (S.mmRelFrom) {
+      S.mmRelFrom = '';
+      render();
+      return;
+    }
+    S.mmRelFrom = fromId;
+    render();
+    Shell.toast('Bấm vào chủ đề đích để tạo đường quan hệ (Esc để huỷ).');
+  }
+
+  function mmFinishRelationship(targetId) {
+    const fromId = S.mmRelFrom;
+    S.mmRelFrom = '';
+    if (!fromId || !targetId || fromId === targetId) { render(); return; }
+    const mm = mmEnsure();
+    const rel = {id: 'rel-' + uid(), from: fromId, to: targetId, text: 'Quan hệ'};
+    change(() => {
+      mm.relationships.push(rel);
+      S.mmSubSel = {kind: 'rel', id: rel.id};
+    });
+    Shell.toast('Đã tạo đường quan hệ (nhấp đúp nhãn để sửa chữ).');
+  }
+
+  function mmAddSummary() {
+    if (S.readOnly) return;
+    const mm = mmEnsure();
+    const f = mmFind(S.mmSel || 'root');
+    if (!f) return;
+    let parentId, startIdx, endIdx;
+    if (f.node.children?.length) {
+      parentId = f.node.id;
+      startIdx = 0;
+      endIdx = f.node.children.length - 1;
+    } else if (f.parent) {
+      parentId = f.parent.id;
+      startIdx = 0;
+      endIdx = f.parent.children.length - 1;
+    } else {
+      return Shell.toast('Hãy chọn chủ đề có nhánh con để tạo tóm tắt.');
+    }
+    const sum = {id: 'sum-' + uid(), parentId, startIdx, endIdx, text: 'Tóm tắt'};
+    change(() => {
+      mm.summaries.push(sum);
+      S.mmSubSel = {kind: 'sum', id: sum.id};
+    });
+    Shell.toast('Đã thêm ngoặc tóm tắt (nhấp đúp để sửa nội dung).');
+  }
+
+  function mmToggleBoundary() {
+    if (S.readOnly) return;
+    const mm = mmEnsure();
+    const topicId = S.mmSel || 'root';
+    const existing = mm.boundaries.find(b => b.topicId === topicId);
+    if (existing) {
+      change(() => {
+        mm.boundaries = mm.boundaries.filter(b => b.id !== existing.id);
+        S.mmSubSel = null;
+      });
+      Shell.toast('Đã bỏ khung bao nhánh.');
+      return;
+    }
+    const bd = {id: 'bd-' + uid(), topicId, text: 'Khối nhóm'};
+    change(() => {
+      mm.boundaries.push(bd);
+      S.mmSubSel = {kind: 'bd', id: bd.id};
+    });
+    Shell.toast('Đã thêm khung bao nhánh (nhấp đúp tiêu đề để sửa).');
+  }
+
+  async function mmEditSubLabel(kind, id) {
+    if (S.readOnly) return;
+    const mm = mmEnsure();
+    const list = kind === 'rel' ? mm.relationships : kind === 'sum' ? mm.summaries : mm.boundaries;
+    const item = list.find(x => x.id === id);
+    if (!item) return;
+    const title = kind === 'rel' ? 'Nhãn đường quan hệ:' : kind === 'sum' ? 'Nội dung tóm tắt (Summary):' : 'Tiêu đề khung bao (Boundary):';
+    const val = await Shell.prompt(title, item.text || '', {placeholder: 'Nhập nội dung…', okText: 'Lưu'});
+    if (val === null) return;
+    change(() => { item.text = val.trim(); });
+  }
+
+  function mmNavigate(key) {
+    const lay = S.mmLayout;
+    if (!lay || !lay.nodes.length) return;
+    const cur = lay.nodeMap.get(S.mmSel) || lay.nodes[0];
+    if (!cur) return;
+    const dir = {ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1]}[key];
+    if (!dir) return;
+    let best = null, bestScore = Infinity;
+    for (const n of lay.nodes) {
+      if (n.id === cur.id) continue;
+      const dx = n.cx - cur.cx, dy = n.cy - cur.cy;
+      const along = dx * dir[0] + dy * dir[1];
+      if (along <= 8) continue;
+      const perp = Math.abs(dx * dir[1] - dy * dir[0]);
+      const score = along + perp * 2.4;
+      if (score < bestScore) { bestScore = score; best = n; }
+    }
+    if (best) {
+      S.mmSel = best.id;
+      S.mmSubSel = null;
+      render();
+    }
+  }
+
+  function mmReparentOrReorder(dragId, targetId, mode) {
+    if (S.readOnly || dragId === 'root' || dragId === targetId || mmIsDescendant(dragId, targetId)) return;
+    const src = mmFind(dragId), dst = mmFind(targetId);
+    if (!src?.parent || !dst) return;
+    if ((mode === 'before' || mode === 'after') && !dst.parent) mode = 'child';
+    change(() => {
+      const [moved] = src.parent.children.splice(src.index, 1);
+      delete moved.freePos;
+      if (mode === 'child') {
+        if (dst.node.collapsed) delete dst.node.collapsed;
+        (dst.node.children ||= []).push(moved);
+      } else {
+        const freshDst = mmFind(targetId);
+        const insIdx = freshDst.index + (mode === 'after' ? 1 : 0);
+        freshDst.parent.children.splice(insIdx, 0, moved);
+      }
+      S.mmSel = moved.id;
+    });
+  }
+
+  function mmViewNoteReadOnly(nodeId) {
+    const node = mmFind(nodeId)?.node;
+    if (!node?.note) return;
+    const dlg = $('wb-new-dlg');
+    dlg.classList.remove('mm-md-dlg');
+    Shell.dialog(dlg,
+      `<h2>Ghi chú · ${esc(node.text || 'Chủ đề')}</h2>` +
+      `<p style="white-space:pre-wrap;line-height:1.5;margin:0 0 14px">${esc(node.note)}</p>` +
+      `<div class="wb-new-actions"><button type="button" class="gd-ask-btn is-primary" data-close-note="1">Đóng</button></div>`
+    );
+    dlg.querySelector('[data-close-note]')?.addEventListener('click', () => dlg.close());
+  }
+
+  async function mmHandleBadgeClick(kind, nodeId) {
+    S.mmSel = nodeId;
+    if (kind === 'note') return handleMindmapInsertAction('ins-note');
+    if (kind === 'task') return handleMindmapInsertAction('ins-task');
+  }
+
+  async function handleMindmapInsertAction(act) {
+    if (S.readOnly) return;
+    const mm = mmEnsure();
+    const node = mmFind(S.mmSel || 'root')?.node || mm.root;
+    if (act === 'ins-image') {
+      fileInput.click();
+      return;
+    }
+    if (act === 'ins-note') {
+      const val = await Shell.prompt('Ghi chú chi tiết cho chủ đề:', node.note || '', {placeholder: 'Nhập ghi chú (để trống để xoá ghi chú)…', okText: 'Lưu ghi chú'});
+      if (val === null) return;
+      change(() => { if (val.trim()) node.note = val.trim(); else delete node.note; });
+      return;
+    }
+    if (act === 'ins-label') {
+      const val = await Shell.prompt('Nhãn cho chủ đề (ngăn cách bằng dấu phẩy):', (node.labels || []).join(', '), {placeholder: 'Ví dụ: Quan trọng, Cần duyệt…', okText: 'Lưu nhãn'});
+      if (val === null) return;
+      const arr = val.split(',').map(x => x.trim()).filter(Boolean).slice(0, 8);
+      change(() => { if (arr.length) node.labels = arr; else delete node.labels; });
+      return;
+    }
+    if (act === 'ins-link') {
+      const val = await Shell.prompt('Liên kết (URL https://… hoặc đường dẫn nội bộ /…):', node.href || '', {placeholder: 'https://… (để trống để gỡ liên kết)', okText: 'Lưu liên kết'});
+      if (val === null) return;
+      const v = val.trim();
+      if (v && !/^(https?:\/\/|\/)/i.test(v)) return Shell.toast('Liên kết cần bắt đầu bằng https:// hoặc /');
+      change(() => { if (v) node.href = v; else delete node.href; });
+      return;
+    }
+    if (act === 'ins-task') {
+      await openTaskLinkDialog(node);
+      return;
+    }
+    if (act === 'sample-process') {
+      const ok = await Shell.ask({
+        title: 'Nạp mẫu QT Thiết kế – Thi công',
+        message: 'Thay toàn bộ nội dung sơ đồ hiện tại bằng mẫu quy trình "QT THIẾT KẾ – THI CÔNG" (kiểu Timeline Xmind)? Bạn vẫn có thể Hoàn tác (Ctrl+Z).',
+        okText: 'Nạp mẫu'
+      });
+      if (!ok) return;
+      change(() => {
+        S.mindmap = Core.buildProcessSampleMindmap(uid);
+        S.mmSel = 'root';
+        S.mmSubSel = null;
+      });
+      fit();
+      Shell.toast('Đã nạp mẫu QT Thiết kế – Thi công.');
+      return;
+    }
+    if (act === 'md-outline') {
+      openMarkdownOutlineDialog();
+      return;
+    }
+    if (act === 'import-xmind') {
+      xmindInput.click();
+    }
+  }
+
+  async function openTaskLinkDialog(node) {
+    let tasks = [];
+    try {
+      const sched = await Shell.api('/api/schedule');
+      const all = Array.isArray(sched?.tasks) ? sched.tasks : (Array.isArray(sched?.items) ? sched.items : []);
+      tasks = all.filter(t => !S.pid || !t.projectId || t.projectId === S.pid).slice(0, 60);
+      S.mmTasks = tasks;
+    } catch { tasks = S.mmTasks || []; }
+    const dlg = $('wb-new-dlg');
+    dlg.classList.remove('mm-md-dlg');
+    Shell.dialog(dlg,
+      `<h2>Gắn công việc từ Lịch dự án</h2>` +
+      `<p style="margin:0 0 10px;font-size:12.5px;color:var(--wb-muted)">Chủ đề: <b>${esc(node.text)}</b></p>` +
+      `<div style="max-height:240px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;margin-bottom:12px">` +
+      (tasks.length ? tasks.map(t => `<button type="button" class="wb-frame-item${node.taskId === t.id ? ' is-on' : ''}" data-pick-task="${esc(t.id)}"><span>${esc(t.title || t.name || t.id)}</span></button>`).join('')
+        : `<p style="font-size:13px;color:var(--wb-muted);margin:6px 0">Chưa có công việc nào trong Lịch của dự án này.</p>`) +
+      `</div>` +
+      `<div class="wb-new-actions">` +
+      (node.taskId ? `<button type="button" class="gd-ask-btn" data-pick-task="__clear__">Gỡ gắn việc</button>` : '') +
+      `<button type="button" class="gd-ask-btn" data-task-cancel="1">Đóng</button>` +
+      `</div>`
+    );
+    dlg.querySelector('[data-task-cancel]')?.addEventListener('click', () => dlg.close());
+    dlg.querySelectorAll('[data-pick-task]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tid = btn.dataset.pickTask;
+        dlg.close();
+        change(() => { if (tid === '__clear__') delete node.taskId; else node.taskId = tid; });
+        Shell.toast(tid === '__clear__' ? 'Đã gỡ liên kết công việc.' : 'Đã gắn công việc Lịch vào chủ đề.');
+      });
+    });
+  }
+
+  function applyMarkdownOutline(mdText) {
+    if (S.readOnly) return false;
+    const mm = mmEnsure();
+    const root = Core.parseMarkdownOutline(mdText, uid, S.boardName || 'CHỦ ĐỀ TRUNG TÂM');
+    change(() => {
+      mm.root = root;
+      mmPruneOrphans();
+      S.mmSel = 'root';
+      S.mmSubSel = null;
+    });
+    fit();
+    return true;
+  }
+
+  function openMarkdownOutlineDialog() {
+    if (S.readOnly) return;
+    const mm = mmEnsure();
+    const curMd = Core.toMarkdownOutline(mm.root);
+    const dlg = $('wb-new-dlg');
+    dlg.classList.add('mm-md-dlg');
+    Shell.dialog(dlg,
+      `<h2>Dàn ý Markdown (Nhập / Xuất sơ đồ)</h2>` +
+      `<p>Mỗi cấp thụt đầu dòng 2 dấu cách (hoặc dùng <code>#</code>, <code>-</code>). Sửa hoặc dán văn bản bên dưới rồi bấm <b>Áp dụng vào sơ đồ</b>.</p>` +
+      `<textarea id="mm-md-text" aria-label="Nội dung dàn ý Markdown">${esc(curMd)}</textarea>` +
+      `<div class="wb-new-actions" style="justify-content:space-between;flex-wrap:wrap">` +
+      `<div style="display:flex;gap:6px">` +
+      `<button type="button" class="gd-ask-btn" data-md="copy">Sao chép</button>` +
+      `<button type="button" class="gd-ask-btn" data-md="download">Tải .md</button>` +
+      `</div><div style="display:flex;gap:6px">` +
+      `<button type="button" class="gd-ask-btn" data-md="cancel">Huỷ</button>` +
+      `<button type="button" class="gd-ask-btn is-primary" id="mm-md-apply" data-md="apply">Áp dụng vào sơ đồ</button>` +
+      `</div></div>`
+    );
+    const ta = $('mm-md-text');
+    dlg.querySelector('[data-md="cancel"]')?.addEventListener('click', () => { dlg.classList.remove('mm-md-dlg'); dlg.close(); });
+    dlg.querySelector('[data-md="copy"]')?.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(ta.value); Shell.toast('Đã sao chép dàn ý Markdown.'); }
+      catch { Shell.toast('Không sao chép được tự động, hãy chọn và nhấn Ctrl+C.'); }
+    });
+    dlg.querySelector('[data-md="download"]')?.addEventListener('click', () => {
+      const blob = new Blob([ta.value], {type: 'text/markdown;charset=utf-8'});
+      triggerDownload((S.boardName || 'so-do-tu-duy') + '.md', blob);
+      Shell.toast('Đã tải tệp Markdown (.md).');
+    });
+    dlg.querySelector('[data-md="apply"]')?.addEventListener('click', () => {
+      const val = ta.value;
+      dlg.classList.remove('mm-md-dlg');
+      dlg.close();
+      applyMarkdownOutline(val);
+      Shell.toast('Đã cập nhật cây sơ đồ từ dàn ý Markdown.');
+    });
+    setTimeout(() => { ta.focus(); }, 20);
+  }
+
+  xmindInput.addEventListener('change', async () => {
+    const file = xmindInput.files?.[0];
+    xmindInput.value = '';
+    if (!file || S.readOnly) return;
+    try {
+      if (/\.xmind$/i.test(file.name)) {
+        const buf = await file.arrayBuffer();
+        const parsed = await Core.parseXmindBuffer(buf, uid);
+        change(() => {
+          S.mindmap = parsed;
+          S.mmSel = 'root';
+          S.mmSubSel = null;
+        });
+        fit();
+        Shell.toast('Đã nhập sơ đồ từ tệp .xmind.');
+      } else {
+        const text = await file.text();
+        applyMarkdownOutline(text);
+        Shell.toast('Đã nhập dàn ý từ tệp văn bản.');
+      }
+    } catch (err) {
+      Shell.toast('Không đọc được tệp: ' + err.message);
+    }
+  });
+
+  // ---------- Chế độ Pitch (Trình chiếu từng nhánh) & ZEN ----------
+  function mmPitchOrderList() {
+    const mm = mmEnsure();
+    const dfs = [];
+    const walk = n => {
+      if (!n) return;
+      dfs.push(n.id);
+      for (const c of n.children || []) walk(c);
+    };
+    walk(mm.root);
+    const valid = new Set(dfs);
+    const saved = (mm.pitch?.order || []).filter(id => valid.has(id));
+    const seen = new Set(saved);
+    return [...saved, ...dfs.filter(id => !seen.has(id))];
+  }
+
+  function mmFocusTopicForPitch(id) {
+    mmUnfoldAncestors(id);
+    S.mmSel = id;
+    S.mmLayout = Core.computeMindmapLayout(S.mindmap);
+    const vn = S.mmLayout.nodeMap.get(id);
+    if (!vn) { render(); return; }
+    const r = board.getBoundingClientRect();
+    // Zoom thoải mái quanh chủ đề và nhánh con trực tiếp của nó
+    let x0 = vn.x, y0 = vn.y, x1 = vn.x + vn.w, y1 = vn.y + vn.h;
+    for (const c of vn.children || []) {
+      x0 = Math.min(x0, c.x); y0 = Math.min(y0, c.y);
+      x1 = Math.max(x1, c.x + c.w); y1 = Math.max(y1, c.y + c.h);
+    }
+    const pad = 110;
+    const k = Math.min(1.5, Math.max(0.45, Math.min((r.width - pad * 2) / Math.max(180, x1 - x0), (r.height - pad * 2) / Math.max(120, y1 - y0))));
+    S.view = {k, x: r.width / 2 - ((x0 + x1) / 2) * k, y: r.height / 2 - ((y0 + y1) / 2) * k};
+    render();
+  }
+
+  function mmStartPitch(idx = 0) {
+    const order = mmPitchOrderList();
+    if (!order.length) return;
+    S.mmZen = false;
+    S.mmPitchIdx = Math.max(0, Math.min(order.length - 1, idx));
+    closeFlyout(); closeCtx();
+    document.body.classList.add('is-presenting');
+    mmFocusTopicForPitch(order[S.mmPitchIdx]);
+  }
+  function mmStepPitch(delta) {
+    const order = mmPitchOrderList();
+    if (!order.length || S.mmPitchIdx < 0) return mmStopPitch();
+    S.mmPitchIdx = Math.max(0, Math.min(order.length - 1, S.mmPitchIdx + delta));
+    mmFocusTopicForPitch(order[S.mmPitchIdx]);
+  }
+  function mmStopPitch() {
+    if (S.mmPitchIdx < 0) return;
+    S.mmPitchIdx = -1;
+    document.body.classList.remove('is-presenting');
+    render();
+  }
+
+  function mmToggleZen(force) {
+    S.mmZen = typeof force === 'boolean' ? force : !S.mmZen;
+    closeFlyout(); closeCtx();
+    render();
+  }
+  mmZenExit.addEventListener('click', () => mmToggleZen(false));
+
+  // ---------- Render Thanh công cụ trên (#mm-toolbar) ----------
+  function renderMindmapToolbar() {
+    if (S.readOnly || S.mmZen || S.mmPitchIdx >= 0) {
+      mmToolbar.hidden = true;
+      return;
+    }
+    mmToolbar.hidden = false;
+    const mm = mmEnsure();
+    const hasBd = (mm.boundaries || []).some(b => b.topicId === S.mmSel);
+    mmToolbar.innerHTML =
+      `<div class="mm-tb-group">` +
+      `<button type="button" class="mm-tb-btn" data-mm-tb="topic" title="Thêm chủ đề ngang hàng (Enter)" aria-label="Thêm chủ đề ngang hàng">${ICONS.topic}<span class="mm-tb-txt">Topic</span></button>` +
+      `<button type="button" class="mm-tb-btn" data-mm-tb="subtopic" title="Thêm chủ đề con (Tab)" aria-label="Thêm chủ đề con">${ICONS.subtopic}<span class="mm-tb-txt">Subtopic</span></button>` +
+      `<button type="button" class="mm-tb-btn${S.mmRelFrom ? ' is-on' : ''}" data-mm-tb="rel" title="Nối đường quan hệ giữa 2 chủ đề" aria-label="Đường quan hệ">${ICONS.rel}<span class="mm-tb-txt">Relationship</span></button>` +
+      `<button type="button" class="mm-tb-btn" data-mm-tb="summary" title="Thêm ngoặc tóm tắt (Summary)" aria-label="Tóm tắt">${ICONS.summary}<span class="mm-tb-txt">Summary</span></button>` +
+      `<button type="button" class="mm-tb-btn${hasBd ? ' is-on' : ''}" data-mm-tb="boundary" title="Bật / tắt khung bao nhánh (Boundary)" aria-label="Khung bao">${ICONS.boundary}<span class="mm-tb-txt">Boundary</span></button>` +
+      `<button type="button" class="mm-tb-btn${S.flyout === 'mm-insert' ? ' is-on' : ''}" data-mm-tb="insert" title="Chèn ảnh, ghi chú, nhãn, link, Markdown, .xmind" aria-label="Chèn">${ICONS.plus}<span class="mm-tb-txt">Insert</span>${ICONS.caret}</button>` +
+      `<span class="mm-tb-sep" aria-hidden="true"></span>` +
+      `<button type="button" class="mm-tb-btn" data-mm-tb="undo" ${S.hist.length ? '' : 'disabled'} title="Hoàn tác (Ctrl+Z)" aria-label="Hoàn tác">${ICONS.undo}</button>` +
+      `<button type="button" class="mm-tb-btn" data-mm-tb="redo" ${S.fut.length ? '' : 'disabled'} title="Làm lại (Ctrl+Y)" aria-label="Làm lại">${ICONS.redo}</button>` +
+      `</div>` +
+      `<div class="mm-tb-group">` +
+      `<button type="button" class="mm-tb-btn${S.mmZen ? ' is-on' : ''}" data-mm-tb="zen" title="Chế độ tập trung ZEN (ẩn thanh công cụ)" aria-label="Chế độ ZEN">${ICONS.zen}<span class="mm-tb-txt">ZEN</span></button>` +
+      `<button type="button" class="mm-tb-btn" data-mm-tb="pitch" title="Trình chiếu từng nhánh (Pitch)" aria-label="Trình chiếu Pitch">${ICONS.play}<span class="mm-tb-txt">Pitch</span></button>` +
+      `<button type="button" class="mm-tb-btn${S.flyout === 'mm-markers' ? ' is-on' : ''}" data-mm-tb="marker" title="Đánh dấu chủ đề (Marker)" aria-label="Đánh dấu Marker">${ICONS.marker}<span class="mm-tb-txt">Marker</span></button>` +
+      `<button type="button" class="mm-tb-btn${S.mmFormatOpen ? ' is-on' : ''}" data-mm-tb="format" title="Mở / đóng bảng Định dạng (Style / Pitch / Map)" aria-label="Bảng Format">${ICONS.format}<span class="mm-tb-txt">Format</span></button>` +
+      `</div>`;
+  }
+
+  mmToolbar.addEventListener('pointerdown', e => e.stopPropagation());
+  mmToolbar.addEventListener('click', e => {
+    const btn = e.target.closest('[data-mm-tb]');
+    if (!btn) return;
+    const act = btn.dataset.mmTb;
+    if (act === 'topic') mmAddSibling(S.mmSel, true);
+    else if (act === 'subtopic') mmAddSubtopic(S.mmSel, true);
+    else if (act === 'rel') mmStartRelationship();
+    else if (act === 'summary') mmAddSummary();
+    else if (act === 'boundary') mmToggleBoundary();
+    else if (act === 'insert') openFlyout('mm-insert', btn);
+    else if (act === 'marker') openFlyout('mm-markers', btn);
+    else if (act === 'undo') undo();
+    else if (act === 'redo') redo();
+    else if (act === 'zen') mmToggleZen(true);
+    else if (act === 'pitch') mmStartPitch(0);
+    else if (act === 'format') { S.mmFormatOpen = !S.mmFormatOpen; render(); }
+  });
+
+  // ---------- Render Thanh phải Format (3 tab: Style / Pitch / Map) ----------
+  const MM_SWATCHES = ['#d4845a', '#e6dac6', '#efe6d5', '#b91c1c', '#f59e0b', '#16a34a', '#2563eb', '#7c3aed', '#0f172a', '#ffffff'];
+  const MM_BG_SWATCHES = ['#4b5143', '#171c28', '#2e3440', '#f6f2ec', '#f8fafc', '#f0f9ff', '#fdf4f6', '#ffffff'];
+
+  function renderMindmapPanel() {
+    if (S.readOnly || !S.mmFormatOpen || S.mmZen || S.mmPitchIdx >= 0) {
+      mmPanel.hidden = true;
+      return;
+    }
+    mmPanel.hidden = false;
+    const mm = mmEnsure();
+    const ms = mm.mapStyle;
+    const theme = Core.MM_THEMES[ms.theme] || Core.MM_THEMES.islands;
+    const tabsHtml =
+      `<div class="mm-tabs" role="tablist">` +
+      [['style', 'Style'], ['pitch', 'Pitch'], ['map', 'Map']].map(([id, lb]) =>
+        `<button type="button" role="tab" aria-selected="${S.mmTab === id}" class="mm-tab${S.mmTab === id ? ' is-on' : ''}" data-mm-tab="${id}">${lb}</button>`
+      ).join('') +
+      `</div>`;
+
+    let bodyHtml = '';
+    if (S.mmTab === 'map') {
+      bodyHtml =
+        `<div class="mm-sec"><div class="mm-sec-title">Cấu trúc (Structure)</div>` +
+        `<div class="mm-layout-grid">` +
+        Core.MM_LAYOUT_LIST.map(([id, lb]) =>
+          `<button type="button" class="mm-layout-card${ms.layout === id ? ' is-on' : ''}" data-mm-layout="${id}">${esc(lb)}</button>`
+        ).join('') +
+        `</div></div>` +
+
+        `<div class="mm-sec"><div class="mm-sec-title">Color Theme (${Object.keys(Core.MM_THEMES).length} bộ màu)</div>` +
+        `<div class="mm-theme-grid">` +
+        Object.values(Core.MM_THEMES).map(th =>
+          `<button type="button" class="mm-theme-card${ms.theme === th.id ? ' is-on' : ''}" data-mm-theme="${th.id}" title="${esc(th.name)}">` +
+          `<div class="mm-theme-preview" style="background:${th.bg}">` +
+          `<span style="width:26px;background:${th.root.fill}"></span>` +
+          `<span style="width:18px;background:${th.lv1.fill}"></span>` +
+          `<span style="width:14px;background:${th.line}"></span>` +
+          `</div><span class="mm-theme-name">${esc(th.name)}</span></button>`
+        ).join('') +
+        `</div></div>` +
+
+        `<div class="mm-sec"><div class="mm-sec-title">Màu nền tuỳ chỉnh</div>` +
+        `<div class="mm-swatches">` +
+        `<button type="button" class="mm-sw is-none${!ms.bgColor ? ' is-on' : ''}" data-mm-bg="" title="Theo Color Theme"></button>` +
+        MM_BG_SWATCHES.map(c => `<button type="button" class="mm-sw${(ms.bgColor || '').toLowerCase() === c ? ' is-on' : ''}" style="background:${c}" data-mm-bg="${c}" title="Màu nền ${c}"></button>`).join('') +
+        `</div></div>` +
+
+        `<div class="mm-sec"><div class="mm-sec-title">Font & Đường nhánh chung</div>` +
+        `<div class="mm-row"><span style="font-size:12.5px">Font chữ</span>` +
+        `<select class="mm-select" data-mm-map-font aria-label="Font chung">` +
+        [['Roboto', 'Roboto (Hiện đại)'], ['Serif', 'Serif (Cổ điển)'], ['Mono', 'Mono (Kỹ thuật)']].map(([v, lb]) =>
+          `<option value="${v}" ${(ms.fontFamily || 'Roboto') === v ? 'selected' : ''}>${lb}</option>`
+        ).join('') + `</select></div>` +
+        `<div class="mm-row"><span style="font-size:12.5px">Độ dày nhánh</span><div class="mm-seg" style="width:150px">` +
+        [1, 2, 3, 4].map(w => `<button type="button" class="${(ms.branchWidth || 2) === w ? 'is-on' : ''}" data-mm-map-bw="${w}">${w}px</button>`).join('') +
+        `</div></div></div>` +
+
+        `<div class="mm-sec"><div class="mm-sec-title">Tuỳ chọn sơ đồ</div>` +
+        `<label class="mm-toggle"><span>Colored Branch (Nhánh đa sắc)</span><input type="checkbox" data-mm-opt="coloredBranch" ${ms.coloredBranch ? 'checked' : ''}></label>` +
+        `<label class="mm-toggle"><span>Compact Map (Sơ đồ gọn)</span><input type="checkbox" data-mm-opt="compact" ${ms.compact ? 'checked' : ''}></label>` +
+        `<label class="mm-toggle"><span>Căn đều chiều rộng chủ đề</span><input type="checkbox" data-mm-opt="equalWidth" ${ms.equalWidth ? 'checked' : ''}></label>` +
+        `<label class="mm-toggle"><span>Branch Free-Positioning</span><input type="checkbox" data-mm-opt="freePositioning" ${ms.freePositioning ? 'checked' : ''}></label>` +
+        (ms.freePositioning ? `<button type="button" class="mm-mini-btn" data-mm-reset-pos="1">Đặt lại vị trí nhánh tự do</button>` : '') +
+        `</div>`;
+    } else if (S.mmTab === 'pitch') {
+      const order = mmPitchOrderList();
+      bodyHtml =
+        `<div class="mm-sec">` +
+        `<button type="button" class="wb-top-btn is-accent" style="width:100%;justify-content:center;height:36px" data-mm-pitch-start="0">${ICONS.play} Bắt đầu trình chiếu Pitch</button>` +
+        `<p style="margin:2px 0 0;font-size:11.5px;color:var(--wb-muted)">Dùng phím <b>← / →</b> để chuyển chủ đề, <b>Esc</b> để thoát. Sắp xếp thứ tự trình chiếu bên dưới:</p>` +
+        `</div>` +
+        `<div class="mm-sec"><div class="mm-row"><div class="mm-sec-title">Thứ tự trình chiếu (${order.length})</div>` +
+        `<button type="button" class="mm-mini-btn" style="height:24px;font-size:11px" data-mm-pitch-reset="1">Mặc định</button></div>` +
+        `<div class="mm-pitch-list">` +
+        order.slice(0, 80).map((id, idx) => {
+          const n = mmFind(id)?.node;
+          return `<div class="mm-pitch-item${S.mmSel === id ? ' is-on' : ''}" data-mm-pitch-jump="${esc(id)}">` +
+            `<span class="mm-pitch-num">${idx + 1}</span>` +
+            `<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc((n?.text || 'Chủ đề').replace(/\s+/g, ' '))}</span>` +
+            `<button type="button" class="mm-mini-btn" style="height:22px;padding:0 5px" data-mm-pitch-move="${idx}:-1" ${idx === 0 ? 'disabled' : ''} title="Lên trên">↑</button>` +
+            `<button type="button" class="mm-mini-btn" style="height:22px;padding:0 5px" data-mm-pitch-move="${idx}:1" ${idx === order.length - 1 ? 'disabled' : ''} title="Xuống dưới">↓</button>` +
+            `</div>`;
+        }).join('') +
+        `</div></div>`;
+    } else {
+      // Tab STYLE
+      if (S.mmSubSel) {
+        const {kind, id} = S.mmSubSel;
+        const list = kind === 'rel' ? mm.relationships : kind === 'sum' ? mm.summaries : mm.boundaries;
+        const sub = list.find(x => x.id === id);
+        const kindLabel = kind === 'rel' ? 'Đường quan hệ (Relationship)' : kind === 'sum' ? 'Ngoặc tóm tắt (Summary)' : 'Khung bao nhánh (Boundary)';
+        bodyHtml =
+          `<div class="mm-sec"><div class="mm-sec-title">${kindLabel}</div>` +
+          `<div style="font-size:13px;font-weight:600">${esc(sub?.text || '(Chưa đặt nhãn)')}</div>` +
+          `<button type="button" class="mm-mini-btn" data-mm-sub-edit="${kind}:${esc(id)}">Sửa nhãn chữ…</button>` +
+          (kind === 'rel' ? `<div class="mm-sec-title" style="margin-top:6px">Màu đường quan hệ</div><div class="mm-swatches">` +
+            MM_SWATCHES.map(c => `<button type="button" class="mm-sw${(sub?.color || '').toLowerCase() === c ? ' is-on' : ''}" style="background:${c}" data-mm-rel-color="${c}"></button>`).join('') + `</div>` : '') +
+          `<button type="button" class="mm-mini-btn" style="color:var(--wb-accent);border-color:rgba(220,38,38,0.35);margin-top:6px" data-mm-sub-del="1">${ICONS.del} Xoá phần tử này</button>` +
+          `</div>`;
+      } else {
+        const found = mmFind(S.mmSel || 'root') || mmFind('root');
+        const node = found.node;
+        const st = node.style || {};
+        const layNode = S.mmLayout?.nodeMap?.get(node.id);
+        const curShape = st.shape || layNode?.shape || 'round';
+        const curFont = st.fontFamily || ms.fontFamily || 'Roboto';
+        const curSize = st.fontSize || layNode?.fontSize || 13;
+        const curBold = typeof st.bold === 'boolean' ? st.bold : !!layNode?.bold;
+        const curItalic = !!st.italic;
+        const curBShape = st.branchShape || 'curve';
+        const curBW = st.branchWidth || ms.branchWidth || 2;
+
+        bodyHtml =
+          `<div class="mm-sec"><div class="mm-sec-title">Chủ đề đang chọn</div>` +
+          `<div style="font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc((node.text || '').replace(/\s+/g, ' '))}</div></div>` +
+
+          `<div class="mm-sec"><div class="mm-sec-title">Hình dạng (Shape)</div>` +
+          `<div class="mm-seg">` +
+          [['round', 'Bo góc'], ['rect', 'Vuông'], ['pill', 'Viên'], ['underline', 'Gạch'], ['none', 'Trống']].map(([sh, lb]) =>
+            `<button type="button" class="${curShape === sh ? 'is-on' : ''}" data-mm-st-shape="${sh}">${lb}</button>`
+          ).join('') + `</div></div>` +
+
+          `<div class="mm-sec"><div class="mm-sec-title">Màu nền (Fill)</div>` +
+          `<div class="mm-swatches">` +
+          `<button type="button" class="mm-sw is-none${st.fill === 'transparent' ? ' is-on' : ''}" data-mm-st-fill="transparent" title="Không màu nền"></button>` +
+          MM_SWATCHES.map(c => `<button type="button" class="mm-sw${(st.fill || '').toLowerCase() === c ? ' is-on' : ''}" style="background:${c}" data-mm-st-fill="${c}" title="Màu nền ${c}"></button>`).join('') +
+          `</div></div>` +
+
+          `<div class="mm-sec"><div class="mm-sec-title">Viền (Border)</div>` +
+          `<div class="mm-swatches">` +
+          `<button type="button" class="mm-sw is-none${!st.borderColor || st.borderColor === 'transparent' ? ' is-on' : ''}" data-mm-st-bcolor="transparent" title="Không viền"></button>` +
+          MM_SWATCHES.slice(0, 9).map(c => `<button type="button" class="mm-sw${(st.borderColor || '').toLowerCase() === c ? ' is-on' : ''}" style="background:${c}" data-mm-st-bcolor="${c}" title="Màu viền ${c}"></button>`).join('') +
+          `</div><div class="mm-seg">` +
+          [0, 1, 2, 3].map(w => `<button type="button" class="${(st.borderWidth ?? 0) === w ? 'is-on' : ''}" data-mm-st-bw="${w}">${w === 0 ? 'Tắt' : w + 'px'}</button>`).join('') +
+          `</div></div>` +
+
+          `<div class="mm-sec"><div class="mm-sec-title">Chữ (Text)</div>` +
+          `<div class="mm-row">` +
+          `<select class="mm-select" data-mm-st-font aria-label="Font chủ đề">` +
+          [['Roboto', 'Roboto'], ['Serif', 'Serif'], ['Mono', 'Mono']].map(([v, lb]) => `<option value="${v}" ${curFont === v ? 'selected' : ''}>${lb}</option>`).join('') +
+          `</select>` +
+          `<button type="button" class="mm-mini-btn" data-mm-st-size="-2" title="Giảm cỡ chữ">A−</button>` +
+          `<span style="min-width:26px;text-align:center;font-size:12px;font-weight:600">${curSize}</span>` +
+          `<button type="button" class="mm-mini-btn" data-mm-st-size="2" title="Tăng cỡ chữ">A+</button>` +
+          `</div><div class="mm-row">` +
+          `<div class="mm-seg" style="width:96px">` +
+          `<button type="button" class="${curBold ? 'is-on' : ''}" data-mm-st-bold="1" title="Chữ đậm"><b>B</b></button>` +
+          `<button type="button" class="${curItalic ? 'is-on' : ''}" data-mm-st-italic="1" title="Chữ nghiêng"><i>I</i></button>` +
+          `</div><div class="mm-swatches" style="justify-content:flex-end">` +
+          ['#fffaf5', '#2b251e', '#0f172a', '#b91c1c', '#2563eb', '#15803d', '#f59e0b'].map(c =>
+            `<button type="button" class="mm-sw${(st.textColor || '').toLowerCase() === c ? ' is-on' : ''}" style="background:${c}" data-mm-st-tcolor="${c}" title="Màu chữ ${c}"></button>`
+          ).join('') + `</div></div></div>` +
+
+          `<div class="mm-sec"><div class="mm-sec-title">Đường nhánh (Branch)</div>` +
+          `<div class="mm-seg">` +
+          [['curve', 'Cong'], ['straight', 'Thẳng'], ['elbow', 'Gấp'], ['bracket', 'Ngoặc']].map(([bs, lb]) =>
+            `<button type="button" class="${curBShape === bs ? 'is-on' : ''}" data-mm-st-bshape="${bs}">${lb}</button>`
+          ).join('') + `</div>` +
+          `<div class="mm-row"><span style="font-size:12px">Độ dày</span><div class="mm-seg" style="width:144px">` +
+          [1, 2, 3, 4].map(w => `<button type="button" class="${curBW === w ? 'is-on' : ''}" data-mm-st-brw="${w}">${w}px</button>`).join('') +
+          `</div></div>` +
+          `<div class="mm-swatches">` +
+          `<button type="button" class="mm-sw is-none${!st.branchColor ? ' is-on' : ''}" data-mm-st-brcolor="" title="Theo màu theme"></button>` +
+          MM_SWATCHES.slice(0, 8).map(c => `<button type="button" class="mm-sw${(st.branchColor || '').toLowerCase() === c ? ' is-on' : ''}" style="background:${c}" data-mm-st-brcolor="${c}" title="Màu nhánh ${c}"></button>`).join('') +
+          `</div></div>` +
+
+          `<div class="mm-sec"><div class="mm-sec-title">Đính kèm nhanh</div>` +
+          `<div class="mm-seg">` +
+          `<button type="button" data-mm-quick="ins-note">${node.note ? 'Sửa ghi chú' : '+ Ghi chú'}</button>` +
+          `<button type="button" data-mm-quick="ins-link">${node.href ? 'Sửa link' : '+ Link'}</button>` +
+          `<button type="button" data-mm-quick="ins-label">${node.labels?.length ? 'Sửa nhãn' : '+ Nhãn'}</button>` +
+          `</div>` +
+          (node.image ? `<button type="button" class="mm-mini-btn" data-mm-rm-img="1">Gỡ ảnh thu nhỏ</button>` : '') +
+          `<button type="button" class="mm-mini-btn" data-mm-st-reset="1">Đặt lại kiểu mặc định</button>` +
+          `</div>`;
+      }
+    }
+
+    mmPanel.innerHTML = tabsHtml + `<div class="mm-panel-body">${bodyHtml}</div>`;
+  }
+
+  mmPanel.addEventListener('pointerdown', e => e.stopPropagation());
+  mmPanel.addEventListener('change', e => {
+    const mm = mmEnsure();
+    const t = e.target;
+    if (t.matches('[data-mm-map-font]')) { change(() => { mm.mapStyle.fontFamily = t.value; }); return; }
+    if (t.matches('[data-mm-opt]')) {
+      const k = t.dataset.mmOpt;
+      change(() => { mm.mapStyle[k] = t.checked; });
+      return;
+    }
+    if (t.matches('[data-mm-st-font]')) {
+      const node = mmFind(S.mmSel || 'root')?.node;
+      if (node) change(() => { (node.style ||= {}).fontFamily = t.value; });
+    }
+  });
+  mmPanel.addEventListener('click', e => {
+    const mm = mmEnsure();
+    const tab = e.target.closest('[data-mm-tab]')?.dataset.mmTab;
+    if (tab) { S.mmTab = tab; renderMindmapPanel(); return; }
+
+    const layId = e.target.closest('[data-mm-layout]')?.dataset.mmLayout;
+    if (layId) { change(() => { mm.mapStyle.layout = layId; }); fit(); return; }
+
+    const thId = e.target.closest('[data-mm-theme]')?.dataset.mmTheme;
+    if (thId) { change(() => { mm.mapStyle.theme = thId; delete mm.mapStyle.bgColor; }); return; }
+
+    const bgEl = e.target.closest('[data-mm-bg]');
+    if (bgEl) { const c = bgEl.dataset.mmBg; change(() => { if (c) mm.mapStyle.bgColor = c; else delete mm.mapStyle.bgColor; }); return; }
+
+    const mapBw = e.target.closest('[data-mm-map-bw]')?.dataset.mmMapBw;
+    if (mapBw) { change(() => { mm.mapStyle.branchWidth = Number(mapBw); }); return; }
+
+    if (e.target.closest('[data-mm-reset-pos]')) {
+      change(() => {
+        const clear = n => { delete n.freePos; for (const c of n.children || []) clear(c); };
+        clear(mm.root);
+      });
+      fit();
+      return;
+    }
+
+    const pStart = e.target.closest('[data-mm-pitch-start]')?.dataset.mmPitchStart;
+    if (pStart != null) { mmStartPitch(Number(pStart)); return; }
+
+    if (e.target.closest('[data-mm-pitch-reset]')) { change(() => { mm.pitch = {order: []}; }); return; }
+
+    const pMove = e.target.closest('[data-mm-pitch-move]')?.dataset.mmPitchMove;
+    if (pMove) {
+      e.stopPropagation();
+      const [idxStr, deltaStr] = pMove.split(':');
+      const idx = Number(idxStr), d = Number(deltaStr), next = idx + d;
+      const ord = mmPitchOrderList();
+      if (next >= 0 && next < ord.length) {
+        [ord[idx], ord[next]] = [ord[next], ord[idx]];
+        change(() => { mm.pitch = {order: ord}; });
+      }
+      return;
+    }
+
+    const pJump = e.target.closest('[data-mm-pitch-jump]')?.dataset.mmPitchJump;
+    if (pJump) {
+      mmUnfoldAncestors(pJump);
+      S.mmSel = pJump; S.mmSubSel = null;
+      S.mmLayout = Core.computeMindmapLayout(S.mindmap);
+      const vn = S.mmLayout.nodeMap.get(pJump);
+      if (vn) {
+        const r = board.getBoundingClientRect();
+        S.view.x = r.width / 2 - vn.cx * S.view.k;
+        S.view.y = r.height / 2 - vn.cy * S.view.k;
+      }
+      render();
+      return;
+    }
+
+    const subEdit = e.target.closest('[data-mm-sub-edit]')?.dataset.mmSubEdit;
+    if (subEdit) { const [k, id] = subEdit.split(':'); mmEditSubLabel(k, id); return; }
+    if (e.target.closest('[data-mm-sub-del]')) { mmDeleteSelection(); return; }
+    const relCol = e.target.closest('[data-mm-rel-color]')?.dataset.mmRelColor;
+    if (relCol && S.mmSubSel?.kind === 'rel') {
+      const rel = mm.relationships.find(r => r.id === S.mmSubSel.id);
+      if (rel) change(() => { rel.color = relCol; });
+      return;
+    }
+
+    const quick = e.target.closest('[data-mm-quick]')?.dataset.mmQuick;
+    if (quick) { handleMindmapInsertAction(quick); return; }
+
+    const node = mmFind(S.mmSel || 'root')?.node;
+    if (!node) return;
+    const setSt = fn => change(() => { node.style ||= {}; fn(node.style); if (!Object.keys(node.style).length) delete node.style; });
+
+    const stShape = e.target.closest('[data-mm-st-shape]')?.dataset.mmStShape;
+    if (stShape) return setSt(st => { st.shape = stShape; });
+    const stFill = e.target.closest('[data-mm-st-fill]')?.dataset.mmStFill;
+    if (stFill) return setSt(st => { st.fill = stFill; });
+    const stBCol = e.target.closest('[data-mm-st-bcolor]')?.dataset.mmStBcolor;
+    if (stBCol) return setSt(st => { st.borderColor = stBCol; if (stBCol !== 'transparent' && !st.borderWidth) st.borderWidth = 2; });
+    const stBW = e.target.closest('[data-mm-st-bw]')?.dataset.mmStBw;
+    if (stBW != null) return setSt(st => { st.borderWidth = Number(stBW); if (Number(stBW) > 0 && (!st.borderColor || st.borderColor === 'transparent')) st.borderColor = '#d8ccb8'; });
+    const stSize = e.target.closest('[data-mm-st-size]')?.dataset.mmStSize;
+    if (stSize) {
+      const curSz = node.style?.fontSize || S.mmLayout?.nodeMap?.get(node.id)?.fontSize || 13;
+      return setSt(st => { st.fontSize = Math.max(10, Math.min(48, curSz + Number(stSize))); });
+    }
+    if (e.target.closest('[data-mm-st-bold]')) {
+      const curB = typeof node.style?.bold === 'boolean' ? node.style.bold : !!S.mmLayout?.nodeMap?.get(node.id)?.bold;
+      return setSt(st => { st.bold = !curB; });
+    }
+    if (e.target.closest('[data-mm-st-italic]')) return setSt(st => { st.italic = !st.italic; });
+    const stTCol = e.target.closest('[data-mm-st-tcolor]')?.dataset.mmStTcolor;
+    if (stTCol) return setSt(st => { st.textColor = stTCol; });
+    const stBShape = e.target.closest('[data-mm-st-bshape]')?.dataset.mmStBshape;
+    if (stBShape) return setSt(st => { st.branchShape = stBShape; });
+    const stBrW = e.target.closest('[data-mm-st-brw]')?.dataset.mmStBrw;
+    if (stBrW) return setSt(st => { st.branchWidth = Number(stBrW); });
+    const stBrColEl = e.target.closest('[data-mm-st-brcolor]');
+    if (stBrColEl) return setSt(st => { if (stBrColEl.dataset.mmStBrcolor) st.branchColor = stBrColEl.dataset.mmStBrcolor; else delete st.branchColor; });
+    if (e.target.closest('[data-mm-rm-img]')) { change(() => { delete node.image; }); return; }
+    if (e.target.closest('[data-mm-st-reset]')) { change(() => { delete node.style; }); }
+  });
+
+  // ---------- Render toàn cảnh mặt vẽ Sơ đồ tư duy (.mm-layer) ----------
+  function renderMindmapMode() {
+    const mm = mmEnsure();
+    const lay = Core.computeMindmapLayout(mm);
+    S.mmLayout = lay;
+    const theme = lay.theme;
+    const bg = mm.mapStyle?.bgColor || theme.bg || '#4b5143';
+
+    document.body.classList.toggle('is-mm-dark', !!theme.dark);
+    document.body.classList.toggle('is-mm-zen', !!S.mmZen);
+    board.style.backgroundColor = bg;
+    board.style.backgroundImage = `radial-gradient(${theme.dot || 'rgba(128,128,128,0.18)'} 1.1px, transparent 1.1px)`;
+
+    mmZenExit.hidden = !S.mmZen;
+    const cntEl = $('mm-topic-count');
+    cntEl.textContent = 'Topics: ' + lay.totalCount;
+    cntEl.hidden = false;
+    $('wb-empty').hidden = true;
+
+    renderMindmapToolbar();
+    renderMindmapPanel();
+    renderPresentBar();
+
+    // 1) SVG: Boundaries + Spine + Edges + Summaries + Relationships
+    let svgParts = '';
+    for (const bd of lay.boundaries) {
+      const selCls = S.mmSubSel?.kind === 'bd' && S.mmSubSel.id === bd.id;
+      svgParts += `<rect x="${bd.x}" y="${bd.y}" width="${bd.w}" height="${bd.h}" rx="14" fill="${bd.fill}" stroke="${selCls ? '#38bdf8' : bd.stroke}" stroke-width="${selCls ? 2.5 : 1.6}" stroke-dasharray="6 4" class="mm-bd-hit" data-mm-bd="${esc(bd.id)}"/>`;
+    }
+    if (lay.spine) {
+      const sp = lay.spine;
+      svgParts += `<line x1="${sp.x1}" y1="${sp.y1}" x2="${sp.x2}" y2="${sp.y2}" stroke="${sp.color}" stroke-width="${sp.width}" stroke-linecap="round"/>`;
+      if (sp.arrow) {
+        svgParts += `<polygon points="${sp.x2 + 9},${sp.y2} ${sp.x2 - 4},${sp.y2 - 5.5} ${sp.x2 - 4},${sp.y2 + 5.5}" fill="${sp.color}"/>`;
+      }
+    }
+    for (const e of lay.edges) {
+      svgParts += `<path d="${e.d}" fill="none" stroke="${e.color}" stroke-width="${e.width}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    }
+    for (const sm of lay.summaries) {
+      const selCls = S.mmSubSel?.kind === 'sum' && S.mmSubSel.id === sm.id;
+      svgParts += `<path d="${sm.d}" fill="none" stroke="${selCls ? '#38bdf8' : sm.color}" stroke-width="${selCls ? 2.8 : 2}" stroke-linecap="round" stroke-linejoin="round"/>` +
+        `<path d="${sm.d}" fill="none" stroke="transparent" stroke-width="14" class="mm-sum-hit" data-mm-sum="${esc(sm.id)}"/>`;
+    }
+    for (const rl of lay.rels) {
+      const selCls = S.mmSubSel?.kind === 'rel' && S.mmSubSel.id === rl.id;
+      const col = selCls ? '#38bdf8' : rl.color;
+      svgParts += `<path d="${rl.d}" fill="none" stroke="${col}" stroke-width="${selCls ? 2.6 : 2}" stroke-dasharray="6 4" stroke-linecap="round"/>` +
+        arrowHeadSvg('arrow', rl.p2[0], rl.p2[1], rl.aEnd, col, 2.2) +
+        `<path d="${rl.d}" fill="none" stroke="transparent" stroke-width="16" class="mm-rel-hit" data-mm-rel="${esc(rl.id)}"/>`;
+    }
+
+    // 2) HTML: Boundary titles, Summary boxes, Relationship labels, Topic nodes
+    let htmlParts = '';
+    for (const bd of lay.boundaries) {
+      if (bd.text) {
+        htmlParts += `<div class="mm-bd-title" data-mm-bd="${esc(bd.id)}" style="left:${bd.x + 12}px;top:${bd.y + 4}px;color:${bd.stroke};background:${bg}">${esc(bd.text)}</div>`;
+      }
+    }
+    for (const sm of lay.summaries) {
+      const isSel = S.mmSubSel?.kind === 'sum' && S.mmSubSel.id === sm.id;
+      const sumBg = theme.lv2.fill !== 'transparent' ? theme.lv2.fill : (theme.dark ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.06)');
+      htmlParts += `<div class="mm-sum-box${isSel ? ' is-sel' : ''}" data-mm-sum="${esc(sm.id)}" style="left:${sm.x}px;top:${sm.y}px;width:${sm.w}px;min-height:${sm.h}px;background:${sumBg};color:${theme.lv2.text};border:1px solid ${sm.color}">${esc(sm.text)}</div>`;
+    }
+    for (const rl of lay.rels) {
+      const isSel = S.mmSubSel?.kind === 'rel' && S.mmSubSel.id === rl.id;
+      if (rl.text || isSel) {
+        htmlParts += `<div class="mm-rel-label${isSel ? ' is-sel' : ''}" data-mm-rel="${esc(rl.id)}" style="left:${rl.mid[0].toFixed(1)}px;top:${rl.mid[1].toFixed(1)}px;color:${rl.color};background:${bg}">${esc(rl.text || 'Quan hệ')}</div>`;
+      }
+    }
+
+    const foldBg = theme.dark ? '#2b3027' : '#ffffff';
+    const foldText = theme.dark ? '#f8fafc' : '#1e293b';
+    const layoutName = mm.mapStyle?.layout || 'timeline';
+
+    for (const n of lay.nodes) {
+      const isSel = !S.mmSubSel && S.mmSel === n.id;
+      const isFocus = S.searchFocusId === n.id;
+      const isRelSrc = S.mmRelFrom === n.id;
+      const cls = `mm-node shape-${n.shape} depth-${Math.min(3, n.depth)}${n.depth === 0 ? ' is-root' : ''}${isSel ? ' is-sel' : ''}${isFocus ? ' is-search-focus' : ''}${isRelSrc ? ' is-rel-source' : ''}`;
+      let bdrCss = '';
+      if (n.shape === 'underline') bdrCss = `border-bottom:2px solid ${n.borderColor !== 'transparent' ? n.borderColor : theme.line};`;
+      else if (n.borderWidth > 0 && n.borderColor && n.borderColor !== 'transparent') bdrCss = `border:${n.borderWidth}px solid ${n.borderColor};`;
+      const bgCss = n.shape === 'none' && n.fill === 'transparent' ? 'transparent' : n.fill;
+      const styleStr = `left:${n.x}px;top:${n.y}px;width:${n.w}px;min-height:${n.h}px;padding:${n.padY}px ${n.padX}px;background:${bgCss};color:${n.textColor};${bdrCss}` +
+        `font-family:${Core.fontStack(n.fontFamily)};font-size:${n.fontSize}px;font-weight:${n.bold ? 700 : 500};${n.italic ? 'font-style:italic;' : ''}line-height:${n.lineH}px;`;
+
+      let imgHtml = '';
+      if (n.raw.image?.name) {
+        const u = imgUrl(n.raw.image.name);
+        if (u) imgHtml = `<img class="mm-thumb" src="${u}" alt="" style="width:${n.imgW}px;height:${Math.max(20, n.imgH - 8)}px">`;
+      }
+
+      let mkHtml = '';
+      if (n.raw.markers?.length) {
+        mkHtml = `<span class="mm-markers">` + n.raw.markers.map(mid => {
+          const m = Core.MARKER_MAP.get(mid);
+          return m ? `<span class="mm-mk" style="background:${m.color}" title="${esc(m.label)}">${esc(m.text)}</span>` : '';
+        }).join('') + `</span>`;
+      }
+
+      let badges = '';
+      if (n.raw.note) badges += `<button type="button" class="mm-badge" data-mm-badge="note" data-mm-node="${esc(n.id)}" title="Ghi chú: ${esc(n.raw.note.slice(0, 120))}" aria-label="Xem ghi chú">${ICONS.note}</button>`;
+      if (n.raw.href) badges += `<a class="mm-badge" data-mm-link="1" href="${esc(n.raw.href)}" target="_blank" rel="noopener noreferrer" title="Mở liên kết: ${esc(n.raw.href)}" aria-label="Mở liên kết">${ICONS.link}</a>`;
+      if (n.raw.taskId) badges += `<button type="button" class="mm-badge" data-mm-badge="task" data-mm-node="${esc(n.id)}" title="Đã gắn công việc Lịch (${esc(n.raw.taskId)})" aria-label="Công việc Lịch">${ICONS.check}</button>`;
+      const badgesHtml = badges ? `<span class="mm-badges">${badges}</span>` : '';
+
+      let labelsHtml = '';
+      if (n.raw.labels?.length) {
+        labelsHtml = `<div class="mm-labels">${n.raw.labels.map(lb => `<span class="mm-label-chip">${esc(lb)}</span>`).join('')}</div>`;
+      }
+
+      let foldHtml = '';
+      if (n.depth > 0 && n.raw.children?.length) {
+        const folded = !!n.raw.collapsed;
+        let foldPos = 'right:-12px;top:50%;transform:translateY(-50%)';
+        if (n.dirX < 0) foldPos = 'left:-12px;top:50%;transform:translateY(-50%)';
+        else if (layoutName === 'org') foldPos = 'left:50%;bottom:-12px;transform:translateX(-50%)';
+        else if (layoutName === 'timeline' && n.depth === 1) foldPos = n.dirY < 0 ? 'left:18px;top:-12px' : 'left:18px;bottom:-12px';
+        foldHtml = `<button type="button" class="mm-fold-btn${folded ? ' is-folded' : ''}" data-mm-fold="${esc(n.id)}" style="${foldPos};--mm-fold-color:${theme.line};--mm-fold-bg:${foldBg};--mm-fold-text:${foldText}" title="${folded ? 'Mở nhánh (/)' : 'Gập nhánh (/)'}" aria-label="${folded ? 'Mở nhánh' : 'Gập nhánh'}">${folded ? n.hiddenCount : '−'}</button>`;
+      }
+
+      htmlParts += `<div class="${cls}" data-mm-id="${esc(n.id)}" style="${styleStr}">` +
+        imgHtml +
+        `<div class="mm-line-row">${mkHtml}<div class="mm-title">${esc(n.raw.text || '')}</div>${badgesHtml}</div>` +
+        labelsHtml +
+        foldHtml +
+        `</div>`;
+    }
+
+    mmLayer.innerHTML = `<svg class="mm-svg" width="1" height="1">${svgParts}</svg>${htmlParts}`;
+    applyView();
+  }
+
   // ---------- Hộp tạo bảng mới (chọn chế độ Bảng trắng / Sơ đồ tư duy) ----------
   function openNewBoardDialog(defaultMode = 'mindmap') {
     if (S.readOnly || !S.pid) return Shell.toast('Chọn dự án trước khi tạo bảng mới.');
     const dlg = $('wb-new-dlg');
+    dlg.classList.remove('mm-md-dlg');
     let chosen = defaultMode === 'whiteboard' ? 'whiteboard' : 'mindmap';
     const defName = m => m === 'mindmap'
       ? `QT Thiết kế – Thi công (${S.boards.filter(b => b.mode === 'mindmap').length + 1})`
@@ -2283,7 +3794,7 @@
   async function open(pid, bid = 'default') {
     if (saveTimer && S.pid) { clearTimeout(saveTimer); saveTimer = 0; await post(); }
     clearTimeout(saveTimer); saveTimer = 0;
-    stopPresentation(); closeCommentCard(); closeFlyout(); closeCtx();
+    stopPresentation(); mmStopPitch(); closeCommentCard(); closeFlyout(); closeCtx();
     S.pid = pid;
     S.bid = bid || 'default';
     S.projectName = projects.find(p => p.id === pid)?.name || pid;
@@ -2291,6 +3802,7 @@
     S.mode = 'whiteboard';
     S.boards = [];
     S.items = []; S.mindmap = null; S.sel.clear(); S.hist = []; S.fut = []; S.updatedAt = 0; S.sharePath = ''; S.barPop = null; S.dirty = false; S.saving = false;
+    S.mmSel = 'root'; S.mmSubSel = null; S.mmRelFrom = ''; S.mmZen = false; S.mmPitchIdx = -1; S.mmLayout = null;
     const url = new URL(location.href);
     const focusId = url.searchParams.get('focus') || '';
     pid ? url.searchParams.set('p', pid) : url.searchParams.delete('p');
@@ -2327,9 +3839,7 @@
     Shell.saveStatus($('save-status'), 'saved');
     render();
     if (S.mode === 'mindmap') {
-      const r = board.getBoundingClientRect();
-      S.view = {x: r.width / 2, y: r.height / 2, k: 1};
-      applyView();
+      fit();
     } else {
       const focusItem = focusId && byIdItem(focusId);
       if (focusItem) { S.sel = new Set([focusItem.id]); fit([focusItem]); }
@@ -2355,11 +3865,7 @@
       badge.textContent = 'Chỉ xem · ' + S.projectName + (doc.boardName && doc.boardName !== 'Bảng trắng chính' ? ' · ' + doc.boardName : '');
       document.title = S.projectName + ' · Bảng trắng GD HOME';
       render();
-      if (S.mode === 'mindmap') {
-        const r = board.getBoundingClientRect();
-        S.view = {x: r.width / 2, y: r.height / 2, k: 1};
-        applyView();
-      } else fit();
+      fit();
     } catch (err) {
       S.shareError = err.message;
       badge.textContent = 'Liên kết không khả dụng';
@@ -2391,7 +3897,10 @@
   $('wb-project').addEventListener('change', e => open(e.target.value, 'default'));
   window.GDBoard = {
     state: S, open, render, fit, setTool, copySel, pasteFromClip, openNewBoardDialog,
-    insertTemplate, exportPngAll, exportPngFrame, exportPdf, runSearch, checkRemoteFreshness
+    insertTemplate, exportPngAll, exportPngFrame, exportPdf, runSearch, checkRemoteFreshness,
+    mmAddSubtopic, mmAddSibling, mmEditTopic, mmToggleFold, mmStartRelationship, mmFinishRelationship,
+    mmAddSummary, mmToggleBoundary, mmToggleMarker, mmStartPitch, mmStopPitch, mmToggleZen,
+    openMarkdownOutlineDialog, applyMarkdownOutline, handleMindmapInsertAction
   };
   init();
 })();

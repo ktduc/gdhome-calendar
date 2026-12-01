@@ -7231,9 +7231,218 @@ cases['so-do'] = async page => {
   assert.ok(toastPos.toastBottom <= toastPos.toolsTop, 'Toast 390px nằm trên thanh công cụ đáy: ' + JSON.stringify(toastPos));
   await shot('26.1-toast-390.png');
 
-  // Mở lại bảng Sơ đồ tư duy để kiểm tra F5 giữ nguyên chế độ
+  // Mở lại bảng Sơ đồ tư duy để kiểm tra GĐ26.2 & 26.3 đầy đủ
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto(`/bang-trang?p=${encodeURIComponent(pid)}&b=${encodeURIComponent(mmBid)}`, {waitUntil: 'domcontentloaded'});
   await page.waitForFunction(() => GDBoard.state.mode === 'mindmap');
-  assert.equal(await page.locator('.mm-node.is-root').count(), 1);
+  await page.locator('.mm-node.is-root').waitFor();
+  await page.locator('#mm-toolbar').waitFor();
+  await page.locator('#mm-panel').waitFor();
+  assert.equal(await page.locator('#mm-panel .mm-tab').count(), 3, 'Thanh Format có đủ 3 tab Style / Pitch / Map');
+  assert.equal(await page.evaluate(() => document.body.classList.contains('is-mm-dark')), true, 'Mặc định theme Islands dùng giao diện tối');
+  assert.match(await page.locator('#mm-topic-count').innerText(), /Topics:\s*\d+/, 'Góc phải dưới hiển thị số lượng Topics');
+
+  // 1) Gõ chủ đề trung tâm -> Tab x3, Enter x2
+  const countBefore = await page.evaluate(() => GDBoard.state.mmLayout.totalCount);
+  await page.locator('.mm-node.is-root').click();
+  await page.keyboard.press('F2');
+  await page.keyboard.type('QT THIẾT KẾ – THI CÔNG 2026');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => GDBoard.state.mindmap.root.text === 'QT THIẾT KẾ – THI CÔNG 2026');
+
+  // Tab x3 tạo chuỗi con 3 cấp: Mốc A -> Cấp 2 -> Cấp 3
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('MỐC KHẢO SÁT');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('Đo vẽ kích thước');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('Cao độ dầm trần');
+  await page.keyboard.press('Enter');
+  // Enter x2 tạo 2 chủ đề ngang hàng cùng cấp 3
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Vị trí hộp kỹ thuật');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Đầu chờ điện nước');
+  await page.keyboard.press('Enter');
+
+  const countAfterKeys = await page.evaluate(() => GDBoard.state.mmLayout.totalCount);
+  assert.equal(countAfterKeys, countBefore + 5, 'Tab x3 + Enter x2 thêm đúng 5 chủ đề mới');
+
+  // 2) Đổi cấu trúc (Mind Map -> Logic -> Org -> Tree -> Fishbone -> Timeline)
+  await page.locator('#mm-panel [data-mm-tab="map"]').click();
+  for (const lay of ['mindmap', 'logic', 'org', 'tree', 'fishbone', 'timeline']) {
+    await page.locator(`#mm-panel [data-mm-layout="${lay}"]`).click();
+    await page.waitForFunction(l => GDBoard.state.mindmap.mapStyle.layout === l, lay);
+  }
+  assert.ok(await page.locator('.mm-svg line').count() >= 1, 'Bố cục Timeline có trục ngang');
+
+  // 3) Đổi Color Theme (sáng -> tối -> Islands) và kiểm tra giao diện tối tự theo theme
+  await page.locator('#mm-panel [data-mm-theme="terracotta"]').click();
+  await page.waitForFunction(() => !document.body.classList.contains('is-mm-dark'));
+  await page.locator('#mm-panel [data-mm-theme="midnight"]').click();
+  await page.waitForFunction(() => document.body.classList.contains('is-mm-dark'));
+  await page.locator('#mm-panel [data-mm-theme="islands"]').click();
+  await page.waitForFunction(() => document.body.classList.contains('is-mm-dark') && GDBoard.state.mindmap.mapStyle.theme === 'islands');
+
+  // 4) Marker, Style tab, Boundary, Summary
+  const firstChildId = await page.evaluate(() => GDBoard.state.mindmap.root.children[0].id);
+  const lastChildId = await page.evaluate(() => GDBoard.state.mindmap.root.children.at(-1).id);
+  await page.locator(`.mm-node[data-mm-id="${firstChildId}"]`).click();
+  await page.locator('#mm-toolbar [data-mm-tb="marker"]').click();
+  await page.locator('#wb-flyout [data-mm-marker="dot-red"]').click();
+  assert.equal(await page.locator(`.mm-node[data-mm-id="${firstChildId}"] .mm-mk`).count(), 1, 'Gắn chấm đỏ đánh dấu thành công');
+
+  await page.locator('#mm-panel [data-mm-tab="style"]').click();
+  await page.locator('#mm-panel [data-mm-st-shape="pill"]').click();
+  assert.equal(await page.evaluate(id => GDBoard.state.mindmap.root.children.find(c => c.id === id)?.style?.shape, firstChildId), 'pill');
+
+  // 5) Thêm Relationship giữa 2 chủ đề
+  await page.locator(`.mm-node[data-mm-id="${firstChildId}"]`).click();
+  await page.locator('#mm-toolbar [data-mm-tb="rel"]').click();
+  await page.locator(`.mm-node[data-mm-id="${lastChildId}"]`).click();
+  assert.equal(await page.locator('.mm-rel-hit').count(), 1, 'Đã tạo đường quan hệ nét đứt cong');
+  assert.equal(await page.locator('.mm-rel-label').count(), 1, 'Đường quan hệ có nhãn');
+
+  // 6) Gập nhánh có con (MỐC KHẢO SÁT) bằng phím /
+  await page.locator(`.mm-node[data-mm-id="${lastChildId}"]`).click();
+  const visBeforeFold = await page.locator('.mm-node').count();
+  await page.keyboard.press('/');
+  const visAfterFold = await page.locator('.mm-node').count();
+  assert.ok(visAfterFold < visBeforeFold, `Gập nhánh làm ẩn các chủ đề con (${visBeforeFold} -> ${visAfterFold})`);
+  assert.equal(await page.locator(`.mm-node[data-mm-id="${lastChildId}"] .mm-fold-btn.is-folded`).count(), 1, 'Hiện huy hiệu số chủ đề bị gập');
+
+  // 7) Đợi lưu xong -> F5 reload -> kiểm tra dữ liệu còn nguyên 100%
+  await page.waitForFunction(() => document.getElementById('save-status')?.classList.contains('is-saved') && !GDBoard.state.dirty, null, {timeout: 6000});
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await page.waitForFunction(() => GDBoard.state.mode === 'mindmap');
+  await page.locator('.mm-node.is-root').waitFor();
+  const afterReload = await page.evaluate(() => ({
+    rootText: GDBoard.state.mindmap.root.text,
+    layout: GDBoard.state.mindmap.mapStyle.layout,
+    theme: GDBoard.state.mindmap.mapStyle.theme,
+    rels: GDBoard.state.mindmap.relationships.length,
+    folded: GDBoard.state.mindmap.root.children.at(-1)?.collapsed === true,
+    total: GDBoard.state.mmLayout.totalCount
+  }));
+  assert.equal(afterReload.rootText, 'QT THIẾT KẾ – THI CÔNG 2026', 'F5 giữ nguyên chủ đề gốc');
+  assert.equal(afterReload.layout, 'timeline', 'F5 giữ nguyên bố cục Timeline');
+  assert.equal(afterReload.theme, 'islands', 'F5 giữ nguyên Color Theme Islands');
+  assert.equal(afterReload.rels, 1, 'F5 giữ nguyên đường Relationship');
+  assert.equal(afterReload.folded, true, 'F5 giữ nguyên trạng thái gập nhánh');
+  assert.equal(afterReload.total, countAfterKeys, 'F5 giữ nguyên toàn bộ số lượng chủ đề');
+
+  // 8) ZEN mode & Pitch mode
+  await page.locator('#mm-toolbar [data-mm-tb="zen"]').click();
+  await page.locator('#mm-zen-exit').waitFor();
+  assert.equal(await page.evaluate(() => document.body.classList.contains('is-mm-zen')), true, 'Bật chế độ ZEN');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(() => document.body.classList.contains('is-mm-zen')), false, 'Esc thoát chế độ ZEN');
+
+  await page.locator('#mm-toolbar [data-mm-tb="pitch"]').click();
+  await page.locator('#wb-present-bar').waitFor();
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await page.evaluate(() => GDBoard.state.mmPitchIdx), 1, 'Pitch chuyển sang chủ đề tiếp theo');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(() => GDBoard.state.mmPitchIdx), -1, 'Esc thoát Pitch');
+
+  // 9) Nhập Markdown dàn ý 3 cấp -> kiểm tra dựng đúng cấu trúc cây 3 cấp
+  await page.locator('#mm-toolbar [data-mm-tb="insert"]').click();
+  await page.locator('#wb-flyout [data-mm-act="md-outline"]').click();
+  await page.locator('#mm-md-text').waitFor();
+  const mdSample = [
+    'QUY TRÌNH DỰ ÁN',
+    '  - Giai đoạn 1: Khảo sát',
+    '    - Đo đạc hiện trạng',
+    '      - Kiểm tra dầm cột',
+    '      - Kiểm tra đường ống',
+    '    - Chụp ảnh thực tế',
+    '  - Giai đoạn 2: Thiết kế',
+    '    - Mặt bằng công năng 2D',
+    '    - Phối cảnh 3D'
+  ].join('\n');
+  await page.locator('#mm-md-text').fill(mdSample);
+  await page.locator('#mm-md-apply').click();
+  const mdTree = await page.evaluate(() => {
+    const r = GDBoard.state.mindmap.root;
+    return {
+      root: r.text,
+      lv1: r.children.map(c => c.text),
+      lv2Of0: r.children[0].children.map(c => c.text),
+      lv3Of00: r.children[0].children[0].children.map(c => c.text),
+      total: GDBoard.state.mmLayout.totalCount
+    };
+  });
+  assert.equal(mdTree.root, 'QUY TRÌNH DỰ ÁN');
+  assert.deepEqual(mdTree.lv1, ['Giai đoạn 1: Khảo sát', 'Giai đoạn 2: Thiết kế']);
+  assert.deepEqual(mdTree.lv2Of0, ['Đo đạc hiện trạng', 'Chụp ảnh thực tế']);
+  assert.deepEqual(mdTree.lv3Of00, ['Kiểm tra dầm cột', 'Kiểm tra đường ống']);
+  assert.equal(mdTree.total, 9, 'Dàn ý Markdown 3 cấp tạo đúng 9 chủ đề');
+
+  // 10) Kiểm tra đọc tệp .xmind (ZIP chứa content.json) & Xuất PNG / PDF
+  const xmindCheck = await page.evaluate(async () => {
+    const contentJson = JSON.stringify([{
+      rootTopic: {
+        id: 'xr', title: 'SƠ ĐỒ XMIND TEST', structureClass: 'org.xmind.ui.timeline.horizontal',
+        children: {attached: [
+          {id: 'x1', title: 'Nhánh X1', children: {attached: [{id: 'x1a', title: 'Con X1A'}]}},
+          {id: 'x2', title: 'Nhánh X2'}
+        ]}
+      },
+      relationships: [{end1Id: 'x1', end2Id: 'x2', title: 'Liên kết Xmind'}]
+    }]);
+    // Tự đóng gói 1 file ZIP store (method 0) hợp lệ chứa content.json
+    const nameBytes = new TextEncoder().encode('content.json');
+    const dataBytes = new TextEncoder().encode(contentJson);
+    const localLen = 30 + nameBytes.length + dataBytes.length;
+    const cdLen = 46 + nameBytes.length;
+    const buf = new ArrayBuffer(localLen + cdLen + 22);
+    const dv = new DataView(buf), u8 = new Uint8Array(buf);
+    dv.setUint32(0, 0x04034b50, true); dv.setUint16(8, 0, true);
+    dv.setUint32(18, dataBytes.length, true); dv.setUint32(22, dataBytes.length, true);
+    dv.setUint16(26, nameBytes.length, true);
+    u8.set(nameBytes, 30); u8.set(dataBytes, 30 + nameBytes.length);
+    let o = localLen;
+    dv.setUint32(o, 0x02014b50, true); dv.setUint16(o + 10, 0, true);
+    dv.setUint32(o + 20, dataBytes.length, true); dv.setUint32(o + 24, dataBytes.length, true);
+    dv.setUint16(o + 28, nameBytes.length, true); dv.setUint32(o + 42, 0, true);
+    u8.set(nameBytes, o + 46);
+    o += cdLen;
+    dv.setUint32(o, 0x06054b50, true); dv.setUint16(o + 10, 1, true);
+    dv.setUint32(o + 12, cdLen, true); dv.setUint32(o + 16, localLen, true);
+    const parsed = await GDBoardCore.parseXmindBuffer(buf);
+    const png = await GDBoard.exportPngAll();
+    const pdf = await GDBoard.exportPdf();
+    const pdfHead = new TextDecoder().decode(new Uint8Array(await pdf.blob.slice(0, 8).arrayBuffer()));
+    return {root: parsed.root.text, layout: parsed.mapStyle.layout, rels: parsed.relationships.length, pngW: png.width, pdfHead};
+  });
+  assert.equal(xmindCheck.root, 'SƠ ĐỒ XMIND TEST');
+  assert.equal(xmindCheck.layout, 'timeline');
+  assert.equal(xmindCheck.rels, 1);
+  assert.ok(xmindCheck.pngW > 200, 'Xuất PNG sơ đồ tư duy hợp lệ');
+  assert.equal(xmindCheck.pdfHead, '%PDF-1.4', 'Xuất PDF sơ đồ tư duy chuẩn PDF 1.4');
+
+  // 11) Nạp mẫu QT Thiết kế – Thi công (kiểu ảnh mẫu Xmind) & chụp đủ 5 kích thước 1280/1440/1920/2560/390
+  await page.evaluate(() => {
+    GDBoard.state.mindmap = GDBoardCore.buildProcessSampleMindmap(() => Math.random().toString(36).slice(2, 8));
+    GDBoard.state.mmSel = 'root';
+    GDBoard.state.mmTab = 'map';
+    GDBoard.state.mmFormatOpen = true;
+    GDBoard.fit();
+  });
+  for (const [w, h, fname] of [
+    [1280, 800, '26.3-so-do-1280.png'],
+    [1440, 900, '26.3-so-do-1440.png'],
+    [1920, 1080, '26.3-so-do-1920.png'],
+    [2560, 1440, '26.3-so-do-2560.png'],
+    [390, 844, '26.3-so-do-390.png']
+  ]) {
+    await page.setViewportSize({width: w, height: h});
+    await page.evaluate(ww => { GDBoard.state.mmFormatOpen = ww >= 1024; GDBoard.fit(); }, w);
+    await page.waitForTimeout(150);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Sơ đồ tư duy không tràn ngang ở ${w}px`);
+    await shot(fname);
+  }
 };
