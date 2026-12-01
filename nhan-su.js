@@ -137,7 +137,7 @@
     closePop();
     const it = itemOf(btn), key = btn.dataset.pick, multi = COLS.find(c => c.key === key).type === 'multi';
     const el = document.body.appendChild(Object.assign(document.createElement('div'), {className: 'tk-pop'}));
-    pop = {el, it, key, multi, q: '', editing: null};
+    pop = {el, it, key, multi, q: '', editing: null, at: Date.now()};
     const r = btn.getBoundingClientRect();
     el.style.left = Math.min(r.left, innerWidth - 290) + 'px';
     el.style.top = (r.bottom + 390 > innerHeight ? Math.max(8, r.top - 384) : r.bottom + 4) + 'px';
@@ -243,7 +243,8 @@
         if (hit) pick(hit.name); else if (pop.el.querySelector('[data-create]')) popClick({target: pop.el.querySelector('[data-create]')});
       } else if (e.key === 'Enter' && e.target.matches('[data-rename]')) e.target.blur();
     });
-    addEventListener('scroll', e => { if (pop && !pop.el.contains(e.target)) closePop(); }, true);
+    // bỏ qua cú cuộn ngay lúc mở (trình duyệt cuộn ô vào tầm nhìn khi bấm/focus)
+    addEventListener('scroll', e => { if (pop && !pop.el.contains(e.target) && Date.now() - pop.at > 300) closePop(); }, true);
   }
 
   async function load() {

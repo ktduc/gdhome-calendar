@@ -1100,4 +1100,4 @@ body.gd-layout-body>.app-header{flex:none}
 .shell-sidebar .sb-nav>button:hover{background:var(--gd-page-bg)}
 .shell-sidebar .sb-nav>button.is-on{background:var(--gd-primary);color:#fff}
 .shell-sidebar .sb-nav>button b{font-weight:400;opacity:.7}
-@media(max-width:860px){body.gd-layout-body{height:auto;overflow:visible}.gd-app-layout{flex-direction:column}.gd-app-layout>.shell-sidebar{flex:none;width:auto;border-right:0;padding-bottom:4px}.gd-app-layout>.shell-sidebar.collapsed{display:none}.gd-app-main{overflow:visible;padding:12px}}
+@media(max-width:860px){body.gd-layout-body{height:auto;overflow:visible}.gd-app-layout{flex-direction:column}.gd-app-layout>.shell-sidebar{flex:none;width:auto !important;border-right:0;padding-bottom:4px}.gd-app-layout>.shell-sidebar.collapsed{display:none}.gd-app-main{overflow:visible;padding:12px}}

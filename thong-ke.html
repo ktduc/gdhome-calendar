@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="/timeline-todo.css">
   <script src="/timeline-todo.js" defer></script>
 </head>
-<body class="tk-body">
+<body class="tk-body gd-layout-body">
   <header class="app-header">
     <div class="header-left">
       <a class="app-logo" href="/thong-ke">
@@ -39,35 +39,46 @@
           </div>
         </details>
         <a class="btn btn-outline" href="/nhan-su" title="Thông tin nhân viên, TAG dùng ở các cột Người">👥 Nhân viên</a>
+        <div class="tk-undo" role="group" aria-label="Hoàn tác">
+          <button type="button" class="btn btn-outline" data-undo title="Hoàn tác (Ctrl+Z)" aria-label="Hoàn tác" disabled>↶</button>
+          <button type="button" class="btn btn-outline" data-redo title="Làm lại (Ctrl+Y)" aria-label="Làm lại" disabled>↷</button>
+        </div>
         <span id="save-status" class="save-status is-inline is-saved" role="status">✓ Đã lưu</span>
         <button type="button" class="btn btn-primary" data-shell-slot="primary" data-act="contract">📄 Nhập HĐTK</button>
       </div>
     </div>
   </header>
 
-  <main class="tk-main">
-    <div class="tk-bar">
-      <input type="search" id="tk-search" placeholder="Tìm dự án, khách, địa chỉ, người…" aria-label="Tìm">
-      <div class="tk-views" id="tk-views" role="tablist" aria-label="Chế độ xem"></div>
-      <label class="tk-field" title="Nhóm theo">Nhóm
-        <select id="tk-group"></select>
-      </label>
-      <div class="tk-undo" role="group" aria-label="Hoàn tác">
-        <button type="button" data-undo title="Hoàn tác (Ctrl+Z)" aria-label="Hoàn tác" disabled>↶</button>
-        <button type="button" data-redo title="Làm lại (Ctrl+Y)" aria-label="Làm lại" disabled>↷</button>
+  <div class="gd-app-layout">
+   <aside class="shell-sidebar sidebar-compact tk-side" id="tk-sidebar" aria-label="Lọc và hiển thị">
+    <details class="sb-collapsible" open>
+      <summary class="sb-head">Tìm kiếm</summary>
+      <div class="sb-body"><input type="search" id="tk-search" placeholder="Tìm dự án, khách, địa chỉ, người…" aria-label="Tìm"></div>
+    </details>
+    <details class="sb-collapsible" open>
+      <summary class="sb-head">Chế độ xem</summary>
+      <div class="sb-body sb-nav tk-views" id="tk-views" role="tablist" aria-label="Chế độ xem"></div>
+    </details>
+    <details class="sb-collapsible" open>
+      <summary class="sb-head">Hiển thị</summary>
+      <div class="sb-body">
+        <div class="sb-nav tk-mode" role="group" aria-label="Kiểu hiển thị">
+          <button type="button" data-mode="sections" class="is-on" title="Chia phần: Thi công · TC xong chưa QT · Thiết kế · TK xong chưa QT">▤ Theo phần</button>
+          <button type="button" data-mode="table">▦ Một bảng</button>
+          <button type="button" data-mode="board">▥ Kanban</button>
+        </div>
+        <label class="tk-field" title="Nhóm theo">Nhóm theo <select id="tk-group"></select></label>
+        <details class="tk-cols">
+          <summary class="btn btn-outline btn-sm">Ẩn / hiện cột ▾</summary>
+          <div class="tk-cols-menu" id="tk-cols"></div>
+        </details>
       </div>
-      <div class="tk-mode" role="group" aria-label="Kiểu hiển thị">
-        <button type="button" data-mode="sections" class="is-on" title="Chia phần: Thi công · TC xong chưa QT · Thiết kế · TK xong chưa QT">▤ Theo phần</button>
-        <button type="button" data-mode="table">▦ Một bảng</button>
-        <button type="button" data-mode="board">▥ Kanban</button>
-      </div>
-      <details class="tk-cols">
-        <summary class="btn btn-outline btn-sm">Cột ▾</summary>
-        <div class="tk-cols-menu" id="tk-cols"></div>
-      </details>
-    </div>
+    </details>
+   </aside>
+   <main class="tk-main gd-app-main">
     <div class="tk-wrap" id="tk-wrap"><p class="tk-empty">Đang tải…</p></div>
-  </main>
+   </main>
+  </div>
   <input type="file" id="tk-file-docx" accept=".docx" hidden>
   <input type="file" id="tk-file-csv" accept=".csv,.zip,text/csv" hidden>
 </body>

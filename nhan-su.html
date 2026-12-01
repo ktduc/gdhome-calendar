@@ -14,7 +14,7 @@
   <script src="/shell.js" defer></script>
   <script src="/nhan-su.js" defer></script>
 </head>
-<body class="tk-body">
+<body class="tk-body gd-layout-body">
   <header class="app-header">
     <div class="header-left">
       <a class="app-logo" href="/nhan-su">
@@ -32,16 +32,27 @@
     </div>
   </header>
 
-  <main class="tk-main">
-    <div class="tk-bar">
-      <input type="search" id="ns-search" placeholder="Tìm tên, TAG, bộ phận, chuyên môn…" aria-label="Tìm">
-      <div class="tk-views" id="ns-views" role="tablist" aria-label="Lọc"></div>
-      <label class="tk-field">Nhóm
-        <select id="ns-group"><option value="">Không nhóm</option><option value="dept">Bộ phận</option><option value="skills">Chuyên môn</option><option value="role">Chức vụ</option><option value="status">Trạng thái</option></select>
-      </label>
-    </div>
+  <div class="gd-app-layout">
+   <aside class="shell-sidebar sidebar-compact tk-side" id="ns-sidebar" aria-label="Lọc nhân viên">
+    <details class="sb-collapsible" open>
+      <summary class="sb-head">Tìm kiếm</summary>
+      <div class="sb-body"><input type="search" id="ns-search" placeholder="Tìm tên, TAG, bộ phận, chuyên môn…" aria-label="Tìm"></div>
+    </details>
+    <details class="sb-collapsible" open>
+      <summary class="sb-head">Lọc</summary>
+      <div class="sb-body sb-nav tk-views" id="ns-views" role="tablist" aria-label="Lọc"></div>
+    </details>
+    <details class="sb-collapsible" open>
+      <summary class="sb-head">Nhóm theo</summary>
+      <div class="sb-body">
+        <select id="ns-group" aria-label="Nhóm theo"><option value="">Không nhóm</option><option value="dept">Bộ phận</option><option value="skills">Chuyên môn</option><option value="role">Chức vụ</option><option value="status">Trạng thái</option></select>
+      </div>
+    </details>
+   </aside>
+   <main class="tk-main gd-app-main">
     <div class="tk-wrap" id="ns-wrap"><p class="tk-empty">Đang tải…</p></div>
     <p class="tk-muted ns-hint">TAG là tên rút gọn dùng ở các cột Người làm 3D / HSKT / Giám sát bên Thống kê dự án – nhập đúng như bên đó (VD: GD - KHIÊM). Bấm ô Bộ phận / Chuyên môn / Chức vụ / Trạng thái để chọn, thêm lựa chọn mới, đổi tên hoặc màu (⋯).</p>
-  </main>
+   </main>
+  </div>
 </body>
 </html>

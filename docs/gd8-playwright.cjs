@@ -2570,6 +2570,9 @@ cases['thong-ke'] = async page => {
   await page.goto('/thong-ke', {waitUntil: 'domcontentloaded'});
   const row = page.locator('tr[data-row=p1]');
   await row.waitFor();
+  const [tkSide, tkWrap] = await Promise.all(['#tk-sidebar', '#tk-wrap'].map(x => page.locator(x).boundingBox()));
+  assert.ok(tkSide.width === 260 && tkSide.x + tkSide.width <= tkWrap.x, 'Khung chuẩn: thanh bên trái 260px');
+  assert.equal(await page.locator('.app-header [data-undo]').count(), 1, '↶ ↷ trên thanh tiêu đề');
   assert.equal(await page.locator('.tk-sec[data-sec=tk] tr[data-row=p1]').count(),1,'Mặc định Theo phần: dự án thiết kế nằm ở phần THIẾT KẾ');
   await page.locator('[data-mode=table]').click();
   assert.match(await row.getAttribute('class'),/is-late/,'Dòng có việc trễ hạn tô đỏ');
@@ -2906,6 +2909,7 @@ cases['nhan-su'] = async page => {
     await page.goto('/nhan-su',{waitUntil:'domcontentloaded'});
     await page.locator('#ns-wrap .tk-empty, #ns-wrap table').first().waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),width,'Trang không rộng ra ở ' + width);
+    if (width > 860) assert.equal((await page.locator('#ns-sidebar').boundingBox()).width, 260, 'Thanh bên trái 260px ở ' + width);
   }
   await page.setViewportSize({width:1440,height:900});
   await page.locator('[data-act=add]').click();
@@ -3034,7 +3038,7 @@ cases['giao-dien'] = async page => {
   await page.locator('.nt-zone-name').first().fill('Ý tưởng web');
   await page.locator('.nt-add').first().fill('Thêm sơ đồ tư duy');
   await page.locator('.nt-add').first().press('Enter');
-  await page.locator('.nt-zone[data-zone] li').first().dragTo(page.locator('.nt-zone[data-zone]').nth(1));
+  await page.locator('.nt-zone[data-zone] li').first().dragTo(page.locator('.nt-zone[data-zone]').nth(1), {sourcePosition: {x: 4, y: 8}});   // nắm ở dấu chấm đầu dòng: giữa dòng là chữ sửa được
   assert.equal(await page.locator('.nt-zone[data-zone]').nth(1).locator('li').count(), 1, 'Kéo ý sang vùng 2');
   await page.locator('.nt-zone[data-zone]').nth(2).evaluate(zone => {
     const dt = new DataTransfer(); dt.setData('text/plain', 'Gọi thợ đá');
