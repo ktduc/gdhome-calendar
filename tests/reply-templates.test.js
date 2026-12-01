@@ -10,7 +10,7 @@ test('thay biến xưng hô, viết hoa đầu câu', () => {
 });
 
 test('mọi mẫu gốc thay hết biến ở cả 5 cách gọi', () => {
-  assert.ok(BASE.length >= 15 && BASE.length <= 30);
+  assert.ok(BASE.length >= 15 && BASE.length <= 40);
   for (const kh of ['chị', 'anh', 'anh chị', 'em', 'bạn']) for (const t of BASE) {
     const text = buildMessage(t, {kh, du_an: 'căn A1201'});
     assert.doesNotMatch(text, /\{[a-z_]+\}/, t.id);

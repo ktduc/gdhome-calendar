@@ -4,7 +4,8 @@
    Mẫu có "items": danh sách ý tick chọn, chèn vào chỗ {items}; style: num (1/ 2/), dash (- ), block (đoạn cách dòng). */
 (function (root) {
   const GROUPS = ['Chào & khảo sát', 'Hiện trạng & bản vẽ', 'Thiết bị', 'Màu sắc & phong cách', 'Nhu cầu từng phòng',
-    'Layout & 3D', 'Hồ sơ kỹ thuật & thanh toán', 'Chốt mã vật liệu', 'Nhắc & họp online', 'Kết thúc dự án', 'Tìm cộng tác viên', 'Bàn giao cho cộng tác viên'];
+    'Layout & 3D', 'Hồ sơ kỹ thuật & thanh toán', 'Chốt mã vật liệu', 'Nhắc & họp online', 'Kết thúc dự án', 'Tìm cộng tác viên', 'Bàn giao cho cộng tác viên',
+    'Quy cách chung', 'Quy cách CTV 3D', 'Quy cách CTV 2D'];
 
   const T = (id, group, title, body, items, style) => ({id, group, title, body, items: items || [], style: style || 'num'});
 
@@ -144,7 +145,34 @@
       'Oki {kh} cho {toi} xin Zalo, sau có gì {toi} trao đổi công việc cho dễ nhé'), kho: 'ctv'},
     {...T('ctv-ban-giao', 'Bàn giao cho cộng tác viên', 'Gửi bàn giao file để bổ hồ sơ',
       '{kh} ơi {toi} gửi bàn giao file để bổ HS nhé\nTrong file có đủ thông tin - {kh} check nếu cần gì thêm thì báo {toi} nhé\n' +
-      'Hoặc nếu có gì cần trao đổi thêm có thể nhắn hoặc gọi {toi}\nVới báo lại {toi} tiến độ nhé - thời gian tính từ hôm nay'), kho: 'ctv'}
+      'Hoặc nếu có gì cần trao đổi thêm có thể nhắn hoặc gọi {toi}\nVới báo lại {toi} tiến độ nhé - thời gian tính từ hôm nay'), kho: 'ctv'},
+
+    // Quy cách làm việc với cộng tác viên mới (2D + 3D) - gửi khi bắt đầu hợp tác, tick bỏ ý không cần
+    {...T('qc-chung', 'Quy cách chung', 'Quy cách làm việc chung với CTV',
+      'Trước khi bắt đầu {toi} gửi {kh} quy cách làm việc chung bên {toi} nhé:\n\n{items}\n\n{kh} xem có gì chưa rõ thì trao đổi lại {toi} nhé',
+      ['Dự án đầu làm thử 1 phòng / 1 hạng mục (có tính phí) để hai bên quen cách làm',
+        'Đơn giá tính theo m2 / phòng / view - đã gồm số lần sửa thống nhất trước, sửa phát sinh ngoài phạm vi thì báo trước',
+        'Giao bài theo mốc đã hẹn - nếu chậm thì báo trước, không để đến hạn mới báo',
+        'Bàn giao kèm file gốc (.max / .skp / .dwg), không chỉ ảnh hoặc PDF',
+        'Không đăng ảnh dự án lên mạng / portfolio khi chưa được đồng ý, không liên hệ trực tiếp với khách',
+        'Thanh toán theo đợt, chuyển khoản sau khi nghiệm thu từng mốc',
+        'Trao đổi qua 1 nhóm Zalo riêng cho từng dự án - mỗi lần sửa ghi rõ nội dung']), kho: 'quy-cach'},
+    {...T('qc-3d', 'Quy cách CTV 3D', 'Quy cách triển khai 3D',
+      'Quy cách triển khai 3D bên {toi} như này {kh} xem giúp {toi} nhé:\n\n{items}',
+      ['Đầu vào {toi} gửi: mặt bằng bố trí đã chốt, ảnh mood / phong cách (Farmhouse, Modern Farmhouse), bảng vật liệu - mã màu nếu đã có',
+        'Quy trình: cap màn góc nhìn + dựng khối -> render test (ánh sáng, vật liệu) -> render lần 1',
+        'Số view mỗi phòng, độ phân giải (khoảng 3000px), render ngày hay đêm, có hậu kỳ không - thống nhất trước khi render',
+        'Vật liệu theo đúng mã trong bảng chốt mã (gỗ, đá, sơn), không tự thay vật liệu',
+        'Thống nhất phiên bản phần mềm (3ds Max + Corona / V-Ray hoặc SU + Enscape) để bên {toi} mở lại được file',
+        'Bàn giao: ảnh render + file gốc đã gom đủ texture / model (archive)']), kho: 'quy-cach'},
+    {...T('qc-2d', 'Quy cách CTV 2D', 'Quy cách triển khai hồ sơ kỹ thuật 2D',
+      'Quy cách triển khai hồ sơ kỹ thuật bên {toi} như này {kh} xem giúp {toi} nhé:\n\n{items}',
+      ['Dùng template GD HOME: khung tên, layer, nét, cỡ chữ, ký hiệu ({toi} gửi kèm 1 bộ hồ sơ mẫu)',
+        'Danh mục: mặt bằng bố trí - trần - điện - nước - lát sàn, mặt đứng, chi tiết đồ gỗ, bảng vật liệu',
+        'Kích thước theo số đo khảo sát thực tế, không lấy theo file 3D - chỗ nào lệch thì hỏi lại, không tự sửa',
+        'Chi tiết đồ gỗ đủ để sản xuất: kích thước, vật liệu, phụ kiện (bản lề, ray), chiều mở cánh',
+        'Tự soát theo checklist trước khi gửi',
+        'Bàn giao: DWG gốc (kèm xref, font) + PDF đã đóng gói']), kho: 'quy-cach'}
   ];
 
   const clean = value => typeof value === 'string' ? value.trim() : '';
