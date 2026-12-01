@@ -1,6 +1,7 @@
 /* Tool nhỏ (/tool-nho) */
 .tn-body { background: #f4f1ec; }
-.tn-main { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 16px; padding: 16px; align-items: start; }
+/* Cùng khung với Dữ liệu trao đổi (/mau-tra-loi): rộng tới 2200px, menu trái 210px, cách 12px */
+body>main.tn-main { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 12px; max-width: 2200px; margin: 0 auto; padding: 12px 16px 24px; align-items: start; }
 .tn-nav { position: sticky; top: 8px; display: grid; gap: 2px; padding: 10px; background: #fff; border: 1px solid #d8d2c8; border-radius: 10px; }
 .tn-nav-h { margin: 2px 6px 4px; color: #8a7f72; font: 600 11px Roboto, sans-serif; text-transform: uppercase; letter-spacing: .3px; }
 .tn-nav button { padding: 8px 10px; border: 0; border-radius: 7px; background: transparent; color: #5a4e41; font: 500 13px Roboto, sans-serif; text-align: left; cursor: pointer; }
@@ -14,7 +15,7 @@
 .tn-hint { margin: 8px 2px 12px; color: #8a7f72; font: 12px Roboto, sans-serif; }
 .tn-empty { padding: 40px; color: #8a7f72; text-align: center; font: 14px Roboto, sans-serif; }
 .tn-grid { display: grid; gap: 16px; }
-.tn-grid-bia { grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); }
+.tn-grid-bia { grid-template-columns: repeat(auto-fill, minmax(min(max(320px, calc((100% - 32px) / 3)), 100%), 1fr)); }   /* tối đa 3 cột, mỗi cột ≥ 320px */
 .tn-grid-luu-y { grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr)); align-items: start; }
 .tn-card { min-width: 0; padding: 8px; background: #fff; border: 1px solid #d8d2c8; border-radius: 10px; }
 .tn-card.is-sel { border-color: #5a4e41; box-shadow: 0 0 0 2px #5a4e41; }
@@ -73,13 +74,13 @@
 .tn-luu-y-tc .tn-sec-text, .tn-luu-y-tc .tn-head { max-width: 1530px; }
 
 @media (max-width: 860px) {
-  .tn-main { grid-template-columns: 1fr; padding: 10px; }
+  body>main.tn-main { grid-template-columns: 1fr; padding: 10px; }
   .tn-nav { position: static; grid-template-columns: repeat(2, 1fr); }
   .tn-nav-h { grid-column: 1 / -1; }
 }
 
 /* Cột danh sách soạn sẵn (chỉ ở Bìa 3D): tick để tạo bìa hàng loạt, Sửa để đổi danh sách */
-.tn-main:has(.tn-lists:not([hidden])) { grid-template-columns: 200px 230px minmax(0, 1fr); }
+body>main.tn-main:has(.tn-lists:not([hidden])) { grid-template-columns: 210px 230px minmax(0, 1fr); }
 .tn-lists { position: sticky; top: 8px; display: grid; gap: 10px; max-height: calc(100vh - 80px); overflow: auto; padding: 10px; background: #fff; border: 1px solid #d8d2c8; border-radius: 10px; }
 .tn-list { display: grid; gap: 6px; padding-top: 8px; border-top: 1px solid #ece7df; }
 .tn-list-h { display: flex; align-items: center; justify-content: space-between; color: #5a4e41; font: 600 13px Roboto, sans-serif; }
@@ -102,8 +103,8 @@
 .tn-grid-luu-y .tn-card.is-drop-after { box-shadow: 0 4px 0 #7d2025; }
 .tn-bia-du-an [data-f="v2"] { cursor: pointer; }
 .tn-bia-du-an [data-f="v2"]:focus { cursor: text; }
-@media (max-width: 1100px) { .tn-main:has(.tn-lists:not([hidden])) { grid-template-columns: 180px minmax(0, 1fr); } .tn-lists { grid-column: 1; grid-row: 2; position: static; max-height: none; } .tn-lists:not([hidden]) + .tn-pane { grid-column: 2; grid-row: 1 / span 2; } }
-@media (max-width: 860px) { .tn-main:has(.tn-lists:not([hidden])) { grid-template-columns: 1fr; } .tn-lists { grid-row: auto; } .tn-lists:not([hidden]) + .tn-pane { grid-column: auto; grid-row: auto; } }
+@media (max-width: 1100px) { body>main.tn-main:has(.tn-lists:not([hidden])) { grid-template-columns: 180px minmax(0, 1fr); } .tn-lists { grid-column: 1; grid-row: 2; position: static; max-height: none; } .tn-lists:not([hidden]) + .tn-pane { grid-column: 2; grid-row: 1 / span 2; } }
+@media (max-width: 860px) { body>main.tn-main:has(.tn-lists:not([hidden])) { grid-template-columns: 1fr; } .tn-lists { grid-row: auto; } .tn-lists:not([hidden]) + .tn-pane { grid-column: auto; grid-row: auto; } }
 /* Ô sửa danh sách: cao theo nội dung, không co lại khi bấm Sửa, không cuộn bên trong */
 .tn-list textarea { field-sizing: content; min-height: 6em; overflow: hidden; }
 /* Chọn dự án để điền bìa dự án */
