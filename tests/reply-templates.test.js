@@ -20,7 +20,8 @@ test('mọi mẫu gốc thay hết biến ở cả 5 cách gọi', () => {
 test('mẫu CTV: gọi bạn xưng mình, gọi em xưng anh', () => {
   const t = BASE.find(x => x.id === 'ctv-ban-giao');
   assert.equal(t.kho, 'ctv');
-  assert.match(buildMessage(t, {kh: 'bạn'}), /^Bạn ơi mình gửi/);
+  assert.match(buildMessage(t, {kh: 'bạn'}), /^B ơi mình gửi/);
+  assert.doesNotMatch(buildMessage(BASE.find(x => x.id === 'ctv-hoi'), {kh: 'em'}), / (em|ạ)\?/);
   assert.match(buildMessage(t, {kh: 'em'}), /^Em ơi anh gửi/);
 });
 

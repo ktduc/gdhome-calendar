@@ -137,9 +137,9 @@
     // Mẫu trao đổi cộng tác viên (theo note anh Đức): gọi "bạn" xưng "mình", gọi "em" xưng "anh"
     {...T('ctv-hoi', 'Tìm cộng tác viên', 'Hỏi cộng tác viên mới (phong cách, đơn giá, thời gian, phần mềm)', '{items}',
       ['Hi {kh} ơi\n{kh} có nhận CTV không cho {toi} xin thông tin nhé',
-        'Bên {toi} chủ yếu làm Farmhouse và Modern Farmhouse thì {kh} có hay vẽ không, với đơn giá {kh} làm là bao nhiêu ạ?',
-        'Với {toi} hỏi chút - với chung cư tầm 100m2 thì {kh} cần tầm bao lâu để triển khai ạ?\nThường thì trước khi render lần 1 {toi} sẽ cần trao đổi nội bộ bằng cap màn và render test trước',
-        '{kh} dùng 3ds Max hay SU ạ?\n{toi} cũng phải hỏi trước để nếu ok thì sau này cũng tiện việc lấy file chủ động nếu cần - với bổ KT ạ'], 'block'), kho: 'ctv'},
+        'Bên {toi} chủ yếu làm Farmhouse và Modern Farmhouse thì {kh} có hay vẽ không, với đơn giá {kh} làm là bao nhiêu?',
+        'Với {toi} hỏi chút - với chung cư tầm 100m2 thì {kh} cần tầm bao lâu để triển khai?\nThường thì trước khi render lần 1 {toi} sẽ cần trao đổi nội bộ bằng cap màn và render test trước',
+        '{kh} dùng 3ds Max hay SU?\n{toi} cũng phải hỏi trước để nếu ok thì sau này cũng tiện việc lấy file chủ động nếu cần - với bổ KT'], 'block'), kho: 'ctv'},
     {...T('ctv-xin-zalo', 'Tìm cộng tác viên', 'Xin Zalo cộng tác viên',
       'Oki {kh} cho {toi} xin Zalo, sau có gì {toi} trao đổi công việc cho dễ nhé'), kho: 'ctv'},
     {...T('ctv-ban-giao', 'Bàn giao cho cộng tác viên', 'Gửi bàn giao file để bổ hồ sơ',
@@ -151,7 +151,8 @@
 
   function varsOf(opts) {
     const kh = clean(opts && opts.kh) || 'chị';
-    return {kh, toi: clean(opts && opts.toi) || ({em: 'anh', 'bạn': 'mình'}[kh.toLowerCase()] || 'em'),
+    // CTV gọi "bạn" thì viết tắt "b" cho tự nhiên (như note anh Đức)
+    return {kh: kh.toLowerCase() === 'bạn' ? 'b' : kh, toi: clean(opts && opts.toi) || ({em: 'anh', 'bạn': 'mình'}[kh.toLowerCase()] || 'em'),
       ten: clean(opts && opts.ten) || 'Đức', du_an: clean(opts && opts.du_an) || 'nhà mình'};
   }
 
