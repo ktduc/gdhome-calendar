@@ -9,12 +9,19 @@ test('thay biến xưng hô, viết hoa đầu câu', () => {
   assert.equal(applyVars('Xin chào.\n{kh} xem giúp {toi}. {toi} cảm ơn', {kh: 'em'}), 'Xin chào.\nEm xem giúp anh. Anh cảm ơn');
 });
 
-test('mọi mẫu gốc thay hết biến ở cả 4 cách gọi', () => {
-  assert.ok(BASE.length >= 15 && BASE.length <= 25);
-  for (const kh of ['chị', 'anh', 'anh chị', 'em']) for (const t of BASE) {
+test('mọi mẫu gốc thay hết biến ở cả 5 cách gọi', () => {
+  assert.ok(BASE.length >= 15 && BASE.length <= 30);
+  for (const kh of ['chị', 'anh', 'anh chị', 'em', 'bạn']) for (const t of BASE) {
     const text = buildMessage(t, {kh, du_an: 'căn A1201'});
     assert.doesNotMatch(text, /\{[a-z_]+\}/, t.id);
   }
+});
+
+test('mẫu CTV: gọi bạn xưng mình, gọi em xưng anh', () => {
+  const t = BASE.find(x => x.id === 'ctv-ban-giao');
+  assert.equal(t.kho, 'ctv');
+  assert.match(buildMessage(t, {kh: 'bạn'}), /^Bạn ơi mình gửi/);
+  assert.match(buildMessage(t, {kh: 'em'}), /^Em ơi anh gửi/);
 });
 
 test('checklist chỉ giữ ý được tick và đánh số lại', () => {

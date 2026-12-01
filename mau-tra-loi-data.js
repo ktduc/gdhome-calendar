@@ -1,10 +1,10 @@
 /* Mẫu trả lời khách (Zalo/Messenger) – mẫu gốc + hàm thay biến xưng hô (thuần, có test).
-   Biến: {kh} = cách gọi khách (chị/anh/anh chị/em), {toi} = em/anh (khách là "em" thì mình xưng "anh"),
+   Biến: {kh} = cách gọi khách (chị/anh/anh chị/em), {toi} = em/anh/mình (gọi "em" xưng "anh", gọi "bạn" xưng "mình"),
    {ten} = tên người phụ trách, {du_an} = tên dự án (trống -> "nhà mình").
    Mẫu có "items": danh sách ý tick chọn, chèn vào chỗ {items}; style: num (1/ 2/), dash (- ), block (đoạn cách dòng). */
 (function (root) {
   const GROUPS = ['Chào & khảo sát', 'Hiện trạng & bản vẽ', 'Thiết bị', 'Màu sắc & phong cách', 'Nhu cầu từng phòng',
-    'Layout & 3D', 'Hồ sơ kỹ thuật & thanh toán', 'Chốt mã vật liệu', 'Nhắc & họp online', 'Kết thúc dự án'];
+    'Layout & 3D', 'Hồ sơ kỹ thuật & thanh toán', 'Chốt mã vật liệu', 'Nhắc & họp online', 'Kết thúc dự án', 'Tìm cộng tác viên', 'Bàn giao cho cộng tác viên'];
 
   const T = (id, group, title, body, items, style) => ({id, group, title, body, items: items || [], style: style || 'num'});
 
@@ -132,14 +132,26 @@
       '{toi} cảm ơn {kh} đã tin tưởng giao {du_an} cho {toi} và GD HOME ạ. Trong quá trình thi công nếu có điểm nào cần giải đáp về bản vẽ {kh} cứ nhắn {toi} bất cứ lúc nào nhé ạ.'),
     T('xin-review', 'Kết thúc dự án', 'Xin đánh giá / giới thiệu',
       '{kh} ơi, nếu {kh} hài lòng với quá trình làm việc, {kh} cho {toi} xin vài dòng đánh giá và vài tấm ảnh thực tế sau khi hoàn thiện {du_an} để {toi} học hỏi thêm ạ.\n\n' +
-      'Nếu người quen của {kh} cần thiết kế, {kh} giới thiệu giúp {toi} nhé. {toi} cảm ơn {kh} nhiều ạ.')
+      'Nếu người quen của {kh} cần thiết kế, {kh} giới thiệu giúp {toi} nhé. {toi} cảm ơn {kh} nhiều ạ.'),
+
+    // Mẫu trao đổi cộng tác viên (theo note anh Đức): gọi "bạn" xưng "mình", gọi "em" xưng "anh"
+    {...T('ctv-hoi', 'Tìm cộng tác viên', 'Hỏi cộng tác viên mới (phong cách, đơn giá, thời gian, phần mềm)', '{items}',
+      ['Hi {kh} ơi\n{kh} có nhận CTV không cho {toi} xin thông tin nhé',
+        'Bên {toi} chủ yếu làm Farmhouse và Modern Farmhouse thì {kh} có hay vẽ không, với đơn giá {kh} làm là bao nhiêu ạ?',
+        'Với {toi} hỏi chút - với chung cư tầm 100m2 thì {kh} cần tầm bao lâu để triển khai ạ?\nThường thì trước khi render lần 1 {toi} sẽ cần trao đổi nội bộ bằng cap màn và render test trước',
+        '{kh} dùng 3ds Max hay SU ạ?\n{toi} cũng phải hỏi trước để nếu ok thì sau này cũng tiện việc lấy file chủ động nếu cần - với bổ KT ạ'], 'block'), kho: 'ctv'},
+    {...T('ctv-xin-zalo', 'Tìm cộng tác viên', 'Xin Zalo cộng tác viên',
+      'Oki {kh} cho {toi} xin Zalo, sau có gì {toi} trao đổi công việc cho dễ nhé'), kho: 'ctv'},
+    {...T('ctv-ban-giao', 'Bàn giao cho cộng tác viên', 'Gửi bàn giao file để bổ hồ sơ',
+      '{kh} ơi {toi} gửi bàn giao file để bổ HS nhé\nTrong file có đủ thông tin - {kh} check nếu cần gì thêm thì báo {toi} nhé\n' +
+      'Hoặc nếu có gì cần trao đổi thêm có thể nhắn hoặc gọi {toi}\nVới báo lại {toi} tiến độ nhé - thời gian tính từ hôm nay'), kho: 'ctv'}
   ];
 
   const clean = value => typeof value === 'string' ? value.trim() : '';
 
   function varsOf(opts) {
     const kh = clean(opts && opts.kh) || 'chị';
-    return {kh, toi: clean(opts && opts.toi) || (kh.toLowerCase() === 'em' ? 'anh' : 'em'),
+    return {kh, toi: clean(opts && opts.toi) || ({em: 'anh', 'bạn': 'mình'}[kh.toLowerCase()] || 'em'),
       ten: clean(opts && opts.ten) || 'Đức', du_an: clean(opts && opts.du_an) || 'nhà mình'};
   }
 
