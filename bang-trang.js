@@ -106,7 +106,7 @@
     `<div class="wb-rail-card wb-rail-history" role="group" aria-label="Lịch sử">${TOOL_HIST.map(toolBtnHtml).join('')}</div>`;
 
   zoomBar.innerHTML =
-    `<span id="mm-topic-count" class="mm-topic-count" hidden>Topics: 0</span>` +
+    `<span id="mm-topic-count" class="mm-topic-count" hidden>Chủ đề: 0</span>` +
     `<button type="button" data-act="out" title="Thu nhỏ (-)" aria-label="Thu nhỏ (-)">${ICONS.minus}</button>` +
     `<button type="button" data-act="reset" id="wb-zoom" class="wb-zoom-pct" title="Đặt lại 100% (Ctrl+0)" aria-label="Tỷ lệ thu phóng, bấm để về 100%">100%</button>` +
     `<button type="button" data-act="in" title="Phóng to (+)" aria-label="Phóng to (+)">${ICONS.plus}</button>` +
@@ -3242,21 +3242,21 @@
     const hasBd = (mm.boundaries || []).some(b => b.topicId === S.mmSel);
     mmToolbar.innerHTML =
       `<div class="mm-tb-group">` +
-      `<button type="button" class="mm-tb-btn" data-mm-tb="topic" title="Thêm chủ đề ngang hàng (Enter)" aria-label="Thêm chủ đề ngang hàng">${ICONS.topic}<span class="mm-tb-txt">Topic</span></button>` +
-      `<button type="button" class="mm-tb-btn" data-mm-tb="subtopic" title="Thêm chủ đề con (Tab)" aria-label="Thêm chủ đề con">${ICONS.subtopic}<span class="mm-tb-txt">Subtopic</span></button>` +
-      `<button type="button" class="mm-tb-btn${S.mmRelFrom ? ' is-on' : ''}" data-mm-tb="rel" title="Nối đường quan hệ giữa 2 chủ đề" aria-label="Đường quan hệ">${ICONS.rel}<span class="mm-tb-txt">Relationship</span></button>` +
-      `<button type="button" class="mm-tb-btn" data-mm-tb="summary" title="Thêm ngoặc tóm tắt (Summary)" aria-label="Tóm tắt">${ICONS.summary}<span class="mm-tb-txt">Summary</span></button>` +
-      `<button type="button" class="mm-tb-btn${hasBd ? ' is-on' : ''}" data-mm-tb="boundary" title="Bật / tắt khung bao nhánh (Boundary)" aria-label="Khung bao">${ICONS.boundary}<span class="mm-tb-txt">Boundary</span></button>` +
-      `<button type="button" class="mm-tb-btn${S.flyout === 'mm-insert' ? ' is-on' : ''}" data-mm-tb="insert" title="Chèn ảnh, ghi chú, nhãn, link, Markdown, .xmind" aria-label="Chèn">${ICONS.plus}<span class="mm-tb-txt">Insert</span>${ICONS.caret}</button>` +
+      `<button type="button" class="mm-tb-btn" data-mm-tb="topic" title="Thêm chủ đề ngang hàng (Enter)" aria-label="Thêm chủ đề ngang hàng">${ICONS.topic}<span class="mm-tb-txt">Chủ đề</span></button>` +
+      `<button type="button" class="mm-tb-btn" data-mm-tb="subtopic" title="Thêm chủ đề con (Tab)" aria-label="Thêm chủ đề con">${ICONS.subtopic}<span class="mm-tb-txt">Nhánh con</span></button>` +
+      `<button type="button" class="mm-tb-btn${S.mmRelFrom ? ' is-on' : ''}" data-mm-tb="rel" title="Nối đường quan hệ giữa 2 chủ đề" aria-label="Đường quan hệ">${ICONS.rel}<span class="mm-tb-txt">Quan hệ</span></button>` +
+      `<button type="button" class="mm-tb-btn" data-mm-tb="summary" title="Thêm ngoặc tóm tắt (Summary)" aria-label="Tóm tắt">${ICONS.summary}<span class="mm-tb-txt">Tóm tắt</span></button>` +
+      `<button type="button" class="mm-tb-btn${hasBd ? ' is-on' : ''}" data-mm-tb="boundary" title="Bật / tắt khung bao nhánh (Boundary)" aria-label="Khung bao">${ICONS.boundary}<span class="mm-tb-txt">Khung bao</span></button>` +
+      `<button type="button" class="mm-tb-btn${S.flyout === 'mm-insert' ? ' is-on' : ''}" data-mm-tb="insert" title="Chèn ảnh, ghi chú, nhãn, link, Markdown, .xmind" aria-label="Chèn">${ICONS.plus}<span class="mm-tb-txt">Chèn</span>${ICONS.caret}</button>` +
       `<span class="mm-tb-sep" aria-hidden="true"></span>` +
       `<button type="button" class="mm-tb-btn" data-mm-tb="undo" ${S.hist.length ? '' : 'disabled'} title="Hoàn tác (Ctrl+Z)" aria-label="Hoàn tác">${ICONS.undo}</button>` +
       `<button type="button" class="mm-tb-btn" data-mm-tb="redo" ${S.fut.length ? '' : 'disabled'} title="Làm lại (Ctrl+Y)" aria-label="Làm lại">${ICONS.redo}</button>` +
       `</div>` +
       `<div class="mm-tb-group">` +
-      `<button type="button" class="mm-tb-btn${S.mmZen ? ' is-on' : ''}" data-mm-tb="zen" title="Chế độ tập trung ZEN (ẩn thanh công cụ)" aria-label="Chế độ ZEN">${ICONS.zen}<span class="mm-tb-txt">ZEN</span></button>` +
-      `<button type="button" class="mm-tb-btn" data-mm-tb="pitch" title="Trình chiếu từng nhánh (Pitch)" aria-label="Trình chiếu Pitch">${ICONS.play}<span class="mm-tb-txt">Pitch</span></button>` +
-      `<button type="button" class="mm-tb-btn${S.flyout === 'mm-markers' ? ' is-on' : ''}" data-mm-tb="marker" title="Đánh dấu chủ đề (Marker)" aria-label="Đánh dấu Marker">${ICONS.marker}<span class="mm-tb-txt">Marker</span></button>` +
-      `<button type="button" class="mm-tb-btn${S.mmFormatOpen ? ' is-on' : ''}" data-mm-tb="format" title="Mở / đóng bảng Định dạng (Style / Pitch / Map)" aria-label="Bảng Format">${ICONS.format}<span class="mm-tb-txt">Format</span></button>` +
+      `<button type="button" class="mm-tb-btn${S.mmZen ? ' is-on' : ''}" data-mm-tb="zen" title="Chế độ tập trung ZEN (ẩn thanh công cụ)" aria-label="Chế độ ZEN">${ICONS.zen}<span class="mm-tb-txt">Tập trung</span></button>` +
+      `<button type="button" class="mm-tb-btn" data-mm-tb="pitch" title="Trình chiếu từng nhánh (Pitch)" aria-label="Trình chiếu Pitch">${ICONS.play}<span class="mm-tb-txt">Trình chiếu</span></button>` +
+      `<button type="button" class="mm-tb-btn${S.flyout === 'mm-markers' ? ' is-on' : ''}" data-mm-tb="marker" title="Đánh dấu chủ đề (Marker)" aria-label="Đánh dấu Marker">${ICONS.marker}<span class="mm-tb-txt">Đánh dấu</span></button>` +
+      `<button type="button" class="mm-tb-btn${S.mmFormatOpen ? ' is-on' : ''}" data-mm-tb="format" title="Mở / đóng bảng Định dạng (Style / Pitch / Map)" aria-label="Bảng Format">${ICONS.format}<span class="mm-tb-txt">Định dạng</span></button>` +
       `</div>`;
   }
 
@@ -3294,7 +3294,7 @@
     const theme = Core.MM_THEMES[ms.theme] || Core.MM_THEMES.islands;
     const tabsHtml =
       `<div class="mm-tabs" role="tablist">` +
-      [['style', 'Style'], ['pitch', 'Pitch'], ['map', 'Map']].map(([id, lb]) =>
+      [['style', 'Kiểu'], ['pitch', 'Trình chiếu'], ['map', 'Sơ đồ']].map(([id, lb]) =>
         `<button type="button" role="tab" aria-selected="${S.mmTab === id}" class="mm-tab${S.mmTab === id ? ' is-on' : ''}" data-mm-tab="${id}">${lb}</button>`
       ).join('') +
       `</div>`;
@@ -3597,7 +3597,7 @@
 
     mmZenExit.hidden = !S.mmZen;
     const cntEl = $('mm-topic-count');
-    cntEl.textContent = 'Topics: ' + lay.totalCount;
+    cntEl.textContent = 'Chủ đề: ' + lay.totalCount;
     cntEl.hidden = false;
     $('wb-empty').hidden = true;
 

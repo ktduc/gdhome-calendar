@@ -7240,7 +7240,7 @@ cases['so-do'] = async page => {
   await page.locator('#mm-panel').waitFor();
   assert.equal(await page.locator('#mm-panel .mm-tab').count(), 3, 'Thanh Format có đủ 3 tab Style / Pitch / Map');
   assert.equal(await page.evaluate(() => document.body.classList.contains('is-mm-dark')), true, 'Mặc định theme Islands dùng giao diện tối');
-  assert.match(await page.locator('#mm-topic-count').innerText(), /Topics:\s*\d+/, 'Góc phải dưới hiển thị số lượng Topics');
+  assert.match(await page.locator('#mm-topic-count').innerText(), /Chủ đề:\s*\d+/, 'Góc phải dưới hiển thị số lượng chủ đề');
 
   // 1) Gõ chủ đề trung tâm -> Tab x3, Enter x2
   const countBefore = await page.evaluate(() => GDBoard.state.mmLayout.totalCount);
