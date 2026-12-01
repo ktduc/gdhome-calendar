@@ -96,4 +96,7 @@ function createAccess({envAllowed = [], envAdmins = [], now = () => Date.now()} 
   };
 }
 
-module.exports = {createAccess, TOOLS, KEY, TRIAL_DAYS};
+// Chế độ R&D (góp ý giao diện): chỉ nick quản trị mặc định (anh Đức), không mở cho quản trị khác
+const isRdOwner = email => !!email && BUILTIN_ADMINS.includes(sha(email));
+
+module.exports = {createAccess, isRdOwner, TOOLS, KEY, TRIAL_DAYS};

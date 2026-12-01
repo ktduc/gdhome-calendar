@@ -575,7 +575,7 @@ window.GDHomeShell = (() => {
   setTimeout(() => {
     if (/^\/(khao-sat|duyet)\//.test(location.pathname) && location.pathname !== '/khao-sat/mau') return;   // trang công khai cho khách (trừ phiếu mẫu)
     api('/api/home').then(data => {
-      if (!data.canEdit) return;
+      if (!data.rd) return;   // chế độ R&D chỉ cho nick anh Đức (server quyết)
       document.querySelectorAll('.shell-rd-item').forEach(item => { item.hidden = false; });
       new MutationObserver(() => document.querySelectorAll('.shell-rd-item[hidden]').forEach(item => { item.hidden = false; })).observe(document.querySelector('.shell-account') || document.body,{childList:true,subtree:true});
       let on; try { on = localStorage.getItem(RD_KEY) === '1'; } catch {}

@@ -14,11 +14,11 @@ function adminOf(doc, admins) {
   return admins.length ? admins : (doc.owner ? [doc.owner] : []);
 }
 
-async function handleHome(req, res, {store, dataKey, admins, readJsonBody, sendJson}) {
+async function handleHome(req, res, {store, dataKey, admins, readJsonBody, sendJson, rd = false}) {
   const doc = await store.get(KEY) || {};
   const list = adminOf(doc, admins);
   const canEdit = !!dataKey && (!list.length || list.includes(dataKey));
-  if (req.method === 'GET') return sendJson(res, 200, {cover: doc.cover || '', position: doc.position || 50, order: cleanOrder(doc.order), canEdit});
+  if (req.method === 'GET') return sendJson(res, 200, {cover: doc.cover || '', position: doc.position || 50, order: cleanOrder(doc.order), canEdit, rd: canEdit && rd});
   if (req.method !== 'POST') return sendJson(res, 405, {message: 'Phương thức không hỗ trợ'});
   if (!canEdit) return sendJson(res, 403, {message: 'Chỉ tài khoản quản trị được đổi ảnh bìa.'});
   const body = await readJsonBody(req);

@@ -67,3 +67,10 @@ test('phân quyền: khách chưa đăng nhập mặc định không thấy mụ
   assert.deepEqual([view.guest, view.tools], [true, ['/so-sanh']]);
   assert.deepEqual((await call('boss@x.com', 'POST', {users: []})).data.guestTools, ['/so-sanh'], 'Lưu quyền không gửi dòng Khách thì giữ nguyên');
 });
+
+test('chế độ R&D chỉ cho nick quản trị mặc định', () => {
+  const {isRdOwner} = require('../access');
+  assert.equal(isRdOwner('boss@x.com'), false);
+  assert.equal(isRdOwner(''), false);
+  assert.equal(isRdOwner(null), false);
+});

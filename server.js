@@ -38,7 +38,7 @@ const { handleSurveyPublic, handleSurveyAdmin, handleSurveyImages } = require('.
 const { handleSitePlans } = require('./site-plans');
 const { handleStaff } = require('./staff');
 const { handleBoards, handleBoardPublic } = require('./boards');
-const { createAccess } = require('./access');
+const { createAccess, isRdOwner } = require('./access');
 
 const PORT = process.env.PORT || 3000;
 const ROOT_DIR = __dirname;
@@ -719,7 +719,7 @@ async function handleApi(req, res, urlPath) {
   if (urlPath.startsWith('/api/board-share/')) return handleBoardPublic(req,res,urlPath,{ store,dataDir:DATA_DIR,sendJson });
   if (urlPath === '/api/survey-images') return handleSurveyImages(req,res,{ store,dataKey:resolveDataKey(req),admins:ADMIN_EMAILS,readJsonBody,sendJson });
   // Trang chủ: xem ảnh bìa không cần đăng nhập, chỉ admin được đổi
-  if (urlPath === '/api/home') return handleHome(req,res,{ store,dataKey:resolveDataKey(req),admins:ADMIN_EMAILS,readJsonBody,sendJson });
+  if (urlPath === '/api/home') { const dataKey = resolveDataKey(req); return handleHome(req,res,{ store,dataKey,admins:ADMIN_EMAILS,readJsonBody,sendJson,rd:AUTH_MODE !== 'google' || isRdOwner(dataKey) }); }
 
   if (urlPath === '/api/drive-backup/callback' && req.method === 'GET') {
     let linked = false;
