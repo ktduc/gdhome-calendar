@@ -6738,13 +6738,27 @@ cases['tu-bep'] = async page => {
   await page.locator('[data-layer=plan] .is-over').first().waitFor();
   assert.ok(await page.locator('[data-layer=elev] [data-row=lo].is-over').count() >= 1, 'Vượt tường: đỏ cả 2 hình');
   await page.locator('[data-act=reset]').click();
-  // chữ L: mặt đứng tường 2 xoay bên trái, phần góc tường 2 bị trừ
+  // chữ L: góc luôn là tủ góc; mặt đứng tường 2 trải lên trên, sát bên trái mặt đứng tường 1; đường gióng bẻ góc
   await page.locator('[data-shape=L]').click();
   assert.equal(await page.locator('[data-layer=elev]').count(), 2);
-  assert.match(await page.locator('.kb-info').innerText(), /Tường 2: dưới 1750\/1800/);
-  assert.match(await page.locator('.kb-warn').innerText(), /Tủ góc/);
-  const [p2, e2] = await Promise.all(['[data-layer=plan] [data-wall="1"][data-i="0"] .kb-box', '[data-layer=elev][data-wall="1"] [data-row=lo][data-i="0"] .kb-box'].map(box));
-  assert.ok(Math.abs(p2.y - e2.y) < 2 && e2.x < p2.x, 'Mặt đứng tường 2 bên trái, gióng theo tường 2');
+  assert.match(await page.locator('.kb-info').innerText(), /Tường 2: dưới 1800\/1800/);
+  assert.equal(await page.locator('.kb-warn li').count(), 0, 'Mẫu chữ L hợp lệ');
+  assert.match(await page.locator('[data-layer=plan] [data-wall="0"][data-i="0"] title').textContent(), /Tủ góc/);
+  const [w1, w2] = await Promise.all(['[data-layer=elev][data-wall="0"] .kb-wall', '[data-layer=elev][data-wall="1"] .kb-wall'].map(box));
+  assert.ok(Math.abs(w1.y - w2.y) < 2 && Math.abs(w2.x + w2.width - w1.x) < 2, 'Mặt đứng tường 2 sát bên trái mặt đứng tường 1: ' + JSON.stringify([w1, w2]));
+  assert.equal(await page.locator('.kb-gio').count(), 1);
+  // kéo chậu rửa từ tường 1 sang tường 2 trên mặt bằng: giá bát phía trên đi theo, tủ tường 2 tự co
+  const src = await box('[data-layer=plan] [data-wall="0"][data-row=lo][data-i="1"] .kb-box');
+  const dst = await box('[data-layer=plan] [data-wall="1"][data-row=lo][data-i="0"] .kb-box');
+  await page.mouse.move(src.x + src.width / 2, src.y + src.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(dst.x + dst.width / 2, dst.y + dst.height * .8, {steps: 10});
+  await page.mouse.up();
+  const t2 = (r, i) => page.locator('[data-layer=elev][data-wall="1"] [data-row=' + r + '][data-i="' + i + '"] title').textContent();
+  assert.match(await t2('lo', 0), /Tủ chậu/, 'Sang tường vuông góc');
+  assert.match(await t2('up', 0), /Giá bát/, 'Tủ trên đi theo tủ dưới');
+  assert.match(await t2('lo', 1), /Tủ lạnh \(kho trên\) [678]00$/, 'Tủ tường 2 tự co');
+  assert.equal(await page.locator('[data-layer=plan] [data-wall="0"][data-row=lo]').count(), 3);
   for (const width of [1280,1440,1920,2560,390]) {
     await page.setViewportSize({width,height:900});
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),width,'Không tràn ngang ở ' + width);
@@ -6760,7 +6774,7 @@ cases['tu-bep'] = async page => {
   await page.goto(link.replace(/^https?:\/\/[^/]+/, ''), {waitUntil:'domcontentloaded'});
   await page.locator('#kb-root [data-layer=elev][data-wall="1"]').waitFor();
   assert.equal(await page.locator('[data-shape=L].is-on').count(), 1, 'Khách thấy đúng chữ L');
-  await page.locator('[data-shape=I]').click();
+  await page.locator('[data-act=reset]').click();
   await page.evaluate(() => { navigator.clipboard.writeText = async t => { window.__copied = t; }; });
   await page.locator('[data-act=share]').click();
   const back = await page.evaluate(() => window.__copied);

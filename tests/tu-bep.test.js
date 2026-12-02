@@ -29,7 +29,6 @@ test('tủ bếp: cảnh báo vượt tường, chồng tủ cao, hút mùi lệ
   assert.match(w, /chồng lên tủ cao/);
   assert.match(w, /hút mùi chưa thẳng/);
   st.shape = 'L';
-  assert.match(K.warnings(st).join('\n'), /Tủ góc/);
   assert.equal(K.limit(st, 1, 'lo'), 2400 - 600, 'tường 2 trừ phần góc bị tủ tường 1 che');
   assert.match(K.summary(st), /Tường 2 \(dài 2400 mm\)/);
 });
@@ -44,4 +43,29 @@ test('tủ bếp: kéo đổi chỗ theo điểm thả, đổi loại giữ rộ
   K.retype(it, 'canh'); assert.deepEqual(it, {t: 'canh', w: 600});
   K.retype(it, 'lo'); assert.deepEqual(it, {t: 'lo', w: 600});
   K.retype(it, 'gv'); assert.deepEqual(it, {t: 'gv', w: 300}, 'cỡ cũ không có -> cỡ chuẩn');
+});
+
+const sum = row => row.reduce((a, x) => a + x.w, 0);
+test('tủ bếp: chữ L luôn có tủ góc ở góc, các tủ khác tự co cho vừa', () => {
+  const st = K.normalize({...K.sample(), shape: 'L'});
+  assert.equal(st.walls[0].lo[0].t, 'goc');
+  assert.ok(sum(st.walls[0].lo) <= 3200);
+  st.walls[0].lo.push(st.walls[0].lo.shift());
+  K.fixCorner(st);
+  assert.equal(st.walls[0].lo[0].t, 'goc', 'kéo tủ góc đi vẫn quay về góc');
+  assert.deepEqual(K.warnings(K.sampleL()), [], 'mẫu chữ L hợp lệ');
+});
+
+test('tủ bếp: kéo tủ dưới thì tủ trên gắn đi theo, kéo sang tường vuông góc tự co kéo', () => {
+  const st = K.sample();   // dưới: tl · chau · nk · bep, trên: trống · giá bát · tủ trên · hút mùi
+  assert.deepEqual(K.tiedOf(st, 0, 'lo', 3), [3], 'bếp gắn hút mùi');
+  assert.deepEqual(K.tiedOf(st, 0, 'lo', 0), [], 'tủ cao không gắn');
+  assert.equal(K.relocate(st, 0, 'lo', 3, 0, 400), 0);
+  assert.equal(st.walls[0].up[0].t, 'hut', 'hút mùi đi theo bếp');
+  assert.deepEqual(K.warnings(st).filter(x => /hút mùi/.test(x)), []);
+  const L = K.normalize({...K.sample(), shape: 'L'}), chau = L.walls[0].lo.find(x => x.t === 'chau');
+  const i = K.relocate(L, 0, 'lo', L.walls[0].lo.indexOf(chau), 1, 0);
+  assert.equal(L.walls[1].lo[i], chau);
+  assert.ok(sum(L.walls[1].lo) <= K.limit(L, 1, 'lo'), 'tường 2 tự co cho vừa');
+  assert.ok(!L.walls[0].lo.includes(chau));
 });

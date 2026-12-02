@@ -63,6 +63,7 @@
 .kb-blind { fill: #ebe5db; stroke: #b9ad9c; stroke-width: 6; stroke-dasharray: 30 20; }
 .kb-sink { fill: #fff; stroke: #5a4e41; stroke-width: 8; }
 .kb-burner { fill: none; stroke: #5a4e41; stroke-width: 10; }
+.kb-gio { fill: none; stroke: #c9bfb1; stroke-width: 5; stroke-dasharray: 30 30; pointer-events: none; }
 .kb-up-plan { fill: none; stroke: #5a4e41; stroke-width: 8; stroke-dasharray: 30 25; pointer-events: none; }
 .kb-t { fill: #3c342b; font: 500 80px Roboto, sans-serif; text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
 .kb-dim { fill: #8a7f72; font: 400 70px Roboto, sans-serif; text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
