@@ -6757,13 +6757,16 @@ cases['tu-bep'] = async page => {
   // chữ L: góc luôn là tủ góc; mặt đứng tường 2 trải lên trên, sát bên trái mặt đứng tường 1; đường gióng bẻ góc
   await page.locator('[data-shape=L]').click();
   assert.equal(await page.locator('[data-layer=elev]').count(), 2);
-  assert.match(await page.locator('.kb-info').innerText(), /Tường 2: dưới 1776\/1800/);
+  assert.match(await page.locator('.kb-info').innerText(), /Tường 2: dưới 1800\/1800/);
   assert.equal(await page.locator('.kb-warn li').count(), 0, 'Mẫu chữ L hợp lệ');
   assert.match(await page.locator('[data-layer=plan] [data-wall="0"][data-i="0"] title').textContent(), /Tủ góc/);
   const [w1, w2] = await Promise.all(['[data-layer=elev][data-wall="0"] .kb-wall', '[data-layer=elev][data-wall="1"] .kb-wall'].map(box));
   assert.ok(Math.abs(w1.y - w2.y) < 2 && Math.abs(w2.x + w2.width - w1.x) < 2, 'Mặt đứng tường 2 sát bên trái mặt đứng tường 1: ' + JSON.stringify([w1, w2]));
   assert.equal(await page.locator('.kb-gio').count(), 1);
   assert.equal(await page.locator('[data-layer=elev] .kb-secg').count(), 2, 'Mặt cắt tủ tường vuông góc ở cả 2 mặt đứng');
+  assert.ok(await page.locator('.kb-table tr.kb-w0').count() > 0 && await page.locator('.kb-table tr.kb-w1').count() > 0, 'Bảng tô màu theo tường');
+  assert.ok(await page.locator('[data-layer=elev] .kb-sym').count() > 10, 'Kí hiệu cánh nét đứt');
+  assert.match(await page.locator('[data-layer=elev][data-wall="0"] [data-row=up][data-i="0"] title').textContent(), /Khoảng trống 350$/, 'Tủ trên tường 1 chừa mặt cắt 350');
   // kéo chậu rửa từ tường 1 sang tường 2 trên mặt bằng: giá bát phía trên đi theo, tủ tường 2 tự co
   const src = await box('[data-layer=plan] [data-wall="0"][data-row=lo][data-i="1"] .kb-box');
   const dst = await box('[data-layer=plan] [data-wall="1"][data-row=lo][data-i="0"] .kb-box');
@@ -6794,10 +6797,13 @@ cases['tu-bep'] = async page => {
   await page.locator('#kb-root [data-layer=elev][data-wall="1"]').waitFor();
   assert.equal(await page.locator('[data-shape=L].is-on').count(), 1, 'Khách thấy đúng chữ L');
   await page.locator('[data-act=reset]').click();
+  await page.locator('#kb-root [data-layer=plan] [data-row=lo][data-i="0"]').click();
+  await page.locator('.kb-insp [data-fpaste]').fill('912 x 654 x 1780 mm');
+  await page.locator('.kb-insp [data-fpaste]').press('Enter');
   await page.evaluate(() => { navigator.clipboard.writeText = async t => { window.__copied = t; }; });
   await page.locator('[data-act=share]').click();
   const back = await page.evaluate(() => window.__copied);
-  assert.match(back, /PHƯƠNG ÁN CÔNG NĂNG TỦ BẾP – chữ I[\s\S]*Tủ lạnh \(kho trên\) 876 \(tủ lạnh 750×1800\)[\s\S]*Link phương án: .*\/tu-bep#p=/);
+  assert.match(back, /PHƯƠNG ÁN CÔNG NĂNG TỦ BẾP – chữ I[\s\S]*mặt bếp 850[\s\S]*Tủ lạnh \(kho trên\) 1038 \(tủ lạnh ngang 912 × sâu 654 × cao 1780\)[\s\S]*Link phương án: .*\/tu-bep#p=/);
   assert.match(await page.locator('#kb-toast').innerText(), /Đã copy phương án/);
   await page.setViewportSize({width:390,height:844});
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),390,'Trang khách vừa điện thoại');

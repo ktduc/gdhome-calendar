@@ -101,3 +101,10 @@ body.kb-page main { box-sizing: border-box; max-width: 1800px; margin: 0 auto; p
 .kb-secg { pointer-events: none; }
 .kb-dimline { stroke: #8a7f72; stroke-width: 5; }
 .kb-det.is-on { border-color: var(--gd-primary, #7d2025); color: var(--gd-primary, #7d2025); }
+/* kí hiệu cánh mở / cánh kéo / cánh nâng: nét mảnh đứt mờ; trương tủ 40 */
+.kb-sym { fill: none; stroke: #b9ad9c; stroke-width: 4; stroke-dasharray: 26 20; opacity: .8; pointer-events: none; }
+.kb-cap { fill: #ece6dc; stroke: #9a8f82; stroke-width: 4; }
+.kb-paste { flex: 1 1 260px; min-width: 200px; height: 30px; box-sizing: border-box; padding: 0 8px; border: 1px dashed #b9ad9c; border-radius: 8px; font: inherit; font-size: 13px; }
+/* bảng công năng: mỗi tường 1 màu */
+.kb-table tr.kb-w0 td { background: #fbf7f0; }
+.kb-table tr.kb-w1 td { background: #edf3f8; }

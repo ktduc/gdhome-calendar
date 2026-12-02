@@ -25,7 +25,7 @@ test('tủ bếp: cảnh báo vượt tường, chồng tủ cao, hút mùi lệ
   st.walls[0].up[0].t = 'tc';
   st.walls[0].up.reverse();
   const w = K.warnings(st).join('\n');
-  assert.match(w, /tủ dưới \/ tủ cao dài quá 476 mm/);
+  assert.match(w, /tủ dưới \/ tủ cao dài quá 526 mm/);
   assert.match(w, /chồng lên tủ cao/);
   assert.match(w, /hút mùi chưa thẳng/);
   st.shape = 'L';
@@ -83,4 +83,37 @@ test('tủ bếp: tủ trên gióng thẳng tủ dưới (cùng rộng, cùng m�
   const x = r => { let a = 0; for (const it of L.walls[1][r]) { if (it.t === 'bep' || it.t === 'hut') return [a, it.w]; a += it.w; } };
   assert.deepEqual(x('up'), x('lo'), 'hút mùi sang tường 2 vẫn thẳng trên bếp');
   assert.deepEqual(K.decode(K.encode(L)), K.normalize(L), 'khoảng trống bù lẻ vẫn giữ qua link');
+});
+
+test('tủ bếp: cao độ chuẩn, máy rửa bát nâng mặt bếp 860 / 890', () => {
+  const st = K.sample();
+  assert.deepEqual(K.lv(st), {mat: 850, upB: 1450, top: 2660}, 'mặt bếp 850, hở 600, trương 40 dưới trần 2700');
+  st.walls[0].lo.push({t: 'mrb', w: 600});
+  assert.equal(K.lv(st).mat, 860);
+  st.walls[0].lo.push({t: 'mrbn', w: 600});
+  assert.equal(K.lv(st).mat, 890);
+});
+
+test('tủ bếp: chữ L tủ góc ≥ 1050, tủ trên tường 1 chừa 350 cho mặt cắt tủ trên tường 2', () => {
+  const st = K.normalize({shape: 'L', walls: [{len: 3200, lo: [{t: 'goc', w: 900}, {t: 'chau', w: 850}], up: [{t: 'tc', w: 900}, {t: 'say', w: 850}]}, {len: 2400}]});
+  assert.equal(st.walls[0].lo[0].w, 1050);
+  assert.deepEqual(st.walls[0].up.slice(0, 2), [{t: 'trong', w: 350}, {t: 'tc', w: 550}], 'tủ kế bên co lại cho khớp mặt cắt');
+  const k = K.normalize({shape: 'L', walls: [{len: 3200, lo: [{t: 'gock', w: 1100}]}, {}]});
+  assert.equal(k.walls[0].lo[0].t, 'gock', 'tủ góc cánh kéo cũng là tủ góc');
+});
+
+test('tủ bếp: khoảng trống lẻ < 200 ở tủ trên để tủ bên cạnh bắt vào', () => {
+  const st = {shape: 'I', walls: [{len: 3200, lo: [], up: [{t: 'tc', w: 600}, {t: 'trong', w: 40}, {t: 'say', w: 800}, {t: 'trong', w: 900}]}, {len: 2400, lo: [], up: [{t: 'trong', w: 120}, {t: 'tc', w: 600}]}]};
+  K.snapGaps(st);
+  assert.deepEqual(st.walls[0].up, [{t: 'tc', w: 640}, {t: 'say', w: 800}, {t: 'trong', w: 900}]);
+  assert.deepEqual(st.walls[1].up, [{t: 'tc', w: 720}], 'đầu hàng: tủ bên phải bắt vào');
+});
+
+test('tủ bếp: dán kích thước tủ lạnh nhiều định dạng', () => {
+  assert.deepEqual(K.parseSize('Cao 154.5 cm - Ngang 55.5 cm - Sâu 63.7 cm'), {w: 555, h: 1545, d: 637});
+  assert.deepEqual(K.parseSize('912 x 654 x 1780 mm'), {w: 912, h: 1780, d: 654});
+  assert.deepEqual(K.parseSize('Kích thước 91,2 x 65,4 x 178 cm'), {w: 912, h: 1780, d: 654});
+  assert.equal(K.parseSize('rộng 900'), null);
+  const st = K.sample();
+  assert.equal(K.decode(K.encode(st)).walls[0].lo[0].d, 650, 'sâu tủ lạnh giữ qua link');
 });
