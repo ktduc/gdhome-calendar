@@ -130,3 +130,8 @@ test('tủ bếp: tự kiểm công năng – trục, máy rửa bát, bếp sá
   assert.match(out, /chậu và bếp chỉ cách 0 mm/);
   assert.equal(K.lv(w).mat, 860);
 });
+
+test('tủ bếp: khoảng trống tủ trên ≥ 200 nằm trên tủ dưới tự thành tủ trên, trên tủ cao thì giữ', () => {
+  const st = K.normalize({shape: 'I', walls: [{len: 3200, lo: [{t: 'tl', w: 876}, {t: 'chau', w: 850}, {t: 'gv', w: 300}, {t: 'dao', w: 300}], up: [{t: 'trong', w: 901}, {t: 'sayn', w: 800}, {t: 'trong', w: 325}, {t: 'tc', w: 300}]}, {}]});
+  assert.deepEqual(st.walls[0].up.map(x => x.t + x.w), ['trong901', 'sayn800', 'tc325', 'tc300']);
+});

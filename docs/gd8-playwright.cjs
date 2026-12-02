@@ -6763,6 +6763,8 @@ cases['tu-bep'] = async page => {
   const [w1, w2] = await Promise.all(['[data-layer=elev][data-wall="0"] .kb-wall', '[data-layer=elev][data-wall="1"] .kb-wall'].map(box));
   assert.ok(Math.abs(w1.y - w2.y) < 2 && Math.abs(w2.x + w2.width - w1.x) < 2, 'Mặt đứng tường 2 sát bên trái mặt đứng tường 1: ' + JSON.stringify([w1, w2]));
   assert.equal(await page.locator('.kb-gio').count(), 1);
+  assert.equal(await page.locator('.kb-draw .kb-human').count(), 2, 'Hình người mờ ở mặt đứng + mặt bằng');
+  assert.equal(await page.locator('.kb-draw .kb-human').first().evaluate(e => getComputedStyle(e).pointerEvents), 'none', 'Hình người không chọn được');
   assert.equal(await page.locator('[data-layer=elev] .kb-secg').count(), 2, 'Mặt cắt tủ tường vuông góc ở cả 2 mặt đứng');
   assert.ok(await page.locator('.kb-table tr.kb-w0').count() > 0 && await page.locator('.kb-table tr.kb-w1').count() > 0, 'Bảng tô màu theo tường');
   assert.ok(await page.locator('[data-layer=elev] .kb-sym').count() > 10, 'Kí hiệu cánh nét đứt');

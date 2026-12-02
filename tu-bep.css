@@ -111,3 +111,6 @@ body.kb-page main { box-sizing: border-box; max-width: 1800px; margin: 0 auto; p
 .kb-table tr.kb-w1 td { background: #edf3f8; }
 .kb-m.is-hid:not(.is-sel) > .kb-box { stroke: none; }
 .kb-secg .kb-dim { fill: #f4efe7; }
+/* hình người mờ để thấy tỉ lệ, không bấm / kéo được */
+.kb-human { fill: #3c342b; opacity: .1; pointer-events: none; }
+.kb-human circle:last-child { opacity: 1; }

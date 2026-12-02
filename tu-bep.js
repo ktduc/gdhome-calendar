@@ -136,12 +136,19 @@
     }
     return st;
   }
-  // khoảng trống lẻ < 200 ở tủ trên: tủ bên cạnh nới ra bắt vào (ưu tiên tủ bên trái; giá bát / hút mùi giữ rộng nên không nới)
+  // tủ trên tự lấp khoảng trống: lẻ < 200 thì tủ bên cạnh nới ra bắt vào (ưu tiên bên trái; giá bát / hút mùi giữ rộng nên không nới);
+  // ≥ 200 mà nằm trọn trên tủ dưới thì thành tủ trên cánh mở cùng rộng. Khoảng trống trên tủ cao / khoảng trống dưới / góc chữ L giữ nguyên.
   function snapGaps(st) {
-    for (const w of st.walls) for (let k = w.up.length - 1; k >= 0; k--) {
-      const g = w.up[k], nb = [w.up[k - 1], w.up[k + 1]].find(x => x && x.t !== 'trong' && !TYPES[x.t].axis);
-      if (g.t === 'trong' && g.w < 200 && nb) { nb.w += g.w; w.up.splice(k, 1); }
-    }
+    st.walls.forEach((w, wi) => {
+      for (let k = w.up.length - 1; k >= 0; k--) {
+        const g = w.up[k];
+        if (g.t !== 'trong' || (st.shape === 'L' && wi === 0 && k === 0)) continue;
+        const nb = [w.up[k - 1], w.up[k + 1]].find(x => x && x.t !== 'trong' && !TYPES[x.t].axis);
+        if (g.w < 200) { if (nb) { nb.w += g.w; w.up.splice(k, 1); } continue; }
+        const x0 = spans(w.up)[k].x, x1 = x0 + g.w, under = spans(w.lo).filter(s => s.x < x1 && x0 < s.x + s.w);
+        if (under.length && under[0].x <= x0 && under.at(-1).x + under.at(-1).w >= x1 && under.every(s => TYPES[s.t].g === 'lo')) g.t = 'tc';
+      }
+    });
     return st;
   }
   const tidy = st => snapGaps(fixCorner(st));
@@ -363,6 +370,9 @@
     }
     if (det && st.shape === 'L') { const ow = st.walls[1 - wi], has = r => ow[r].some(x => TYPES[x.t].g !== 'gap'); o.push(section(wi ? W : 0, wi ? -1 : 1, has('lo'), has('up'))); }
     o.push(Ln(-100, 0, W + 100, 0, 'kb-floor'));
+    if (det && wi === 0) { const cx = W * .62, P = (x, y, w, h) => R(cx + x - w / 2, y, w, h, ''), A = [];
+      A.push('<circle cx="' + n(cx) + '" cy="' + n(Y(1580)) + '" r="105"/>', P(0, 900, 400, 520), P(-110, 0, 150, 920), P(110, 0, 150, 920), P(-245, 760, 90, 640), P(245, 760, 90, 640));
+      o.push('<g class="kb-human" aria-hidden="true">' + A.join('').replace(/ class=""/g, '') + '</g>'); }
     if (det) o.push(wi ? levels(-150, -1) : levels(W + 150, 1));
     return o.join('');
   }
@@ -390,6 +400,7 @@
         o.push('<text x="' + n(tx) + '" y="' + n(ty) + '" class="kb-t" style="font-size:' + n(Math.min(90, s.w / 4)) + 'px">' + t.s + '</text></g>');
       });
       spans(w.up).forEach(s => { if (TYPES[s.t].g !== 'gap') o.push(box(wi, s.x, s.w, 0, D.up, 'kb-up-plan')); });
+      if (det && wi === 0) { const cx = w.len * .62; o.push('<g class="kb-human" aria-hidden="true"><ellipse cx="' + n(cx) + '" cy="' + (D.lo + 280) + '" rx="260" ry="140"/><circle cx="' + n(cx) + '" cy="' + (D.lo + 290) + '" r="100"/></g>'); }
     });
     return o.join('');
   }
