@@ -97,7 +97,8 @@ body.kb-page main { box-sizing: border-box; max-width: 1800px; margin: 0 auto; p
 }
 /* chi tiết: hồi gỗ tủ lạnh, mặt cắt tủ tường vuông góc ở góc, cột cao độ */
 .kb-panel { fill: #e9e0d2; stroke: #5a4e41; stroke-width: 6; }
-.kb-sec { fill: #ddd3c4; stroke: #3c342b; stroke-width: 10; }
+.kb-sec { fill: #9c8f7d; stroke: #2b241d; stroke-width: 12; }
+.kb-secg .kb-top, .kb-secg .kb-cap { fill: #4a4036; stroke: #2b241d; }
 .kb-secg { pointer-events: none; }
 .kb-dimline { stroke: #8a7f72; stroke-width: 5; }
 .kb-det.is-on { border-color: var(--gd-primary, #7d2025); color: var(--gd-primary, #7d2025); }
@@ -108,3 +109,5 @@ body.kb-page main { box-sizing: border-box; max-width: 1800px; margin: 0 auto; p
 /* bảng công năng: mỗi tường 1 màu */
 .kb-table tr.kb-w0 td { background: #fbf7f0; }
 .kb-table tr.kb-w1 td { background: #edf3f8; }
+.kb-m.is-hid:not(.is-sel) > .kb-box { stroke: none; }
+.kb-secg .kb-dim { fill: #f4efe7; }

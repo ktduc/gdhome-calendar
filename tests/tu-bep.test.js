@@ -62,7 +62,8 @@ test('tủ bếp: kéo tủ dưới thì tủ trên gắn đi theo, kéo sang t�
   assert.deepEqual(K.tiedOf(st, 0, 'lo', 3), [3], 'bếp gắn hút mùi');
   assert.deepEqual(K.tiedOf(st, 0, 'lo', 0), [], 'tủ cao không gắn');
   assert.equal(K.relocate(st, 0, 'lo', 3, 0, 400), 0);
-  assert.equal(st.walls[0].up[0].t, 'hut', 'hút mùi đi theo bếp');
+  const mid = (row, t) => { let a = 0; for (const it of row) { if (it.t === t) return a + it.w / 2; a += it.w; } };
+  assert.equal(mid(st.walls[0].up, 'hut'), mid(st.walls[0].lo, 'bep'), 'hút mùi đi theo bếp, cùng trục');
   assert.deepEqual(K.warnings(st).filter(x => /hút mùi/.test(x)), []);
   const L = K.normalize(K.sampleL()), chau = L.walls[0].lo.find(x => x.t === 'chau');
   L.walls[1].len = 2900;   // thêm chậu 800: tủ lạnh, đồ khô, ngăn kéo co lại cho vừa 2300
@@ -72,15 +73,15 @@ test('tủ bếp: kéo tủ dưới thì tủ trên gắn đi theo, kéo sang t�
   assert.ok(!L.walls[0].lo.includes(chau));
 });
 
-test('tủ bếp: tủ trên gióng thẳng tủ dưới (cùng rộng, cùng mép) khi đổi rộng và khi kéo', () => {
-  const st = K.sample();   // chậu 800 ở 876 (sau thùng tủ lạnh), giá bát 800 ở 876
+test('tủ bếp: tủ trên gióng thẳng tủ dưới (cùng rộng cùng mép; giá bát / hút mùi cùng trục) khi đổi rộng và khi kéo', () => {
+  const st = K.sample();   // chậu 850 ở 876 (sau thùng tủ lạnh), giá bát 800 cố định cùng trục: ở 901
   K.resize(st, 0, 'lo', 1, 1000);
-  assert.deepEqual(st.walls[0].up.slice(0, 2), [{t: 'trong', w: 876}, {t: 'say', w: 1000}]);
+  assert.deepEqual(st.walls[0].up.slice(0, 2), [{t: 'trong', w: 976}, {t: 'say', w: 800}], 'chậu 1000: giá bát giữ 800, dời theo tâm');
   K.resize(st, 0, 'lo', 0, 600);   // tủ lạnh hẹp lại: khoảng trống trên co theo, giá bát vẫn trên chậu
-  assert.deepEqual(st.walls[0].up.slice(0, 2), [{t: 'trong', w: 600}, {t: 'say', w: 1000}]);
+  assert.deepEqual(st.walls[0].up.slice(0, 2), [{t: 'trong', w: 700}, {t: 'say', w: 800}]);
   const L = K.normalize(K.sampleL()), lo = L.walls[0].lo, k = lo.findIndex(x => x.t === 'bep');
   K.relocate(L, 0, 'lo', k, 1, 0);
-  const x = r => { let a = 0; for (const it of L.walls[1][r]) { if (it.t === 'bep' || it.t === 'hut') return [a, it.w]; a += it.w; } };
+  const x = r => { let a = 0; for (const it of L.walls[1][r]) { if (it.t === 'bep' || it.t === 'hut') return a + it.w / 2; a += it.w; } };
   assert.deepEqual(x('up'), x('lo'), 'hút mùi sang tường 2 vẫn thẳng trên bếp');
   assert.deepEqual(K.decode(K.encode(L)), K.normalize(L), 'khoảng trống bù lẻ vẫn giữ qua link');
 });
@@ -116,4 +117,16 @@ test('tủ bếp: dán kích thước tủ lạnh nhiều định dạng', () =>
   assert.equal(K.parseSize('rộng 900'), null);
   const st = K.sample();
   assert.equal(K.decode(K.encode(st)).walls[0].lo[0].d, 650, 'sâu tủ lạnh giữ qua link');
+});
+
+test('tủ bếp: tự kiểm công năng – trục, máy rửa bát, bếp sát tủ cao, khoảng sơ chế', () => {
+  const st = K.sample();
+  st.walls[0].up[3].w = 800;
+  assert.match(K.warnings(st).join(' | '), /hút mùi rộng 800 ít mã/);
+  const w = {shape: 'I', ceil: 2700, walls: [{len: 4000, lo: [{t: 'chau', w: 850}, {t: 'bep', w: 800}, {t: 'tl', w: 876}, {t: 'mrb', w: 600}], up: []}, {len: 2400, lo: [], up: []}]};
+  const out = K.warnings(w).join(' | ');
+  assert.match(out, /máy rửa bát nên đặt sát tủ chậu/);
+  assert.match(out, /bếp nấu sát tủ cao/);
+  assert.match(out, /chậu và bếp chỉ cách 0 mm/);
+  assert.equal(K.lv(w).mat, 860);
 });

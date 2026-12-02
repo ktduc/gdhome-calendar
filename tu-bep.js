@@ -32,9 +32,10 @@
     goc: {g: 'lo', name: 'Tủ góc liên hoàn cánh mở', s: 'Góc', w: 1050, ws: [1050, 1100, 1150, 1200], f: 'c', corner: true},
     gock: {g: 'lo', name: 'Tủ góc liên hoàn cánh kéo', s: 'Góc kéo', w: 1050, ws: [1050, 1100, 1150, 1200], f: 'd2', corner: true},
     tc: {g: 'up', name: 'Tủ trên cánh mở', s: 'Tủ trên', w: 800, ws: [300, 350, 400, 450, ...BIG], f: 'c'},
-    say: {g: 'up', name: 'Giá bát cố định (cánh mở)', s: 'Giá bát', w: 800, ws: BIG, f: 'c'},
-    sayn: {g: 'up', name: 'Giá bát nâng hạ (cánh nâng 2 tầng)', s: 'Giá bát nâng', w: 800, ws: BIG, f: 'lift2'},
-    hut: {g: 'up', name: 'Hút mùi', s: 'Hút mùi', w: 800, ws: BIG, f: 'hood'},
+    // axis: giữ rộng, gióng cùng tâm với tủ dưới (giá bát 800 cố định theo phụ kiện; hút mùi 800 ít mã nên hay dùng 700 / 900)
+    say: {g: 'up', name: 'Giá bát cố định (cánh mở)', s: 'Giá bát', w: 800, ws: [800], f: 'c', axis: true},
+    sayn: {g: 'up', name: 'Giá bát nâng hạ (cánh nâng 2 tầng)', s: 'Giá bát nâng', w: 800, ws: [800], f: 'lift2', axis: true},
+    hut: {g: 'up', name: 'Hút mùi', s: 'Hút mùi', w: 700, ws: [600, 700, 800, 900], f: 'hood', axis: true},
     nang: {g: 'up', name: 'Tủ cánh nâng', s: 'Cánh nâng', w: 800, ws: BIG, f: 'lift'},
     ke: {g: 'up', name: 'Kệ hở', s: 'Kệ hở', w: 600, ws: [300, 400, 600, 800], f: 'open'},
     tl: {g: 'tall', name: 'Tủ lạnh (kho trên)', s: 'Tủ lạnh', w: 750 + FPAD, ws: [600, 700, 750, 800, 900, 1000].map(v => v + FPAD), f: 'fridge'},
@@ -58,11 +59,11 @@
 
   // mẫu chữ L: tủ góc ở góc, tủ lạnh sang tường 2; tủ trên tường 1 bắt đầu sau mặt cắt tủ trên tường 2 (350)
   const sampleL = () => ({shape: 'L', ceil: H.ceil, walls: [
-    {len: 3200, lo: [m('goc'), m('chau'), m('nk'), m('bep', 700)], up: [m('trong', D.up), m('tc', 700), m('say', 850), m('tc', 600), m('hut', 700)]},
+    {len: 3200, lo: [m('goc'), m('chau'), m('nk'), m('bep', 700)], up: [m('trong', D.up), m('tc', 725), m('say'), m('tc', 625), m('hut')]},
     {len: 2400, lo: [m('tl'), m('kho'), m('nk', 450)], up: [m('trong', TLW + 450), m('tc', 450)]},
   ]});
   const sample = () => ({shape: 'I', ceil: H.ceil, walls: [
-    {len: 3200, lo: [m('tl'), m('chau'), m('nk'), m('bep')], up: [m('trong', TLW), m('say', 850), m('tc', 600), m('hut')]},
+    {len: 3200, lo: [m('tl'), m('chau'), m('nk'), m('bep')], up: [m('trong', TLW + 25), m('say'), m('tc', 675), m('hut')]},
     {len: 2400, lo: [m('kho'), m('canh'), m('nk', 500)], up: [m('trong', 450), m('tc'), m('tc', 600)]},
   ]});
   // Dữ liệu từ link/bộ nhớ: chỉ nhận loại tủ đã biết, số đo trong khoảng hợp lý (link ai cũng sửa được)
@@ -135,10 +136,10 @@
     }
     return st;
   }
-  // khoảng trống lẻ < 200 ở tủ trên: tủ bên cạnh nới ra bắt vào (ưu tiên tủ bên trái)
+  // khoảng trống lẻ < 200 ở tủ trên: tủ bên cạnh nới ra bắt vào (ưu tiên tủ bên trái; giá bát / hút mùi giữ rộng nên không nới)
   function snapGaps(st) {
     for (const w of st.walls) for (let k = w.up.length - 1; k >= 0; k--) {
-      const g = w.up[k], nb = [w.up[k - 1], w.up[k + 1]].find(x => x && x.t !== 'trong');
+      const g = w.up[k], nb = [w.up[k - 1], w.up[k + 1]].find(x => x && x.t !== 'trong' && !TYPES[x.t].axis);
       if (g.t === 'trong' && g.w < 200 && nb) { nb.w += g.w; w.up.splice(k, 1); }
     }
     return st;
@@ -181,14 +182,23 @@
     tidy(st);
     return dst[r].indexOf(it);
   }
-  // gióng thẳng tủ trên với tủ dưới gắn nó: cùng rộng, cùng mép trái (bù bằng khoảng trống ngay trước tủ trên)
+  // gióng thẳng tủ trên với tủ dưới gắn nó: cùng rộng + cùng mép trái; giá bát / hút mùi giữ rộng, cùng tâm.
+  // Bù bằng khoảng trống ngay trước tủ trên; không có khoảng trống thì co tủ bên trái (hoặc chính tủ này) nhưng không dưới 200
   function align(st, wi, lo, up) {
     if (!lo || !up) return;
-    const w = st.walls[wi], k = w.up.indexOf(up), prev = w.up[k - 1];
-    up.w = lo.w;
-    const diff = spans(w.lo)[w.lo.indexOf(lo)].x - spans(w.up)[k].x;
-    if (prev?.t === 'trong') { prev.w += diff; if (prev.w <= 0) w.up.splice(k - 1, 1); }
-    else if (diff > 0) w.up.splice(k, 0, {t: 'trong', w: diff});
+    const w = st.walls[wi], ax = TYPES[up.t].axis;
+    let k = w.up.indexOf(up), prev = w.up[k - 1];
+    if (!ax) up.w = lo.w;
+    const ls = spans(w.lo)[w.lo.indexOf(lo)];
+    let diff = (ax ? ls.x + (ls.w - up.w) / 2 : ls.x) - spans(w.up)[k].x;
+    if (prev?.t === 'trong') {
+      const v = prev.w + diff;
+      if (v > 0) { prev.w = v; return; }
+      w.up.splice(k - 1, 1); k--; prev = w.up[k - 1]; diff = v;
+    }
+    if (diff > 0) w.up.splice(k, 0, {t: 'trong', w: diff});
+    else if (diff < 0 && prev && !TYPES[prev.t].axis && prev.w + diff >= 200) prev.w += diff;
+    else if (diff < 0 && !ax && up.w + diff >= 200) up.w += diff;
   }
   // shortcut: chỉ gióng khi tủ dưới gắn đúng 1 tủ trên, gắn nhiều tủ (vd 2 tủ trên 400 trên chậu 800) thì để nguyên
   const pairOf = (st, wi, r, i) => { const t = tiedOf(st, wi, r, i); if (t.length !== 1) return []; const a = st.walls[wi][r][i], b = st.walls[wi][other(r)][t[0]]; return r === 'lo' ? [a, b] : [b, a]; };
@@ -212,7 +222,15 @@
       const talls = spans(w.lo).filter(s => TYPES[s.t].g === 'tall');
       spans(w.up).forEach(s => { if (TYPES[s.t].g === 'up' && talls.some(t => s.x < t.x + t.w && t.x < s.x + s.w)) out.push('Tường ' + (wi + 1) + ': ' + TYPES[s.t].name + ' chồng lên tủ cao'); });
       const hood = spans(w.up).find(s => s.t === 'hut'), hob = spans(w.lo).find(s => s.t === 'bep');
-      if (hood && hob && Math.abs(hood.x + hood.w / 2 - hob.x - hob.w / 2) > 100) out.push('Tường ' + (wi + 1) + ': hút mùi chưa thẳng trên bếp nấu');
+      const T = 'Tường ' + (wi + 1) + ': ', lo = spans(w.lo), mid = x => x.x + x.w / 2, find = t => lo.find(x => x.t === t);
+      if (hood && hob && Math.abs(mid(hood) - mid(hob)) > 20) out.push(T + 'hút mùi chưa thẳng trên bếp nấu');
+      if (hood && hood.w === 800) out.push(T + 'hút mùi rộng 800 ít mã – nên chọn 700 hoặc 900, giữ cùng trục bếp');
+      const rack = spans(w.up).find(x => x.t === 'say' || x.t === 'sayn'), sink = find('chau');
+      if (rack && sink && Math.abs(mid(rack) - mid(sink)) > 20) out.push(T + 'giá bát chưa cùng trục tủ chậu');
+      const nb = x => [lo[x.i - 1], lo[x.i + 1]].filter(Boolean);
+      lo.filter(x => x.t === 'mrb' || x.t === 'mrbn').forEach(x => { if (!nb(x).some(y => y.t === 'chau')) out.push(T + 'máy rửa bát nên đặt sát tủ chậu (chung đường cấp / thoát nước)'); });
+      if (hob && nb(hob).some(y => TYPES[y.t].g === 'tall')) out.push(T + 'bếp nấu sát tủ cao / tủ lạnh – nên có mặt bàn ≥ 300 ngăn cách');
+      if (hob && sink) { const gap = hob.x > sink.x ? hob.x - sink.x - sink.w : sink.x - hob.x - hob.w; if (gap < 600) out.push(T + 'chậu và bếp chỉ cách ' + gap + ' mm – nên ≥ 600 làm chỗ sơ chế'); }
     });
     const all = walls(st).flatMap(w => w.lo.map(x => x.t));
     if (!all.includes('chau')) out.push('Chưa có tủ chậu rửa');
@@ -324,12 +342,14 @@
     o.push('<rect x="0" y="0" width="' + W + '" height="' + C + '" class="kb-wall"/>');
     o.push(T(W / 2, C + 330, 'MẶT ĐỨNG TƯỜNG ' + (wi + 1), 90, 'kb-dim'));
     if (st.shape === 'L' && wi === 1 && !det) o.push(R(W - D.lo, 0, D.lo, V.mat, 'kb-blind'), R(W - D.up, V.upB, D.up, V.top - V.upB, 'kb-blind'), T(W - D.lo / 2, V.mat / 2, 'Góc', 70, 'kb-dim'));
+    const talls = spans(w.lo).filter(s => TYPES[s.t].g === 'tall');
     for (const r of ['lo', 'up']) {
       const lim = limit(st, wi, r);
       spans(w[r]).forEach(s => {
         const t = TYPES[s.t], up = r === 'up', fridge = t.f === 'fridge';
         const [y0, y1] = t.g === 'tall' ? [fridge ? 0 : H.chan, V.top] : up ? [V.upB, V.top] : t.g === 'gap' ? [0, V.mat] : [H.chan, V.mat - H.da];
-        o.push('<g class="kb-m kb-g-' + t.g + (selOf(sel, wi, r, s.i) ? ' is-sel' : '') + (s.x + s.w > lim ? ' is-over' : '') + '" data-m data-wall="' + wi + '" data-row="' + r + '" data-i="' + s.i + '"><title>' + t.name + ' ' + s.w + '</title>');
+        const hid = up && t.g === 'gap' && (talls.some(a => s.x < a.x + a.w && a.x < s.x + s.w) || (st.shape === 'L' && wi === 0 && s.i === 0));
+        o.push('<g class="kb-m kb-g-' + t.g + (hid ? ' is-hid' : '') + (selOf(sel, wi, r, s.i) ? ' is-sel' : '') + (s.x + s.w > lim ? ' is-over' : '') + '" data-m data-wall="' + wi + '" data-row="' + r + '" data-i="' + s.i + '"><title>' + t.name + ' ' + s.w + '</title>');
         if (t.g !== 'gap' && !up && !fridge) o.push(R(s.x + 20, 0, s.w - 40, H.chan, 'kb-plinth'));
         if (t.g === 'lo') o.push(R(s.x, V.mat - H.da, s.w, H.da, 'kb-top'));
         if (t.g === 'tall' || (up && t.g !== 'gap')) o.push(R(s.x, V.top, s.w, C - V.top, 'kb-cap'));
