@@ -6707,8 +6707,23 @@ cases['tu-bep'] = async page => {
   // bảng công năng bên phải hình
   const [sum, drw] = await Promise.all([box('.kb-side'), box('.kb-draw')]);
   assert.ok(sum.x >= drw.x + drw.width, 'Bảng công năng nằm bên phải');
-  // tủ lạnh cao 1800 + tủ kho phía trên
+  // tủ lạnh: 2 hồi gỗ + đợt, tủ kho phía trên; nhập rộng tủ lạnh -> thùng tràn ra (2 hồi 18 + 2 khe 45), tủ trên gióng theo
   assert.equal(await page.locator('[data-layer=elev] [data-i="0"][data-row=lo] .kb-app').count(), 1);
+  assert.equal(await page.locator('[data-layer=elev] [data-i="0"][data-row=lo] .kb-panel').count(), 3);
+  await page.locator('[data-layer=plan] [data-row=lo][data-i="0"]').click();
+  await page.locator('.kb-insp [data-fw]').fill('800');
+  await page.locator('.kb-insp [data-fw]').press('Enter');
+  assert.match(await page.locator('[data-layer=elev] [data-row=lo][data-i="0"] title').textContent(), /Tủ lạnh \(kho trên\) 926$/);
+  assert.match(await page.locator('[data-layer=elev] [data-row=up][data-i="0"] title').textContent(), /Khoảng trống 926$/, 'Khoảng trống trên tủ lạnh nới theo');
+  assert.equal(await page.locator('.kb-warn li').count(), 0, 'Tủ trên vẫn gióng thẳng');
+  // trần nhập được, nút Chi tiết bật/tắt
+  await page.locator('[data-ceil]').fill('3000');
+  await page.locator('[data-ceil]').press('Enter');
+  assert.ok(await page.locator('[data-layer=elev] text', {hasText: 'Trần 3000'}).count() === 1);
+  await page.locator('[data-act=detail]').click();
+  assert.equal(await page.locator('.kb-draw .kb-panel, .kb-draw .kb-gio, .kb-draw .kb-dimline').count(), 0, 'Tắt chi tiết: vẽ gọn');
+  await page.locator('[data-act=detail]').click();
+  assert.ok(await page.locator('.kb-draw .kb-panel').count() > 0 && await page.locator('[data-act=detail].is-on').count() === 1);
   // kéo tủ lạnh trên mặt bằng sang sau ngăn kéo -> mặt đứng đổi theo
   const fr = await box('[data-layer=plan] [data-row=lo][data-i="0"] .kb-box');
   const nk = await box('[data-layer=plan] [data-row=lo][data-i="2"] .kb-box');
@@ -6720,7 +6735,8 @@ cases['tu-bep'] = async page => {
   assert.match(await page.locator('.kb-insp').innerText(), /#3/, 'Tủ vừa kéo đang chọn');
   // kéo module từ danh sách thả vào mặt đứng (khu tủ trên)
   const nUp = await page.locator('[data-layer=elev] [data-row=up]').count();
-  await page.locator('[data-add=ke]').dragTo(page.locator('[data-layer=elev] .kb-wall'), {targetPosition: {x: 5, y: 5}});
+  const wb = await box('[data-layer=elev] .kb-wall');   // tủ trên kịch trần: thả vào khoảng hở tường, cao 1300 (trên nửa hở -> khu tủ trên)
+  await page.locator('[data-add=ke]').dragTo(page.locator('[data-layer=elev] .kb-wall'), {targetPosition: {x: 5, y: wb.height * (3000 - 1300) / 3000}});
   assert.equal(await page.locator('[data-layer=elev] [data-row=up]').count(), nUp + 1, 'Thả module từ danh sách vào hình');
   assert.match(await page.locator('[data-layer=elev] [data-row=up][data-i="0"] title').textContent(), /Kệ hở/, 'Thả ở đầu trái -> đứng đầu');
   // chuột phải: đổi loại, chọn cỡ ngay sau đó
@@ -6741,12 +6757,13 @@ cases['tu-bep'] = async page => {
   // chữ L: góc luôn là tủ góc; mặt đứng tường 2 trải lên trên, sát bên trái mặt đứng tường 1; đường gióng bẻ góc
   await page.locator('[data-shape=L]').click();
   assert.equal(await page.locator('[data-layer=elev]').count(), 2);
-  assert.match(await page.locator('.kb-info').innerText(), /Tường 2: dưới 1800\/1800/);
+  assert.match(await page.locator('.kb-info').innerText(), /Tường 2: dưới 1776\/1800/);
   assert.equal(await page.locator('.kb-warn li').count(), 0, 'Mẫu chữ L hợp lệ');
   assert.match(await page.locator('[data-layer=plan] [data-wall="0"][data-i="0"] title').textContent(), /Tủ góc/);
   const [w1, w2] = await Promise.all(['[data-layer=elev][data-wall="0"] .kb-wall', '[data-layer=elev][data-wall="1"] .kb-wall'].map(box));
   assert.ok(Math.abs(w1.y - w2.y) < 2 && Math.abs(w2.x + w2.width - w1.x) < 2, 'Mặt đứng tường 2 sát bên trái mặt đứng tường 1: ' + JSON.stringify([w1, w2]));
   assert.equal(await page.locator('.kb-gio').count(), 1);
+  assert.equal(await page.locator('[data-layer=elev] .kb-secg').count(), 2, 'Mặt cắt tủ tường vuông góc ở cả 2 mặt đứng');
   // kéo chậu rửa từ tường 1 sang tường 2 trên mặt bằng: giá bát phía trên đi theo, tủ tường 2 tự co
   const src = await box('[data-layer=plan] [data-wall="0"][data-row=lo][data-i="1"] .kb-box');
   const dst = await box('[data-layer=plan] [data-wall="1"][data-row=lo][data-i="0"] .kb-box');
@@ -6759,7 +6776,7 @@ cases['tu-bep'] = async page => {
   assert.match(await t2('up', 0), /Giá bát/, 'Tủ trên đi theo tủ dưới');
   const [bu, bl] = await Promise.all(['up', 'lo'].map(r => box('[data-layer=elev][data-wall="1"] [data-row=' + r + '][data-i="0"] .kb-box')));
   assert.ok(Math.abs(bu.x - bl.x) < 3 && Math.abs(bu.width - bl.width) < 4, 'Tủ trên gióng thẳng tủ dưới (tủ chọn có viền dày): ' + JSON.stringify([bu, bl]));
-  assert.match(await t2('lo', 1), /Tủ lạnh \(kho trên\) [678]00$/, 'Tủ tường 2 tự co');
+  assert.match(await t2('lo', 1), /Tủ lạnh \(kho trên\) 726$/, 'Tủ tường 2 tự co hết cỡ (vẫn thừa -> báo)');
   assert.equal(await page.locator('[data-layer=plan] [data-wall="0"][data-row=lo]').count(), 3);
   for (const width of [1280,1440,1920,2560,390]) {
     await page.setViewportSize({width,height:900});
@@ -6780,7 +6797,7 @@ cases['tu-bep'] = async page => {
   await page.evaluate(() => { navigator.clipboard.writeText = async t => { window.__copied = t; }; });
   await page.locator('[data-act=share]').click();
   const back = await page.evaluate(() => window.__copied);
-  assert.match(back, /PHƯƠNG ÁN CÔNG NĂNG TỦ BẾP – chữ I[\s\S]*Tủ lạnh \(kho trên\) 900[\s\S]*Link phương án: .*\/tu-bep#p=/);
+  assert.match(back, /PHƯƠNG ÁN CÔNG NĂNG TỦ BẾP – chữ I[\s\S]*Tủ lạnh \(kho trên\) 876 \(tủ lạnh 750×1800\)[\s\S]*Link phương án: .*\/tu-bep#p=/);
   assert.match(await page.locator('#kb-toast').innerText(), /Đã copy phương án/);
   await page.setViewportSize({width:390,height:844});
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),390,'Trang khách vừa điện thoại');

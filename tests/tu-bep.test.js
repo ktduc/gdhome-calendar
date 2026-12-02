@@ -25,7 +25,7 @@ test('tủ bếp: cảnh báo vượt tường, chồng tủ cao, hút mùi lệ
   st.walls[0].up[0].t = 'tc';
   st.walls[0].up.reverse();
   const w = K.warnings(st).join('\n');
-  assert.match(w, /tủ dưới \/ tủ cao dài quá 500 mm/);
+  assert.match(w, /tủ dưới \/ tủ cao dài quá 476 mm/);
   assert.match(w, /chồng lên tủ cao/);
   assert.match(w, /hút mùi chưa thẳng/);
   st.shape = 'L';
@@ -47,9 +47,10 @@ test('tủ bếp: kéo đổi chỗ theo điểm thả, đổi loại giữ rộ
 
 const sum = row => row.reduce((a, x) => a + x.w, 0);
 test('tủ bếp: chữ L luôn có tủ góc ở góc, các tủ khác tự co cho vừa', () => {
-  const st = K.normalize({...K.sample(), shape: 'L'});
+  const raw = K.sample(); raw.shape = 'L'; raw.walls[0].len = 3600;   // tủ góc 1000 chen vào, các tủ khác co cho vừa 3600
+  const st = K.normalize(raw);
   assert.equal(st.walls[0].lo[0].t, 'goc');
-  assert.ok(sum(st.walls[0].lo) <= 3200);
+  assert.ok(sum(st.walls[0].lo) <= 3600);
   st.walls[0].lo.push(st.walls[0].lo.shift());
   K.fixCorner(st);
   assert.equal(st.walls[0].lo[0].t, 'goc', 'kéo tủ góc đi vẫn quay về góc');
@@ -63,7 +64,8 @@ test('tủ bếp: kéo tủ dưới thì tủ trên gắn đi theo, kéo sang t�
   assert.equal(K.relocate(st, 0, 'lo', 3, 0, 400), 0);
   assert.equal(st.walls[0].up[0].t, 'hut', 'hút mùi đi theo bếp');
   assert.deepEqual(K.warnings(st).filter(x => /hút mùi/.test(x)), []);
-  const L = K.normalize({...K.sample(), shape: 'L'}), chau = L.walls[0].lo.find(x => x.t === 'chau');
+  const L = K.normalize(K.sampleL()), chau = L.walls[0].lo.find(x => x.t === 'chau');
+  L.walls[1].len = 2900;   // thêm chậu 800: tủ lạnh, đồ khô, ngăn kéo co lại cho vừa 2300
   const i = K.relocate(L, 0, 'lo', L.walls[0].lo.indexOf(chau), 1, 0);
   assert.equal(L.walls[1].lo[i], chau);
   assert.ok(sum(L.walls[1].lo) <= K.limit(L, 1, 'lo'), 'tường 2 tự co cho vừa');
@@ -71,12 +73,12 @@ test('tủ bếp: kéo tủ dưới thì tủ trên gắn đi theo, kéo sang t�
 });
 
 test('tủ bếp: tủ trên gióng thẳng tủ dưới (cùng rộng, cùng mép) khi đổi rộng và khi kéo', () => {
-  const st = K.sample();   // chậu 800 ở 900, giá bát 800 ở 900
+  const st = K.sample();   // chậu 800 ở 876 (sau thùng tủ lạnh), giá bát 800 ở 876
   K.resize(st, 0, 'lo', 1, 1000);
-  assert.deepEqual(st.walls[0].up.slice(0, 2), [{t: 'trong', w: 900}, {t: 'say', w: 1000}]);
+  assert.deepEqual(st.walls[0].up.slice(0, 2), [{t: 'trong', w: 876}, {t: 'say', w: 1000}]);
   K.resize(st, 0, 'lo', 0, 600);   // tủ lạnh hẹp lại: khoảng trống trên co theo, giá bát vẫn trên chậu
   assert.deepEqual(st.walls[0].up.slice(0, 2), [{t: 'trong', w: 600}, {t: 'say', w: 1000}]);
-  const L = K.normalize({...K.sample(), shape: 'L'}), lo = L.walls[0].lo, k = lo.findIndex(x => x.t === 'bep');
+  const L = K.normalize(K.sampleL()), lo = L.walls[0].lo, k = lo.findIndex(x => x.t === 'bep');
   K.relocate(L, 0, 'lo', k, 1, 0);
   const x = r => { let a = 0; for (const it of L.walls[1][r]) { if (it.t === 'bep' || it.t === 'hut') return [a, it.w]; a += it.w; } };
   assert.deepEqual(x('up'), x('lo'), 'hút mùi sang tường 2 vẫn thẳng trên bếp');
