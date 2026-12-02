@@ -1,6 +1,7 @@
 /* Tool nhỏ (/tool-nho) */
 .tn-body { background: #f4f1ec; }
 .tn-pane { min-width: 0; }
+.tn-pane[hidden], .tn-bep[hidden] { display: none; }
 .tn-bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; background: #fff; border: 1px solid #d8d2c8; border-radius: 10px; }
 .tn-bar-gap { flex: 1; }
 .tn-add { display: flex; flex-wrap: wrap; gap: 6px; }

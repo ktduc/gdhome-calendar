@@ -6688,6 +6688,63 @@ cases['21.7'] = async page => {
   console.log('21.7 720 mẫu '+JSON.stringify({...opening,...timing,initialReads}));
 };
 
+cases['tu-bep'] = async page => {
+  // Công năng tủ bếp: danh mục trong Tool nhỏ (mặt bằng + mặt đứng cùng đổi), link gửi khách mở /tu-bep không cần đăng nhập, khách Chốt copy lại link
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto('/tool-nho',{waitUntil:'domcontentloaded'});
+  await page.evaluate(() => { try { localStorage.removeItem('gd-tu-bep'); } catch {} });
+  await page.locator('#tn-nav [data-cat=bep]').click();
+  await page.locator('#tn-bep .kb-plan svg').waitFor();
+  assert.ok(await page.locator('.tn-pane').isHidden(), 'Ẩn lưới trang bìa');
+  assert.equal(await page.locator('.kb-elevs svg').count(), 1, 'Bếp chữ I: 1 mặt đứng');
+  assert.ok(await page.locator('.kb-len2').isHidden(), 'Chữ I: ẩn ô dài tường 2');
+  assert.equal(await page.locator('.kb-warn li').count(), 0, 'Mẫu gợi ý hợp lệ');
+  // thêm ngăn kéo vào tường 1 -> vượt tường: báo đỏ ở cả mặt bằng và mặt đứng
+  await page.locator('[data-add=nk]').click();
+  assert.match(await page.locator('.kb-warn').innerText(), /dài quá 500 mm/);
+  assert.equal(await page.locator('.kb-plan .is-over').count(), 1);
+  assert.equal(await page.locator('.kb-elevs .is-over').count(), 1);
+  // tủ vừa thêm đang chọn: đổi rộng 100 -> hết vượt; Xoá
+  await page.locator('.kb-insp [data-w]').fill('100');
+  await page.locator('.kb-insp [data-w]').press('Enter');
+  await page.waitForFunction(() => !document.querySelector('.kb-warn li'));
+  await page.locator('.kb-insp [data-del]').click();
+  // chọn tủ trên mặt bằng = chọn luôn trên mặt đứng; dời sang phải
+  await page.locator('.kb-plan [data-row=lo][data-i="1"]').click();
+  assert.equal(await page.locator('.kb-elevs .is-sel[data-row=lo][data-i="1"]').count(), 1, 'Chọn đồng bộ 2 hình');
+  await page.locator('.kb-insp [data-move="1"]').click();
+  assert.equal(await page.locator('.kb-elevs .is-sel').getAttribute('data-i'), '2');
+  // chữ L: 2 mặt đứng, phần góc tường 2 bị trừ
+  await page.locator('[data-shape=L]').click();
+  assert.equal(await page.locator('.kb-elevs svg').count(), 2);
+  assert.match(await page.locator('[data-wall-card="1"] h3').innerText(), /\/1800/);
+  assert.match(await page.locator('.kb-warn').innerText(), /Tủ góc/);
+  for (const width of [1280,1920,2560,390]) {
+    await page.setViewportSize({width,height:900});
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),width,'Không tràn ngang ở ' + width);
+  }
+  await page.setViewportSize({width:1440,height:900});
+  // link gửi khách
+  await page.evaluate(() => { navigator.clipboard.writeText = async t => { window.__copied = t; }; });
+  await page.locator('[data-act=share]').click();
+  const link = await page.evaluate(() => window.__copied);
+  assert.match(link, /\/tu-bep#p=[\w-]+$/);
+  // khách mở link (máy khác: bộ nhớ trống) -> đúng phương án; chỉnh rồi Chốt: copy bảng công năng + link mới
+  await page.evaluate(() => { try { localStorage.removeItem('gd-tu-bep'); } catch {} });
+  await page.goto(link.replace(/^https?:\/\/[^/]+/, ''), {waitUntil:'domcontentloaded'});
+  await page.locator('#kb-root .kb-elevs svg').nth(1).waitFor();
+  assert.equal(await page.locator('[data-shape=L].is-on').count(), 1, 'Khách thấy đúng chữ L');
+  await page.locator('[data-shape=I]').click();
+  await page.evaluate(() => { navigator.clipboard.writeText = async t => { window.__copied = t; }; });
+  await page.locator('[data-act=share]').click();
+  const back = await page.evaluate(() => window.__copied);
+  assert.match(back, /PHƯƠNG ÁN CÔNG NĂNG TỦ BẾP – chữ I[\s\S]*Tủ lạnh 900[\s\S]*Link phương án: .*\/tu-bep#p=/);
+  assert.match(await page.locator('#kb-toast').innerText(), /Đã copy phương án/);
+  await page.setViewportSize({width:390,height:844});
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),390,'Trang khách vừa điện thoại');
+  if (process.env.GD8_SHOTS) await page.screenshot({path:path.join(process.env.GD8_SHOTS,'tu-bep-390.png'),fullPage:true});
+};
+
 cases['tool-nho'] = async page => {
   // Tool nhỏ: Bìa 3D / Văn bản lưu ý – sửa chữ, nhân đôi bằng chuột phải, dán ảnh vào ô chờ, chọn nhiều trang tải ảnh lẻ (JPG đúng rộng + PPI)
   for (const width of [1280,1440,1920,2560,390]) {
