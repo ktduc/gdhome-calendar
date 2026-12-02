@@ -6757,6 +6757,8 @@ cases['tu-bep'] = async page => {
   const t2 = (r, i) => page.locator('[data-layer=elev][data-wall="1"] [data-row=' + r + '][data-i="' + i + '"] title').textContent();
   assert.match(await t2('lo', 0), /Tủ chậu/, 'Sang tường vuông góc');
   assert.match(await t2('up', 0), /Giá bát/, 'Tủ trên đi theo tủ dưới');
+  const [bu, bl] = await Promise.all(['up', 'lo'].map(r => box('[data-layer=elev][data-wall="1"] [data-row=' + r + '][data-i="0"] .kb-box')));
+  assert.ok(Math.abs(bu.x - bl.x) < 3 && Math.abs(bu.width - bl.width) < 4, 'Tủ trên gióng thẳng tủ dưới (tủ chọn có viền dày): ' + JSON.stringify([bu, bl]));
   assert.match(await t2('lo', 1), /Tủ lạnh \(kho trên\) [678]00$/, 'Tủ tường 2 tự co');
   assert.equal(await page.locator('[data-layer=plan] [data-wall="0"][data-row=lo]').count(), 3);
   for (const width of [1280,1440,1920,2560,390]) {

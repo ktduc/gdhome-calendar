@@ -69,3 +69,16 @@ test('tủ bếp: kéo tủ dưới thì tủ trên gắn đi theo, kéo sang t�
   assert.ok(sum(L.walls[1].lo) <= K.limit(L, 1, 'lo'), 'tường 2 tự co cho vừa');
   assert.ok(!L.walls[0].lo.includes(chau));
 });
+
+test('tủ bếp: tủ trên gióng thẳng tủ dưới (cùng rộng, cùng mép) khi đổi rộng và khi kéo', () => {
+  const st = K.sample();   // chậu 800 ở 900, giá bát 800 ở 900
+  K.resize(st, 0, 'lo', 1, 1000);
+  assert.deepEqual(st.walls[0].up.slice(0, 2), [{t: 'trong', w: 900}, {t: 'say', w: 1000}]);
+  K.resize(st, 0, 'lo', 0, 600);   // tủ lạnh hẹp lại: khoảng trống trên co theo, giá bát vẫn trên chậu
+  assert.deepEqual(st.walls[0].up.slice(0, 2), [{t: 'trong', w: 600}, {t: 'say', w: 1000}]);
+  const L = K.normalize({...K.sample(), shape: 'L'}), lo = L.walls[0].lo, k = lo.findIndex(x => x.t === 'bep');
+  K.relocate(L, 0, 'lo', k, 1, 0);
+  const x = r => { let a = 0; for (const it of L.walls[1][r]) { if (it.t === 'bep' || it.t === 'hut') return [a, it.w]; a += it.w; } };
+  assert.deepEqual(x('up'), x('lo'), 'hút mùi sang tường 2 vẫn thẳng trên bếp');
+  assert.deepEqual(K.decode(K.encode(L)), K.normalize(L), 'khoảng trống bù lẻ vẫn giữ qua link');
+});

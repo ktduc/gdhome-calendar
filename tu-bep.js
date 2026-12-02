@@ -38,7 +38,7 @@
 
   // mẫu chữ L: tủ góc ở góc, tủ lạnh sang tường 2
   const sampleL = () => ({shape: 'L', walls: [
-    {len: 3200, lo: [m('goc'), m('chau'), m('nk'), m('bep')], up: [m('tc', 900), m('trong', 100), m('say'), m('tc', 600), m('hut')]},
+    {len: 3200, lo: [m('goc'), m('chau'), m('nk'), m('bep')], up: [m('tc', 1000), m('say'), m('tc', 600), m('hut')]},
     {len: 2400, lo: [m('tl'), m('kho'), m('nk', 450)], up: [m('trong', 1350), m('tc', 450)]},
   ]});
   const sample = () => ({shape: 'I', walls: [
@@ -50,7 +50,7 @@
   function normalize(raw) {
     const src = raw && typeof raw === 'object' ? raw : {};
     const row = (list, r) => (Array.isArray(list) ? list : []).slice(0, 40)
-      .filter(x => TYPES[x?.t] && ROW_OK[r].includes(TYPES[x.t].g)).map(x => ({t: x.t, w: clamp(x.w, 100, 3000)}));
+      .filter(x => TYPES[x?.t] && ROW_OK[r].includes(TYPES[x.t].g)).map(x => ({t: x.t, w: clamp(x.w, x.t === 'trong' ? 10 : 100, 3000)}));
     const walls = [0, 1].map(i => {
       const w = (Array.isArray(src.walls) && src.walls[i]) || {};
       return {len: clamp(w.len || (i ? 2400 : 3200), 600, 9000), lo: row(w.lo, 'lo'), up: row(w.up, 'up')};
@@ -116,7 +116,7 @@
   // đưa tủ (kèm tủ gắn ở hàng kia) tới điểm along trên tường dwi; sang tường kia thì các tủ còn lại 2 tường tự co kéo rộng
   function relocate(st, wi, r, i, dwi, along) {
     const o = other(r), src = st.walls[wi], dst = st.walls[dwi], s = spans(src[r])[i], d = along - s.x - s.w / 2;
-    const it = src[r][i], tied = tiedOf(st, wi, r, i).map(k => [src[o][k], spans(src[o])[k]]);
+    const it = src[r][i], tied = tiedOf(st, wi, r, i).map(k => [src[o][k], spans(src[o])[k]]), pairs = pairsAll(st);
     if (dwi === wi) {
       move(src[r], i, along);
       for (const [x, sp] of tied) move(src[o], src[o].indexOf(x), sp.x + sp.w / 2 + d);
@@ -128,8 +128,32 @@
       const keep = [it, ...tied.map(t => t[0])];
       for (const row of tied.length ? ['lo', 'up'] : [r]) for (const k of [wi, dwi]) fit(st.walls[k][row], limit(st, k, row), keep);
     }
+    realign(st, pairs);
     fixCorner(st);
     return dst[r].indexOf(it);
+  }
+  // gióng thẳng tủ trên với tủ dưới gắn nó: cùng rộng, cùng mép trái (bù bằng khoảng trống ngay trước tủ trên)
+  function align(st, wi, lo, up) {
+    if (!lo || !up) return;
+    const w = st.walls[wi], k = w.up.indexOf(up), prev = w.up[k - 1];
+    up.w = lo.w;
+    const diff = spans(w.lo)[w.lo.indexOf(lo)].x - spans(w.up)[k].x;
+    if (prev?.t === 'trong') { prev.w += diff; if (prev.w <= 0) w.up.splice(k - 1, 1); }
+    else if (diff > 0) w.up.splice(k, 0, {t: 'trong', w: diff});
+  }
+  // shortcut: chỉ gióng khi tủ dưới gắn đúng 1 tủ trên, gắn nhiều tủ (vd 2 tủ trên 400 trên chậu 800) thì để nguyên
+  const pairOf = (st, wi, r, i) => { const t = tiedOf(st, wi, r, i); if (t.length !== 1) return []; const a = st.walls[wi][r][i], b = st.walls[wi][other(r)][t[0]]; return r === 'lo' ? [a, b] : [b, a]; };
+  // các cặp tủ dưới – tủ trên gắn 1-1 trên mọi tường (chụp trước khi sửa, sửa xong gióng lại từ trái sang)
+  const pairsAll = st => st.walls.flatMap((w, wi) => w.lo.map((_, i) => pairOf(st, wi, 'lo', i)).filter(p => p.length));
+  function realign(st, pairs) {
+    st.walls.forEach((w, wi) => pairs.filter(([lo, up]) => w.lo.includes(lo) && w.up.includes(up))
+      .sort((a, b) => w.lo.indexOf(a[0]) - w.lo.indexOf(b[0])).forEach(([lo, up]) => align(st, wi, lo, up)));
+  }
+  // đổi rộng 1 tủ: các tủ trên gắn tủ dưới đổi / dời theo
+  function resize(st, wi, r, i, w) {
+    const pairs = pairsAll(st);
+    st.walls[wi][r][i].w = w;
+    realign(st, pairs);
   }
 
   function warnings(st) {
@@ -422,7 +446,7 @@
       if (b.dataset.menuType) {
         retype(it, b.dataset.menuType); commit();
         if (TYPES[it.t].ws.length > 1) openMenu(null, null, 'w'); else closeMenu();
-      } else if (b.dataset.menuW) { it.w = +b.dataset.menuW; commit(); closeMenu(); }
+      } else if (b.dataset.menuW) { resize(st, sel.wi, sel.row, sel.i, +b.dataset.menuW); commit(); closeMenu(); }
     });
     document.addEventListener('pointerdown', e => { if (!menu.hidden && !menu.contains(e.target)) closeMenu(); }, true);
     document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
@@ -449,13 +473,13 @@
       const t = e.target;
       if (t.dataset.len) { st.walls[t.dataset.len].len = clamp(t.value, 600, 9000); return commit(); }
       if (sel && t.hasAttribute('data-type')) { retype(st.walls[sel.wi][sel.row][sel.i], t.value); return commit(); }
-      if (sel && t.hasAttribute('data-w')) { st.walls[sel.wi][sel.row][sel.i].w = clamp(t.value, 100, 3000); return commit(); }
+      if (sel && t.hasAttribute('data-w')) { resize(st, sel.wi, sel.row, sel.i, clamp(t.value, 100, 3000)); return commit(); }
     });
     render();
     return {get state() { return st; }};
   }
 
-  const api = {TYPES, H, D, sample, sampleL, normalize, encode, decode, warnings, summary, limit, indexAt, move, retype, fit, fixCorner, tiedOf, relocate, mount};
+  const api = {TYPES, H, D, sample, sampleL, normalize, encode, decode, warnings, summary, limit, indexAt, move, retype, fit, fixCorner, tiedOf, relocate, resize, mount};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else {
     root.GDKitchen = api;
