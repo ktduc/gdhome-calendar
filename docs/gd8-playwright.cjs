@@ -6800,6 +6800,7 @@ cases['tu-bep'] = async page => {
   await page.locator('#kb-root [data-layer=plan] [data-row=lo][data-i="0"]').click();
   await page.locator('.kb-insp [data-fpaste]').fill('912 x 654 x 1780 mm');
   await page.locator('.kb-insp [data-fpaste]').press('Enter');
+  assert.equal(await page.locator('#kb-root [data-layer=elev] .kb-g-gap :is(.kb-door, .kb-handle, .kb-sym)').count(), 0, 'Khoảng trống không vẽ cánh chồng lên tủ lạnh');
   await page.evaluate(() => { navigator.clipboard.writeText = async t => { window.__copied = t; }; });
   await page.locator('[data-act=share]').click();
   const back = await page.evaluate(() => window.__copied);
