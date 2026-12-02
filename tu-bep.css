@@ -10,7 +10,8 @@
 .kb-seg button { border: 0; background: transparent; padding: 5px 12px; font: 500 13px var(--gd-font, Roboto, sans-serif); color: #5a4e41; cursor: pointer; }
 .kb-seg button.is-on { background: var(--gd-primary, #7d2025); color: #fff; }
 .kb-hint { margin: 0; color: #8a7f72; font-size: 12.5px; }
-.kb-body { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 12px; align-items: start; }
+.kb-body { display: grid; grid-template-columns: 230px minmax(0, 1fr) 360px; gap: 12px; align-items: start; }
+.kb-side { position: sticky; top: 0; min-width: 0; }
 .kb-pal { position: sticky; top: 0; display: grid; gap: 6px; padding: 10px; background: #fff; border: 1px solid #d8d2c8; border-radius: 10px; }
 .kb-pal .kb-cur { justify-self: start; }
 .kb-pal h4 { margin: 4px 0 0; color: #8a7f72; font-size: 11.5px; font-weight: 500; text-transform: uppercase; letter-spacing: .2px; }
@@ -24,17 +25,27 @@
 .kb-warn { margin: 0; padding: 0 0 0 18px; color: #b42318; font-size: 13px; }
 .kb-warn:empty { display: none; }
 .kb-card { padding: 8px 12px 10px; background: #fff; border: 1px solid #d8d2c8; border-radius: 10px; }
-.kb-card.is-cur { border-color: var(--gd-primary, #7d2025); box-shadow: 0 0 0 1px var(--gd-primary, #7d2025); }
 .kb-card h3 { margin: 0 0 6px; font-size: 14px; }
 .kb-card h3 small { margin-left: 8px; color: #8a7f72; font-size: 12px; font-weight: 400; }
-.kb-card svg { display: block; width: 100%; height: auto; max-height: 460px; }
-.kb-plan svg { max-height: 340px; }
-.kb-elevs { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 560px), 1fr)); }
+/* 1 hình chung cùng tỉ lệ: mặt đứng gióng thẳng mặt bằng */
+.kb-draw svg { display: block; width: 100%; height: auto; max-height: max(480px, calc(100vh - 220px)); user-select: none; }
+.kb-m.is-drag { opacity: .75; cursor: grabbing; }
+.kb-m.is-drag > .kb-box { stroke: var(--gd-primary, #7d2025); stroke-width: 26; }
+.kb-menu { position: fixed; z-index: 1000; display: grid; gap: 2px; width: 240px; max-height: 70vh; overflow: auto; padding: 6px; background: #fff; border: 1px solid #d8d2c8; border-radius: 10px; box-shadow: 0 12px 32px rgba(50, 42, 34, .22); }
+.kb-menu[hidden] { display: none; }
+.kb-menu-h { padding: 4px 6px; color: #8a7f72; font-size: 12px; }
+.kb-menu button { display: flex; justify-content: space-between; gap: 6px; padding: 6px 8px; border: 0; border-radius: 7px; background: transparent; color: #253142; font: 500 13px var(--gd-font, Roboto, sans-serif); text-align: left; cursor: pointer; }
+.kb-menu button:hover { background: #f4f1ec; }
+.kb-menu button.is-on { background: var(--gd-primary, #7d2025); color: #fff; }
+.kb-menu small { opacity: .7; font-weight: 400; }
+.kb-menu-ws { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.kb-menu-ws button { justify-content: center; border: 1px solid #ece7df; }
 /* hình vẽ (đơn vị mm trong viewBox) */
 .kb-wall { fill: #faf8f4; }
 .kb-wallp { fill: #8a7f72; }
+.kb-floorp { fill: #faf8f4; }
 .kb-floor { stroke: #5a4e41; stroke-width: 20; }
-.kb-m { cursor: pointer; }
+.kb-m { cursor: grab; touch-action: none; }
 .kb-box { fill: #f3ede4; stroke: #5a4e41; stroke-width: 8; }
 .kb-g-up > .kb-box { fill: #f8f4ee; }
 .kb-g-tall > .kb-box { fill: #e9e0d2; }
@@ -66,7 +77,12 @@ body.kb-page { margin: 0; background: #f4f1ec; color: #253142; font: 14px/1.45 R
 body.kb-page main { box-sizing: border-box; max-width: 1800px; margin: 0 auto; padding: 12px 16px 40px; }
 .kb-toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); padding: 10px 16px; border-radius: 10px; background: #253142; color: #fff; font-size: 14px; opacity: 0; pointer-events: none; transition: .2s; }
 .kb-toast.is-on { opacity: 1; transform: translate(-50%, 0); }
+@media (max-width: 1500px) {
+  .kb-body { grid-template-columns: 230px minmax(0, 1fr); }
+  .kb-side { position: static; grid-column: 2; }
+}
 @media (max-width: 860px) {
+  .kb-side { grid-column: auto; }
   .kb-body { grid-template-columns: 1fr; }
   .kb-pal { position: static; }
   .kb-pal-list { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }

@@ -33,3 +33,15 @@ test('tủ bếp: cảnh báo vượt tường, chồng tủ cao, hút mùi lệ
   assert.equal(K.limit(st, 1, 'lo'), 2400 - 600, 'tường 2 trừ phần góc bị tủ tường 1 che');
   assert.match(K.summary(st), /Tường 2 \(dài 2400 mm\)/);
 });
+
+test('tủ bếp: kéo đổi chỗ theo điểm thả, đổi loại giữ rộng nếu loại mới có cỡ đó', () => {
+  const row = K.sample().walls[0].lo;   // tl 900 · chau 800 · nk 600 · bep 800
+  assert.equal(K.move(row, 0, 2100), 2, 'kéo tủ lạnh tới 2100 mm -> sau chậu và ngăn kéo');
+  assert.deepEqual(row.map(x => x.t), ['chau', 'nk', 'tl', 'bep']);
+  assert.equal(K.indexAt(row, 0), 0);
+  assert.equal(K.indexAt(row, 99999), 4);
+  const it = {t: 'nk', w: 600};
+  K.retype(it, 'canh'); assert.deepEqual(it, {t: 'canh', w: 600});
+  K.retype(it, 'lo'); assert.deepEqual(it, {t: 'lo', w: 600});
+  K.retype(it, 'gv'); assert.deepEqual(it, {t: 'gv', w: 300}, 'cỡ cũ không có -> cỡ chuẩn');
+});

@@ -6689,37 +6689,63 @@ cases['21.7'] = async page => {
 };
 
 cases['tu-bep'] = async page => {
-  // Công năng tủ bếp: danh mục trong Tool nhỏ (mặt bằng + mặt đứng cùng đổi), link gửi khách mở /tu-bep không cần đăng nhập, khách Chốt copy lại link
-  await page.setViewportSize({width:1440,height:900});
+  // Công năng tủ bếp: danh mục trong Tool nhỏ – 1 hình chung (mặt đứng gióng thẳng mặt bằng), kéo thả module, chuột phải đổi loại + cỡ,
+  // link gửi khách mở /tu-bep không cần đăng nhập, khách Chốt copy lại link
+  await page.setViewportSize({width:2139,height:1043});
   await page.goto('/tool-nho',{waitUntil:'domcontentloaded'});
   await page.evaluate(() => { try { localStorage.removeItem('gd-tu-bep'); } catch {} });
   await page.locator('#tn-nav [data-cat=bep]').click();
-  await page.locator('#tn-bep .kb-plan svg').waitFor();
+  await page.locator('#tn-bep .kb-draw svg').waitFor();
   assert.ok(await page.locator('.tn-pane').isHidden(), 'Ẩn lưới trang bìa');
-  assert.equal(await page.locator('.kb-elevs svg').count(), 1, 'Bếp chữ I: 1 mặt đứng');
+  assert.equal(await page.locator('[data-layer=elev]').count(), 1, 'Bếp chữ I: 1 mặt đứng');
   assert.ok(await page.locator('.kb-len2').isHidden(), 'Chữ I: ẩn ô dài tường 2');
   assert.equal(await page.locator('.kb-warn li').count(), 0, 'Mẫu gợi ý hợp lệ');
+  // gióng thẳng: cùng 1 tủ ở mặt bằng và mặt đứng có cùng toạ độ ngang trên màn hình
+  const box = sel => page.locator(sel).boundingBox();
+  const [pl, el] = await Promise.all(['[data-layer=plan] [data-row=lo][data-i="2"] .kb-box', '[data-layer=elev] [data-row=lo][data-i="2"] .kb-box'].map(box));
+  assert.ok(Math.abs(pl.x - el.x) < 2 && Math.abs(pl.width - el.width) < 2 && el.y < pl.y, 'Mặt đứng trên, mặt bằng dưới, gióng thẳng: ' + JSON.stringify([pl, el]));
+  // bảng công năng bên phải hình
+  const [sum, drw] = await Promise.all([box('.kb-side'), box('.kb-draw')]);
+  assert.ok(sum.x >= drw.x + drw.width, 'Bảng công năng nằm bên phải');
+  // tủ lạnh cao 1800 + tủ kho phía trên
+  assert.equal(await page.locator('[data-layer=elev] [data-i="0"][data-row=lo] .kb-app').count(), 1);
+  // kéo tủ lạnh trên mặt bằng sang sau ngăn kéo -> mặt đứng đổi theo
+  const fr = await box('[data-layer=plan] [data-row=lo][data-i="0"] .kb-box');
+  const nk = await box('[data-layer=plan] [data-row=lo][data-i="2"] .kb-box');
+  await page.mouse.move(fr.x + fr.width / 2, fr.y + fr.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(nk.x + nk.width * .8, fr.y + fr.height / 2, {steps: 8});
+  await page.mouse.up();
+  assert.match(await page.locator('[data-layer=elev] [data-row=lo][data-i="2"] title').textContent(), /Tủ lạnh/, 'Kéo trên mặt bằng: mặt đứng đổi theo');
+  assert.match(await page.locator('.kb-insp').innerText(), /#3/, 'Tủ vừa kéo đang chọn');
+  // kéo module từ danh sách thả vào mặt đứng (khu tủ trên)
+  const nUp = await page.locator('[data-layer=elev] [data-row=up]').count();
+  await page.locator('[data-add=ke]').dragTo(page.locator('[data-layer=elev] .kb-wall'), {targetPosition: {x: 5, y: 5}});
+  assert.equal(await page.locator('[data-layer=elev] [data-row=up]').count(), nUp + 1, 'Thả module từ danh sách vào hình');
+  assert.match(await page.locator('[data-layer=elev] [data-row=up][data-i="0"] title').textContent(), /Kệ hở/, 'Thả ở đầu trái -> đứng đầu');
+  // chuột phải: đổi loại, chọn cỡ ngay sau đó
+  await page.locator('[data-layer=plan] [data-row=lo][data-i="0"]').click({button: 'right'});
+  await page.locator('.kb-menu [data-menu-type=nk]').click();
+  await page.locator('.kb-menu [data-menu-w="450"]').click();
+  assert.ok(await page.locator('.kb-menu').isHidden());
+  assert.match(await page.locator('[data-layer=elev] [data-row=lo][data-i="0"] title').textContent(), /Tủ ngăn kéo 450/);
   // thêm ngăn kéo vào tường 1 -> vượt tường: báo đỏ ở cả mặt bằng và mặt đứng
-  await page.locator('[data-add=nk]').click();
-  assert.match(await page.locator('.kb-warn').innerText(), /dài quá 500 mm/);
-  assert.equal(await page.locator('.kb-plan .is-over').count(), 1);
-  assert.equal(await page.locator('.kb-elevs .is-over').count(), 1);
-  // tủ vừa thêm đang chọn: đổi rộng 100 -> hết vượt; Xoá
-  await page.locator('.kb-insp [data-w]').fill('100');
-  await page.locator('.kb-insp [data-w]').press('Enter');
-  await page.waitForFunction(() => !document.querySelector('.kb-warn li'));
   await page.locator('.kb-insp [data-del]').click();
-  // chọn tủ trên mặt bằng = chọn luôn trên mặt đứng; dời sang phải
-  await page.locator('.kb-plan [data-row=lo][data-i="1"]').click();
-  assert.equal(await page.locator('.kb-elevs .is-sel[data-row=lo][data-i="1"]').count(), 1, 'Chọn đồng bộ 2 hình');
-  await page.locator('.kb-insp [data-move="1"]').click();
-  assert.equal(await page.locator('.kb-elevs .is-sel').getAttribute('data-i'), '2');
-  // chữ L: 2 mặt đứng, phần góc tường 2 bị trừ
+  await page.locator('[data-layer=plan] [data-row=lo][data-i="0"]').click();
+  await page.locator('.kb-insp [data-w]').fill('2000');
+  await page.locator('.kb-insp [data-w]').press('Enter');
+  assert.match(await page.locator('.kb-warn').innerText(), /dài quá \d+ mm/);
+  await page.locator('[data-layer=plan] .is-over').first().waitFor();
+  assert.ok(await page.locator('[data-layer=elev] [data-row=lo].is-over').count() >= 1, 'Vượt tường: đỏ cả 2 hình');
+  await page.locator('[data-act=reset]').click();
+  // chữ L: mặt đứng tường 2 xoay bên trái, phần góc tường 2 bị trừ
   await page.locator('[data-shape=L]').click();
-  assert.equal(await page.locator('.kb-elevs svg').count(), 2);
-  assert.match(await page.locator('[data-wall-card="1"] h3').innerText(), /\/1800/);
+  assert.equal(await page.locator('[data-layer=elev]').count(), 2);
+  assert.match(await page.locator('.kb-info').innerText(), /Tường 2: dưới 1750\/1800/);
   assert.match(await page.locator('.kb-warn').innerText(), /Tủ góc/);
-  for (const width of [1280,1920,2560,390]) {
+  const [p2, e2] = await Promise.all(['[data-layer=plan] [data-wall="1"][data-i="0"] .kb-box', '[data-layer=elev][data-wall="1"] [data-row=lo][data-i="0"] .kb-box'].map(box));
+  assert.ok(Math.abs(p2.y - e2.y) < 2 && e2.x < p2.x, 'Mặt đứng tường 2 bên trái, gióng theo tường 2');
+  for (const width of [1280,1440,1920,2560,390]) {
     await page.setViewportSize({width,height:900});
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),width,'Không tràn ngang ở ' + width);
   }
@@ -6732,13 +6758,13 @@ cases['tu-bep'] = async page => {
   // khách mở link (máy khác: bộ nhớ trống) -> đúng phương án; chỉnh rồi Chốt: copy bảng công năng + link mới
   await page.evaluate(() => { try { localStorage.removeItem('gd-tu-bep'); } catch {} });
   await page.goto(link.replace(/^https?:\/\/[^/]+/, ''), {waitUntil:'domcontentloaded'});
-  await page.locator('#kb-root .kb-elevs svg').nth(1).waitFor();
+  await page.locator('#kb-root [data-layer=elev][data-wall="1"]').waitFor();
   assert.equal(await page.locator('[data-shape=L].is-on').count(), 1, 'Khách thấy đúng chữ L');
   await page.locator('[data-shape=I]').click();
   await page.evaluate(() => { navigator.clipboard.writeText = async t => { window.__copied = t; }; });
   await page.locator('[data-act=share]').click();
   const back = await page.evaluate(() => window.__copied);
-  assert.match(back, /PHƯƠNG ÁN CÔNG NĂNG TỦ BẾP – chữ I[\s\S]*Tủ lạnh 900[\s\S]*Link phương án: .*\/tu-bep#p=/);
+  assert.match(back, /PHƯƠNG ÁN CÔNG NĂNG TỦ BẾP – chữ I[\s\S]*Tủ lạnh \(kho trên\) 900[\s\S]*Link phương án: .*\/tu-bep#p=/);
   assert.match(await page.locator('#kb-toast').innerText(), /Đã copy phương án/);
   await page.setViewportSize({width:390,height:844});
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),390,'Trang khách vừa điện thoại');
