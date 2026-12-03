@@ -6795,7 +6795,7 @@ cases['tu-bep'] = async page => {
   assert.equal(await page.locator('[data-layer=elev]').count(), 3, 'Chữ U: 3 mặt đứng');
   assert.equal(await page.locator('.kb-warn li').count(), 0, 'Mẫu chữ U hợp lệ');
   assert.match(await page.locator('[data-layer=plan] [data-wall="2"][data-i="0"] title').textContent(), /Tủ góc/, 'Tường 3 bắt đầu bằng tủ góc');
-  assert.equal(await page.locator('.kb-secd').count(), 2, 'Mặt cắt tủ dưới + tủ trên');
+  assert.equal(await page.locator('.kb-secd').count(), 2, 'Mặt bằng cắt tủ dưới + tủ trên');
   assert.ok(await page.locator('.kb-dg').count() > 40, 'Có dim');
   assert.ok(await page.locator('[data-layer=plan] .kb-pdiv').count() > 5 && await page.locator('[data-layer=plan] .kb-ctop').count() >= 3, 'Mặt bằng: chia khoang mờ + viền mặt đá');
   await page.locator('[data-act=island]').click();

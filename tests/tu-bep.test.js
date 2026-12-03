@@ -240,5 +240,5 @@ test('tủ bếp: chữ U, song song, bàn đảo', () => {
   assert.deepEqual(lo.walls[0].lo, [{t: 'lo', w: 800}], 'tủ lò 800 (lò 600 + nẹp bù)');
   const svg = K.drawSvg(lo, null, true);
   assert.equal((svg.match(/kb-panel/g) || []).length >= 2, true, 'nẹp bù 2 bên lò');
-  for (const st of [u, isl, ii]) { const d = K.drawSvg(st, null, true); assert.ok(!/NaN|undefined/.test(d)); assert.ok(d.includes("MẶT CẮT TỦ DƯỚI") && d.includes("MẶT CẮT TỦ TRÊN")); assert.ok((d.match(/class="kb-dg"/g) || []).length > 20, 'có dim'); }
+  for (const st of [u, isl, ii]) { const d = K.drawSvg(st, null, true); assert.ok(!/NaN|undefined/.test(d)); assert.ok(d.includes("MẶT BẰNG CẮT TỦ DƯỚI") && d.includes("MẶT BẰNG CẮT TỦ TRÊN") && !d.includes("MẶT CẮT TỦ")); assert.ok((d.match(/class="kb-dg"/g) || []).length > 20, 'có dim'); }
 });

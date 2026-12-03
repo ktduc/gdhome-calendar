@@ -555,50 +555,73 @@
     return o.join('');
   }
 
-  // mặt cắt điển hình (toạ độ: x sâu tính từ mặt tường, y cao từ sàn; SVG lật y). Tủ dưới 600: thùng 564 + cánh 18 + đá đua 18;
-  // tủ trên 350: thùng 332 + cánh 18. Ván MDF chống ẩm 18, hậu 8 lùi 12 chừa đi ống
-  function section2(st, low) {
-    const V = lv(st), K = 18, a = [], labs = [], Y = y => -y;
-    const R = (x0, y0, x1, y1, cls) => a.push('<rect x="' + n(Math.min(x0, x1)) + '" y="' + n(Y(Math.max(y0, y1))) + '" width="' + n(Math.abs(x1 - x0)) + '" height="' + n(Math.abs(y1 - y0)) + '" class="' + cls + '"/>');
-    const Ln = (x1, y1, x2, y2, cls) => a.push('<line x1="' + n(x1) + '" y1="' + n(Y(y1)) + '" x2="' + n(x2) + '" y2="' + n(Y(y2)) + '" class="' + cls + '"/>');
-    const lab = (x, y, s) => labs.push([x, y, s]);
-    let dep, ys, title, base;
-    if (low) {
-      const M = V.mat, top = M - H.da, CB = D.lo - 2 * K, mid = Math.round((H.chan + K + top - K) / 2);
-      dep = D.lo; ys = [0, H.chan, top, M]; title = 'MẶT CẮT TỦ DƯỚI'; base = -340;
-      R(-150, 0, 0, M + 700, 'kb-wallp'); Ln(-150, 0, D.lo + 200, 0, 'kb-floor');
-      R(60, 0, 100, H.chan, 'kb-sv'); R(CB - 120, 0, CB - 80, H.chan, 'kb-sv'); R(CB + K - 50 - K, 0, CB + K - 50, H.chan, 'kb-cut');
-      R(0, H.chan, CB, top, 'kb-sv'); R(0, H.chan, CB, H.chan + K, 'kb-cut'); R(12, H.chan + K, 20, top - K, 'kb-cut');
-      R(0, top - K, 100, top, 'kb-cut'); R(CB - 100, top - K, CB, top, 'kb-cut'); R(20, mid, CB - 20, mid + K, 'kb-cut');
-      R(CB, H.chan + 3, CB + K, top - 3, 'kb-cut'); R(CB - 22, H.chan + 120, CB, H.chan + 180, 'kb-sv'); R(CB - 22, top - 200, CB, top - 140, 'kb-sv');
-      R(0, top, D.lo, M, 'kb-stone'); R(0, M, 10, M + 600, 'kb-sv');
-      lab(5, M + 420, 'Ốp chắn bắn (kính / đá) cao 600'); lab(D.lo - 60, M - 20, 'Đá mặt bếp 40, đua 18 trước cánh'); lab(CB - 50, top - 9, 'Đố trên 18×100 (trước + sau)');
-      lab(16, top - 160, 'Hậu 8 lùi 12 – chừa đi ống'); lab(CB / 2, mid + 9, 'Đợt di động 18'); lab(CB + 9, (H.chan + top) / 2 + 80, 'Cánh 18 · bản lề giảm chấn');
-      lab(CB / 2, (H.chan + mid) / 2, 'Thùng MDF chống ẩm 18'); lab(CB / 2, H.chan + 9, 'Đáy 18'); lab(CB + K - 59, 60, 'Len chân 18 lùi 50'); lab(80, 20, 'Chân nhựa tăng chỉnh 100');
-      a.push(chainH(uniq([0, CB, CB + K, D.lo]), Y(0), Y(-110), 40), dim(0, Y(0), D.lo, Y(0), 'h', Y(-200)));
-    } else {
-      const B = V.upB, T0 = V.top, C = st.ceil, CB = D.up - K, tot = T0 - B, lowH = tot >= H.upLow + 400 ? Math.max(H.upLow, tot - 600) : tot, mid = B + lowH;
-      dep = D.up; ys = [B, mid, T0, C]; title = 'MẶT CẮT TỦ TRÊN'; base = B - 330;
-      R(-150, B - 300, 0, C, 'kb-wallp'); Ln(-150, C, D.up + 300, C, 'kb-floor');
-      R(0, B, CB, T0, 'kb-sv'); R(0, B, CB, B + K, 'kb-cut'); R(0, T0 - K, CB, T0, 'kb-cut'); R(12, B + K, 20, T0 - K, 'kb-cut');
-      R(20, T0 - K - 100, 38, T0 - K, 'kb-cut'); R(38, T0 - K - 70, 80, T0 - K - 30, 'kb-sv');
-      if (mid < T0) R(0, mid - K / 2, CB, mid + K / 2, 'kb-cut');
-      R(20, B + lowH / 2 - K / 2, CB - 20, B + lowH / 2 + K / 2, 'kb-cut');
-      R(CB, B, D.up, mid - 2, 'kb-cut'); if (mid < T0) R(CB, mid + 2, D.up, T0, 'kb-cut');
-      R(CB, T0, D.up, C, 'kb-cut'); R(CB - 70, B - 12, CB - 20, B, 'kb-sv');
-      lab(D.up - 9, (T0 + C) / 2, 'Trương 18 lên trần (' + (C - T0) + ')'); lab(CB / 2, T0 - 9, 'Nóc 18'); lab(29, T0 - K - 120, 'Thanh treo 18×100 + ke treo chỉnh');
-      if (mid < T0) lab(CB / 2, mid, 'Đợt cố định 18 (2 hàng cánh)'); lab(CB / 2, B + lowH / 2, 'Đợt di động 18'); lab(D.up - 9, B + lowH * .75, 'Cánh 18 · bản lề giảm chấn');
-      lab(16, B + lowH * .3, 'Hậu 8 lùi 12'); lab(CB / 2, B + 9, 'Đáy 18'); lab(CB - 45, B - 6, 'Đèn LED hắt dưới tủ');
-      a.push(chainH(uniq([0, CB, D.up]), Y(B), Y(B - 110), 40), dim(0, Y(B), D.up, Y(B), 'h', Y(B - 200)));
-      a.push('<text x="' + n(-150) + '" y="' + n(Y(B - 420)) + '" class="kb-lab">Đáy tủ +' + B + ' (cách mặt bếp ' + H.hop + ')</text>');
-    }
-    // chú thích: kéo dây sang cột chữ bên phải, dàn đều không chồng nhau
-    const LX = dep + 260;
-    let prev = Infinity;
-    labs.sort((p, q) => q[1] - p[1]).forEach(([x, y, s]) => { const ly = Math.min(y, prev - 80); prev = ly; Ln(x, y, LX - 30, ly, 'kb-lead'); a.push('<circle cx="' + n(x) + '" cy="' + n(Y(y)) + '" r="8" class="kb-leaddot"/><text x="' + n(LX) + '" y="' + n(Y(ly)) + '" class="kb-lab">' + s + '</text>'); });
-    a.push(chainV(uniq(ys).map(Y), 0, -330, 45), dim(0, Y(ys[0]), 0, Y(ys.at(-1)), 'v', -520));
-    a.push('<text x="' + n(dep / 2) + '" y="' + n(Y(base)) + '" class="kb-dim kb-ttl" style="font-size:80px">' + title + '</text>');
-    return a.join('');
+  // mặt bằng cắt ngang (không phải mặt cắt đứng): tủ dưới cắt ở +500, tủ trên cắt giữa tủ, cùng khung toạ độ mặt bằng chính.
+  // Cấu tạo: hồi 18, hậu 8 lùi 12, cánh 18 (tủ dưới thùng 564 + cánh 18, tủ trên 332 + 18); cánh mở vẽ cung mở 90°, ngăn kéo vẽ hộc nét đứt
+  function cutPlan(st, low) {
+    const o = [], V = lv(st), K = H.panel, pb = planBox(st);
+    const box = (f, u, w, v0, v1, cls) => { const [ax, ay] = at(f, u, v0), [bx, by] = at(f, u + w, v1);
+      return '<rect x="' + n(Math.min(ax, bx)) + '" y="' + n(Math.min(ay, by)) + '" width="' + n(Math.abs(bx - ax)) + '" height="' + n(Math.abs(by - ay)) + '" class="' + cls + '"/>'; };
+    const path = (f, pts, cls) => '<path class="' + cls + '" d="' + pts.map(([u, v], i) => (i ? 'L' : 'M') + at(f, u, v).map(n).join(' ')).join('') + '"/>';
+    const dimU = (f, u1, u2, v, lv) => { const [x1, y1] = at(f, u1, v), [x2, y2] = at(f, u2, v), [lx, ly] = at(f, u1, lv); return f.a[0] ? dim(x1, y1, x2, y2, 'h', ly) : dim(x1, y1, x2, y2, 'v', lx); };
+    const dimV = (f, v1, v2, u, lu) => { const [x1, y1] = at(f, u, v1), [x2, y2] = at(f, u, v2), [lx, ly] = at(f, lu, v1); return f.a[0] ? dim(x1, y1, x2, y2, 'v', lx) : dim(x1, y1, x2, y2, 'h', ly); };
+    const cut = low ? 500 : Math.round((V.upB + V.top) / 2);
+    o.push('<rect x="' + n(pb[0]) + '" y="' + n(pb[1]) + '" width="' + n(pb[2] - pb[0]) + '" height="' + n(pb[3] - pb[1]) + '" class="kb-floorp"/>');
+    o.push('<text x="' + n((pb[0] + pb[2]) / 2) + '" y="' + n(pb[3] + 520) + '" class="kb-dim kb-ttl" style="font-size:90px">MẶT BẰNG CẮT ' + (low ? 'TỦ DƯỚI' : 'TỦ TRÊN') + ' (cắt +' + cut + ')</text>');
+    let depthDone = false;
+    act(st).forEach(wi => {
+      const w = st.walls[wi], f = frame(st, wi), isl = wi === 3;
+      if (!low && isl) return;
+      if (!isl) o.push(box(f, -150, w.len + 300, -150, 0, 'kb-wallp'));
+      // tủ trên: hàng tủ trên + tủ cao (tủ cao cắt qua cả 2 mặt bằng)
+      const mods = low ? spans(w.lo) : spans(w.up).filter(s => TYPES[s.t].g !== 'gap').concat(spans(w.lo).filter(s => TYPES[s.t].g === 'tall'));
+      mods.forEach(s => {
+        const t = TYPES[s.t], up = t.g === 'up', CB = (up ? D.up : D.lo - K) - K, FV = CB + K;
+        if (t.g === 'gap') return;
+        o.push('<g class="kb-pm"><title>' + t.name + ' ' + s.w + '</title>');
+        const [tx, ty] = at(f, s.x + s.w / 2, CB / 2);
+        const lab = () => o.push('<text x="' + n(tx) + '" y="' + n(ty) + '" class="kb-t" style="font-size:' + n(Math.min(70, s.w / 5)) + 'px">' + t.s + '</text>');
+        if (t.f === 'fridge') {
+          const fd = s.d || H.fdepth;
+          o.push(box(f, s.x, K, 0, D.lo, 'kb-cut'), box(f, s.x + s.w - K, K, 0, D.lo, 'kb-cut'), box(f, s.x + K + H.fgap, s.w - FPAD, 30, 30 + fd, 'kb-app'));
+          lab(); o.push('</g>'); return;
+        }
+        if (t.f === 'app') { o.push(box(f, s.x + 10, s.w - 20, 30, CB, 'kb-app'), box(f, s.x, s.w, CB, FV, 'kb-cut')); lab(); o.push('</g>'); return; }
+        if (t.f === 'hood') { const cw = Math.max(240, s.w / 3); o.push(box(f, s.x + 30, s.w - 60, 0, 480, 'kb-sym'), box(f, s.x + s.w / 2 - cw / 2, cw, 20, 20 + cw * .8, 'kb-app')); lab(); o.push('</g>'); return; }
+        // thùng: 2 hồi cắt, hậu 8 lùi 12, đáy / đợt nhìn thấy nét mảnh
+        o.push(box(f, s.x, K, 0, CB, 'kb-cut'), box(f, s.x + s.w - K, K, 0, CB, 'kb-cut'), box(f, s.x + K, s.w - 2 * K, 12, 20, 'kb-cut'), box(f, s.x + K, s.w - 2 * K, 20, CB, 'kb-sv'));
+        let x = s.x, mw = s.w;
+        if (t.corner) { const B = up ? D.up : H.corner; o.push(box(f, x + K, B - K, 20, CB, 'kb-blind'), box(f, x + B, H.nep, CB, FV, 'kb-cut')); x += B + H.nep; mw -= B + H.nep; }
+        const f0 = t.f, last = ce(st, wi) && (low ? w.lo : w.up).findLastIndex(z => z.t !== 'trong') === s.i;
+        if (f0 === 'open') { /* kệ hở: không cánh */ }
+        else if (f0 === 'c' || f0 === 'tallc' || f0 === 'ovens' && !low) {
+          const k = mw <= H.door ? 1 : Math.ceil(mw / 500), lw = mw / k;
+          for (let i = 0; i < k; i++) {
+            const dx = x + i * lw, hingeR = k === 1 ? last : i % 2 === 1, hu = hingeR ? dx + lw : dx, tip = hingeR ? dx : dx + lw;
+            o.push(box(f, dx, lw, CB, FV, 'kb-cut'));
+            // cung mở 90°: gốc ở bản lề, nét đứt mảnh (vẽ đa tuyến để sang CAD)
+            const arc = []; for (let j = 0; j <= 12; j++) { const q = j / 12 * Math.PI / 2; arc.push([hu + (tip - hu) * Math.cos(q), FV + Math.abs(tip - hu) * Math.sin(q)]); }
+            o.push(path(f, [[hu, FV], [hu, FV + lw]], 'kb-sym'), path(f, arc, 'kb-sym'));
+          }
+        } else {
+          o.push(box(f, x, mw, CB, FV, 'kb-cut'));
+          if (/^d|^p/.test(f0) && low) o.push(box(f, x + K + 15, mw - 2 * K - 30, 40, CB - 10, 'kb-sym'));
+          if (f0 === 'oven' && low) { const ow = Math.min(mw, 600); o.push(box(f, x + (mw - ow) / 2 + 20, ow - 40, 60, CB, 'kb-app')); if (ow < mw) o.push(box(f, x, (mw - ow) / 2, CB - 60, FV, 'kb-panel'), box(f, x + mw - (mw - ow) / 2, (mw - ow) / 2, CB - 60, FV, 'kb-panel')); }
+          if (f0 === 'ovens') o.push(box(f, x + K + 20, mw - 2 * K - 40, 60, CB, 'kb-app'));
+        }
+        lab(); o.push('</g>');
+      });
+      // kích thước: chuỗi rộng từng tủ sau lưng dãy, ngoài cùng tổng dài
+      const row = low ? w.lo : w.up, vb = isl ? -350 : 0;
+      if (row.length) o.push(uniq([0, ...spans(row).map(s => s.x + s.w), w.len]).slice(1).map((u, i, a) => dimU(f, i ? a[i - 1] : 0, u, vb, vb - 330)).join(''), dimU(f, 0, w.len, vb, vb - 560));
+      // chiều sâu cấu tạo ở 1 đầu dãy không bị che
+      if (!depthDone && !isl && row.length && (!ce(st, wi) || !cs(st, wi))) {
+        depthDone = true;
+        const u = !ce(st, wi) ? w.len + 200 : -200, k = u > 0 ? 1 : -1, d = low ? D.lo - K : D.up;
+        o.push(chainV0(f, uniq([0, 20, d - K, d]), u, u + k * 150), dimV(f, 0, d, u, u + k * 380));
+      }
+      function chainV0(f, vs, u, lu) { return vs.slice(1).map((v, i) => dimV(f, vs[i], v, u, lu)).join(''); }
+    });
+    return o.join('');
   }
 
   function drawSvg(st, sel, det) {
@@ -611,14 +634,14 @@
     if (st.shape === 'II') { ex[1] = r + 1300; r = ex[1] + W[1]; }
     if (st.island) ex[3] = r + 1300;
     let x0 = Math.min(pb[0], ...A.map(wi => ex[wi])) - 800, x1 = Math.max(pb[2], ...A.map(wi => ex[wi] + W[wi])) + 800, y1 = pb[3] + 300;
-    const y0 = -E - 650, V = lv(st);
-    // mặt cắt tủ dưới bên trái, tủ trên bên phải, ngang hàng mặt bằng
+    const y0 = -E - 650, PW = pb[2] - pb[0];
+    // mặt bằng cắt tủ dưới bên trái, mặt bằng cắt tủ trên bên phải, ngang hàng mặt bằng chính
     let secs = '';
     if (det) {
-      const gl = x0 - 1500, gu = x1 + 700;
-      secs = '<g class="kb-secd" transform="translate(' + n(gl) + ' ' + n(V.mat + 600) + ')">' + section2(st, true) + '</g>' +
-        '<g class="kb-secd" transform="translate(' + n(gu) + ' ' + n(st.ceil - 50) + ')">' + section2(st, false) + '</g>';
-      x0 = gl - 700; x1 = gu + 1550; y1 = Math.max(y1, V.mat + 600 + 440, st.ceil - 50 - V.upB + 500);
+      const gl = x0 - 600 - pb[2], gu = x1 + 600 - pb[0];
+      secs = '<g class="kb-secd kb-cutp" transform="translate(' + n(gl) + ' 0)">' + cutPlan(st, true) + '</g>' +
+        '<g class="kb-secd kb-cutp" transform="translate(' + n(gu) + ' 0)">' + cutPlan(st, false) + '</g>';
+      x0 -= 600 + PW + 200; x1 += 600 + PW + 200; y1 += 400;
     }
     // đường gióng từ mép tủ dưới trên mặt bằng lên mặt đứng; tường 2 / tường 3 bẻ vuông góc qua đường chéo 45° ở góc
     const edges = wi => [...new Set(spans(st.walls[wi].lo).flatMap(s => [s.x, s.x + s.w]))];
@@ -640,7 +663,7 @@
     const tr = (m, x, y) => { const p = new DOMPoint(x, y).matrixTransform(m); return [p.x, -p.y]; };
     const num = (v, d = 1) => (+v).toFixed(d);
     const str = t => '"' + String(t).replace(/[\\"]/g, c => '\\' + c).replace(/[^\x20-\x7e]/g, c => '\\\\U+' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')) + '"';
-    const layer = el => el.closest('.kb-secd') && !el.matches('text') ? 4 : el.matches('text') ? 3 : el.matches('.kb-sym, .kb-lead') ? 2 : el.matches('.kb-pdiv, .kb-up-plan, .kb-blind, .kb-sv, .kb-pano') ? 1 : 0;
+    const layer = el => (el.closest('.kb-secd') && !el.closest('.kb-cutp') && !el.matches('text')) || el.matches('.kb-cut') ? 4 : el.matches('text') ? 3 : el.matches('.kb-sym, .kb-lead') ? 2 : el.matches('.kb-pdiv, .kb-up-plan, .kb-blind, .kb-sv, .kb-pano') ? 1 : 0;
     const A = (k, la, ...v) => items.push({k, la, v});
     for (const el of svg.querySelectorAll('rect, line, circle, polygon, path, text')) {
       if (el.closest('.kb-human, .kb-gio, .is-hid, .kb-dg, title') || el.matches('.kb-floorp, .kb-dimline, .kb-glass, .kb-leaddot') || (el.matches('.kb-dim') && !el.matches('.kb-ttl'))) continue;

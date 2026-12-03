@@ -18,7 +18,7 @@ Trả lời anh Đức bằng tiếng Việt, ngắn gọn. Mỗi lần sửa ph
 - **Chuỗi tự dọn `tidy()`**: chạy sau mỗi thao tác. Phải idempotent: dọn lần 2 không đổi gì; test ngẫu nhiên kiểm tra điều này.
 - **Vẽ**: 1 SVG đơn vị mm, cùng tỉ lệ.
   - Mặt bằng ở dưới, mặt đứng gióng thẳng phía trên (đường gióng nét đứt).
-  - Mặt cắt cấu tạo nằm ngang hàng mặt bằng.
+  - Ngang hàng mặt bằng chính: trái là mặt bằng cắt tủ dưới (cắt +500), phải là mặt bằng cắt tủ trên — cắt ngang, KHÔNG phải mặt cắt đứng (hồi 18, hậu 8, cánh 18, cung mở cánh, hộc ngăn kéo nét đứt).
   - Mỗi lớp là `<g data-layer=plan|elev data-wall=i>`. Module là `<g class="kb-m" data-m data-wall data-row data-i>`, có `<title>` để chọn, kéo và test.
 - **Dim thật**: hàm `dim(x1,y1,x2,y2,'h'|'v',at)` vẽ `<g class="kb-dg" data-d="…">`. Nút **Copy AutoCAD** (`cadScript(svg)`, dùng chung được) đọc toạ độ thật qua `getScreenCTM` và sinh AutoLISP:
   - entmake LINE / LWPOLYLINE / CIRCLE / TEXT, font Arial, chữ Việt mã `\U+XXXX`;
