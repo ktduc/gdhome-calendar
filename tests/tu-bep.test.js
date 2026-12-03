@@ -357,4 +357,21 @@ test('tủ bếp: mô hình 3D – mỗi tủ đủ tấm, khối không âm, t�
   // tủ dưới tường 1 cao từ chân 100 tới dưới đá, đá trên cùng ở mặt bếp
   assert.equal(Math.max(...p.filter(b => b.n === 'Đá').map(b => b.y[1])), 850);
   assert.equal(Math.min(...p.filter(b => b.n === 'Hồi').map(b => b.y[0])), 100);
+  // đá 20 + kẹp lợi; nẹp góc bằng mặt cánh; chân góc 2 tường nối nhau
+  assert.equal(p.find(b => b.n === 'Đá').y[0], 830);
+  assert.ok(p.some(b => b.n === 'Kẹp lợi' && b.y[0] === 810));
+  const door = p.find(b => b.n === 'Cánh');
+  assert.equal(c.find(b => b.n === 'Nẹp góc').z[1], door.z[1]);
+  const ch = M.filter(b => b.n === 'Chân'), p1 = ch.find(b => b.m[0] === 0 && b.m[2] === 0);
+  assert.ok(ch.some(b => b.m[0] === 1 && b.z[0] <= p1.z[0]), 'chân tường 2 kéo tới chân tường 1');
+});
+
+test('tủ bếp: 3D theo tuỳ chọn – lọt hồi, huỳnh pano, khe móc / tay nắm', () => {
+  const run = opt => K.model(K.normalize(Object.assign(K.sampleL(), {opt})));
+  const a = run({}), b = run({lot: true, pano: true, khe: true});
+  assert.ok(a.some(x => x.n === 'Tay nắm') && !a.some(x => x.n === 'Khe móc' || /pano/.test(x.n)));
+  assert.ok(b.some(x => x.n === 'Khe móc') && b.some(x => /lõi pano/.test(x.n)));
+  // lọt hồi: hồi ra tới mặt cánh
+  const hoi = m => m.find(x => x.n === 'Hồi' && x.m[0] === 0 && x.m[1] === 'lo' && x.m[2] === 1).z[1];
+  assert.equal(hoi(b) - hoi(a), 18);
 });

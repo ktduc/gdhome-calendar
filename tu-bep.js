@@ -1,4 +1,4 @@
-/* Công năng tủ bếp: bộ module tủ dưới / tủ trên / tủ cao, chỉnh trực quan đồng thời mặt bằng + mặt đứng.
+﻿/* Công năng tủ bếp: bộ module tủ dưới / tủ trên / tủ cao, chỉnh trực quan đồng thời mặt bằng + mặt đứng.
    Dùng trong Tool nhỏ (danh mục "Công năng tủ bếp") và trang khách /tu-bep (không cần đăng nhập).
    Phương án nằm gọn trong link (#p=...) nên gửi khách tự chỉnh, khách bấm Chốt là copy lại link + bảng công năng gửi về.
    Không lưu server: máy đang dùng nhớ bản nháp (localStorage), link là bản lưu chính thức.
@@ -746,7 +746,7 @@
     R(UB, B, D.up, mid - 2, 'kb-cut'); if (mid < T0) R(UB, mid + 2, D.up, T0, 'kb-cut');
     R(UB, T0, D.up, C, 'kb-cut'); R(UB - 100, B - 10, UB - 60, B, 'kb-sv');
     Ln(UB - 80, B - 10, UB + 120, B - 160, 'kb-lead'); T(UB + 130, B - 175, 'LED ÂM', 'kb-lab');
-    Ln(D.lo - 40, M - 20, D.lo + 120, M + 150, 'kb-lead'); T(D.lo + 130, M + 140, 'ĐÁ ' + H.da + ' ĐUA 18', 'kb-lab');
+    Ln(D.lo - 40, M - 20, D.lo + 120, M + 150, 'kb-lead'); T(D.lo + 130, M + 140, 'ĐÁ 20 KẸP LỢI ' + H.da + ' · ĐUA 18', 'kb-lab');
     // dim: trái chi tiết ván / lòng, rồi cao độ chính, ngoài cùng tổng; phải cao độ mặt cánh; dưới sâu tủ dưới, trên sâu tủ trên, lòng tủ
     a.push(chainV(uniq([0, H.chan, H.chan + K, top - K, top, M, B, B + K, ...(mid < T0 ? [mid - K / 2, mid + K / 2] : []), T0 - K, T0, C]).map(Y), -TW, -300, 40));
     a.push(chainV(uniq([0, M, B, C]).map(Y), -TW, -450), dim(-TW, Y(0), -TW, Y(C), 'v', -600));
@@ -762,7 +762,7 @@
   // k: wall tường · body thùng (hồi / đáy / nóc / hậu / giằng / ván che góc / nẹp) · front cánh, mặt ngăn kéo · stone đá · plinth chân · app thiết bị · cap trương
   // Cấu tạo theo hình 2D: ván 18, hậu 8 lùi 12; tủ dưới thùng 564 + cánh 18, đá 600; tủ trên thùng 332 + cánh 18; khe cánh 3
   function model(st) {
-    const V = lv(st), K = H.panel, out = [];
+    const V = lv(st), K = H.panel, O = st.opt || {}, out = [];
     const box = (f, u0, u1, v0, v1, y0, y1, k, nm, mm) => {
       if (u1 - u0 <= 0 || v1 - v0 <= 0 || y1 - y0 <= 0) return;
       const [ax, az] = at(f, u0, v0), [bx, bz] = at(f, u1, v1);
@@ -776,32 +776,55 @@
         if (t.g === 'gap' || s.p) return;
         const B = (u0, u1, v0, v1, y0, y1, k, nm) => box(f, u0, u1, v0, v1, y0, y1, k, nm, mm);
         const CB = up ? D.up - K : D.lo - 2 * K, FV = CB + K, x = s.x, x1 = s.x + s.w;
+        // lọt hồi: thùng (hồi, đáy, nóc) ra tới mặt cánh, cánh nằm trong lòng thùng
+        const CZ = O.lot ? FV : CB;
         const y0 = up ? V.upB : t.f === 'fridge' ? 0 : H.chan, y1 = up || tall ? V.top : V.mat - H.da;
         if (up || tall) B(x, x1, 0, FV, V.top, st.ceil, 'cap', 'Trương');
         if (!up) { if (t.f !== 'fridge') B(x, x1, CB - 50 - K, CB - 50, 0, H.chan, 'plinth', 'Chân'); }
-        if (!up && !tall) { B(x, x1, isl ? -300 : 0, D.lo, V.mat - H.da, V.mat, 'stone', 'Đá');
+        // đá 20, kẹp lợi 20 dưới mép ngoài (đảo: cả 2 mép) -> nhìn mép dày H.da
+        if (!up && !tall) { const sv = isl ? -300 : 0, LG = 50;
+          B(x, x1, sv, D.lo, V.mat - 20, V.mat, 'stone', 'Đá');
+          B(x, x1, D.lo - LG, D.lo, V.mat - H.da, V.mat - 20, 'stone', 'Kẹp lợi');
+          if (isl) B(x, x1, sv, sv + LG, V.mat - H.da, V.mat - 20, 'stone', 'Kẹp lợi');
           if (t.top === 'sink') B(x + 100, x1 - 100, 110, 520, V.mat - 2, V.mat + 2, 'app', 'Chậu');
           if (t.top === 'hob') B(x + 60, x1 - 60, 70, 530, V.mat, V.mat + 8, 'app', 'Bếp nấu'); }
         if (t.f === 'hood') { const cw = Math.max(240, s.w / 3), c = (x + x1) / 2; B(x + 30, x1 - 30, 0, 480, y0, y0 + 120, 'app', 'Hút mùi'); B(c - cw / 2, c + cw / 2, 30, 30 + cw * .8, y0 + 120, y1, 'app', 'Ống hút mùi'); return; }
         if (t.f === 'app') { B(x, x1, CB, FV, y0, y1, 'front', 'Mặt máy'); B(x + 10, x1 - 10, 30, CB, y0, y1 - 10, 'app', t.s); return; }
         // thùng
         const fr = t.f === 'fridge', bt = fr ? (s.h || H.fridge) + H.fair : y0;
-        B(x, x + K, 0, CB, y0, y1, 'body', 'Hồi'); B(x1 - K, x1, 0, CB, y0, y1, 'body', 'Hồi');
-        B(x + K, x1 - K, 0, CB, bt, bt + K, 'body', fr ? 'Đợt trên tủ lạnh' : 'Đáy');
-        if (up || tall) B(x + K, x1 - K, 0, CB, y1 - K, y1, 'body', 'Nóc');
-        else { B(x + K, x1 - K, CB - 100, CB, y1 - K, y1, 'body', 'Giằng'); B(x + K, x1 - K, 0, 100, y1 - K, y1, 'body', 'Giằng'); }
+        B(x, x + K, 0, CZ, y0, y1, 'body', 'Hồi'); B(x1 - K, x1, 0, CZ, y0, y1, 'body', 'Hồi');
+        B(x + K, x1 - K, 0, CZ, bt, bt + K, 'body', fr ? 'Đợt trên tủ lạnh' : 'Đáy');
+        if (up || tall) B(x + K, x1 - K, 0, CZ, y1 - K, y1, 'body', 'Nóc');
+        else { B(x + K, x1 - K, CZ - 100, CZ, y1 - K, y1, 'body', 'Giằng'); B(x + K, x1 - K, 0, 100, y1 - K, y1, 'body', 'Giằng'); }
         B(x + K, x1 - K, 12, 20, bt + K, y1 - (up || tall ? K : 0), 'body', 'Hậu');
         if (fr) B(x + K + H.fgap, x1 - K - H.fgap, 30, 30 + (s.d || H.fdepth), 0, s.h || H.fridge, 'app', 'Tủ lạnh');
         // mặt cánh: tủ góc trừ phần khuất (ván che 18 thẳng hàng cánh) + nẹp
         let a = x, b = x1;
         if (t.corner) {
-          const BW = up ? D.up : H.corner, NV = up ? D.up : D.lo, cend = cE(st, wi) && s.i === w[r].length - 1;
-          if (cend) { B(x1 - BW, x1 - K, CB, FV, y0, y1, 'body', 'Ván che góc'); B(x1 - BW - nep(st), x1 - BW, CB, NV, y0, y1, 'body', 'Nẹp góc'); b = x1 - BW - nep(st); }
-          else { B(x + K, x + BW, CB, FV, y0, y1, 'body', 'Ván che góc'); B(x + BW, x + BW + nep(st), CB, NV, y0, y1, 'body', 'Nẹp góc'); a = x + BW + nep(st); }
+          // nẹp góc bằng mặt cánh (không nhô ra trước cánh)
+          const BW = up ? D.up : H.corner, cend = cE(st, wi) && s.i === w[r].length - 1;
+          if (cend) { B(x1 - BW, x1 - K, CB, FV, y0, y1, 'body', 'Ván che góc'); B(x1 - BW - nep(st), x1 - BW, CB, FV, y0, y1, 'body', 'Nẹp góc'); b = x1 - BW - nep(st); }
+          else { B(x + K, x + BW, CB, FV, y0, y1, 'body', 'Ván che góc'); B(x + BW, x + BW + nep(st), CB, FV, y0, y1, 'body', 'Nẹp góc'); a = x + BW + nep(st); }
         }
-        const G = 1.5, door = (u0, u1, z0, z1, nm) => B(u0 + G, u1 - G, CB, FV, z0 + G, z1 - G, 'front', nm);
-        const cols = (z0, z1, nm, kk) => { const k = kk || (b - a <= H.door ? 1 : Math.ceil((b - a) / 500)), lw = (b - a) / k; for (let i = 0; i < k; i++) door(a + i * lw, a + (i + 1) * lw, z0, z1, nm); };
-        const rows = (k, z0, z1, nm) => { const hh = (z1 - z0) / k; for (let i = 0; i < k; i++) door(a, b, z0 + i * hh, z0 + (i + 1) * hh, nm); };
+        // mặt cánh theo tuỳ chọn như hình 2D: lọt hồi lùi 18 ở mép ngoài khoang; khe móc hụt 20 ở mép tay nắm (lộ rãnh tối), không thì núm / tay nắm;
+        // huỳnh pano: khung 18 + lõi mỏng lùi 6. e: mép tay nắm 't' trên · 'b' dưới · 'v' dọc; side 'l' | 'r'; bar: tay nắm thanh giữa cánh
+        const G = 1.5, IN = O.lot ? K : 0;
+        const door = (u0, u1, z0, z1, nm, e, side, bar) => {
+          let [p0, p1, q0, q1] = [u0 + (u0 - a < 1 ? IN : 0) + G, u1 - (b - u1 < 1 ? IN : 0) - G, z0 + (z0 - y0 < 1 ? IN : 0) + G, z1 - (y1 - z1 < 1 ? IN : 0) - G];
+          if (O.khe && e !== 'b') {
+            if (e === 'v') { const g = side === 'l' ? [p0, p0 + 20] : [p1 - 20, p1]; B(g[0], g[1], CB - 1, CB, q0, q1, 'plinth', 'Khe móc'); if (side === 'l') p0 += 20; else p1 -= 20; }
+            else { B(p0, p1, CB - 1, CB, q1 - 20, q1, 'plinth', 'Khe móc'); q1 -= 20; }
+          }
+          const pp = O.pano && p1 - p0 > 150 && q1 - q0 > 150 ? Math.min(70, (p1 - p0) / 5, (q1 - q0) / 5) : 0;
+          if (pp) { B(p0, p1, CB, FV, q0, q0 + pp, 'front', nm); B(p0, p1, CB, FV, q1 - pp, q1, 'front', nm); B(p0, p0 + pp, CB, FV, q0 + pp, q1 - pp, 'front', nm); B(p1 - pp, p1, CB, FV, q0 + pp, q1 - pp, 'front', nm); B(p0 + pp, p1 - pp, CB, FV - 6, q0 + pp, q1 - pp, 'front', nm + ' – lõi pano'); }
+          else B(p0, p1, CB, FV, q0, q1, 'front', nm);
+          if (O.khe) return;   // khe móc: tủ trên vát mép dưới, không tay nắm
+          const hy = e === 'b' ? q0 + 60 : e === 'v' ? z0 + 800 : q1 - 60, hx = bar ? (p0 + p1) / 2 : side === 'l' ? p0 + 60 : p1 - 60, hw = bar ? Math.min(90, (p1 - p0) / 4) : 10;
+          B(hx - hw, hx + hw, FV, FV + 25, hy - 8, hy + 8, 'app', 'Tay nắm');
+        };
+        const edge = (z0, z1) => up || z0 > 1400 ? 'b' : z1 - z0 > 1000 ? 'v' : 't';
+        const cols = (z0, z1, nm, kk) => { const k = kk || (b - a <= H.door ? 1 : Math.ceil((b - a) / 500)), lw = (b - a) / k; for (let i = 0; i < k; i++) door(a + i * lw, a + (i + 1) * lw, z0, z1, nm, edge(z0, z1), k === 1 || i % 2 === 0 ? 'r' : 'l'); };
+        const rows = (k, z0, z1, nm) => { const hh = (z1 - z0) / k; for (let i = 0; i < k; i++) door(a, b, z0 + i * hh, z0 + (i + 1) * hh, nm, up ? 'b' : 't', 'r', true); };
         if (up) {
           const tot = y1 - y0, low = tot >= H.upLow + 400 ? Math.max(H.upLow, tot - 600) : tot, mid = y0 + low;
           if (t.f === 'open') B(x + K, x1 - K, 0, CB, y0 + low / 2, y0 + low / 2 + K, 'body', 'Đợt');
@@ -811,11 +834,15 @@
         else if (t.f === 'c') cols(y0, y1, 'Cánh');
         else if (t.f === 'd2' || t.f === 'd3') rows(t.f === 'd2' ? 2 : 3, y0, y1, 'Mặt ngăn kéo');
         else if (t.f === 'p1') rows(1, y0, y1, 'Mặt giá kéo');
-        else if (t.f === 'oven') { door(a, b, y0, y0 + 150, 'Mặt ngăn kéo'); B(a + 20, b - 20, 30, FV, y0 + 160, y1 - 10, 'app', 'Lò nướng'); }
+        else if (t.f === 'oven') { door(a, b, y0, y0 + 150, 'Mặt ngăn kéo', 't', 'r', true); B(a + 20, b - 20, 30, FV, y0 + 160, y1 - 10, 'app', 'Lò nướng'); }
         else if (t.f === 'ovens') { rows(2, y0, y0 + 700, 'Mặt ngăn kéo'); B(a + 20, b - 20, 30, FV, y0 + 700, y0 + 1300, 'app', 'Lò nướng'); B(a + 20, b - 20, 30, FV, y0 + 1300, y0 + 1700, 'app', 'Vi sóng'); cols(y0 + 1700, y1, 'Cánh'); }
         else if (t.f === 'tallc') { cols(y0, y0 + 1300, 'Cánh'); cols(y0 + 1300, y1, 'Cánh'); }
       });
     });
+    // chân ở góc: 2 thanh vuông góc gần nhau (≤ 150) thì kéo dài cho nối vào nhau
+    const ch = out.filter(c => c.k === 'plinth' && c.n === 'Chân'), along = c => c.x[1] - c.x[0] > c.z[1] - c.z[0], near = (p, r) => p[1] > r[0] - 150 && p[0] < r[1] + 150;
+    for (const p of ch.filter(along)) for (const q of ch.filter(c => !along(c)))
+      if (near(q.x, p.x) && near(p.z, q.z)) { p.x = [Math.min(p.x[0], q.x[0]), Math.max(p.x[1], q.x[1])]; q.z = [Math.min(q.z[0], p.z[0]), Math.max(q.z[1], p.z[1])]; }
     return out;
   }
 
