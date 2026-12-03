@@ -38,7 +38,9 @@
     });
     addEventListener('mousemove', e => { if (!pan) return; zoom[0] = pan.z[0] - (e.clientX - pan.x) * pan.k; zoom[1] = pan.z[1] - (e.clientY - pan.y) * pan.k; apply(); });
     addEventListener('mouseup', () => { if (pan) { pan = null; draw.classList.remove('is-pan'); } });
-    return () => { const s = svg(); if (!s) return; s.dataset.vb = s.getAttribute('viewBox'); apply(); };
+    // vẽ lại: khung hình đổi (đổi dạng bếp, dài tường, hoàn tác…) thì bỏ phóng to cũ
+    let full = null;
+    return () => { const s = svg(); if (!s) return; const v = s.getAttribute('viewBox'); if (v !== full) zoom = null; full = s.dataset.vb = v; apply(); };
   }
 
 
@@ -157,7 +159,8 @@
     if (head) head.prepend(acts); else rootEl.querySelector('.kb-left').prepend(acts);
     const q = s => rootEl.querySelector(s), draw = q('.kb-draw'), menu = q('.kb-menu'), zp = zoomPan(draw);
     const sideOn = on => { rootEl.classList.toggle('kb-noside', !on); acts.querySelector('[data-act=side]').classList.toggle('is-on', on); };
-    try { sideOn(localStorage.getItem(SIDE) !== '0'); } catch { sideOn(true); }
+    // chưa chọn lần nào: màn hẹp (< 1600) ẩn bảng cho hình rộng
+    try { const v = localStorage.getItem(SIDE); sideOn(v ? v !== '0' : innerWidth >= 1600); } catch { sideOn(true); }
     // lịch sử thao tác (Ctrl+Z / Ctrl+Y): ảnh chụp sau mỗi lần lưu; o.load(st) nạp lại 1 ảnh chụp
     let hist = [], pos = -1, restoring = false;
     const snap = () => JSON.stringify(o.state());
@@ -205,8 +208,10 @@
       rootEl.appendChild(box);
       const text = cadScript(box.querySelector('svg'));
       box.remove();
-      return copy(text, 'Đã copy ' + (text.split('\n').length - 3) + ' nét – AutoCAD: bấm vào ô Command, Ctrl+V. Ctrl+Z 1 lần là gỡ.');
+      return copy(text, 'Đã copy ' + text.split('\n').filter(l => l.startsWith('(gdh ')).length + ' nét – AutoCAD: bấm vào ô Command, Ctrl+V. Ctrl+Z 1 lần là gỡ.');
     }
+    // ô số cột thiết lập: nhập xong thì thôi giữ con trỏ, để Ctrl+Z / Ctrl+Y về hoàn tác phương án
+    rootEl.addEventListener('change', e => { if (e.target.closest('.kb-bar')) e.target.blur?.(); });
     acts.addEventListener('click', e => {
       const act = e.target.closest('button')?.dataset.act, st = o.state();
       if (act === 'undo') return go(-1);

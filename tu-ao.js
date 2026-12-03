@@ -129,7 +129,7 @@
   }
   function summary(st) {
     const V = lv(st), lines = ['PHƯƠNG ÁN CÔNG NĂNG ' + cfg.name + ' – dài ' + st.len + (st.low ? ' · tủ thấp cao ' + st.low : ' · trần ' + st.ceil) + ' · sâu ' + V.D + ' · ' + (st.door === 'lua' ? 'cánh lùa' : 'cánh mở' + (st.khe ? ' khe móc' : ' tay nắm')) + (st.top && !st.low ? ' · kho nóc ' + H.top : '')];
-    st.cols.forEach((c, i) => lines.push('Khoang ' + (i + 1) + ' rộng ' + c.w + ': ' + [...eff(c, V).map(x => ITEMS[x.t].s + ' ' + x.h), ...(loN(c) ? ['lộ mặt ' + loN(c) + ' ngăn kéo'] : []), ...(V.inner - sum(eff(c, V), x => x.h) > 150 ? [cfg.rest.s.toLowerCase() + ' ' + (V.inner - used(c))] : [])].join(' + ')));
+    st.cols.forEach((c, i) => lines.push('Khoang ' + (i + 1) + ' rộng ' + c.w + ': ' + [...eff(c, V).map(x => ITEMS[x.t].s + ' ' + x.h), ...(st.door === 'mo' && loN(c) ? ['lộ mặt ' + loN(c) + ' ngăn kéo'] : []), ...(V.inner - sum(eff(c, V), x => x.h) > 150 ? [cfg.rest.s.toLowerCase() + ' ' + (V.inner - used(c))] : [])].join(' + ')));
     const w = warnings(st);
     if (w.length) lines.push('Lưu ý: ' + w.join('; '));
     return lines.join('\n');

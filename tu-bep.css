@@ -121,7 +121,7 @@ body.kb-page main { box-sizing: border-box; max-width: 2400px; margin: 0 auto; p
 }
 @media (max-width: 860px) {
   .kb-side { grid-column: auto; }
-  .kb-body { grid-template-columns: 1fr; }
+  .kb-body, .kb.kb-noside .kb-body { grid-template-columns: 1fr; }
   .kb-left, .kb-views { position: static; max-height: none; }
   .kb-pal-list { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 }

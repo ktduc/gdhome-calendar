@@ -171,14 +171,14 @@
     // dãy có đầu phải bị che: tủ cuối (sát mặt cắt tủ dãy kia) nới ra khớp mặt cắt nếu chỉ hở ≤ 450
     for (const wi of [0, 1]) if (ce(st, wi)) for (const r of ['lo', 'up']) {
       const list = st.walls[wi][r], last = list.at(-1), left = limit(st, wi, r) - sum(list);
-      if (last && last.t !== 'trong' && TYPES[last.t].g !== 'tall' && left > 0 && left <= H.door) last.w += left;
+      if (last && last.t !== 'trong' && TYPES[last.t].g !== 'tall' && !TYPES[last.t].corner && left > 0 && left <= H.door) last.w += left;
     }
     // tủ góc cuối dãy luôn sát góc tường: phần hở / thừa trước nó dồn vào khoảng trống ngay trước (lẻ < 200 thì tủ thường bên cạnh nới ra)
     for (const wi of [0, 1, 2]) if (cE(st, wi)) for (const r of ['lo', 'up']) {
       const row = st.walls[wi][r], z = row.at(-1), y = row.at(-2), left = limit(st, wi, r) - sum(row);
       if (!z || !TYPES[z.t].corner || !y || !left) continue;
-      if (y.t === 'trong' && !y.p) { y.w += left; if (y.w <= 0) row.splice(-2, 1); }
-      else if (left > 0 && left < 200 && !TYPES[y.t].corner && !TYPES[y.t].axis && !MAIN.has(y.t) && TYPES[y.t].g !== 'tall') y.w += left;
+      if (y.t === 'trong' && !y.p) { y.w += left; if (y.w <= 0) { row.splice(-2, 1); if (y.w < 0) shrinkRow(row, -y.w, st); } }
+      else if (left > 0 && left < 200 && !y.p && !TYPES[y.t].corner && !TYPES[y.t].axis && !MAIN.has(y.t) && TYPES[y.t].g !== 'tall') y.w += left;
       else if (left > 0) row.splice(-1, 0, {t: 'trong', w: left});
       else shrinkRow(row, -left, st);   // dãy dài quá: co ngăn chèn giữa để tủ góc không lòi qua góc
     }
@@ -292,13 +292,13 @@
     if (!ax) up.w = lo.w;
     const ls = spans(w.lo)[w.lo.indexOf(lo)];
     let diff = Math.round((ax ? ls.x + (ls.w - up.w) / 2 : ls.x) - spans(w.up)[k].x);   // mm chẵn: link chỉ giữ số nguyên
-    if (prev?.t === 'trong') {
+    if (prev?.t === 'trong' && !prev.p) {   // khoảng khoá đầu bị che (p) giữ nguyên, bù bằng khoảng trống mới sau nó
       const v = prev.w + diff;
       if (v > 0) { prev.w = v; return; }
       w.up.splice(k - 1, 1); k--; prev = w.up[k - 1]; diff = v;
     }
     if (diff > 0) w.up.splice(k, 0, {t: 'trong', w: diff});
-    else if (diff < 0 && prev && !TYPES[prev.t].axis && prev.w + diff >= 200) prev.w += diff;
+    else if (diff < 0 && prev && !prev.p && !TYPES[prev.t].axis && prev.w + diff >= 200) prev.w += diff;
     else if (diff < 0 && !ax && up.w + diff >= 200) up.w += diff;
   }
   // shortcut: chỉ gióng khi tủ dưới gắn đúng 1 tủ trên, gắn nhiều tủ (vd 2 tủ trên 400 trên chậu 800) thì để nguyên
@@ -969,7 +969,7 @@
       const g = e.target.closest('[data-m]');
       if (!g) return;
       e.preventDefault();
-      sel = {wi: +g.dataset.wall, row: g.dataset.row, i: +g.dataset.i}; cur = sel.wi;
+      sel = {wi: +g.dataset.wall, row: g.dataset.row, i: +g.dataset.i}; cur = sel.wi; msel = [];
       render();
       openMenu(e.clientX, e.clientY);
     });

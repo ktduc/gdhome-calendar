@@ -319,3 +319,16 @@ test('tủ bếp: tủ góc cuối dãy sát góc tường, FIT ổn định, d�
   assert.equal(K.spread(I, 0, 'lo', [1, 2]), left);
   assert.equal(row.reduce((a, x) => a + x.w, 0), lim);
 });
+
+test('tủ bếp: tường bắt đầu sau góc vẫn gióng tủ trên theo tủ dưới, khoảng khoá góc giữ nguyên', () => {
+  const st = K.normalize(Object.assign(K.sampleL(), {own: {a: 1, b: 2}}));   // tường 1 đầu bị che
+  K.fixCorner(st);
+  const w = st.walls[0];
+  const i = w.lo.findIndex(x => x.t === 'chau');
+  K.resize(st, 0, 'lo', i, w.lo[i].w + 100); K.fixCorner(st); K.snapGaps(st);   // tủ chậu rộng ra 100: tủ trên phía sau dời theo
+  assert.equal(w.up[0].w, 350, 'khoảng khoá đầu tủ trên vẫn 350');
+  assert.equal(w.lo[0].w, 600, 'khoảng khoá đầu tủ dưới vẫn 600');
+  const mid = (row, t) => { let a = 0; for (const it of row) { if (it.t === t) return a + it.w / 2; a += it.w; } return NaN; };
+  assert.equal(mid(w.up, 'say'), mid(w.lo, 'chau'), 'giá bát cùng trục chậu');
+  assert.equal(mid(w.up, 'hut'), mid(w.lo, 'bep'), 'hút mùi cùng trục bếp');
+});

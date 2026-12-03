@@ -6935,10 +6935,11 @@ cases['tu-ao'] = async page => {
   assert.equal(await lo(), 0, 'Nút ↶');
   await page.locator('.kb-acts:visible [data-act=redo]').click();
   assert.equal(await lo(), 2, 'Nút ↷');
+  const side0 = await page.locator(R + '.kb-side').isVisible();
   await page.locator('.kb-acts:visible [data-act=side]').click();
-  assert.ok(await page.locator(R + '.kb-side').isHidden(), 'Ẩn bảng công năng');
+  assert.equal(await page.locator(R + '.kb-side').isVisible(), !side0, 'Ẩn / hiện bảng công năng');
   await page.locator('.kb-acts:visible [data-act=side]').click();
-  assert.ok(await page.locator(R + '.kb-side').isVisible(), 'Hiện lại bảng');
+  assert.equal(await page.locator(R + '.kb-side').isVisible(), side0, 'Bấm lại về như cũ');
   // bấm đúp phóng to giống tủ bếp
   const wvb = () => page.evaluate(() => document.querySelector('.wd .kb-draw svg').viewBox.baseVal.width), w0 = await wvb();
   await page.locator(R + '.kb-draw svg').dblclick({position: {x: 40, y: 40}});
