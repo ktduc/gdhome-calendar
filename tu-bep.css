@@ -139,3 +139,22 @@ body.kb-page main { box-sizing: border-box; max-width: 2400px; margin: 0 auto; p
 .kb-khe { fill: #5a4e41; opacity: .35; }
 .kb-fitbtn { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); box-shadow: 0 6px 18px rgba(50, 42, 34, .2); }
 .kb-fitbtn[hidden] { display: none; }
+/* mặt bằng nhìn mặt đá: nét chia khoang mờ, viền mặt đá liền; tên tường trên dải tường */
+.kb-box.kb-pdiv { stroke: #c9bfb1; stroke-width: 4; stroke-dasharray: 24 16; }
+.kb-ctop { fill: none; stroke: #5a4e41; stroke-width: 10; pointer-events: none; }
+.kb-wname { fill: #fff; font: 500 80px Roboto, sans-serif; dominant-baseline: middle; pointer-events: none; }
+.kb-table tr.kb-w2 td { background: #eef5ee; }
+.kb-table tr.kb-w3 td { background: #f6eef4; }
+/* kích thước (dim) – cũng là nguồn DIMLINEAR khi copy sang AutoCAD */
+.kb-dg { pointer-events: none; }
+.kb-dg line { stroke: #8a7f72; stroke-width: 4; }
+.kb-dg text { fill: #5a4e41; font: 400 55px Roboto, sans-serif; text-anchor: middle; }
+/* mặt cắt cấu tạo: ván cắt đậm, ván nhìn thấy nét mảnh, chú thích dây dẫn */
+.kb-secd { pointer-events: none; }
+.kb-cut { fill: #c8b79e; stroke: #2b241d; stroke-width: 4; }
+.kb-sv { fill: none; stroke: #8a7f72; stroke-width: 3; }
+.kb-stone { fill: #6f655a; stroke: #2b241d; stroke-width: 4; }
+.kb-lead { stroke: #8a7f72; stroke-width: 3; }
+.kb-leaddot { fill: #5a4e41; }
+.kb-lab { fill: #3c342b; font: 400 50px Roboto, sans-serif; dominant-baseline: middle; }
+.kb-aisle[hidden] { display: none; }

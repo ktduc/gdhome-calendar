@@ -189,9 +189,11 @@ test('tủ bếp: thao tác ngẫu nhiên giữ bất biến', () => {
   const rnd = k => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % k; };
   const keys = Object.keys(K.TYPES);
   for (let run = 0; run < 300; run++) {
-    const st = K.normalize(rnd(2) ? K.sampleL() : K.sample());
+    const st = K.normalize([K.sample, K.sampleL, K.sampleU][rnd(3)]());
+    if (rnd(3) === 0) st.island = true; else if (rnd(5) === 0) st.shape = 'II';
+    K.fixCorner(st);
     for (let step = 0; step < 12; step++) {
-      const ws = st.shape === 'L' ? [0, 1] : [0], wi = ws[rnd(ws.length)], r = rnd(2) ? 'lo' : 'up', row = st.walls[wi][r], op = rnd(6);
+      const ws = K.act(st), wi = ws[rnd(ws.length)], r = rnd(2) ? 'lo' : 'up', row = st.walls[wi][r], op = rnd(6);
       if (!row.length) continue;
       const i = rnd(row.length);
       if (op === 0) K.relocate(st, wi, r, i, ws[rnd(ws.length)], rnd(st.walls[wi].len));
@@ -203,14 +205,40 @@ test('tủ bếp: thao tác ngẫu nhiên giữ bất biến', () => {
       K.fixCorner(st); K.snapGaps(st);
       const tag = 'run ' + run + ' step ' + step;
       for (const w of st.walls) for (const x of [...w.lo, ...w.up]) assert.ok(Number.isFinite(x.w) && x.w > 0, tag + ' rộng hỏng ' + JSON.stringify(x));
-      if (st.shape === 'L') {
-        assert.ok(K.TYPES[st.walls[0].lo[0].t].corner, tag + ' góc dưới');
-        if (st.walls[0].up.length) assert.equal(st.walls[0].up[0].t, 'tcg', tag + ' góc trên');
+      for (const c of [0, 2]) if (K.cs(st, c)) {
+        assert.ok(K.TYPES[st.walls[c].lo[0].t].corner, tag + ' góc dưới ' + c);
+        if (st.walls[c].up.length) assert.equal(st.walls[c].up[0].t, 'tcg', tag + ' góc trên ' + c);
       }
+      assert.deepEqual(st.walls[3].up, [], tag + ' đảo không có tủ trên');
       const snap = JSON.stringify(st); K.fixCorner(st); K.snapGaps(st);
       assert.equal(JSON.stringify(st), snap, tag + ' tự dọn lần 2 không đổi gì');
       assert.deepEqual(K.decode(K.encode(st)), K.normalize(st), tag + ' link');
       assert.ok(Array.isArray(K.warnings(st)) && typeof K.summary(st) === 'string');
     }
   }
+});
+
+test('tủ bếp: chữ U, song song, bàn đảo', () => {
+  const u = K.normalize(K.sampleU());
+  assert.deepEqual(K.warnings(u), [], 'mẫu chữ U hợp lệ');
+  assert.deepEqual(K.act(u), [0, 1, 2]);
+  assert.equal(u.walls[2].lo[0].t, 'goc', 'tường 3 bắt đầu bằng tủ góc');
+  assert.equal(K.limit(u, 0, 'lo'), 3600 - 600, 'tường 1 chữ U: đầu phải bị tủ góc tường 3 che');
+  assert.equal(K.limit(u, 0, 'up'), 3600 - 350);
+  assert.equal(K.limit(u, 2, 'lo'), 2400, 'tường 3 không bị che');
+  const isl = K.normalize({...K.sampleU(), island: true, aisle: 800, walls: [...K.sampleU().walls.slice(0, 3), {len: 2000, lo: [{t: 'nk', w: 600}], up: [{t: 'tc', w: 600}]}]});
+  assert.deepEqual(isl.walls[3].up, [], 'đảo không nhận tủ trên');
+  assert.deepEqual(K.decode(K.encode(isl)), isl, 'đảo + lối đi giữ qua link');
+  assert.match(K.warnings(isl).join('|'), /Lối đi giữa 2 dãy tủ 800/);
+  assert.equal(K.relocate(isl, 0, 'up', 1, 3, 100), 1, 'kéo tủ trên sang đảo: không đổi');
+  const ii = K.normalize({...K.sample(), shape: 'II', island: true});
+  assert.equal(ii.island, false, 'song song không có đảo');
+  assert.deepEqual(K.act(ii), [0, 1]);
+  assert.equal(K.limit(ii, 1, 'lo'), 2400, 'song song không có góc');
+  assert.match(K.summary(ii), /song song 2 vế · lối đi 1200/);
+  const lo = K.normalize({...K.sample(), walls: [{len: 3200, lo: [{t: 'lo', w: 800}]}]});
+  assert.deepEqual(lo.walls[0].lo, [{t: 'lo', w: 800}], 'tủ lò 800 (lò 600 + nẹp bù)');
+  const svg = K.drawSvg(lo, null, true);
+  assert.equal((svg.match(/kb-panel/g) || []).length >= 2, true, 'nẹp bù 2 bên lò');
+  for (const st of [u, isl, ii]) { const d = K.drawSvg(st, null, true); assert.ok(!/NaN|undefined/.test(d)); assert.ok(d.includes("MẶT CẮT TỦ DƯỚI") && d.includes("MẶT CẮT TỦ TRÊN")); assert.ok((d.match(/class="kb-dg"/g) || []).length > 20, 'có dim'); }
 });

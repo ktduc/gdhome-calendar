@@ -6719,7 +6719,7 @@ cases['tu-bep'] = async page => {
   // trần nhập được, nút Chi tiết bật/tắt
   await page.locator('[data-ceil]').fill('3000');
   await page.locator('[data-ceil]').press('Enter');
-  assert.ok(await page.locator('[data-layer=elev] text', {hasText: 'Trần 3000'}).count() === 1);
+  assert.equal(await page.locator('[data-layer=elev] .kb-dg text', {hasText: /^3000$/}).count(), 1, 'Dim tổng cao trần');
   await page.locator('[data-act=detail]').click();
   assert.equal(await page.locator('.kb-draw .kb-panel, .kb-draw .kb-gio, .kb-draw .kb-dimline').count(), 0, 'Tắt chi tiết: vẽ gọn');
   await page.locator('[data-act=detail]').click();
@@ -6789,6 +6789,29 @@ cases['tu-bep'] = async page => {
   assert.ok(Math.abs(bu.x + bu.width / 2 - bl.x - bl.width / 2) < 3, 'Giá bát cùng trục chậu: ' + JSON.stringify([bu, bl]));
   assert.match(await t2('lo', 1), /Tủ lạnh \(kho trên\) 726$/, 'Tủ tường 2 tự co hết cỡ (vẫn thừa -> báo)');
   assert.equal(await page.locator('[data-layer=plan] [data-wall="0"][data-row=lo]').count(), 3);
+  // chữ U (mẫu khi chưa sửa), bàn đảo, song song; mặt cắt tủ dưới / tủ trên; dim; copy AutoCAD
+  await page.locator('[data-act=reset]').click();
+  await page.locator('[data-shape=U]').click();
+  assert.equal(await page.locator('[data-layer=elev]').count(), 3, 'Chữ U: 3 mặt đứng');
+  assert.equal(await page.locator('.kb-warn li').count(), 0, 'Mẫu chữ U hợp lệ');
+  assert.match(await page.locator('[data-layer=plan] [data-wall="2"][data-i="0"] title').textContent(), /Tủ góc/, 'Tường 3 bắt đầu bằng tủ góc');
+  assert.equal(await page.locator('.kb-secd').count(), 2, 'Mặt cắt tủ dưới + tủ trên');
+  assert.ok(await page.locator('.kb-dg').count() > 40, 'Có dim');
+  assert.ok(await page.locator('[data-layer=plan] .kb-pdiv').count() > 5 && await page.locator('[data-layer=plan] .kb-ctop').count() >= 3, 'Mặt bằng: chia khoang mờ + viền mặt đá');
+  await page.locator('[data-act=island]').click();
+  assert.equal(await page.locator('[data-layer=elev][data-wall="3"]').count(), 1, 'Có mặt đứng đảo');
+  assert.ok(await page.locator('[data-lw="3"]').isVisible() && await page.locator('.kb-aisle').isVisible(), 'Ô dài đảo + lối đi');
+  await page.evaluate(() => { navigator.clipboard.writeText = async t => { window.__cad = t; }; });
+  await page.locator('[data-act=cad]').click();
+  const cad = await page.evaluate(() => window.__cad);
+  assert.match(cad, /^\(progn[\s\S]*\(gdh "D" 5 \(list [\d. -]+"_[HV]"\)\)[\s\S]*\(command "_\.UNDO" "_E"\)/, 'Lệnh AutoCAD: nét + dim thật, gói 1 lần undo');
+  assert.match(cad, /\(gdh "T" 3 .*\\\\U\+1EB6T B/, 'Chữ tiếng Việt mã \\U+ (font Arial)');
+  assert.ok(cad.split('\n').every(l => l.length < 600), 'Mỗi dòng ngắn');
+  await page.locator('[data-shape=II]').click();
+  assert.ok(await page.locator('[data-act=island]').isHidden(), 'Song song: không có đảo');
+  assert.equal(await page.locator('[data-layer=elev]').count(), 2);
+  await page.locator('[data-act=reset]').click();
+  await page.locator('[data-shape=L]').click();   // phần sau: link khách chữ L
   for (const width of [1280,1440,1920,2560,390]) {
     await page.setViewportSize({width,height:900});
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),width,'Không tràn ngang ở ' + width);
