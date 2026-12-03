@@ -10,7 +10,7 @@
   // hở giữa bếp dưới và tủ trên luôn 600, trương 40 trên đỉnh tủ trên / tủ cao đến trần (trần nhập được, mặc định 2700)
   // Tủ trên 2 hàng cánh: hàng dưới ≥ 650 (vừa giá bát), hàng kho phía trên 400–600. Cánh ≤ 450 thì 1 cánh, không cánh nào < 200.
   // Tủ lạnh: 2 hồi gỗ 18 hai bên, khe 45 mỗi bên (40-50), hộc cao hơn tủ lạnh 60, đợt 18 rồi tủ kho phía trên
-  const H = {chan: 100, da: 40, mat: 850, hop: 600, cap: 40, ceil: 2700, fridge: 1800, fdepth: 650, panel: 18, fgap: 45, fair: 60, upLow: 650, door: 450, corner: 600};
+  const H = {chan: 100, da: 40, mat: 850, hop: 600, cap: 40, ceil: 2700, fridge: 1800, fdepth: 650, panel: 18, fgap: 45, fair: 60, upLow: 650, door: 450, corner: 582};   // corner: phần khuất tủ góc dưới = tới mặt cánh tủ dãy vuông góc (600 - cánh 18), nẹp đứng ngay sau
   // nẹp góc (giữa phần khuất tủ góc và cánh): khe móc 20, có núm / tay nắm 40 cho tay nắm không vướng tủ vuông góc
   const nep = st => st.opt?.khe ? 20 : 40;
   const D = {lo: 600, up: 350};
@@ -488,8 +488,9 @@
       // tủ góc: 600 khuất sau tủ tường kia (tấm che), cánh ở phần còn lại
       if (it && TYPES[it.t].corner) {
         const B = up ? D.up : H.corner;
-        if (it.cend) { a.push(R(x + mw - B + 8, y0 + 8, B - 16, y1 - y0 - 16, 'kb-blind'), R(x + mw - B - nep(st), y0, nep(st), y1 - y0, 'kb-panel')); mw -= B + nep(st); }
-        else { a.push(R(x + 8, y0 + 8, B - 16, y1 - y0 - 16, 'kb-blind'), R(x + B, y0, nep(st), y1 - y0, 'kb-panel')); x += B + nep(st); mw -= B + nep(st); }
+        // phần khuất băng kín tới tường (không chừa viền), nẹp ngay sau
+        if (it.cend) { a.push(R(x + mw - B, y0, B, y1 - y0, 'kb-blind'), R(x + mw - B - nep(st), y0, nep(st), y1 - y0, 'kb-panel')); mw -= B + nep(st); }
+        else { a.push(R(x, y0, B, y1 - y0, 'kb-blind'), R(x + B, y0, nep(st), y1 - y0, 'kb-panel')); x += B + nep(st); mw -= B + nep(st); }
       }
       if (up) {
         // tủ trên 2 hàng cánh: hàng dưới ≥ 650 (vừa giá bát), hàng kho trên 400–600; tủ thấp quá thì 1 hàng
@@ -685,7 +686,8 @@
         let x = s.x, mw = s.w;
         const rowA = low || t.g === 'tall' ? w.lo : w.up, cend = t.corner && cE(st, wi) && s.i === rowA.length - 1;
         // tủ góc: thùng băng hết vào góc, phần khuất che bằng ván mặt 18 thẳng hàng cánh + nẹp
-        if (t.corner) { const B = up ? D.up : H.corner; if (cend) { o.push(box(f, x + mw - B, B - K, CB, FV, 'kb-cut'), box(f, x + mw - B - nep(st), nep(st), CB, FV, 'kb-cut')); } else { o.push(box(f, x + K, B - K, CB, FV, 'kb-cut'), box(f, x + B, nep(st), CB, FV, 'kb-cut')); x += B + nep(st); } mw -= B + nep(st); }
+        // nẹp đứng thẳng mặt cánh tủ dãy vuông góc, sâu tới đầu tủ dãy đó (lấp khe giữa mặt tủ góc và tủ dãy kia)
+        if (t.corner) { const B = up ? D.up : H.corner, NV = up ? D.up : D.lo; if (cend) { o.push(box(f, x + mw - B, B - K, CB, FV, 'kb-cut'), box(f, x + mw - B - nep(st), nep(st), CB, NV, 'kb-cut')); } else { o.push(box(f, x + K, B - K, CB, FV, 'kb-cut'), box(f, x + B, nep(st), CB, NV, 'kb-cut')); x += B + nep(st); } mw -= B + nep(st); }
         const f0 = t.f, last = (ce(st, wi) || cE(st, wi)) && rowA.findLastIndex(z => z.t !== 'trong') === s.i;
         if (f0 === 'open') { /* kệ hở: không cánh */ }
         else if (f0 === 'c' || f0 === 'tallc' || f0 === 'ovens' && !low) {
