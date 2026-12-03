@@ -544,7 +544,7 @@
       return '<g class="kb-secg">' + a.join('') + '</g>';
     };
     // cao độ: chân, mặt bếp, hở 600, tủ trên, trương + tổng trần (kích thước dọc ở mép ngoài cùng)
-    const levels = (x, k) => chainV(uniq([0, V.mat, V.upB, V.top, C]).map(Y), x, x + k * 260) + dim(x, Y(0), x, Y(C), 'v', x + k * 480);
+    const levels = (x, k) => chainV(uniq([0, V.mat, V.upB, V.top, C]).map(Y), x, x + k * 200) + dim(x, Y(0), x, Y(C), 'v', x + k * 350);
     if (wi !== 3) o.push('<rect x="0" y="0" width="' + W + '" height="' + C + '" class="kb-wall"/>');
     o.push(T(W / 2, -560, 'MẶT ĐỨNG ' + WN(wi).toUpperCase(), 90, 'kb-dim kb-ttl'));
     if (ce(st, wi) && !det) o.push(R(W - D.lo, 0, D.lo, V.mat, 'kb-blind'), R(W - D.up, V.upB, D.up, V.top - V.upB, 'kb-blind'), T(W - D.lo / 2, V.mat / 2, 'Góc', 70, 'kb-dim'));
@@ -572,7 +572,7 @@
     // kích thước rộng từng tủ: tủ dưới dưới sàn, tủ trên trên trần, tổng dài tường ngoài cùng
     o.push(chainH(uniq([0, ...spans(w.lo).map(s => s.x + s.w)]), Y(0), Y(-200)));
     if (w.up.length) o.push(chainH(uniq([0, ...spans(w.up).map(s => s.x + s.w)]), Y(C), Y(C + 200)));
-    o.push(wi === 3 ? dim(0, Y(0), W, Y(0), 'h', Y(-380)) : dim(0, Y(C), W, Y(C), 'h', Y(C + 420)));
+    o.push(wi === 3 ? dim(0, Y(0), W, Y(0), 'h', Y(-350)) : dim(0, Y(C), W, Y(C), 'h', Y(C + 350)));
     if (det) for (const [nb, at, k] of [[nbS(st, wi), 0, 1], [nbE(st, wi), W, -1]]) if (nb >= 0) { const ow = st.walls[nb], has = r => ow[r].some(x => TYPES[x.t].g !== 'gap'); o.push(section(at, k, has('lo'), has('up'))); }
     o.push(Ln(-100, 0, W + 100, 0, 'kb-floor'));
     if (det && wi === 0) o.push('<g class="kb-human" aria-hidden="true" transform="translate(' + n(W * .62) + ' ' + (C - 1700) + ')"><ellipse cx="0" cy="112" rx="82" ry="108"/><path d="' + HUMAN + '"/></g>');
@@ -638,7 +638,7 @@
       spans(w.up).forEach(s => { if (TYPES[s.t].g !== 'gap') o.push(box(f, s.x, s.w, 0, D.up, 'kb-up-plan')); });
       // kích thước sau lưng dãy (ngoài phòng): chuỗi rộng tủ dưới, ngoài cùng tổng dài
       const vb = isl ? -350 : 0;
-      o.push(uniq([0, ...spans(w.lo).map(s => s.x + s.w), w.len]).slice(1).map((u, i, a) => dimU(f, i ? a[i - 1] : 0, u, vb, vb - 330)).join(''), dimU(f, 0, w.len, vb, vb - 560));
+      o.push(uniq([0, ...spans(w.lo).map(s => s.x + s.w), w.len]).slice(1).map((u, i, a) => dimU(f, i ? a[i - 1] : 0, u, vb, vb - 300)).join(''), dimU(f, 0, w.len, vb, vb - 450));
       // lối đi quanh đảo: trước mặt tường 1 và 2 đầu đảo
       if (isl) {
         const I = islX(st), ym = D.lo + st.aisle + D.lo / 2, xm = I.x0 + w.len / 2;
@@ -709,13 +709,13 @@
       });
       // kích thước: chuỗi rộng từng tủ sau lưng dãy, ngoài cùng tổng dài
       const row = low ? w.lo : w.up, vb = isl ? -350 : 0;
-      if (row.length) o.push(uniq([0, ...spans(row).map(s => s.x + s.w), w.len]).slice(1).map((u, i, a) => dimU(f, i ? a[i - 1] : 0, u, vb, vb - 330)).join(''), dimU(f, 0, w.len, vb, vb - 560));
+      if (row.length) o.push(uniq([0, ...spans(row).map(s => s.x + s.w), w.len]).slice(1).map((u, i, a) => dimU(f, i ? a[i - 1] : 0, u, vb, vb - 300)).join(''), dimU(f, 0, w.len, vb, vb - 450));
       // chiều sâu cấu tạo ở 1 đầu dãy không bị che
       const endFree = !ce(st, wi) && !cE(st, wi), startFree = !cs(st, wi) && !vS(st, wi);
       if (!depthDone && !isl && row.length && (endFree || startFree)) {
         depthDone = true;
         const u = endFree ? w.len + 200 : -200, k = u > 0 ? 1 : -1, d = low ? D.lo - K : D.up;
-        o.push(chainV0(f, uniq([0, 20, d - K, d]), u, u + k * 150), dimV(f, 0, d, u, u + k * 380));
+        o.push(chainV0(f, uniq([0, 20, d - K, d]), u, u + k * 150), dimV(f, 0, d, u, u + k * 300));
       }
       function chainV0(f, vs, u, lu) { return vs.slice(1).map((v, i) => dimV(f, vs[i], v, u, lu)).join(''); }
     });
@@ -746,10 +746,10 @@
     Ln(UB - 80, B - 10, UB + 120, B - 160, 'kb-lead'); T(UB + 130, B - 175, 'LED ÂM', 'kb-lab');
     Ln(D.lo - 40, M - 20, D.lo + 120, M + 150, 'kb-lead'); T(D.lo + 130, M + 140, 'ĐÁ ' + H.da + ' ĐUA 18', 'kb-lab');
     // dim: trái chi tiết ván / lòng, rồi cao độ chính, ngoài cùng tổng; phải cao độ mặt cánh; dưới sâu tủ dưới, trên sâu tủ trên, lòng tủ
-    a.push(chainV(uniq([0, H.chan, H.chan + K, top - K, top, M, B, B + K, ...(mid < T0 ? [mid - K / 2, mid + K / 2] : []), T0 - K, T0, C]).map(Y), -TW, -360, 40));
-    a.push(chainV(uniq([0, M, B, C]).map(Y), -TW, -580), dim(-TW, Y(0), -TW, Y(C), 'v', -800));
-    a.push(chainV(uniq([0, H.chan, top, M, B, mid, T0, C]).map(Y), D.lo, D.lo + 250, 45), dim(D.lo, Y(0), D.lo, Y(C), 'v', D.lo + 480));
-    a.push(chainH(uniq([0, CB, CB + K, D.lo]), Y(0), Y(-130), 40), dim(0, Y(0), D.lo, Y(0), 'h', Y(-330)));
+    a.push(chainV(uniq([0, H.chan, H.chan + K, top - K, top, M, B, B + K, ...(mid < T0 ? [mid - K / 2, mid + K / 2] : []), T0 - K, T0, C]).map(Y), -TW, -300, 40));
+    a.push(chainV(uniq([0, M, B, C]).map(Y), -TW, -450), dim(-TW, Y(0), -TW, Y(C), 'v', -600));
+    a.push(chainV(uniq([0, H.chan, top, M, B, mid, T0, C]).map(Y), D.lo, D.lo + 200, 45), dim(D.lo, Y(0), D.lo, Y(C), 'v', D.lo + 350));
+    a.push(chainH(uniq([0, CB, CB + K, D.lo]), Y(0), Y(-130), 40), dim(0, Y(0), D.lo, Y(0), 'h', Y(-280)));
     a.push(chainH(uniq([0, UB, D.up]), Y(C), Y(C + 130), 40), dim(20, Y(sl + 200), CB, Y(sl + 200), 'h', Y(sl + 200), 40), dim(20, Y(B + lowH / 2 + 150), UB, Y(B + lowH / 2 + 150), 'h', Y(B + lowH / 2 + 150), 40));
     T(D.lo / 2, -560, 'MẶT CẮT 1-1', 'kb-dim kb-ttl', 90);
     return a.join('');

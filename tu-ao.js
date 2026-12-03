@@ -229,7 +229,7 @@
     }
     o.push('<line x1="-100" y1="' + C + '" x2="' + (W + 100) + '" y2="' + C + '" class="kb-floor"/>');
     o.push(chainH(uniq([0, ...X.map((x, i) => x + st.cols[i].w)]), Y(0), Y(-200)), dim(0, Y(C), W, Y(C), 'h', Y(C + 300)));
-    o.push(chainV(uniq([0, H.chan, V.body, V.top, ...(st.low ? [] : [C])]).map(Y), W, W + 260) + dim(W, Y(0), W, Y(C), 'v', W + 480));
+    o.push(chainV(uniq([0, H.chan, V.body, V.top, ...(st.low ? [] : [C])]).map(Y), W, W + 200) + dim(W, Y(0), W, Y(C), 'v', W + 350));
     return o.join('');
   }
   // mặt bằng: tường phía trên, thân sâu D; chia khoang nét mờ; cánh mở vẽ cung 90° (gấp khúc để sang CAD), cánh lùa 2 ray
