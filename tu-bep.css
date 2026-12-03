@@ -137,6 +137,7 @@ body.kb-page main { box-sizing: border-box; max-width: 2400px; margin: 0 auto; p
 .kb-knob { fill: #fff; stroke: #5a4e41; stroke-width: 4; }
 .kb-pano { stroke: #9a8f82; stroke-width: 4; }
 .kb-khe { fill: #5a4e41; opacity: .35; }
+.kb-vat { stroke: #5a4e41; stroke-width: 3; }
 .kb-fitbtn { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); box-shadow: 0 6px 18px rgba(50, 42, 34, .2); }
 .kb-fitbtn[hidden] { display: none; }
 /* mặt bằng nhìn mặt đá: nét chia khoang mờ, viền mặt đá liền; tên tường trên dải tường */

@@ -19,6 +19,8 @@ Trả lời anh Đức bằng tiếng Việt, ngắn gọn. Mỗi lần sửa ph
 - **Vẽ**: 1 SVG đơn vị mm, cùng tỉ lệ.
   - Mặt bằng ở dưới, mặt đứng gióng thẳng phía trên (đường gióng nét đứt).
   - Ngang hàng mặt bằng chính: trái là mặt bằng cắt tủ dưới (cắt +500), phải là mặt bằng cắt tủ trên — cắt ngang, KHÔNG phải mặt cắt đứng (hồi 18, hậu 8, cánh 18, cung mở cánh, hộc ngăn kéo nét đứt).
+  - Mặt đứng các tường gặp nhau ở góc trải ra 1 dải nhưng chừa 400 và vẽ tường cắt 200 ở giữa (khỏi hiểu nhầm 1 hệ tủ liền). Cuối dải là MẶT CẮT 1-1 kiểu HSKT: tủ dưới + đá + ốp + tủ trên suốt sàn – trần, dim chi tiết ván 18 bên trái, cao độ bên phải.
+  - Nháy đúp hình: phóng to x3 quanh điểm bấm, nháy đúp lần nữa về toàn bộ.
   - Mỗi lớp là `<g data-layer=plan|elev data-wall=i>`. Module là `<g class="kb-m" data-m data-wall data-row data-i>`, có `<title>` để chọn, kéo và test.
 - **Dim thật**: hàm `dim(x1,y1,x2,y2,'h'|'v',at)` vẽ `<g class="kb-dg" data-d="…">`. Nút **Copy AutoCAD** (`cadScript(svg)`, dùng chung được) đọc toạ độ thật qua `getScreenCTM` và sinh AutoLISP:
   - entmake LINE / LWPOLYLINE / CIRCLE / TEXT, font Arial, chữ Việt mã `\U+XXXX`;
@@ -60,6 +62,7 @@ Trả lời anh Đức bằng tiếng Việt, ngắn gọn. Mỗi lần sửa ph
   - ≤ 450 thì 1 cánh; rộng hơn chia đều, mỗi cánh ≤ 500, không cánh nào < 200;
   - cánh mở dùng núm; ngăn kéo dùng tay nắm ngang;
   - tuỳ chọn khe móc (rãnh 20 ở mép, bỏ núm / tay nắm), phủ hồi (sát, không khe) / lọt hồi (lùi 18), phẳng / huỳnh pano;
+  - khe móc: tủ trên KHÔNG co cánh (mép dưới vát làm tay nắm, vẽ nét vát); giá bát nâng 2 tầng có khe 20 giữa 2 tầng; kí hiệu nâng 2 tầng = Λ tầng dưới + Λ lớn từ đáy tầng dưới lên giữa mép trên tầng trên.
   - 1 cặp cánh không có hồi giữa;
   - khe móc + lọt hồi thì cảnh báo.
 - **Ngăn kéo ≤ 300**: cảnh báo (nên ≥ 400 hoặc đổi giá kéo).

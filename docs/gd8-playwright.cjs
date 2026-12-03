@@ -6754,14 +6754,14 @@ cases['tu-bep'] = async page => {
   await page.locator('[data-layer=plan] .is-over').first().waitFor();
   assert.ok(await page.locator('[data-layer=elev] [data-row=lo].is-over').count() >= 1, 'Vượt tường: đỏ cả 2 hình');
   await page.locator('[data-act=reset]').click();
-  // chữ L: góc luôn là tủ góc; mặt đứng tường 2 trải lên trên, sát bên trái mặt đứng tường 1; đường gióng bẻ góc
+  // chữ L: góc luôn là tủ góc; mặt đứng tường 2 trải lên trên, bên trái (có tường cắt ở giữa) mặt đứng tường 1; đường gióng bẻ góc
   await page.locator('[data-shape=L]').click();
   assert.equal(await page.locator('[data-layer=elev]').count(), 2);
   assert.match(await page.locator('.kb-info').innerText(), /Tường 2: dưới 1800\/1800/);
   assert.equal(await page.locator('.kb-warn li').count(), 0, 'Mẫu chữ L hợp lệ');
   assert.match(await page.locator('[data-layer=plan] [data-wall="0"][data-i="0"] title').textContent(), /Tủ góc/);
   const [w1, w2] = await Promise.all(['[data-layer=elev][data-wall="0"] .kb-wall', '[data-layer=elev][data-wall="1"] .kb-wall'].map(box));
-  assert.ok(Math.abs(w1.y - w2.y) < 2 && Math.abs(w2.x + w2.width - w1.x) < 2, 'Mặt đứng tường 2 sát bên trái mặt đứng tường 1: ' + JSON.stringify([w1, w2]));
+  assert.ok(Math.abs(w1.y - w2.y) < 2 && w2.x + w2.width < w1.x && w1.x - w2.x - w2.width < w1.width / 4, 'Mặt đứng tường 2 bên trái mặt đứng tường 1, chừa tường ở giữa: ' + JSON.stringify([w1, w2]));
   assert.equal(await page.locator('.kb-gio').count(), 1);
   assert.equal(await page.locator('.kb-draw .kb-human').count(), 2, 'Hình người mờ ở mặt đứng + mặt bằng');
   assert.equal(await page.locator('.kb-draw .kb-human').first().evaluate(e => getComputedStyle(e).pointerEvents), 'none', 'Hình người không chọn được');
@@ -6795,7 +6795,13 @@ cases['tu-bep'] = async page => {
   assert.equal(await page.locator('[data-layer=elev]').count(), 3, 'Chữ U: 3 mặt đứng');
   assert.equal(await page.locator('.kb-warn li').count(), 0, 'Mẫu chữ U hợp lệ');
   assert.match(await page.locator('[data-layer=plan] [data-wall="2"][data-i="0"] title').textContent(), /Tủ góc/, 'Tường 3 bắt đầu bằng tủ góc');
-  assert.equal(await page.locator('.kb-secd').count(), 2, 'Mặt bằng cắt tủ dưới + tủ trên');
+  assert.equal(await page.locator('.kb-secd').count(), 3, 'Mặt bằng cắt tủ dưới + tủ trên + mặt cắt 1-1');
+  const vbw = () => page.evaluate(() => document.querySelector('.kb-draw svg').viewBox.baseVal.width);
+  const vb0 = await vbw();
+  await page.locator('.kb-draw svg').dblclick({position: {x: 40, y: 40}});
+  assert.ok(Math.abs(await vbw() - vb0 / 3) < 1, 'Nháy đúp phóng to x3');
+  await page.locator('.kb-draw svg').dblclick({position: {x: 40, y: 40}});
+  assert.equal(await vbw(), vb0, 'Nháy đúp lần nữa về toàn bộ');
   assert.ok(await page.locator('.kb-dg').count() > 40, 'Có dim');
   assert.ok(await page.locator('[data-layer=plan] .kb-pdiv').count() > 5 && await page.locator('[data-layer=plan] .kb-ctop').count() >= 3, 'Mặt bằng: chia khoang mờ + viền mặt đá');
   await page.locator('[data-act=island]').click();
