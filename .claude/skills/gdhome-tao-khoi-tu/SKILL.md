@@ -73,7 +73,8 @@ Trả lời anh Đức bằng tiếng Việt, ngắn gọn. Mỗi lần sửa ph
   - tủ trên góc ≥ 700: 350 khuất + nẹp 50 + cánh;
   - dãy có đầu bị che trừ 600 (dưới) / 350 (trên);
   - 1 cánh sát góc: bản lề phía góc;
-  - đồ cao, MRB, lò sát góc thì cảnh báo.
+  - đồ cao, MRB, lò sát góc thì cảnh báo;
+  - chọn tường giữ góc `st.own = {a: 0|1, b: 0|2}` (góc trái T1/T2, góc phải U T1/T3; mã link `g`). Tường giữ góc có tủ góc (`cs` đầu / `cE` cuối dãy); tường kia bị che (`vS` đầu = ô trống khoá `p:1` rộng D[r] ở index 0, `ce` cuối = trừ limit). Tường không giữ góc tự đổi tủ góc về loại thường.
 - **Dạng bếp**: I, L (tường 2 bên trái), U (tường 3 bên phải), song song (dãy đối diện), + bàn đảo (đá đua 300 phía ghế). Lối đi mặc định 1200; dưới 900 thì cảnh báo.
 - **Quan hệ công năng (cảnh báo)**:
   - chậu – bếp ≥ 600 mặt sơ chế;

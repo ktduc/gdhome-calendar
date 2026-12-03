@@ -191,6 +191,7 @@ test('tủ bếp: thao tác ngẫu nhiên giữ bất biến', () => {
   for (let run = 0; run < 300; run++) {
     const st = K.normalize([K.sample, K.sampleL, K.sampleU][rnd(3)]());
     if (rnd(3) === 0) st.island = true; else if (rnd(5) === 0) st.shape = 'II';
+    st.own = {a: rnd(2), b: rnd(2) ? 2 : 0};
     K.fixCorner(st);
     for (let step = 0; step < 12; step++) {
       const ws = K.act(st), wi = ws[rnd(ws.length)], r = rnd(2) ? 'lo' : 'up', row = st.walls[wi][r], op = rnd(6);
@@ -205,9 +206,12 @@ test('tủ bếp: thao tác ngẫu nhiên giữ bất biến', () => {
       K.fixCorner(st); K.snapGaps(st);
       const tag = 'run ' + run + ' step ' + step;
       for (const w of st.walls) for (const x of [...w.lo, ...w.up]) assert.ok(Number.isFinite(x.w) && x.w > 0, tag + ' rộng hỏng ' + JSON.stringify(x));
-      for (const c of [0, 2]) if (K.cs(st, c)) {
-        assert.ok(K.TYPES[st.walls[c].lo[0].t].corner, tag + ' góc dưới ' + c);
-        if (st.walls[c].up.length) assert.equal(st.walls[c].up[0].t, 'tcg', tag + ' góc trên ' + c);
+      for (const c of [0, 1, 2]) {
+        const w = st.walls[c];
+        if (K.cs(st, c)) { assert.ok(K.TYPES[w.lo[0].t].corner, tag + ' góc dưới ' + c); if (w.up.length) assert.equal(w.up[0].t, 'tcg', tag + ' góc trên ' + c); }
+        if (K.cE(st, c)) { assert.ok(K.TYPES[w.lo.at(-1).t].corner, tag + ' góc dưới cuối ' + c); if (w.up.length) assert.equal(w.up.at(-1).t, 'tcg', tag + ' góc trên cuối ' + c); }
+        if (K.vS(st, c)) for (const r of ['lo', 'up']) if (w[r].length) assert.deepEqual([w[r][0].t, w[r][0].w], ['trong', K.D[r]], tag + ' đầu bị che ' + c + r);
+        if (!K.cs(st, c) && !K.cE(st, c) && (st.shape === 'L' || st.shape === 'U')) assert.ok(![...w.lo, ...w.up].some(x => K.TYPES[x.t].corner), tag + ' tường không giữ góc thì không có tủ góc ' + c);
       }
       assert.deepEqual(st.walls[3].up, [], tag + ' đảo không có tủ trên');
       const snap = JSON.stringify(st); K.fixCorner(st); K.snapGaps(st);
@@ -241,4 +245,20 @@ test('tủ bếp: chữ U, song song, bàn đảo', () => {
   const svg = K.drawSvg(lo, null, true);
   assert.equal((svg.match(/kb-panel/g) || []).length >= 2, true, 'nẹp bù 2 bên lò');
   for (const st of [u, isl, ii]) { const d = K.drawSvg(st, null, true); assert.ok(!/NaN|undefined/.test(d)); assert.ok(d.includes("MẶT BẰNG CẮT TỦ DƯỚI") && d.includes("MẶT BẰNG CẮT TỦ TRÊN") && !d.includes("MẶT CẮT TỦ")); assert.ok((d.match(/class="kb-dg"/g) || []).length > 20, 'có dim'); }
+});
+
+test('tủ bếp: đổi tường giữ góc', () => {
+  const L = K.normalize({...K.sampleL(), own: {a: 1}});
+  assert.ok(K.TYPES[L.walls[1].lo.at(-1).t].corner && L.walls[1].up.at(-1).t === 'tcg', 'tường 2 giữ góc: tủ góc cuối dãy tường 2');
+  assert.deepEqual([L.walls[0].lo[0], L.walls[0].up[0]].map(x => [x.t, x.w]), [['trong', 600], ['trong', 350]], 'tường 1 chừa ô góc');
+  assert.ok(!L.walls[0].lo.some(x => K.TYPES[x.t].corner), 'tường 1 hết tủ góc');
+  assert.deepEqual(K.decode(K.encode(L)), L, 'link giữ tường giữ góc');
+  for (const own of [{a: 0, b: 0}, {a: 1, b: 0}, {a: 1, b: 2}]) {
+    const U = K.normalize({...K.sampleU(), own});
+    const d = K.drawSvg(U, null, true);
+    assert.ok(!/NaN|undefined/.test(d) && !/>Trống</.test(d.split('data-layer="elev"')[0]), JSON.stringify(own) + ' vẽ được, ô góc không hiện Trống trên mặt bằng');
+    assert.deepEqual(K.decode(K.encode(U)), U);
+  }
+  const back = K.normalize({...K.normalize({...K.sampleL(), own: {a: 1}}), own: {a: 0}});
+  assert.ok(!back.walls[0].lo.some(x => x.p) && K.TYPES[back.walls[0].lo[0].t].corner, 'đổi lại: bỏ ô khoá, tủ góc về tường 1');
 });
