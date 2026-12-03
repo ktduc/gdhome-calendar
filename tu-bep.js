@@ -811,6 +811,8 @@
       '<button type="button" class="btn btn-outline btn-sm kb-det" data-act="detail" title="Bật: vẽ hồi gỗ, khe tủ lạnh, mặt cắt góc, cao độ, đường gióng · Tắt: vẽ gọn">Chi tiết</button>' +
       OPTS.map(([k, a, b]) => '<div class="kb-seg" role="group" aria-label="' + a + ' / ' + b + '"><button type="button" data-opt="' + k + '" data-v="0">' + a + '</button><button type="button" data-opt="' + k + '" data-v="1">' + b + '</button></div>').join(''),
       state: () => st, full: () => drawSvg(st, null, true), onDelete: () => { if (sel) delSel(); },
+      load: x => { st = normalize(x); sel = null; commit(); },
+      reset: () => { st = normalize(Object.assign(sample(), {opt: st.opt})); sel = null; commit(); },
     });
     st = U.initial() || sample();
     const {q, draw, menu, say} = U;
@@ -998,7 +1000,6 @@
       if (b?.dataset.opt) { st.opt[b.dataset.opt] = b.dataset.v === '1'; return commit(); }
       if (b?.dataset.cur) { cur = +b.dataset.cur; return render(); }
       if (b?.dataset.add) return add(b.dataset.add);
-      if (b?.dataset.act === 'reset') { st = normalize(Object.assign(sample(), {opt: st.opt})); sel = null; return commit(); }
       if (b?.dataset.act === 'detail') { det = !det; try { localStorage.setItem(DKEY, det ? '1' : '0'); } catch { /* chỉ phiên này */ } return render(); }
       if (sel && b?.dataset.move) { const list = st.walls[sel.wi][sel.row], j = sel.i + +b.dataset.move; if (j < 0 || j >= list.length) return; [list[sel.i], list[j]] = [list[j], list[sel.i]]; sel.i = j; return commit(); }
       if (sel && b?.hasAttribute('data-dup')) { const list = st.walls[sel.wi][sel.row]; list.splice(sel.i + 1, 0, {...list[sel.i]}); sel.i++; return commit(); }

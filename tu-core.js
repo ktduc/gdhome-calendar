@@ -126,22 +126,43 @@
   // Khung giao diện chung của mọi loại tủ: thanh công cụ (phần riêng + Mẫu gợi ý / In / Copy AutoCAD / Copy link),
   // danh sách module bên trái, ô sửa, hình vẽ + cảnh báo + FIT, bảng công năng bên phải, menu chuột phải.
   // Tự lo: lưu nháp + link #p=, toast, vừa 1 màn hình, bấm đúp phóng to + chuột giữa pan, Esc / bấm ngoài đóng menu, Delete xoá.
-  // o: {key, path, client, toast, cls, bar, hint, title, palLabel, sample, normalize, decode, encode, summary, state(), full(), onDelete()}
+  // o: {key, path, client, toast, cls, bar, hint, title, palLabel, sample, normalize, decode, encode, summary, state(), full(), onDelete(), load(st), reset()}
   function ui(rootEl, o) {
     const client = !!o.client;
     rootEl.classList.add('kb', ...(o.cls ? [o.cls] : []));
-    rootEl.innerHTML = '<div class="kb-bar">' + o.bar + '<span class="kb-fill"></span>' +
-      '<button type="button" class="btn btn-outline btn-sm" data-act="reset" title="Bỏ phương án đang làm, về mẫu gợi ý">↺ Mẫu gợi ý</button>' +
-      '<button type="button" class="btn btn-outline btn-sm" data-act="print">In / PDF</button>' +
-      '<button type="button" class="btn btn-outline btn-sm" data-act="cad" title="Copy lệnh vẽ (nét + dim thật, lớp GDH-*). Trong AutoCAD bấm vào ô Command rồi Ctrl+V – bản vẽ đặt bên phải bản vẽ đang có, Ctrl+Z 1 lần là gỡ">⧉ Copy AutoCAD</button>' +
-      '<button type="button" class="btn btn-primary btn-sm" data-act="share">' + (client ? '✓ Chốt &amp; gửi lại GD HOME' : '🔗 Copy link gửi khách') + '</button></div>' +
-      '<p class="kb-hint">' + o.hint + ' · Ctrl + bấm chọn nhiều để chia đều / xoá · bấm đúp phóng to, giữ chuột giữa để kéo · chuột phải đổi nhanh · Delete xoá · số đo mm' +
-      (client ? '' : ' · link gửi khách giữ nguyên phương án, khách chỉnh xong bấm Chốt sẽ gửi lại link mới') + '</p>' +
-      '<div class="kb-body"><aside class="kb-pal" aria-label="' + o.palLabel + '"></aside><div class="kb-views"><div class="kb-insp"></div>' +
+    // nút thao tác (Hoàn tác / Làm lại / Mẫu gợi ý / In / CAD / link) lên thanh tiêu đề trang nếu có (Tool nhỏ), trang khách để đầu cột trái;
+    // thiết lập (dạng bếp, kích thước, tuỳ chọn) gom vào cột trái cho hình rộng chỗ; bảng công năng ẩn / hiện được
+    const SIDE = 'gd-kb-side';
+    rootEl.innerHTML = '<div class="kb-body"><div class="kb-left"><details class="kb-setup" open><summary>Thiết lập</summary><div class="kb-bar">' + o.bar + '</div></details>' +
+      '<aside class="kb-pal" aria-label="' + o.palLabel + '"></aside>' +
+      '<p class="kb-hint">' + o.hint + ' · Ctrl + bấm chọn nhiều để chia đều / dàn kín / xoá · bấm đúp phóng to, giữ chuột giữa để kéo · chuột phải đổi nhanh · Delete xoá · Ctrl+Z / Ctrl+Y hoàn tác / làm lại · số đo mm' +
+      (client ? '' : ' · link gửi khách giữ nguyên phương án, khách chỉnh xong bấm Chốt sẽ gửi lại link mới') + '</p></div><div class="kb-views"><div class="kb-insp"></div>' +
       '<section class="kb-card kb-drawcard"><h3>' + o.title + '<small class="kb-info"></small></h3><div class="kb-draw"></div>' +
       '<details class="kb-warnbox"><summary></summary><ul class="kb-warn"></ul></details><button type="button" class="btn btn-primary btn-sm kb-fitbtn" data-act="fit" hidden></button></section></div>' +
       '<aside class="kb-side"><section class="kb-card"><h3>Bảng công năng</h3><div class="kb-sum"></div></section></aside></div><div class="kb-menu" role="menu" hidden></div>';
+    const acts = document.createElement('div');
+    acts.className = 'kb-acts';
+    acts.innerHTML = '<button type="button" class="btn btn-outline btn-sm" data-act="undo" title="Hoàn tác (Ctrl+Z)" disabled>↶</button><button type="button" class="btn btn-outline btn-sm" data-act="redo" title="Làm lại (Ctrl+Y)" disabled>↷</button>' +
+      '<button type="button" class="btn btn-outline btn-sm" data-act="side" title="Ẩn / hiện bảng công năng">☰<span class="kb-tx"> Bảng</span></button>' +
+      '<button type="button" class="btn btn-outline btn-sm" data-act="reset" title="Bỏ phương án đang làm, về mẫu gợi ý">↺<span class="kb-tx"> Mẫu gợi ý</span></button>' +
+      '<button type="button" class="btn btn-outline btn-sm" data-act="print" title="In / lưu PDF">⎙<span class="kb-tx"> In / PDF</span></button>' +
+      '<button type="button" class="btn btn-outline btn-sm" data-act="cad" title="Copy lệnh vẽ (nét + dim thật, lớp -GD-*). Trong AutoCAD bấm vào ô Command rồi Ctrl+V – bản vẽ đặt bên phải bản vẽ đang có, Ctrl+Z 1 lần là gỡ">⧉<span class="kb-tx"> Copy</span> AutoCAD</button>' +
+      '<button type="button" class="btn btn-primary btn-sm" data-act="share">' + (client ? '✓ Chốt &amp; gửi lại GD HOME' : '🔗 Link<span class="kb-tx"> gửi</span> khách') + '</button>';
+    const head = !client && document.querySelector('.app-header .shell-toolbar');
+    if (head) head.prepend(acts); else rootEl.querySelector('.kb-left').prepend(acts);
     const q = s => rootEl.querySelector(s), draw = q('.kb-draw'), menu = q('.kb-menu'), zp = zoomPan(draw);
+    const sideOn = on => { rootEl.classList.toggle('kb-noside', !on); acts.querySelector('[data-act=side]').classList.toggle('is-on', on); };
+    try { sideOn(localStorage.getItem(SIDE) !== '0'); } catch { sideOn(true); }
+    // lịch sử thao tác (Ctrl+Z / Ctrl+Y): ảnh chụp sau mỗi lần lưu; o.load(st) nạp lại 1 ảnh chụp
+    let hist = [], pos = -1, restoring = false;
+    const snap = () => JSON.stringify(o.state());
+    const btns = () => { acts.querySelector('[data-act=undo]').disabled = pos <= 0; acts.querySelector('[data-act=redo]').disabled = pos >= hist.length - 1; };
+    function go(d) {
+      if (pos + d < 0 || pos + d >= hist.length) return;
+      pos += d; restoring = true;
+      try { o.load(JSON.parse(hist[pos])); } finally { restoring = false; }
+      btns();
+    }
     const say = msg => {
       if (o.toast) return o.toast(msg);
       const el = document.getElementById('kb-toast');
@@ -150,12 +171,14 @@
     const copy = async (text, ok) => { try { await navigator.clipboard.writeText(text); say(ok); } catch { window.prompt('Copy nội dung này:', text); } };
     // vừa 1 màn hình từ 1100 px trở lên: không cuộn trang, các cột tự cuộn; màn nhỏ để trang cuộn bình thường
     function fitScreen() {
+      if (head) acts.hidden = !rootEl.offsetParent;
       if (!rootEl.offsetParent) return;
       const on = innerWidth >= 1100 && innerHeight >= 560;
       rootEl.classList.toggle('is-fit', on);
       rootEl.style.height = on ? Math.max(520, innerHeight - rootEl.getBoundingClientRect().top - 26) + 'px' : '';
     }
     addEventListener('resize', fitScreen);
+    if (head && typeof ResizeObserver !== 'undefined') new ResizeObserver(fitScreen).observe(rootEl);   // đổi mục trong Tool nhỏ: ẩn / hiện nút trên tiêu đề
     const closeMenu = () => { menu.hidden = true; };
     function openMenu(html, x, y) {
       menu.innerHTML = html; menu.hidden = false;
@@ -164,7 +187,10 @@
     document.addEventListener('pointerdown', e => { if (!menu.hidden && !menu.contains(e.target)) closeMenu(); }, true);
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape') closeMenu();
-      if (e.key === 'Delete' && rootEl.offsetParent && !e.target.closest?.('input, select, textarea')) o.onDelete();
+      if (!rootEl.offsetParent || e.target.closest?.('input, select, textarea, [contenteditable]')) return;
+      if (e.key === 'Delete') o.onDelete();
+      const k = e.key.toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && (k === 'z' || k === 'y')) { e.preventDefault(); go(k === 'y' || e.shiftKey ? 1 : -1); }
     });
     // vẽ bản đủ chi tiết ở chỗ khuất (cần có trên trang để đọc toạ độ thật) rồi copy lệnh AutoCAD
     function copyCad() {
@@ -176,8 +202,12 @@
       box.remove();
       return copy(text, 'Đã copy ' + (text.split('\n').length - 3) + ' nét – AutoCAD: bấm vào ô Command, Ctrl+V. Ctrl+Z 1 lần là gỡ.');
     }
-    rootEl.addEventListener('click', e => {
+    acts.addEventListener('click', e => {
       const act = e.target.closest('button')?.dataset.act, st = o.state();
+      if (act === 'undo') return go(-1);
+      if (act === 'redo') return go(1);
+      if (act === 'reset') return o.reset();
+      if (act === 'side') { const on = rootEl.classList.contains('kb-noside'); sideOn(on); try { localStorage.setItem(SIDE, on ? '1' : '0'); } catch { /* chỉ phiên này */ } return fitScreen(); }
       if (act === 'print') return window.print();
       if (act === 'cad') return copyCad();
       if (act === 'share') { const link = location.origin + o.path + '#p=' + o.encode(st); return copy(client ? o.summary(st) + '\nLink phương án: ' + link : link, client ? 'Đã copy phương án – dán gửi lại GD HOME qua Zalo / tin nhắn.' : 'Đã copy link – gửi khách để khách tự chỉnh và chốt.'); }
@@ -193,9 +223,14 @@
       save(st) {
         try { localStorage.setItem(o.key, JSON.stringify(st)); } catch { /* bộ nhớ trình duyệt bị chặn: vẫn còn link */ }
         if (client) history.replaceState(null, '', '#p=' + o.encode(st));
+        const s = JSON.stringify(st);
+        if (restoring) { hist[pos] = s; return; }
+        if (hist[pos] === s) return;
+        hist = hist.slice(0, pos + 1).concat(s).slice(-100); pos = hist.length - 1; btns();
       },
       // phần chung sau mỗi lần vẽ: cảnh báo, dòng thông tin, hình, nút FIT, khung màn hình
       show({warn, info, svg, fit}) {
+        if (!hist.length) { hist = [snap()]; pos = 0; }   // mốc đầu: phương án lúc mở
         q('.kb-warn').innerHTML = warn.map(x => '<li>' + esc(x) + '</li>').join('');
         q('.kb-warnbox').hidden = !warn.length; q('.kb-warnbox summary').textContent = '⚠ ' + warn.length + ' lưu ý';
         q('.kb-info').textContent = info;

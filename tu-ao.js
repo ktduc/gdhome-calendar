@@ -311,6 +311,8 @@
       '<div class="kb-seg" role="group" aria-label="Tay nắm"><button type="button" data-khe="0">Tay nắm</button><button type="button" data-khe="1">Khe móc</button></div>' +
       '<button type="button" class="btn btn-outline btn-sm kb-det" data-act="top" title="Kho nóc 500 trên thân tủ – cánh thân không quá 2400">Kho nóc</button>',
       state: () => st, full: () => drawSvg(st, null), onDelete: () => { if (sel) del(); },
+      load: x => { st = normalize(x); sel = null; commit(); },
+      reset: () => { st = normalize(sample()); sel = null; commit(); },
     });
     st = U.initial() || normalize(sample());
     const {q, draw, menu, say} = U;
@@ -420,7 +422,6 @@
       if (b?.dataset.item) return addItem(b.dataset.item, sel?.c);
       const act = b?.dataset.act;
       if (act === 'top') { st.top = !st.top; return commit(); }
-      if (act === 'reset') { st = normalize(sample()); sel = null; return commit(); }
       if (act === 'fit') { autoFit(st); return commit(); }
       if (sel && b?.hasAttribute('data-del')) return del();
       if (sel && b?.dataset.lo != null) { st.cols[sel.c].lo = +b.dataset.lo; return commit(); }

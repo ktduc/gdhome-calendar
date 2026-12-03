@@ -6885,7 +6885,7 @@ cases['tu-giay'] = async page => {
   await page.locator(R + '[data-even]').click();
   assert.match(await page.locator(R + '.kb-info').innerText(), /Khoang 1800\/1800/);
   await page.evaluate(() => { navigator.clipboard.writeText = async t => { window.__copied = t; }; });
-  await page.locator(R + '[data-act=share]').click();
+  await page.locator('.kb-acts:visible [data-act=share]').click();
   const link = await page.evaluate(() => window.__copied);
   assert.match(link, /\/tu-giay#p=[\w-]+$/);
   await page.goto(link.replace(/^https?:\/\/[^/]+/, ''), {waitUntil:'domcontentloaded'});
@@ -6924,6 +6924,21 @@ cases['tu-ao'] = async page => {
   await page.locator(R + '[data-lo="2"]').click();
   assert.equal(await page.locator(R + '[data-lo="2"].is-on').count(), 1, 'Lộ 2 ngăn kéo');
   assert.match(await page.locator(R + '[data-view=in] [data-col="1"][data-it="3"] title').textContent(), /Treo dài/, 'Treo trên cùng kéo sát nóc');
+  // Ctrl+Z / Ctrl+Y và nút ↶ ↷ trên thanh tiêu đề; ẩn / hiện bảng công năng
+  const lo = () => page.evaluate(() => JSON.parse(localStorage.getItem('gd-tu-ao') || '{}').cols?.[1]?.lo || 0);
+  await page.locator(R + '.kb-info').click();
+  await page.keyboard.press('Control+z');
+  assert.equal(await lo(), 0, 'Ctrl+Z bỏ lộ ngăn kéo');
+  await page.keyboard.press('Control+y');
+  assert.equal(await lo(), 2, 'Ctrl+Y làm lại');
+  await page.locator('.kb-acts:visible [data-act=undo]').click();
+  assert.equal(await lo(), 0, 'Nút ↶');
+  await page.locator('.kb-acts:visible [data-act=redo]').click();
+  assert.equal(await lo(), 2, 'Nút ↷');
+  await page.locator('.kb-acts:visible [data-act=side]').click();
+  assert.ok(await page.locator(R + '.kb-side').isHidden(), 'Ẩn bảng công năng');
+  await page.locator('.kb-acts:visible [data-act=side]').click();
+  assert.ok(await page.locator(R + '.kb-side').isVisible(), 'Hiện lại bảng');
   // bấm đúp phóng to giống tủ bếp
   const wvb = () => page.evaluate(() => document.querySelector('.wd .kb-draw svg').viewBox.baseVal.width), w0 = await wvb();
   await page.locator(R + '.kb-draw svg').dblclick({position: {x: 40, y: 40}});
@@ -6958,7 +6973,7 @@ cases['tu-ao'] = async page => {
   const kb = await page.locator(R + '[data-view=out] [data-col="1"]').first().boundingBox();
   assert.equal(await page.evaluate(([x, y]) => document.elementFromPoint(x, y).closest('[data-col]')?.dataset.col, [kb.x + kb.width / 2, kb.y + kb.height / 2]), '1', 'Cánh lùa không che: vẫn bấm / kéo được khoang ở mặt đứng ngoài');
   await page.evaluate(() => { navigator.clipboard.writeText = async t => { window.__cad = t; }; });
-  await page.locator(R + '[data-act=cad]').click();
+  await page.locator('.kb-acts:visible [data-act=cad]').click();
   assert.match(await page.evaluate(() => window.__cad), /^\(progn[\s\S]*\(gdh "D" 5 [\s\S]*\(command "_\.UNDO" "_E"\)/, 'Copy AutoCAD');
   for (const width of [1280,1440,1920,2560,390]) {
     await page.setViewportSize({width,height:900});
@@ -6966,7 +6981,7 @@ cases['tu-ao'] = async page => {
   }
   await page.setViewportSize({width:1440,height:900});
   await page.evaluate(() => { navigator.clipboard.writeText = async t => { window.__copied = t; }; });
-  await page.locator(R + '[data-act=share]').click();
+  await page.locator('.kb-acts:visible [data-act=share]').click();
   const link = await page.evaluate(() => window.__copied);
   assert.match(link, /\/tu-ao#p=[\w-]+$/);
   await page.evaluate(() => { try { localStorage.removeItem('gd-tu-ao'); } catch {} });
