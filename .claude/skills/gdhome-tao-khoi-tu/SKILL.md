@@ -19,7 +19,7 @@ Trả lời anh Đức bằng tiếng Việt, ngắn gọn. Mỗi lần sửa ph
 - **Vẽ**: 1 SVG đơn vị mm, cùng tỉ lệ.
   - Mặt bằng ở dưới, mặt đứng gióng thẳng phía trên (đường gióng nét đứt).
   - Ngang hàng mặt bằng chính: trái là mặt bằng cắt tủ dưới (cắt +500), phải là mặt bằng cắt tủ trên — cắt ngang, KHÔNG phải mặt cắt đứng (hồi 18, hậu 8, cánh 18, cung mở cánh, hộc ngăn kéo nét đứt).
-  - Mặt đứng các tường gặp nhau ở góc trải ra 1 dải nhưng chừa 400 và vẽ tường cắt 200 ở giữa (khỏi hiểu nhầm 1 hệ tủ liền). Cuối dải là MẶT CẮT 1-1 kiểu HSKT: tủ dưới + đá + ốp + tủ trên suốt sàn – trần, dim chi tiết ván 18 bên trái, cao độ bên phải.
+  - Mặt đứng các tường gặp nhau ở góc trải ra 1 dải nhưng kẹp sát tường cắt dày 140 (mọi tường dày 140, hằng TW); mặt cắt tủ tường bên ở góc vẽ rỗng (tủ thông với tủ góc), không tô đặc (khỏi hiểu nhầm 1 hệ tủ liền). Cuối dải là MẶT CẮT 1-1 kiểu HSKT: tủ dưới + đá + ốp + tủ trên suốt sàn – trần, dim chi tiết ván 18 bên trái, cao độ bên phải.
   - Nháy đúp hình: phóng to x3 quanh điểm bấm, nháy đúp lần nữa về toàn bộ.
   - Mỗi lớp là `<g data-layer=plan|elev data-wall=i>`. Module là `<g class="kb-m" data-m data-wall data-row data-i>`, có `<title>` để chọn, kéo và test.
 - **Dim thật**: hàm `dim(x1,y1,x2,y2,'h'|'v',at)` vẽ `<g class="kb-dg" data-d="…">`. Nút **Copy AutoCAD** (`cadScript(svg)`, dùng chung được) đọc toạ độ thật qua `getScreenCTM` và sinh AutoLISP:
@@ -86,7 +86,7 @@ Trả lời anh Đức bằng tiếng Việt, ngắn gọn. Mỗi lần sửa ph
 - Khối chính anh tự chọn kích thước; ngăn chèn giữa tự fit. Hạn chế bắt chỉnh tay.
 - Hình phải "đúng bản vẽ":
   - nét chia khoang trên mặt bằng là nét mờ (mặt bằng nhìn mặt đá);
-  - kí hiệu cánh nét đứt mảnh; bản lề nét mảnh;
+  - kí hiệu cánh nét đứt mảnh, bắt đúng góc mặt cánh; núm / tay nắm đặt giữa khung pano (đố đứng × đố ngang); bản lề nét mảnh;
   - hình người mờ để thấy tỉ lệ.
 - Tự review mọi trường hợp: viết test thao tác ngẫu nhiên (300 lượt × 12 thao tác, nhiều seed), kiểm tra bất biến:
   - rộng hữu hạn > 0;
