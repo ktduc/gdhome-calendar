@@ -30,7 +30,7 @@ Trả lời anh Đức bằng tiếng Việt, ngắn gọn. Mỗi lần sửa ph
 - **Dim thật**: hàm `dim(x1,y1,x2,y2,'h'|'v',at)` vẽ `<g class="kb-dg" data-d="…">`. Nút **Copy AutoCAD** (`cadScript(svg)`, dùng chung được) đọc toạ độ thật qua `getScreenCTM` và sinh AutoLISP:
   - entmake LINE / LWPOLYLINE / CIRCLE / TEXT, font Arial, chữ Việt mã `\U+XXXX`;
   - `DIMLINEAR` thật với DIMSCALE 25, tick;
-  - lớp `GDH-NET`, `NETMANH`, `KYHIEU`, `CHU`, `MATCAT`, `DIM`;
+  - lớp theo bộ layer GD HOME: `-GD-DO NOI THAT` (đồ), `-GD-MANH` (nét mảnh), `-GD-KHUAT` (kí hiệu cánh / nét đứt), `-GD-TEXT`, `-GD-CAT DNT` (nét cắt), `-GD-DIM` (dim style `GD-20` nếu bản vẽ có), `-GD-TUONG`, `-GD-THIET BI`; layer đã có thì giữ màu / nét của bản vẽ;
   - gói `UNDO BE/E`, đặt bên phải bản vẽ đang có;
   - mỗi dòng 1 biểu thức, dòng dài phải ngắt (< 600 ký tự).
   - Người dùng bấm vào ô Command rồi Ctrl+V. Phần tử nào không muốn sang CAD thì thêm class vào danh sách bỏ qua trong `cadScript`.

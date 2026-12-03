@@ -44,13 +44,16 @@
 
   // ---------- xuất AutoCAD: đọc hình đang vẽ (đã có toạ độ thật mm) -> dòng lệnh AutoLISP dán vào ô Command ----------
   // Mỗi dòng 1 biểu thức: nét = entmake (LINE / LWPOLYLINE / CIRCLE / TEXT font Arial), kích thước = DIMLINEAR thật. Đặt bên phải bản vẽ đang có, gói 1 lần Undo.
-  const CAD_LAYERS = [['GDH-NET', 7], ['GDH-NETMANH', 8], ['GDH-KYHIEU', 9], ['GDH-CHU', 2], ['GDH-MATCAT', 4], ['GDH-DIM', 3]];
+  // bộ layer GD HOME (đã có trong bản vẽ mẫu: giữ màu / nét của anh; chưa có thì tạo mới): đồ nội thất, nét mảnh, khuất (nét đứt),
+  // chữ, cắt đồ nội thất, dim (style GD-20 nếu có), tường, thiết bị
+  const CAD_LAYERS = [['-GD-DO NOI THAT', 7], ['-GD-MANH', 8], ['-GD-KHUAT', 6], ['-GD-TEXT', 2], ['-GD-CAT DNT', 4], ['-GD-DIM', 3], ['-GD-TUONG', 7], ['-GD-THIET BI', 5]];
   function cadScript(svg) {
     const inv = svg.getScreenCTM().inverse(), items = [];
     const tr = (m, x, y) => { const p = new DOMPoint(x, y).matrixTransform(m); return [p.x, -p.y]; };
     const num = (v, d = 1) => (+v).toFixed(d);
     const str = t => '"' + String(t).replace(/[\\"]/g, c => '\\' + c).replace(/[^\x20-\x7e]/g, c => '\\\\U+' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')) + '"';
-    const layer = el => (el.closest('.kb-secd') && !el.closest('.kb-cutp') && !el.matches('text')) || el.matches('.kb-cut') ? 4 : el.matches('text') ? 3 : el.matches('.kb-sym, .kb-lead') ? 2 : el.matches('.kb-pdiv, .kb-up-plan, .kb-blind, .kb-sv, .kb-pano') ? 1 : 0;
+    const layer = el => el.matches('text') ? 3 : el.matches('.kb-wall, .kb-wallp') ? 6 : el.closest('.kb-secd') && !el.closest('.kb-cutp') || el.matches('.kb-cut') ? 4
+      : el.matches('.kb-sym') ? 2 : el.matches('.kb-app, .kb-burner, .kb-sink') ? 7 : el.matches('.kb-lead, .kb-pdiv, .kb-up-plan, .kb-blind, .kb-sv, .kb-pano') ? 1 : 0;
     const A = (k, la, ...v) => items.push({k, la, v});
     for (const el of svg.querySelectorAll('rect, line, circle, polygon, path, text')) {
       if (el.closest('.kb-human, .kb-gio, .is-hid, .kb-dg, title') || el.matches('.kb-floorp, .kb-dimline, .kb-glass, .kb-leaddot') || (el.matches('.kb-dim') && !el.matches('.kb-ttl'))) continue;
@@ -92,9 +95,11 @@
         ' (if (not (tblsearch "STYLE" "GDH")) (entmake (list (cons 0 "STYLE") (cons 100 "AcDbSymbolTableRecord") (cons 100 "AcDbTextStyleTableRecord") (cons 2 "GDH") (cons 70 0) (cons 40 0.0) (cons 41 1.0) (cons 50 0.0) (cons 71 0) (cons 42 2.5) (cons 3 "arial.ttf") (cons 4 ""))))' +
         ' (if (not (tblsearch "LTYPE" "DASHED")) (vl-catch-all-apply (function (lambda () (vla-load (vla-get-linetypes (vla-get-activedocument (vlax-get-acad-object))) "DASHED" "acadiso.lin")))))' +
         ' (setq gdh-ly (list ' + CAD_LAYERS.map(l => '"' + l[0] + '"').join(' ') + '))' +
-        ' (foreach l (list ' + CAD_LAYERS.map(l => '(list "' + l[0] + '" ' + l[1] + ')').join(' ') + ') (if (not (tblsearch "LAYER" (car l))) (entmake (list (cons 0 "LAYER") (cons 100 "AcDbSymbolTableRecord") (cons 100 "AcDbLayerTableRecord") (cons 2 (car l)) (cons 70 0) (cons 62 (cadr l)) (cons 6 (if (and (= (car l) "GDH-KYHIEU") (tblsearch "LTYPE" "DASHED")) "DASHED" "Continuous"))))))' +
+        ' (foreach l (list ' + CAD_LAYERS.map(l => '(list "' + l[0] + '" ' + l[1] + ')').join(' ') + ') (if (not (tblsearch "LAYER" (car l))) (entmake (list (cons 0 "LAYER") (cons 100 "AcDbSymbolTableRecord") (cons 100 "AcDbLayerTableRecord") (cons 2 (car l)) (cons 70 0) (cons 62 (cadr l)) (cons 6 (if (and (= (car l) "-GD-KHUAT") (tblsearch "LTYPE" "DASHED")) "DASHED" "Continuous"))))))' +
         ' (setq gdh-a (getvar "EXTMIN") gdh-z (getvar "EXTMAX") gdh-b (if (and (> (car gdh-z) (car gdh-a)) (< (car gdh-z) 1e15)) (list (+ (car gdh-z) 3000.0) (cadr gdh-a)) (list 0.0 0.0)))' +
-        ' (setvar "DIMSCALE" 25.0) (setvar "DIMTSZ" 0.8) (setvar "DIMTAD" 1) (setvar "DIMTIH" 0) (setvar "DIMTOH" 0) (setvar "DIMDEC" 0) (setvar "DIMTXSTY" "GDH") (setvar "DIMEXO" 0.6) (setvar "DIMEXE" 1.0) (setvar "DIMGAP" 0.4)' +
+        // dim theo style GD-20 của anh; bản vẽ chưa có style đó thì dùng thông số tạm
+        ' (setq gdh-ds (getvar "DIMSTYLE")) (if (tblsearch "DIMSTYLE" "GD-20") (command "_.-DIMSTYLE" "_R" "GD-20")' +
+        ' (progn (setvar "DIMSCALE" 25.0) (setvar "DIMTSZ" 0.8) (setvar "DIMTAD" 1) (setvar "DIMTIH" 0) (setvar "DIMTOH" 0) (setvar "DIMDEC" 0) (setvar "DIMTXSTY" "GDH") (setvar "DIMEXO" 0.6) (setvar "DIMEXE" 1.0) (setvar "DIMGAP" 0.4)))' +
         ' (defun gdh-p (x y) (list (+ x (car gdh-b)) (+ y (cadr gdh-b)) 0.0)) (defun gdh-q (x y) (list (+ x (car gdh-b)) (+ y (cadr gdh-b))))' +
         ' (defun gdh (k la r / ps c lt) (setq lt (if (= la 2) (list (cons 48 10.0)) nil) la (nth la gdh-ly)) (cond' +
         ' ((= k "L") (entmake (append (list (cons 0 "LINE") (cons 8 la)) lt (list (cons 10 (gdh-p (nth 0 r) (nth 1 r))) (cons 11 (gdh-p (nth 2 r) (nth 3 r)))))))' +
@@ -103,7 +108,7 @@
         ' ((= k "T") (setq c (gdh-p (nth 0 r) (nth 1 r))) (entmake (list (cons 0 "TEXT") (cons 8 la) (cons 10 c) (cons 11 c) (cons 40 (nth 2 r)) (cons 50 (nth 3 r)) (cons 7 "GDH") (cons 72 (nth 4 r)) (cons 73 (nth 5 r)) (cons 1 (nth 6 r)))))' +
         ' ((= k "D") (setvar "CLAYER" la) (command "_.DIMLINEAR" (gdh-p (nth 0 r) (nth 1 r)) (gdh-p (nth 2 r) (nth 3 r)) (nth 6 r) (gdh-p (nth 4 r) (nth 5 r)))))) (princ))',
       ...items.map(it => '(gdh "' + it.k + '" ' + it.la + ' (list ' + sh(it).map((v, i) => typeof v === 'string' ? str(v) : (it.k === 'P' && i === 0) || (it.k === 'T' && i >= 4) ? String(v) : num(v, it.k === 'T' && i === 3 ? 4 : 1)).join(' ') + '))'),
-      '(progn (command "_.UNDO" "_E") (mapcar (quote setvar) gdh-v gdh-o) (command "_.ZOOM" "_W" (gdh-p -500.0 -500.0) (gdh-p ' + num(W + 500) + ' ' + num(Hh + 500) + ')) (princ "\\nGD HOME: da ve xong ban ve tu bep (lop GDH-*).") (princ))',
+      '(progn (if (and (/= gdh-ds "GD-20") (tblsearch "DIMSTYLE" gdh-ds)) (command "_.-DIMSTYLE" "_R" gdh-ds)) (command "_.UNDO" "_E") (mapcar (quote setvar) gdh-v gdh-o) (command "_.ZOOM" "_W" (gdh-p -500.0 -500.0) (gdh-p ' + num(W + 500) + ' ' + num(Hh + 500) + ')) (princ "\\nGD HOME: da ve xong ban ve tu bep (lop -GD-*).") (princ))',
     ];
     // dòng khởi tạo dài: xuống dòng giữa các vế (ngoặc còn mở thì AutoCAD đọc tiếp), mỗi dòng dưới ~400 ký tự
     out[0] = out[0].replace(/ (\((?:defun|if|setq|foreach|setvar "DIMSCALE"|\(= k))/g, '\n$1');
