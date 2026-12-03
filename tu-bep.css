@@ -19,6 +19,7 @@
 .kb.is-fit .kb-views { position: static; grid-template-rows: auto minmax(0, 1fr); }
 .kb.is-fit .kb-drawcard { display: flex; flex-direction: column; min-height: 0; }
 .kb.is-fit .kb-draw { flex: 1; min-height: 0; }
+.kb-draw.is-pan { cursor: grabbing; }
 .kb.is-fit .kb-draw svg { height: 100%; max-height: none; }
 .kb-drawcard { position: relative; }
 .kb-warnbox { position: absolute; left: 10px; bottom: 10px; max-width: min(420px, 60%); max-height: 45%; overflow: auto; padding: 6px 10px; background: rgba(255, 255, 255, .96); border: 1px solid #f0c7c2; border-radius: 10px; box-shadow: 0 6px 18px rgba(50, 42, 34, .14); }

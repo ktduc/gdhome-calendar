@@ -6800,6 +6800,10 @@ cases['tu-bep'] = async page => {
   const vb0 = await vbw();
   await page.locator('.kb-draw svg').dblclick({position: {x: 40, y: 40}});
   assert.ok(Math.abs(await vbw() - vb0 / 3) < 1, 'Nháy đúp phóng to x3');
+  const vbx = () => page.evaluate(() => document.querySelector('.kb-draw svg').viewBox.baseVal.x);
+  const bx = await page.locator('.kb-draw svg').boundingBox(), x0 = await vbx();
+  await page.mouse.move(bx.x + 200, bx.y + 200); await page.mouse.down({button: 'middle'}); await page.mouse.move(bx.x + 100, bx.y + 200); await page.mouse.up({button: 'middle'});
+  assert.ok(await vbx() > x0, 'Chuột giữa kéo (pan) khi phóng to');
   await page.locator('.kb-draw svg').dblclick({position: {x: 40, y: 40}});
   assert.equal(await vbw(), vb0, 'Nháy đúp lần nữa về toàn bộ');
   assert.ok(await page.locator('.kb-dg').count() > 40, 'Có dim');
@@ -6870,6 +6874,12 @@ cases['tu-ao'] = async page => {
   assert.ok(await page.locator(R + '.kb-fitbtn').isVisible(), 'Thừa dài: hiện FIT');
   await page.locator(R + '.kb-fitbtn').click();
   assert.ok(await page.locator(R + '.kb-fitbtn').isHidden(), 'FIT xong khớp tường');
+  // bấm đúp phóng to giống tủ bếp
+  const wvb = () => page.evaluate(() => document.querySelector('.wd .kb-draw svg').viewBox.baseVal.width), w0 = await wvb();
+  await page.locator(R + '.kb-draw svg').dblclick({position: {x: 40, y: 40}});
+  assert.ok(Math.abs(await wvb() - w0 / 3) < 1, 'Tủ áo: nháy đúp phóng to');
+  await page.locator(R + '.kb-draw svg').dblclick({position: {x: 40, y: 40}});
+  assert.equal(await wvb(), w0, 'Tủ áo: về toàn bộ');
   // Ctrl chọn nhiều khoang rồi chia đều: giữ tổng, rộng bằng nhau
   await page.locator(R + '[data-layer=plan] [data-col="0"]').click();
   await page.locator(R + '[data-layer=plan] [data-col="2"]').click({modifiers: ['Control']});

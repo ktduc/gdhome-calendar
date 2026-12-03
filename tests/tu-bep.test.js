@@ -269,3 +269,13 @@ test('tủ bếp: chia đều các khối đã chọn, giữ tổng', () => {
   K.even(st, 0, 'lo', [2, 3, 4]);
   assert.deepEqual(st.walls[0].lo.slice(2, 5).map(x => x.w), [333, 334, 334]);
 });
+
+test('tủ bếp: chỉnh lối đi đầu đảo, link giữ nguyên', () => {
+  const st = K.normalize({...K.sampleU(), island: true, ix: 300});
+  const I = K.islX(st);
+  assert.equal(I.l, 300);
+  assert.equal(I.x0, K.D.lo + 300);
+  assert.equal(K.decode(K.encode(st)).ix, 300);
+  assert.equal(K.normalize({...K.sampleU(), island: true}).ix, null, 'mặc định đảo ở giữa');
+  assert.ok(K.warnings(st).some(w => /Lối đi đầu đảo/.test(w)));
+});

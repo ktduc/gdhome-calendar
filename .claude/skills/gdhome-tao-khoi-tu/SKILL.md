@@ -74,6 +74,7 @@ Trả lời anh Đức bằng tiếng Việt, ngắn gọn. Mỗi lần sửa ph
   - dãy có đầu bị che trừ 600 (dưới) / 350 (trên);
   - 1 cánh sát góc: bản lề phía góc;
   - đồ cao, MRB, lò sát góc thì cảnh báo;
+  - mặt bằng cắt: thùng tủ góc băng hết vào góc (trên + dưới), phần khuất che bằng ván mặt 18 thẳng hàng cánh + nẹp, không tô khối;
   - chọn tường giữ góc `st.own = {a: 0|1, b: 0|2}` (góc trái T1/T2, góc phải U T1/T3; mã link `g`). Tường giữ góc có tủ góc (`cs` đầu / `cE` cuối dãy); tường kia bị che (`vS` đầu = ô trống khoá `p:1` rộng D[r] ở index 0, `ce` cuối = trừ limit). Tường không giữ góc tự đổi tủ góc về loại thường.
 - **Dạng bếp**: I, L (tường 2 bên trái), U (tường 3 bên phải), song song (dãy đối diện), + bàn đảo (đá đua 300 phía ghế). Lối đi mặc định 1200; dưới 900 thì cảnh báo.
 - **Quan hệ công năng (cảnh báo)**:
@@ -102,3 +103,5 @@ Trả lời anh Đức bằng tiếng Việt, ngắn gọn. Mỗi lần sửa ph
 3. Viết test Node (`tests/tu-xxx.test.js`): link, lọc dữ liệu lạ, cảnh báo, fit, thao tác ngẫu nhiên.
 4. Thêm ca Playwright `cases['tu-xxx']` trong `docs/gd8-playwright.cjs`: mở trong Tool nhỏ, kéo thả, chuột phải, link khách, không tràn ngang ở 5 bề rộng.
 5. Render ảnh SVG độ phân giải cao (Playwright + Edge) để tự xem bản vẽ trước khi báo anh.
+- **Thao tác chung tủ bếp + tủ áo** (luôn giữ giống nhau): Ctrl + bấm chọn nhiều → Chia đều / Xoá (bếp thêm Gộp); bấm đúp phóng to, giữ chuột giữa pan (`K.zoomPan(draw)` dùng chung, gọi lại sau mỗi lần vẽ); chuột phải đổi nhanh; kéo đổi chỗ; Delete.
+- **Đảo**: `st.ix` lối đi đầu trái (null = giữa, mã link `x`), dim lối đi trước + 2 đầu đảo trên mặt bằng; mặt cắt 1-1 đặt sau mặt đứng đảo.

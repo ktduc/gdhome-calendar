@@ -268,12 +268,12 @@
       '<button type="button" class="btn btn-outline btn-sm" data-act="print">In / PDF</button>' +
       '<button type="button" class="btn btn-outline btn-sm" data-act="cad" title="Copy lệnh vẽ (nét + dim thật). AutoCAD: bấm ô Command rồi Ctrl+V">⧉ Copy AutoCAD</button>' +
       '<button type="button" class="btn btn-primary btn-sm" data-act="share">' + (client ? '✓ Chốt &amp; gửi lại GD HOME' : '🔗 Copy link gửi khách') + '</button></div>' +
-      '<p class="kb-hint">Kéo khoang mẫu / công năng từ danh sách thả vào hình (hoặc bấm để thêm vào khoang đang chọn) · kéo khoang trên hình để đổi chỗ · chuột phải đổi rộng / loại · Delete xoá · số đo mm</p>' +
+      '<p class="kb-hint">Kéo khoang mẫu / công năng từ danh sách thả vào hình (hoặc bấm để thêm vào khoang đang chọn) · kéo khoang trên hình để đổi chỗ · Ctrl + bấm chọn nhiều khoang để chia đều · bấm đúp phóng to, giữ chuột giữa để kéo · chuột phải đổi rộng / loại · Delete xoá · số đo mm</p>' +
       '<div class="kb-body"><aside class="kb-pal" aria-label="Khoang và công năng"></aside><div class="kb-views"><div class="kb-insp"></div>' +
       '<section class="kb-card kb-drawcard"><h3>Mặt đứng ngoài + trong · mặt bằng · mặt cắt<small class="kb-info"></small></h3><div class="kb-draw"></div>' +
       '<details class="kb-warnbox"><summary></summary><ul class="kb-warn"></ul></details><button type="button" class="btn btn-primary btn-sm kb-fitbtn" data-act="fit" hidden></button></section></div>' +
       '<aside class="kb-side"><section class="kb-card"><h3>Bảng công năng</h3><div class="kb-sum"></div></section></aside></div><div class="kb-menu" role="menu" hidden></div>';
-    const q = s => rootEl.querySelector(s), draw = q('.kb-draw'), menu = q('.kb-menu');
+    const q = s => rootEl.querySelector(s), draw = q('.kb-draw'), menu = q('.kb-menu'), zp = K.zoomPan(draw);
     const say = msg => { if (opts.toast) return opts.toast(msg); const el = document.getElementById('kb-toast'); if (el) { el.textContent = msg; el.classList.add('is-on'); clearTimeout(say.t); say.t = setTimeout(() => el.classList.remove('is-on'), 3500); } };
     function fitScreen() {
       if (!rootEl.offsetParent) return;
@@ -307,7 +307,7 @@
       q('.kb-warn').innerHTML = ws.map(x => '<li>' + esc(x) + '</li>').join('');
       q('.kb-warnbox').hidden = !ws.length; q('.kb-warnbox summary').textContent = '⚠ ' + ws.length + ' lưu ý';
       q('.kb-info').textContent = 'Khoang ' + tot + '/' + st.len + (tot < st.len ? ' (trống ' + (st.len - tot) + ')' : tot > st.len ? ' (thừa ' + (tot - st.len) + ')' : '') + ' · lòng tủ cao ' + V.inner + ' · sâu ' + V.D;
-      draw.innerHTML = drawSvg(st, sel);
+      draw.innerHTML = drawSvg(st, sel); zp();
       const fb = q('.kb-fitbtn'); fb.hidden = tot === st.len || !st.cols.length; fb.textContent = '⤢ FIT – chia lại rộng khoang cho khớp ' + st.len;
       fitScreen();
       q('.kb-sum').innerHTML = '<table class="kb-table"><thead><tr><th>Khoang</th><th>Rộng</th><th>Công năng (dưới → trên)</th></tr></thead><tbody>' +

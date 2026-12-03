@@ -92,18 +92,18 @@
     });
     const op = src.opt || {}, opt = {khe: !!op.khe, lot: !!op.lot, pano: !!op.pano}, shape = Object.hasOwn(SHAPES, src.shape) ? src.shape : 'I';
     const ow = src.own || {}, own = {a: ow.a === 1 ? 1 : 0, b: ow.b === 0 ? 0 : 2};
-    return tidy({shape, ceil: clamp(src.ceil || H.ceil, 2200, 4500), walls, opt, own, island: !!src.island && shape !== 'II', aisle: clamp(src.aisle || 1200, 800, 3000)});
+    return tidy({shape, ceil: clamp(src.ceil || H.ceil, 2200, 4500), walls, opt, own, island: !!src.island && shape !== 'II', aisle: clamp(src.aisle || 1200, 800, 3000), ix: src.ix == null || src.ix === '' ? null : clamp(src.ix, 0, 9000)});
   }
   const pack = row => row.map(x => x.t + '.' + x.w + (x.h ? '.' + x.h + '.' + x.d : '')).join(',');
   const unpack = s => String(s || '').split(',').filter(Boolean).map(x => { const [t, w, h, d] = x.split('.'); return {t, w: +w, h: +h || 0, d: +d || 0}; });
   function encode(st) {
     const op = st.opt || {};
-    return btoa(JSON.stringify({s: st.shape, c: st.ceil, o: (op.khe ? 1 : 0) | (op.lot ? 2 : 0) | (op.pano ? 4 : 0), i: st.island ? 1 : 0, a: st.aisle, g: (st.own?.a === 1 ? 1 : 0) | (st.own?.b === 0 ? 2 : 0), w: st.walls.map(w => [w.len, pack(w.lo), pack(w.up)])})).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    return btoa(JSON.stringify({s: st.shape, c: st.ceil, o: (op.khe ? 1 : 0) | (op.lot ? 2 : 0) | (op.pano ? 4 : 0), i: st.island ? 1 : 0, a: st.aisle, x: st.ix ?? undefined, g: (st.own?.a === 1 ? 1 : 0) | (st.own?.b === 0 ? 2 : 0), w: st.walls.map(w => [w.len, pack(w.lo), pack(w.up)])})).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   }
   function decode(code) {
     try {
       const o = JSON.parse(atob(String(code).replace(/-/g, '+').replace(/_/g, '/')));
-      return normalize({shape: o.s, ceil: o.c, opt: {khe: o.o & 1, lot: o.o & 2, pano: o.o & 4}, island: o.i, aisle: o.a, own: {a: o.g & 1 ? 1 : 0, b: o.g & 2 ? 0 : 2}, walls: (o.w || []).map(w => ({len: w[0], lo: unpack(w[1]), up: unpack(w[2])}))});
+      return normalize({shape: o.s, ceil: o.c, opt: {khe: o.o & 1, lot: o.o & 2, pano: o.o & 4}, island: o.i, aisle: o.a, ix: o.x, own: {a: o.g & 1 ? 1 : 0, b: o.g & 2 ? 0 : 2}, walls: (o.w || []).map(w => ({len: w[0], lo: unpack(w[1]), up: unpack(w[2])}))});
     } catch { return null; }
   }
 
@@ -332,7 +332,12 @@
   }
   const overOf = st => act(st).flatMap(wi => ['lo', 'up'].map(r => sum(st.walls[wi][r]) - limit(st, wi, r))).filter(v => v > 0);
   // đảo nằm giữa khoảng trống trước tường 1 (chữ L/U trừ phần dãy vuông góc); free: lối đi mỗi đầu đảo
-  function islX(st) { const W1 = st.walls[0].len, a = st.shape === 'L' || st.shape === 'U' ? D.lo : 0, b = st.shape === 'U' ? W1 - D.lo : W1, free = Math.round((b - a - st.walls[3].len) / 2); return {x0: a + free, free}; }
+  // ix: lối đi đầu trái đảo (đo từ mặt tủ tường 2, chữ I từ đầu tường 1); null = đảo ở giữa
+  function islX(st) {
+    const W1 = st.walls[0].len, a = st.shape === 'L' || st.shape === 'U' ? D.lo : 0, b = st.shape === 'U' ? W1 - D.lo : W1, room = b - a - st.walls[3].len;
+    const l = st.ix ?? Math.round(room / 2);
+    return {x0: a + l, free: Math.min(l, room - l), l, r: room - l, a, b};
+  }
 
   function warnings(st) {
     const out = [];
@@ -358,7 +363,7 @@
       if (end && ['mrb', 'mrbn', 'lo'].includes(end.t)) out.push(T2 + TYPES[end.t].name + ' sát góc – cánh mở xuống vướng tủ góc, nên cách góc 1 tủ');
     });
     if ((st.shape === 'II' || st.island) && st.aisle < 900) out.push('Lối đi giữa 2 dãy tủ ' + st.aisle + ' mm hẹp – nên 1000–1200');
-    if (st.island && st.shape === 'U' && islX(st).free < 900) out.push('Đảo dài quá – lối đi mỗi đầu đảo chỉ ' + Math.max(0, islX(st).free) + ' mm, nên ≥ 900');
+    if (st.island) { const I = islX(st), f = st.shape === 'U' ? I.free : st.shape === 'L' ? I.l : Math.min(I.l, I.r) < 0 ? -1 : 900; if (f < 900) out.push('Lối đi đầu đảo chỉ ' + Math.max(0, f) + ' mm, nên ≥ 900 – rút ngắn đảo hoặc chỉnh "Đầu đảo trái"'); }
     if (st.opt?.khe && st.opt?.lot) out.push('Cánh lọt hồi thường dùng tay nắm – khe móc hợp với cánh phủ hồi');
     const all = act(st).flatMap(wi => st.walls[wi].lo.map(x => x.t));
     if (!all.includes('chau')) out.push('Chưa có tủ chậu rửa');
@@ -605,6 +610,11 @@
       // kích thước sau lưng dãy (ngoài phòng): chuỗi rộng tủ dưới, ngoài cùng tổng dài
       const vb = isl ? -350 : 0;
       o.push(uniq([0, ...spans(w.lo).map(s => s.x + s.w), w.len]).slice(1).map((u, i, a) => dimU(f, i ? a[i - 1] : 0, u, vb, vb - 330)).join(''), dimU(f, 0, w.len, vb, vb - 560));
+      // lối đi quanh đảo: trước mặt tường 1 và 2 đầu đảo
+      if (isl) {
+        const I = islX(st), ym = D.lo + st.aisle + D.lo / 2, xm = I.x0 + w.len / 2;
+        o.push(dim(xm + 250, D.lo, xm + 250, D.lo + st.aisle, 'v', xm + 250), dim(I.a, ym, I.x0, ym, 'h', ym), dim(I.x0 + w.len, ym, I.b, ym, 'h', ym));
+      }
       if (det && wi === 0) { const cx = w.len * .62; o.push('<g class="kb-human" aria-hidden="true" transform="translate(' + n(cx) + ' ' + (D.lo + 300) + ')"><path d="M-235 -10C-240 -80 -150 -110 0 -110S240 -80 235 -10C230 60 150 90 0 90S-230 60 -235 -10Z"/><ellipse cx="-200" cy="-90" rx="42" ry="75"/><ellipse cx="200" cy="-90" rx="42" ry="75"/><ellipse cx="0" cy="-15" rx="85" ry="98" stroke="#fff" stroke-width="14"/></g>'); }
     });
     return o.join('');
@@ -646,7 +656,8 @@
         o.push(box(f, s.x, K, 0, CB, 'kb-cut'), box(f, s.x + s.w - K, K, 0, CB, 'kb-cut'), box(f, s.x + K, s.w - 2 * K, 12, 20, 'kb-cut'), box(f, s.x + K, s.w - 2 * K, 20, CB, 'kb-sv'));
         let x = s.x, mw = s.w;
         const rowA = low || t.g === 'tall' ? w.lo : w.up, cend = t.corner && cE(st, wi) && s.i === rowA.length - 1;
-        if (t.corner) { const B = up ? D.up : H.corner; if (cend) { o.push(box(f, x + mw - B, B - K, 20, CB, 'kb-blind'), box(f, x + mw - B - H.nep, H.nep, CB, FV, 'kb-cut')); } else { o.push(box(f, x + K, B - K, 20, CB, 'kb-blind'), box(f, x + B, H.nep, CB, FV, 'kb-cut')); x += B + H.nep; } mw -= B + H.nep; }
+        // tủ góc: thùng băng hết vào góc, phần khuất che bằng ván mặt 18 thẳng hàng cánh + nẹp
+        if (t.corner) { const B = up ? D.up : H.corner; if (cend) { o.push(box(f, x + mw - B, B - K, CB, FV, 'kb-cut'), box(f, x + mw - B - H.nep, H.nep, CB, FV, 'kb-cut')); } else { o.push(box(f, x + K, B - K, CB, FV, 'kb-cut'), box(f, x + B, H.nep, CB, FV, 'kb-cut')); x += B + H.nep; } mw -= B + H.nep; }
         const f0 = t.f, last = (ce(st, wi) || cE(st, wi)) && rowA.findLastIndex(z => z.t !== 'trong') === s.i;
         if (f0 === 'open') { /* kệ hở: không cánh */ }
         else if (f0 === 'c' || f0 === 'tallc' || f0 === 'ovens' && !low) {
@@ -722,7 +733,7 @@
     if (st.shape === 'U') ex[2] = W[0] + GW;
     let r = st.shape === 'U' ? W[0] + GW + W[2] : W[0];
     if (st.shape === 'II') { ex[1] = r + 1300; r = ex[1] + W[1]; }
-    if (st.island) ex[3] = r + 1300;
+    if (st.island) { ex[3] = r + 1300; r = ex[3] + W[3]; }
     // mặt cắt 1-1 (tủ dưới + tủ trên) đặt cuối dải mặt đứng
     const sx = r + 1700;
     let x0 = Math.min(pb[0], ...A.map(wi => ex[wi])) - 800, x1 = Math.max(pb[2], ...A.map(wi => ex[wi] + W[wi]), det ? sx + D.lo + 700 : 0) + 800, y1 = pb[3] + 300;
@@ -748,6 +759,26 @@
       (gio.length ? '<path class="kb-gio" d="' + gio.join('') + '"/>' : '') +
       A.map(wi => '<g data-layer="elev" data-wall="' + wi + '" transform="translate(' + ex[wi] + ' ' + -E + ')">' + elevBody(st, wi, sel, det) + '</g>').join('') + walls + secs +
       (det ? '<g class="kb-secd kb-cutp" transform="translate(' + n(sx) + ' ' + -E + ')">' + section11(st) + '</g>' : '') + '</svg>';
+  }
+
+  // bấm đúp phóng to 3 lần quanh điểm bấm, bấm đúp lần nữa về toàn cảnh; đang phóng to thì giữ chuột giữa để kéo (pan).
+  // Dùng chung tủ bếp + tủ áo; trả về hàm gọi lại sau mỗi lần vẽ lại svg
+  function zoomPan(draw) {
+    let zoom = null, pan = null;
+    const svg = () => draw.querySelector('svg'), apply = () => { if (zoom && svg()) svg().setAttribute('viewBox', zoom.map(n).join(' ')); };
+    draw.addEventListener('dblclick', e => {
+      const s = svg(); if (!s) return;
+      if (zoom) { zoom = null; s.setAttribute('viewBox', s.dataset.vb); return; }
+      const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(s.getScreenCTM().inverse()), vb = s.viewBox.baseVal, w = vb.width / 3, h = vb.height / 3;
+      s.dataset.vb = s.getAttribute('viewBox'); zoom = [p.x - w / 2, p.y - h / 2, w, h]; apply();
+    });
+    draw.addEventListener('mousedown', e => {
+      if (e.button !== 1 || !zoom || !svg()) return;
+      e.preventDefault(); pan = {x: e.clientX, y: e.clientY, z: zoom.slice(), k: 1 / svg().getScreenCTM().a}; draw.classList.add('is-pan');
+    });
+    addEventListener('mousemove', e => { if (!pan) return; zoom[0] = pan.z[0] - (e.clientX - pan.x) * pan.k; zoom[1] = pan.z[1] - (e.clientY - pan.y) * pan.k; apply(); });
+    addEventListener('mouseup', () => { if (pan) { pan = null; draw.classList.remove('is-pan'); } });
+    return () => { const s = svg(); if (!s) return; s.dataset.vb = s.getAttribute('viewBox'); apply(); };
   }
 
   // ---------- xuất AutoCAD: đọc hình đang vẽ (đã có toạ độ thật mm) -> dòng lệnh AutoLISP dán vào ô Command ----------
@@ -836,6 +867,7 @@
       '<button type="button" class="btn btn-outline btn-sm kb-det" data-act="island" title="Thêm / bỏ bàn đảo (tủ dưới, đá đua 300 phía ghế ngồi)">＋ Bàn đảo</button>' +
       ['Tường 1', 'Tường 2', 'Tường 3', 'Đảo dài'].map((t, i) => '<label data-lw="' + i + '"' + (i === 1 ? ' class="kb-len2"' : '') + '>' + t + ' <input type="number" data-len="' + i + '" step="50" min="600" max="9000"> mm</label>').join('') +
       '<label class="kb-aisle">Lối đi <input type="number" data-aisle step="50" min="800" max="3000"> mm</label>' +
+      '<label class="kb-isx" title="Lối đi đầu trái đảo (từ mặt tủ tường 2 / đầu tường 1). Để trống = đảo ở giữa">Đầu đảo trái <input type="number" data-ix step="50" min="0" max="9000" placeholder="giữa"> mm</label>' +
       '<label>Trần <input type="number" data-ceil step="50" min="2200" max="4500"> mm</label>' +
       '<button type="button" class="btn btn-outline btn-sm kb-det" data-act="detail" title="Bật: vẽ hồi gỗ, khe tủ lạnh, mặt cắt góc, cao độ, đường gióng · Tắt: vẽ gọn">Chi tiết</button>' +
       OPTS.map(([k, a, b]) => '<div class="kb-seg" role="group" aria-label="' + a + ' / ' + b + '"><button type="button" data-opt="' + k + '" data-v="0">' + a + '</button><button type="button" data-opt="' + k + '" data-v="1">' + b + '</button></div>').join('') +
@@ -844,7 +876,7 @@
       '<button type="button" class="btn btn-outline btn-sm" data-act="print">In / PDF</button>' +
       '<button type="button" class="btn btn-outline btn-sm" data-act="cad" title="Copy lệnh vẽ (nét + dim thật, lớp GDH-*). Trong AutoCAD bấm vào ô Command rồi Ctrl+V – bản vẽ đặt bên phải bản vẽ đang có, Ctrl+Z 1 lần là gỡ">⧉ Copy AutoCAD</button>' +
       '<button type="button" class="btn btn-primary btn-sm" data-act="share">' + (client ? '✓ Chốt &amp; gửi lại GD HOME' : '🔗 Copy link gửi khách') + '</button></div>' +
-      '<p class="kb-hint">Kéo module từ danh sách thả vào hình (hoặc bấm để thêm vào tường đang chọn) · Ctrl + bấm chọn nhiều khối để gộp · Delete xoá tủ đang chọn · kéo tủ trên hình để đổi chỗ (tủ trên – dưới đi cùng nhau, chữ L kéo được sang tường kia) · chuột phải vào tủ để đổi loại và chọn kích thước · số đo mm' +
+      '<p class="kb-hint">Kéo module từ danh sách thả vào hình (hoặc bấm để thêm vào tường đang chọn) · Ctrl + bấm chọn nhiều khối để gộp / chia đều · bấm đúp phóng to, giữ chuột giữa để kéo · Delete xoá tủ đang chọn · kéo tủ trên hình để đổi chỗ (tủ trên – dưới đi cùng nhau, chữ L kéo được sang tường kia) · chuột phải vào tủ để đổi loại và chọn kích thước · số đo mm' +
       (client ? '' : ' · link gửi khách giữ nguyên phương án, khách chỉnh xong bấm Chốt sẽ gửi lại link mới') + '</p>' +
       '<div class="kb-body"><aside class="kb-pal" aria-label="Module tủ bếp"></aside><div class="kb-views">' +
       '<div class="kb-insp"></div>' +
@@ -852,7 +884,7 @@
       '<details class="kb-warnbox"><summary></summary><ul class="kb-warn"></ul></details><button type="button" class="btn btn-primary btn-sm kb-fitbtn" data-act="fit" hidden></button></section></div>' +
       '<aside class="kb-side"><section class="kb-card"><h3>Bảng công năng</h3><div class="kb-sum"></div></section></aside></div>' +
       '<div class="kb-menu" role="menu" hidden></div>';
-    const q = s => rootEl.querySelector(s), draw = q('.kb-draw'), menu = q('.kb-menu');
+    const q = s => rootEl.querySelector(s), draw = q('.kb-draw'), menu = q('.kb-menu'), zp = zoomPan(draw);
 
     // vừa 1 màn hình từ 1100 px trở lên: không cuộn trang, các cột tự cuộn; màn nhỏ để trang cuộn bình thường
     function fitScreen() {
@@ -872,6 +904,7 @@
       q('[data-act=detail]').classList.toggle('is-on', det); q('[data-act=detail]').setAttribute('aria-pressed', det);
       rootEl.querySelectorAll('[data-lw]').forEach(l => { l.hidden = !A.includes(+l.dataset.lw); });
       q('.kb-aisle').hidden = !(st.shape === 'II' || st.island); q('[data-aisle]').value = st.aisle;
+      q('.kb-isx').hidden = !st.island; q('[data-ix]').value = st.ix ?? '';
       rootEl.querySelectorAll('[data-own]').forEach(g => { g.hidden = g.dataset.own === 'a' ? !LU(st) : st.shape !== 'U'; g.querySelectorAll('[data-ov]').forEach(b => b.classList.toggle('is-on', +b.dataset.ov === (g.dataset.own === 'a' ? oa(st) : ob(st)))); });
       q('[data-act=island]').classList.toggle('is-on', !!st.island); q('[data-act=island]').hidden = st.shape === 'II';
       rootEl.querySelectorAll('[data-opt]').forEach(b => b.classList.toggle('is-on', !!st.opt[b.dataset.opt] === (b.dataset.v === '1')));
@@ -899,7 +932,7 @@
       q('.kb-warnbox').hidden = !ws.length; q('.kb-warnbox summary').textContent = '⚠ ' + ws.length + ' lưu ý';
       q('.kb-info').textContent = A.map(wi => [st.walls[wi], wi]).map(([w, wi]) => WN(wi) + ': ' + (wi === 3 ? ['lo'] : ['lo', 'up']).map(r => { const left = limit(st, wi, r) - sum(w[r]); return (r === 'lo' ? 'dưới ' : 'trên ') + sum(w[r]) + '/' + limit(st, wi, r) + (left > 0 ? ' (trống ' + left + ')' : left < 0 ? ' (thừa ' + -left + ')' : ''); }).join(', ')).join(' · ');
       draw.innerHTML = drawSvg(st, msel.length ? msel : sel, det);
-      if (zoom) draw.querySelector("svg").setAttribute("viewBox", zoom.map(n).join(" "));
+      zp();
       const ov = overOf(st), fb = q('.kb-fitbtn');
       fb.hidden = !ov.length; fb.textContent = '⤢ FIT – co ngăn chèn giữa cho vừa (thừa ' + Math.max(0, ...ov) + ' mm)';
       fitScreen();
@@ -1013,14 +1046,6 @@
     // ---------- kéo module từ danh sách thả vào hình ----------
     rootEl.addEventListener('dragstart', e => { const b = e.target.closest?.('[data-add]'); if (b) { e.dataTransfer.setData('text/x-kb', b.dataset.add); e.dataTransfer.effectAllowed = 'copy'; } });
     // nháy đúp: phóng to vùng quanh điểm bấm (x3), nháy đúp lần nữa về toàn bộ
-    let zoom = null;
-    draw.addEventListener('dblclick', e => {
-      const svg = draw.querySelector('svg');
-      if (!svg) return;
-      if (zoom) zoom = null;
-      else { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse()), vb = svg.viewBox.baseVal, w = vb.width / 3, h = vb.height / 3; zoom = [p.x - w / 2, p.y - h / 2, w, h]; }
-      render();
-    });
     draw.addEventListener('dragover', e => { if (e.dataTransfer.types.includes('text/x-kb')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
     draw.addEventListener('drop', e => {
       const t = e.dataTransfer.getData('text/x-kb'), layer = e.target.closest?.('[data-layer]') || draw.querySelector('[data-layer=plan]');
@@ -1107,6 +1132,7 @@
       const t = e.target;
       if (t.dataset.len) { st.walls[t.dataset.len].len = clamp(t.value, 600, 9000); return commit(); }
       if (t.hasAttribute('data-aisle')) { st.aisle = clamp(t.value, 800, 3000); return commit(); }
+      if (t.hasAttribute('data-ix')) { st.ix = t.value === '' ? null : clamp(t.value, 0, 9000); return commit(); }
       if (t.hasAttribute('data-ceil')) { st.ceil = clamp(t.value, 2200, 4500); return commit(); }
       // tủ lạnh: nhập rộng tủ lạnh -> thùng tràn ra theo (2 hồi + 2 khe), tủ trên gắn gióng theo
       if (sel && t.hasAttribute('data-fw')) { resize(st, sel.wi, sel.row, sel.i, clamp(t.value, 400, 1500) + FPAD); return commit(); }
@@ -1125,7 +1151,7 @@
     return {get state() { return st; }};
   }
 
-  const api = {TYPES, H, D, FPAD, SHAPES, act, cs, ce, cE, vS, frame, islX, drawSvg, cadScript, dim, chainH, chainV, uniq, lv, parseSize, snapGaps, sample, sampleL, sampleU, normalize, merge, even, autoFit, encode, decode, warnings, summary, limit, indexAt, move, retype, fit, fixCorner, tiedOf, relocate, resize, mount};
+  const api = {TYPES, H, D, FPAD, SHAPES, act, cs, ce, cE, vS, frame, islX, drawSvg, cadScript, dim, chainH, chainV, uniq, zoomPan, lv, parseSize, snapGaps, sample, sampleL, sampleU, normalize, merge, even, autoFit, encode, decode, warnings, summary, limit, indexAt, move, retype, fit, fixCorner, tiedOf, relocate, resize, mount};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else {
     root.GDKitchen = api;
