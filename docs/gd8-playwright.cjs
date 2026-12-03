@@ -6754,6 +6754,12 @@ cases['tu-bep'] = async page => {
   await page.locator('[data-layer=plan] .is-over').first().waitFor();
   assert.ok(await page.locator('[data-layer=elev] [data-row=lo].is-over').count() >= 1, 'Vượt tường: đỏ cả 2 hình');
   await page.locator('[data-act=reset]').click();
+  // xem 3D: bật 3D ra canvas, bấm 2D về hình vẽ (three.js nạp từ CDN)
+  await page.locator('[data-v3="1"]').click();
+  await page.locator('.kb-3d canvas').waitFor({timeout: 20000});
+  assert.ok(await page.locator('.kb-draw').isHidden(), '3D thay hình 2D');
+  await page.locator('[data-v3="0"]').click();
+  assert.ok(await page.locator('.kb-draw svg').isVisible(), 'Về 2D');
   // chọn nhiều tủ (Ctrl) -> Dàn kín tường: phần trống của hàng chia vào các tủ chọn
   await page.locator('[data-layer=plan] [data-row=lo][data-i="1"]').click();
   await page.locator('[data-layer=plan] [data-row=lo][data-i="2"]').click({modifiers: ['Control']});

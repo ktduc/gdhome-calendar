@@ -344,3 +344,17 @@ test('tủ bếp: tường bắt đầu sau góc – tủ trên đầu tiên sá
   w.up.splice(1, 0, {t: 'trong', w: 250}); K.snapGaps(st);
   assert.equal(w.up[1].t, 'tc');
 });
+
+test('tủ bếp: mô hình 3D – mỗi tủ đủ tấm, khối không âm, tủ góc có ván che + nẹp', () => {
+  const st = K.normalize(K.sampleL()), M = K.model(st);
+  assert.ok(M.every(b => b.x[1] > b.x[0] && b.y[1] > b.y[0] && b.z[1] > b.z[0]), 'khối có kích thước dương');
+  const of = (wi, r, i) => M.filter(b => b.m && b.m[0] === wi && b.m[1] === r && b.m[2] === i);
+  const sink = st.walls[0].lo.findIndex(x => x.t === 'chau'), p = of(0, 'lo', sink);
+  assert.equal(p.filter(b => b.n === 'Hồi').length, 2);
+  assert.ok(['Đáy', 'Hậu', 'Đá', 'Chân', 'Cánh'].every(n => p.some(b => b.n === n)), 'tủ chậu đủ tấm: ' + [...new Set(p.map(b => b.n))]);
+  const c = of(0, 'lo', 0);
+  assert.ok(c.some(b => b.n === 'Ván che góc') && c.some(b => b.n === 'Nẹp góc'), 'tủ góc có ván che + nẹp');
+  // tủ dưới tường 1 cao từ chân 100 tới dưới đá, đá trên cùng ở mặt bếp
+  assert.equal(Math.max(...p.filter(b => b.n === 'Đá').map(b => b.y[1])), 850);
+  assert.equal(Math.min(...p.filter(b => b.n === 'Hồi').map(b => b.y[0])), 100);
+});

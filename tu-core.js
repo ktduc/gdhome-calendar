@@ -144,7 +144,9 @@
       '<aside class="kb-pal" aria-label="' + o.palLabel + '"></aside>' +
       '<p class="kb-hint">' + o.hint + ' · Ctrl + bấm chọn nhiều để chia đều / dàn kín / xoá · bấm đúp phóng to, giữ chuột giữa để kéo · chuột phải đổi nhanh · Delete xoá · Ctrl+Z / Ctrl+Y hoàn tác / làm lại · số đo mm' +
       (client ? '' : ' · link gửi khách giữ nguyên phương án, khách chỉnh xong bấm Chốt sẽ gửi lại link mới') + '</p></div><div class="kb-views"><div class="kb-insp"></div>' +
-      '<section class="kb-card kb-drawcard"><h3>' + o.title + '<small class="kb-info"></small></h3><div class="kb-draw"></div>' +
+      '<section class="kb-card kb-drawcard"><h3>' + o.title + '<small class="kb-info"></small>' +
+      (o.model ? '<span class="kb-seg kb-vw" role="group" aria-label="Kiểu xem"><button type="button" data-v3="0">2D</button><button type="button" data-v3="1" title="Xem khối 3D: kéo chuột trái xoay, chuột phải kéo, lăn phóng to, bấm tủ để chọn">3D</button></span>' : '') +
+      '</h3><div class="kb-draw"></div><div class="kb-3d" hidden></div>' +
       '<details class="kb-warnbox"><summary></summary><ul class="kb-warn"></ul></details><button type="button" class="btn btn-primary btn-sm kb-fitbtn" data-act="fit" hidden></button></section></div>' +
       '<aside class="kb-side"><section class="kb-card"><h3>Bảng công năng</h3><div class="kb-sum"></div></section></aside></div><div class="kb-menu" role="menu" hidden></div>';
     const acts = document.createElement('div');
@@ -158,6 +160,18 @@
     const head = !client && document.querySelector('.app-header .shell-toolbar');
     if (head) head.prepend(acts); else rootEl.querySelector('.kb-left').prepend(acts);
     const q = s => rootEl.querySelector(s), draw = q('.kb-draw'), menu = q('.kb-menu'), zp = zoomPan(draw);
+    // xem 3D (o.model() trả danh sách khối, o.pick(m) chọn tủ khi bấm trong 3D); nhớ kiểu xem trên máy này
+    const V3 = 'gd-kb-3d', box3 = q('.kb-3d');
+    let v3 = null, on3 = false;
+    const show3 = () => { if (!on3 || !o.model) return; if (!v3) v3 = root.GD3D.view(box3, m => o.pick(m)); v3.update(o.model()).catch(() => say('Không tải được thư viện 3D – kiểm tra mạng')); };
+    function set3(v) {
+      on3 = !!(v && o.model && root.GD3D);
+      draw.hidden = on3; box3.hidden = !on3;
+      rootEl.querySelectorAll('[data-v3]').forEach(b => b.classList.toggle('is-on', (b.dataset.v3 === '1') === on3));
+      try { localStorage.setItem(V3, on3 ? '1' : '0'); } catch { /* chỉ phiên này */ }
+      show3();
+    }
+    rootEl.addEventListener('click', e => { const b = e.target.closest('[data-v3]'); if (b) set3(b.dataset.v3 === '1'); });
     const sideOn = on => { rootEl.classList.toggle('kb-noside', !on); acts.querySelector('[data-act=side]').classList.toggle('is-on', on); };
     // chưa chọn lần nào: màn hẹp (< 1600) ẩn bảng cho hình rộng
     try { const v = localStorage.getItem(SIDE); sideOn(v ? v !== '0' : innerWidth >= 1600); } catch { sideOn(true); }
@@ -239,12 +253,14 @@
         hist = hist.slice(0, pos + 1).concat(s).slice(-100); pos = hist.length - 1; btns();
       },
       // phần chung sau mỗi lần vẽ: cảnh báo, dòng thông tin, hình, nút FIT, khung màn hình
-      show({warn, info, svg, fit}) {
+      show: function show({warn, info, svg, fit}) {
         if (!hist.length) { hist = [snap()]; pos = 0; }   // mốc đầu: phương án lúc mở
         q('.kb-warn').innerHTML = warn.map(x => '<li>' + esc(x) + '</li>').join('');
         q('.kb-warnbox').hidden = !warn.length; q('.kb-warnbox summary').textContent = '⚠ ' + warn.length + ' lưu ý';
         q('.kb-info').textContent = info;
         draw.innerHTML = svg; zp();
+        if (v3 === null && !show.done) { show.done = 1; let k = '0'; try { k = localStorage.getItem(V3); } catch { /* 2D */ } if (k === '1') set3(true); }
+        show3();
         const fb = q('.kb-fitbtn'); fb.hidden = !fit; if (fit) fb.textContent = fit;
         fitScreen();
       },

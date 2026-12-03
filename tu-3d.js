@@ -1,0 +1,88 @@
+// Xem 3D các khối tủ (tủ bếp / tủ áo…): nhận danh sách khối {x, y, z: [a, b] mm, k: loại, n: tên, m: mã tủ, on: đang chọn}
+// three.js nạp từ CDN lúc bật 3D lần đầu. Kéo chuột trái xoay, chuột phải / giữa kéo, lăn phóng to; bấm 1 tủ để chọn (gọi onPick(m)).
+(function (root) {
+  const CDN = 'https://cdn.jsdelivr.net/npm/three@0.170.0';
+  let lib = null;
+  const load = () => lib || (lib = Promise.all([import(CDN + '/+esm'), import(CDN + '/examples/jsm/controls/OrbitControls.js/+esm')])
+    .then(([THREE, oc]) => ({THREE, OrbitControls: oc.OrbitControls})));
+  const COLOR = {wall: 0xdcd6cd, body: 0xeee5d6, front: 0xf8f3eb, stone: 0x5b5048, plinth: 0x3d3530, app: 0xb9bdc3, cap: 0xe6ddd0};
+
+  // el: khung chứa; trả về {update(boxes), fit()}
+  function view(el, onPick) {
+    let api = null, boxes = [], fitted = false;
+    const ready = load().then(({THREE, OrbitControls}) => {
+      const renderer = new THREE.WebGLRenderer({antialias: true, preserveDrawingBuffer: true});
+      renderer.setPixelRatio(Math.min(2, root.devicePixelRatio || 1));
+      el.appendChild(renderer.domElement);
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xf6f3ee);
+      const cam = new THREE.PerspectiveCamera(35, 1, 50, 200000);
+      scene.add(new THREE.HemisphereLight(0xffffff, 0xb8ab98, 2.2));
+      const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(4000, 9000, 7000); scene.add(sun);
+      const ctl = new OrbitControls(cam, renderer.domElement);
+      ctl.enableDamping = false; ctl.screenSpacePanning = true;
+      const group = new THREE.Group(); scene.add(group);
+      const geo = new THREE.BoxGeometry(1, 1, 1), edgeGeo = new THREE.EdgesGeometry(geo), lineMat = new THREE.LineBasicMaterial({color: 0x4a4036});
+      const mats = {}, mat = (k, on) => mats[k + on] || (mats[k + on] = new THREE.MeshLambertMaterial({color: on ? 0xe8b4a8 : COLOR[k] || 0xdddddd, transparent: k === 'wall', opacity: k === 'wall' ? .55 : 1}));
+      const draw = () => renderer.render(scene, cam);
+      ctl.addEventListener('change', draw);
+      function size() {
+        const w = el.clientWidth || 600, h = el.clientHeight || 400;
+        renderer.setSize(w, h, false); renderer.domElement.style.width = '100%'; renderer.domElement.style.height = '100%';
+        cam.aspect = w / h; cam.updateProjectionMatrix(); draw();
+      }
+      function build() {
+        group.clear();
+        // sàn: phủ dưới toàn bộ khối
+        if (boxes.length) {
+          const lo = [Math.min(...boxes.map(b => b.x[0])), Math.min(...boxes.map(b => b.z[0]))], hi = [Math.max(...boxes.map(b => b.x[1])), Math.max(...boxes.map(b => b.z[1]))];
+          const fl = new THREE.Mesh(new THREE.PlaneGeometry(hi[0] - lo[0] + 2000, hi[1] - lo[1] + 2000), new THREE.MeshLambertMaterial({color: 0xe9e4dc}));
+          fl.rotation.x = -Math.PI / 2; fl.position.set((lo[0] + hi[0]) / 2, -1, (lo[1] + hi[1]) / 2); group.add(fl);
+        }
+        for (const b of boxes) {
+          const mesh = new THREE.Mesh(geo, mat(b.k, b.on ? 1 : 0));
+          mesh.scale.set(b.x[1] - b.x[0], b.y[1] - b.y[0], b.z[1] - b.z[0]);
+          mesh.position.set((b.x[0] + b.x[1]) / 2, (b.y[0] + b.y[1]) / 2, (b.z[0] + b.z[1]) / 2);
+          mesh.userData.m = b.m;
+          group.add(mesh);
+          if (b.k !== 'wall') { const e = new THREE.LineSegments(edgeGeo, lineMat); e.scale.copy(mesh.scale); e.position.copy(mesh.position); group.add(e); }
+        }
+      }
+      // nhìn từ trong phòng, chếch trên – phải về phía tường 1
+      function fit() {
+        if (!boxes.length) return;
+        const lo = [0, 1, 2].map(i => Math.min(...boxes.map(b => [b.x, b.y, b.z][i][0]))), hi = [0, 1, 2].map(i => Math.max(...boxes.map(b => [b.x, b.y, b.z][i][1])));
+        const c = lo.map((v, i) => (v + hi[i]) / 2), L = Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2], 2500);
+        const dist = L * .5 / Math.tan(cam.fov * Math.PI / 360) * 1.25 * Math.max(1, 1.3 / cam.aspect), d = new THREE.Vector3(.35, .6, 1).normalize();
+        ctl.target.set(c[0], c[1] * .7, c[2]);
+        cam.position.set(c[0] + d.x * dist, c[1] * .7 + d.y * dist, c[2] + d.z * dist);
+        ctl.update(); draw();
+      }
+      // bấm (không kéo) vào khối -> chọn tủ
+      let down = null;
+      renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+      renderer.domElement.addEventListener('pointerup', e => {
+        if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4 || e.button !== 0) return;
+        const r = renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster();
+        ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), cam);
+        const hit = ray.intersectObjects(group.children.filter(o => o.isMesh)).find(h => h.object.userData.m);
+        if (hit && onPick) onPick(hit.object.userData.m);
+      });
+      if (typeof ResizeObserver !== 'undefined') new ResizeObserver(size).observe(el);
+      api = {
+        update() { build(); size(); if (!fitted) { fitted = true; fit(); } else draw(); },
+        fit, png: () => renderer.domElement.toDataURL('image/png'),
+      };
+      return api;
+    });
+    return {
+      update(list) { boxes = list; return ready.then(a => a.update()); },
+      fit() { return ready.then(a => a.fit()); },
+      ready,
+    };
+  }
+
+  const api3 = {view};
+  if (typeof module !== 'undefined' && module.exports) module.exports = api3;
+  else root.GD3D = api3;
+})(typeof window !== 'undefined' ? window : globalThis);
