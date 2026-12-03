@@ -350,7 +350,11 @@ test('tủ bếp: mô hình 3D – mỗi tủ đủ tấm, khối không âm, t�
   assert.ok(M.every(b => b.x[1] > b.x[0] && b.y[1] > b.y[0] && b.z[1] > b.z[0]), 'khối có kích thước dương');
   const of = (wi, r, i) => M.filter(b => b.m && b.m[0] === wi && b.m[1] === r && b.m[2] === i);
   const sink = st.walls[0].lo.findIndex(x => x.t === 'chau'), p = of(0, 'lo', sink);
-  assert.equal(p.filter(b => b.n === 'Hồi').length, 2);
+  assert.equal(new Set(p.filter(b => b.n === 'Hồi').map(b => b.x[0])).size, 2, '2 hồi (mỗi hồi có thể 2 phần do khấu giằng)');
+  // giằng đứng 70 đỡ đá: trước sát cánh, sau; hồi khấu 18 × 70 ở góc trước trên
+  const gt = p.find(b => b.n === 'Giằng trước');
+  assert.deepEqual([gt.y[1] - gt.y[0], gt.z[1]], [70, 564]);
+  assert.ok(p.some(b => b.n === 'Giằng sau') && p.some(b => b.n === 'Hồi' && b.z[1] === 564 && b.y[1] === 740));
   assert.ok(['Đáy', 'Hậu', 'Đá', 'Chân', 'Cánh'].every(n => p.some(b => b.n === n)), 'tủ chậu đủ tấm: ' + [...new Set(p.map(b => b.n))]);
   const c = of(0, 'lo', 0);
   assert.ok(c.some(b => b.n === 'Ván che góc') && c.some(b => b.n === 'Nẹp góc'), 'tủ góc có ván che + nẹp');
@@ -375,6 +379,12 @@ test('tủ bếp: 3D theo tuỳ chọn – lọt hồi, huỳnh pano, khe móc /
   assert.ok(a.some(x => x.n === 'Tay nắm') && !a.some(x => x.n === 'Khe móc' || /pano/.test(x.n)));
   assert.ok(b.some(x => x.n === 'Khe móc') && b.some(x => /lõi pano/.test(x.n)));
   // lọt hồi: hồi ra tới mặt cánh
-  const hoi = m => m.find(x => x.n === 'Hồi' && x.m[0] === 0 && x.m[1] === 'lo' && x.m[2] === 1).z[1];
+  // đầu dãy hở: hồi kết ngoài chạm sàn; tủ lạnh: mép dưới cánh kho = mép dưới đợt; khe móc: hàng kho tủ trên có khe dưới
+  const L = st => st.walls[0].lo.length - 1, sL = K.normalize(K.sampleL());
+  assert.ok(a.some(x => x.n === 'Hồi' && x.m[0] === 0 && x.m[2] === L(sL) && x.y[0] === 0 && x.x[1] === sL.walls[0].len));
+  const dot = a.find(x => x.n === 'Đợt trên tủ lạnh'), fm = dot.m;
+  assert.equal(Math.min(...a.filter(x => x.n === 'Cánh' && x.m.join() === fm.join()).map(x => x.y[0])), dot.y[0] + 1.5);
+  assert.ok(b.some(x => x.n === 'Khe móc' && x.m[1] === 'up'));
+  const hoi = m => Math.max(...m.filter(x => x.n === 'Hồi' && x.m[0] === 0 && x.m[1] === 'lo' && x.m[2] === 1).map(x => x.z[1]));
   assert.equal(hoi(b) - hoi(a), 18);
 });
