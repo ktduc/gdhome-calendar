@@ -1,4 +1,4 @@
-const test = require('node:test');
+﻿const test = require('node:test');
 const assert = require('node:assert/strict');
 const K = require('../tu-bep');
 
@@ -366,7 +366,7 @@ test('tủ bếp: mô hình 3D – mỗi tủ đủ tấm, khối không âm, t�
   assert.ok(ch.some(b => b.m[0] === 1 && b.z[0] <= p1.z[0]), 'chân tường 2 kéo tới chân tường 1');
   // nẹp chèn 18 lấp khe giữa mặt cánh tủ góc (582) và thùng đầu dãy tường 2 (600)
   const ne = M.find(b => b.n === 'Nẹp chèn');
-  assert.deepEqual([ne.z, ne.x], [[582, 600], [0, 582]]);
+  assert.deepEqual([ne.z, ne.x], [[582, 600], [532, 582]]);
 });
 
 test('tủ bếp: 3D theo tuỳ chọn – lọt hồi, huỳnh pano, khe móc / tay nắm', () => {

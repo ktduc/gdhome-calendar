@@ -125,7 +125,7 @@
   const nbE = (st, wi) => !(ce(st, wi) || cE(st, wi)) ? -1 : wi === 0 ? 2 : 0;
   const WN = wi => wi === 3 ? 'Đảo' : 'Tường ' + (wi + 1);
   const limit = (st, wi, r) => st.walls[wi].len - (ce(st, wi) ? D[r] : 0);
-  // nẹp chèn 18 ở đầu dãy bị che (tủ dưới): lấp khe giữa mặt cánh tủ góc dãy kia (582) và thùng tủ đầu dãy này (600), sâu hết thùng tới mặt cánh
+  // nẹp chèn 18 ở đầu dãy bị che (tủ dưới): lấp khe giữa mặt cánh tủ góc dãy kia (582) và thùng tủ đầu dãy này (600), sâu 50 từ mặt cánh vào (bên trong 2 thùng không cần chạm)
   // trả [{u: toạ độ dọc tường, s: tủ kề}] – tủ kề là khoảng trống thì bỏ
   function chen(st, wi) {
     const row = st.walls[wi].lo, sp = spans(row), out = [], K = H.panel;
@@ -676,7 +676,7 @@
       const w = st.walls[wi], f = frame(st, wi), isl = wi === 3;
       if (!low && isl) return;
       if (!isl) o.push(box(f, -TW, w.len + 2 * TW, -TW, 0, 'kb-wallp'));
-      chen(st, wi).forEach(c => { if (low || TYPES[c.s.t].g === 'tall') o.push('<g class="kb-pm"><title>Nẹp chèn 18</title>' + box(f, c.u, H.panel, 0, D.lo - H.panel, 'kb-cut') + '</g>'); });
+      chen(st, wi).forEach(c => { if (low || TYPES[c.s.t].g === 'tall') o.push('<g class="kb-pm"><title>Nẹp chèn 18</title>' + box(f, c.u, H.panel, D.lo - H.panel - 50, D.lo - H.panel, 'kb-cut') + '</g>'); });
       // tủ trên: hàng tủ trên + tủ cao (tủ cao cắt qua cả 2 mặt bằng)
       const mods = low ? spans(w.lo) : spans(w.up).filter(s => TYPES[s.t].g !== 'gap').concat(spans(w.lo).filter(s => TYPES[s.t].g === 'tall'));
       mods.forEach(s => {
@@ -780,7 +780,7 @@
     act(st).forEach(wi => {
       const w = st.walls[wi], f = frame(st, wi), isl = wi === 3;
       if (!isl) box(f, -TW, w.len + TW, -TW, 0, 0, st.ceil, 'wall', WN(wi));
-      chen(st, wi).forEach(({u, s}) => { const t = TYPES[s.t]; box(f, u, u + K, 0, D.lo - K, t.f === 'fridge' ? 0 : H.chan, t.g === 'tall' ? V.top : V.mat - H.da, 'body', 'Nẹp chèn', [wi, 'lo', s.i]); });
+      chen(st, wi).forEach(({u, s}) => { const t = TYPES[s.t]; box(f, u, u + K, D.lo - K - 50, D.lo - K, t.f === 'fridge' ? 0 : H.chan, t.g === 'tall' ? V.top : V.mat - H.da, 'body', 'Nẹp chèn', [wi, 'lo', s.i]); });
       for (const r of ['lo', 'up']) spans(w[r]).forEach(s => {
         const t = TYPES[s.t], mm = [wi, r, s.i], up = t.g === 'up', tall = t.g === 'tall';
         if (t.g === 'gap' || s.p) return;
