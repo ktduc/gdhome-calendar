@@ -572,7 +572,7 @@
         o.push('<g class="kb-m kb-g-' + t.g + (hid ? ' is-hid' : '') + (selOf(sel, wi, r, s.i) ? ' is-sel' : '') + (s.x + s.w > lim ? ' is-over' : '') + '" data-m data-wall="' + wi + '" data-row="' + r + '" data-i="' + s.i + '"><title>' + t.name + ' ' + s.w + '</title>');
         if (t.g === 'lo') o.push(R(s.x, V.mat - H.da, s.w, H.da, 'kb-top'));
         if (t.g === 'tall' || (up && t.g !== 'gap')) o.push(R(s.x, V.top, s.w, C - V.top, 'kb-cap'));
-        if (!up && t.g !== 'gap' && y0 > 0) { const [eL, eR] = endsOut(st, wi, s); if (eL) o.push(R(s.x, 0, H.panel, y0, 'kb-panel')); if (eR) o.push(R(s.x + s.w - H.panel, 0, H.panel, y0, 'kb-panel')); }   // hồi kết ngoài chạm sàn
+        if (!up && t.g !== 'gap' && t.f !== 'app' && y0 > 0) { const [eL, eR] = endsOut(st, wi, s); if (eL) o.push(R(s.x, 0, H.panel, y0, 'kb-panel')); if (eR) o.push(R(s.x + s.w - H.panel, 0, H.panel, y0, 'kb-panel')); }   // hồi kết ngoài chạm sàn
         o.push(R(s.x, y0, s.w, y1 - y0, 'kb-box'), front(t.f, s.x, s.w, y0, y1, up, {...s, cend: t.corner && cE(st, wi) && s.i === w[r].length - 1}, s.i === last ? 'r' : ''));
         if (t.g !== 'gap' || !up) o.push(T(s.x + s.w / 2, up ? y0 - 90 : fridge ? (s.h || H.fridge) - 250 : t.g === 'tall' ? V.top - 160 : V.mat + 90, t.s, Math.min(80, s.w / 4)));
         o.push('</g>');
@@ -749,8 +749,8 @@
     // tủ dưới: chân tăng chỉnh, len chân lùi 50, đáy, hậu 8 lùi 12, đố trên trước + sau, đợt, cánh, đá đua 18
     R(60, 0, 100, H.chan, 'kb-sv'); R(CB - 120, 0, CB - 80, H.chan, 'kb-sv'); R(CB + K - 50 - K, 0, CB + K - 50, H.chan, 'kb-cut');
     R(0, H.chan, CB, top, 'kb-sv'); R(0, H.chan, CB, H.chan + K, 'kb-cut'); R(12, H.chan + K, 20, top - K, 'kb-cut');
-    R(20, top - 70, 20 + K, top, 'kb-cut'); R(CB - K, top - 70, CB, top, 'kb-cut');   // giằng đứng 70 đỡ đá: sau + trước sát cánh R(20, sl, CB - 20, sl + K, 'kb-cut');
-    R(CB, H.chan + 3, CB + K, top - 3, 'kb-cut'); R(0, top + 20, D.lo, M, 'kb-stone'); R(D.lo - 50, top, D.lo, top + 20, 'kb-stone');   // đá 20 + kẹp lợi 20 rộng 50 R(0, M, 10, B, 'kb-sv');
+    R(20, top - 70, 20 + K, top, 'kb-cut'); R(CB - K, top - 70, CB, top, 'kb-cut'); R(20, sl, CB - 20, sl + K, 'kb-cut');   // giằng đứng 70 đỡ đá: sau + trước sát cánh
+    R(CB, H.chan + 3, CB + K, top - 3, 'kb-cut'); R(0, top + 20, D.lo, M, 'kb-stone'); R(D.lo - 50, top, D.lo, top + 20, 'kb-stone'); R(0, M, 10, B, 'kb-sv');   // đá 20 + kẹp lợi 20 rộng 50
     // tủ trên: đáy, nóc, hậu, thanh treo, đợt cố định giữa 2 hàng cánh, đợt di động, cánh, trương lên trần, LED âm
     R(0, B, UB, T0, 'kb-sv'); R(0, B, UB, B + K, 'kb-cut'); R(0, T0 - K, UB, T0, 'kb-cut'); R(12, B + K, 20, T0 - K, 'kb-cut'); R(20, T0 - K - 100, 38, T0 - K, 'kb-cut');
     if (mid < T0) R(0, mid - K / 2, UB, mid + K / 2, 'kb-cut');
@@ -793,7 +793,9 @@
         const CZ = O.lot ? FV : CB;
         const y0 = up ? V.upB : t.f === 'fridge' ? 0 : H.chan, y1 = up || tall ? V.top : V.mat - H.da;
         if (up || tall) B(x, x1, 0, FV, V.top, st.ceil, 'cap', 'Trương');
-        if (!up && t.f !== 'fridge') { const [eL, eR] = r === 'lo' ? endsOut(st, wi, s) : [0, 0]; B(x + (eL ? K : 0), x1 - (eR ? K : 0), CB - 50 - K, CB - 50, 0, H.chan, 'plinth', 'Chân'); }
+        // đầu dãy hở (máy âm không có hồi nên bỏ qua)
+        const [eL, eR] = r === 'lo' && t.f !== 'app' ? endsOut(st, wi, s) : [0, 0];
+        if (!up && t.f !== 'fridge') { B(x + (eL ? K : 0), x1 - (eR ? K : 0), CB - 50 - K, CB - 50, 0, H.chan, 'plinth', 'Chân'); }
         // đá 20, kẹp lợi 20 dưới mép ngoài (đảo: cả 2 mép) -> nhìn mép dày H.da
         if (!up && !tall) { const sv = isl ? -300 : 0, LG = 50;
           B(x, x1, sv, D.lo, V.mat - 20, V.mat, 'stone', 'Đá');
@@ -806,8 +808,8 @@
         // thùng
         const fr = t.f === 'fridge', bt = fr ? (s.h || H.fridge) + H.fair : y0;
         // hồi kết ngoài (đầu dãy hở) chạm sàn; tủ dưới phủ hồi: hồi khấu chỗ giằng trước 18 × 70
-        const [eL, eR] = r === 'lo' ? endsOut(st, wi, s) : [0, 0], kh = !up && !tall && !O.lot;
-        const hoi = (u, ex) => { const ya = ex ? 0 : y0; if (kh) { B(u, u + K, 0, CB - K, ya, y1, 'body', 'Hồi'); B(u, u + K, CB - K, CB, ya, y1 - 70, 'body', 'Hồi'); } else B(u, u + K, 0, CZ, ya, y1, 'body', 'Hồi'); };
+        const kh = !up && !tall && !O.lot;
+        const hoi = (u, ex) => { const ya = ex ? 0 : y0; if (kh) { B(u, u + K, 0, CB - K, ya, y1, 'body', 'Hồi'); B(u, u + K, CB - K, CB, ya, y1 - 70, 'body', 'Hồi (phần khấu)'); } else B(u, u + K, 0, CZ, ya, y1, 'body', 'Hồi'); };
         hoi(x, eL); hoi(x1 - K, eR);
         B(x + K, x1 - K, 0, CZ, bt, bt + K, 'body', fr ? 'Đợt trên tủ lạnh' : 'Đáy');
         if (up || tall) B(x + K, x1 - K, 0, CZ, y1 - K, y1, 'body', 'Nóc');
@@ -824,11 +826,12 @@
         }
         // mặt cánh theo tuỳ chọn như hình 2D: lọt hồi lùi 18 ở mép ngoài khoang; khe móc hụt 20 ở mép tay nắm (lộ rãnh tối), không thì núm / tay nắm;
         // huỳnh pano: khung 18 + lõi mỏng lùi 6. e: mép tay nắm 't' trên · 'b' dưới · 'v' dọc; side 'l' | 'r'; bar: tay nắm thanh giữa cánh
-        const G = 1.5, IN = O.lot ? K : 0;
+        const G = 1.5, IN = O.lot ? K : 0, fix = [];   // fix: cao độ đợt cố định giữa 2 hàng cánh (lọt hồi lùi cả ở đó)
+        const near = z => fix.some(v => Math.abs(v - z) < 1);
         const door = (u0, u1, z0, z1, nm, e, side, bar) => {
-          let [p0, p1, q0, q1] = [u0 + (u0 - a < 1 ? IN : 0) + G, u1 - (b - u1 < 1 ? IN : 0) - G, z0 + (z0 - y0 < 1 ? IN : 0) + G, z1 - (y1 - z1 < 1 ? IN : 0) - G];
+          let [p0, p1, q0, q1] = [u0 + (u0 - a < 1 ? IN : 0) + G, u1 - (b - u1 < 1 ? IN : 0) - G, z0 + (z0 - y0 < 1 || near(z0) ? IN : 0) + G, z1 - (y1 - z1 < 1 || near(z1) ? IN : 0) - G];
           if (O.khe && e === 'b' && z0 - y0 > 1) { B(p0, p1, CB - 1, CB, q0, q0 + 20, 'plinth', 'Khe móc'); q0 += 20; }   // hàng kho trên tủ trên: khe móc dưới
-          if (O.khe && e !== 'b') {
+          if (O.khe && e !== 'b' && e !== 'n') {
             if (e === 'v') { const g = side === 'l' ? [p0, p0 + 20] : [p1 - 20, p1]; B(g[0], g[1], CB - 1, CB, q0, q1, 'plinth', 'Khe móc'); if (side === 'l') p0 += 20; else p1 -= 20; }
             else { B(p0, p1, CB - 1, CB, q1 - 20, q1, 'plinth', 'Khe móc'); q1 -= 20; }
           }
@@ -836,18 +839,19 @@
           if (pp) { B(p0, p1, CB, FV, q0, q0 + pp, 'front', nm); B(p0, p1, CB, FV, q1 - pp, q1, 'front', nm); B(p0, p0 + pp, CB, FV, q0 + pp, q1 - pp, 'front', nm); B(p1 - pp, p1, CB, FV, q0 + pp, q1 - pp, 'front', nm); B(p0 + pp, p1 - pp, CB, FV - 6, q0 + pp, q1 - pp, 'front', nm + ' – lõi pano'); }
           else B(p0, p1, CB, FV, q0, q1, 'front', nm);
           if (O.khe) return;   // khe móc: tủ trên vát mép dưới, không tay nắm
-          const hy = e === 'b' ? q0 + 60 : e === 'v' ? z0 + 800 : q1 - 60, hx = bar ? (p0 + p1) / 2 : side === 'l' ? p0 + 60 : p1 - 60, hw = bar ? Math.min(90, (p1 - p0) / 4) : 10;
+          const hy = e === 'b' || e === 'n' ? q0 + 60 : e === 'v' ? z0 + 800 : q1 - 60, hx = bar ? (p0 + p1) / 2 : side === 'l' ? p0 + 60 : p1 - 60, hw = bar ? Math.min(90, (p1 - p0) / 4) : 10;
           B(hx - hw, hx + hw, FV, FV + 25, hy - 8, hy + 8, 'app', 'Tay nắm');
         };
-        const edge = (z0, z1) => up || z0 > 1400 ? 'b' : z1 - z0 > 1000 ? 'v' : 't';
+        const edge = (z0, z1) => up || z0 >= 1400 ? 'b' : z1 - z0 > 1000 ? 'v' : 't';
         const cols = (z0, z1, nm, kk) => { const k = kk || (b - a <= H.door ? 1 : Math.ceil((b - a) / 500)), lw = (b - a) / k; for (let i = 0; i < k; i++) door(a + i * lw, a + (i + 1) * lw, z0, z1, nm, edge(z0, z1), k === 1 || i % 2 === 0 ? 'r' : 'l'); };
-        const rows = (k, z0, z1, nm) => { const hh = (z1 - z0) / k; for (let i = 0; i < k; i++) door(a, b, z0 + i * hh, z0 + (i + 1) * hh, nm, up ? 'b' : 't', 'r', true); };
+        const rows = (k, z0, z1, nm) => { const hh = (z1 - z0) / k; for (let i = 0; i < k; i++) door(a, b, z0 + i * hh, z0 + (i + 1) * hh, nm, up ? 'n' : 't', 'r', true); };   // cánh nâng: vát mép như 2D, không khe
         if (up) {
           const tot = y1 - y0, low = tot >= H.upLow + 400 ? Math.max(H.upLow, tot - 600) : tot, mid = y0 + low;
+          if (mid < y1 && t.f !== 'open') { fix.push(mid); B(x + K, x1 - K, 0, CZ, mid - K / 2, mid + K / 2, 'body', 'Đợt cố định'); }
           if (t.f === 'open') B(x + K, x1 - K, 0, CB, y0 + low / 2, y0 + low / 2 + K, 'body', 'Đợt');
           else if (t.f === 'lift' || t.f === 'lift2') rows(t.f === 'lift2' ? 2 : 1, y0, mid, 'Cánh nâng'); else cols(y0, mid, 'Cánh');
           if (mid < y1 && t.f !== 'open') { if (t.f === 'lift') rows(1, mid, y1, 'Cánh nâng'); else cols(mid, y1, 'Cánh'); }
-        } else if (fr) { cols(bt, y1, 'Cánh', 2); }   // mép dưới cánh kho = mép dưới đợt
+        } else if (fr) { cols(O.lot ? bt + K : bt, y1, 'Cánh', 2); }   // mép dưới cánh kho = mép dưới đợt
         else if (t.f === 'c') cols(y0, y1, 'Cánh');
         else if (t.f === 'd2' || t.f === 'd3') rows(t.f === 'd2' ? 2 : 3, y0, y1, 'Mặt ngăn kéo');
         else if (t.f === 'p1') rows(1, y0, y1, 'Mặt giá kéo');
