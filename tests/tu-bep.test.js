@@ -95,10 +95,10 @@ test('tủ bếp: cao độ chuẩn, máy rửa bát nâng mặt bếp 860 / 890
   assert.equal(K.lv(st).mat, 890);
 });
 
-test('tủ bếp: chữ L tủ góc ≥ 1050, tủ trên tường 1 chừa 350 cho mặt cắt tủ trên tường 2', () => {
+test('tủ bếp: chữ L tủ góc ≥ 1050, tủ trên tường 1 chừa 350 + nẹp 50 cho mặt cắt tủ trên tường 2', () => {
   const st = K.normalize({shape: 'L', walls: [{len: 3200, lo: [{t: 'goc', w: 900}, {t: 'chau', w: 850}], up: [{t: 'tc', w: 900}, {t: 'say', w: 850}]}, {len: 2400}]});
   assert.equal(st.walls[0].lo[0].w, 1050);
-  assert.deepEqual(st.walls[0].up.slice(0, 2), [{t: 'trong', w: 350}, {t: 'tc', w: 550}], 'tủ kế bên co lại cho khớp mặt cắt');
+  assert.deepEqual(st.walls[0].up.slice(0, 2), [{t: 'trong', w: 400}, {t: 'tc', w: 500}], 'mặt cắt 350 + nẹp góc 50, tủ kế bên co lại cho khớp');
   const k = K.normalize({shape: 'L', walls: [{len: 3200, lo: [{t: 'gock', w: 1100}]}, {}]});
   assert.equal(k.walls[0].lo[0].t, 'gock', 'tủ góc cánh kéo cũng là tủ góc');
 });
@@ -143,4 +143,20 @@ test('tủ bếp: tuỳ chọn cánh giữ qua link, cảnh báo ngăn kéo ≤ 
   assert.match(K.summary(st), /Cánh: phủ hồi · huỳnh pano · khe móc/);
   st.walls[0].lo[2].w = 300;
   assert.match(K.warnings(st).join(' | '), /Tủ ngăn kéo rộng 300 – ngăn kéo ≤ 300 rất bé/);
+});
+
+test('tủ bếp: xếp góc chữ L – kéo tủ trên vào đầu hàng đứng sau khoảng góc, cảnh báo đồ sát góc', () => {
+  const st = K.sampleL();
+  const tc = st.walls[0].up[1];
+  K.move(st.walls[0].up, 1, 0);
+  K.fixCorner(st);
+  assert.deepEqual(st.walls[0].up.slice(0, 2), [{t: 'trong', w: 400}, tc], 'không sinh khoảng trống thừa');
+  assert.deepEqual(K.tiedOf(st, 0, 'lo', 0), [], 'tủ góc không kéo theo tủ trên');
+  const L = K.sampleL();
+  L.walls[1].lo = [{t: 'kho', w: 450}, {t: 'nk', w: 450}, {t: 'tl', w: 876}];
+  L.walls[1].up = [];
+  L.opt = {khe: true, lot: true, pano: false};
+  const w = K.warnings(L).join(' | ');
+  assert.match(w, /Tủ lạnh \(kho trên\) sát góc/);
+  assert.match(w, /lọt hồi thường dùng tay nắm/);
 });

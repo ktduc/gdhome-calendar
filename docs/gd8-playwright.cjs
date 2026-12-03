@@ -6750,7 +6750,7 @@ cases['tu-bep'] = async page => {
   await page.locator('[data-layer=plan] [data-row=lo][data-i="0"]').click();
   await page.locator('.kb-insp [data-w]').fill('2000');
   await page.locator('.kb-insp [data-w]').press('Enter');
-  assert.match(await page.locator('.kb-warn').innerText(), /dài quá \d+ mm/);
+  assert.match(await page.locator('.kb-warn').textContent(), /dài quá \d+ mm/);
   await page.locator('[data-layer=plan] .is-over').first().waitFor();
   assert.ok(await page.locator('[data-layer=elev] [data-row=lo].is-over').count() >= 1, 'Vượt tường: đỏ cả 2 hình');
   await page.locator('[data-act=reset]').click();
@@ -6774,7 +6774,7 @@ cases['tu-bep'] = async page => {
   await page.locator('[data-opt=pano][data-v="1"]').click();
   assert.ok(await page.locator('.kb-pano').count() > 10, 'Huỳnh pano');
   await page.locator('[data-opt=khe][data-v="0"]').click(); await page.locator('[data-opt=pano][data-v="0"]').click();
-  assert.match(await page.locator('[data-layer=elev][data-wall="0"] [data-row=up][data-i="0"] title').textContent(), /Khoảng trống 350$/, 'Tủ trên tường 1 chừa mặt cắt 350');
+  assert.match(await page.locator('[data-layer=elev][data-wall="0"] [data-row=up][data-i="0"] title').textContent(), /Khoảng trống 400$/, 'Tủ trên tường 1 chừa mặt cắt 350');
   // kéo chậu rửa từ tường 1 sang tường 2 trên mặt bằng: giá bát phía trên đi theo, tủ tường 2 tự co
   const src = await box('[data-layer=plan] [data-wall="0"][data-row=lo][data-i="1"] .kb-box');
   const dst = await box('[data-layer=plan] [data-wall="1"][data-row=lo][data-i="0"] .kb-box');
