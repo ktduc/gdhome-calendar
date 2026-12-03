@@ -298,3 +298,24 @@ test('tủ bếp: tủ góc luôn bắt vào góc', () => {
   K.fixCorner(I);
   assert.ok(!I.walls[0].lo.some(x => K.TYPES[x.t].corner));
 });
+
+test('tủ bếp: tủ góc cuối dãy sát góc tường, FIT ổn định, dàn kín tường', () => {
+  const st = K.normalize(Object.assign(K.sampleL(), {own: {a: 1, b: 2}}));   // tường 2 giữ góc ở cuối dãy
+  K.fixCorner(st); K.snapGaps(st);
+  const end = (wi, r) => st.walls[wi][r].reduce((a, x) => a + x.w, 0);
+  for (const r of ['lo', 'up']) { assert.ok(K.TYPES[st.walls[1][r].at(-1).t].corner); assert.equal(end(1, r), K.limit(st, 1, r), 'tủ góc ' + r + ' sát góc'); }
+  st.walls[1].lo[0].w -= 300; K.fixCorner(st);
+  assert.equal(end(1, 'lo'), K.limit(st, 1, 'lo'), 'dãy ngắn lại tủ góc vẫn ở góc');
+  // FIT bấm 2 lần cho cùng kết quả
+  const U = K.normalize(K.sampleU());
+  U.walls[0].lo.forEach(x => { if (!K.TYPES[x.t].corner) x.w += 100; });
+  K.autoFit(U); const a = JSON.stringify(U.walls); K.autoFit(U);
+  assert.equal(JSON.stringify(U.walls), a);
+  assert.ok(!K.warnings(U).some(w => /dài quá/.test(w)));
+  // dàn kín tường: phần trống chia đều vào tủ chọn
+  const I = K.normalize(K.sample()), row = I.walls[0].lo, lim = K.limit(I, 0, 'lo');
+  row[1].w -= 200; row[2].w -= 101;
+  const left = lim - row.reduce((a, x) => a + x.w, 0);
+  assert.equal(K.spread(I, 0, 'lo', [1, 2]), left);
+  assert.equal(row.reduce((a, x) => a + x.w, 0), lim);
+});

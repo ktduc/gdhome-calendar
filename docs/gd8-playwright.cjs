@@ -6754,6 +6754,12 @@ cases['tu-bep'] = async page => {
   await page.locator('[data-layer=plan] .is-over').first().waitFor();
   assert.ok(await page.locator('[data-layer=elev] [data-row=lo].is-over').count() >= 1, 'Vượt tường: đỏ cả 2 hình');
   await page.locator('[data-act=reset]').click();
+  // chọn nhiều tủ (Ctrl) -> Dàn kín tường: phần trống của hàng chia vào các tủ chọn
+  await page.locator('[data-layer=plan] [data-row=lo][data-i="1"]').click();
+  await page.locator('[data-layer=plan] [data-row=lo][data-i="2"]').click({modifiers: ['Control']});
+  await page.locator('.kb-insp [data-fill]').click();
+  assert.match(await page.locator('.kb-info').innerText(), /Tường 1: dưới (\d+)\/\1,/, 'Dàn kín tường');
+  await page.locator('[data-act=reset]').click();
   // chữ L: góc luôn là tủ góc; mặt đứng tường 2 trải lên trên, bên trái (có tường cắt ở giữa) mặt đứng tường 1; đường gióng bẻ góc
   await page.locator('[data-shape=L]').click();
   assert.equal(await page.locator('[data-layer=elev]').count(), 2);

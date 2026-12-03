@@ -173,6 +173,15 @@
       const list = st.walls[wi][r], last = list.at(-1), left = limit(st, wi, r) - sum(list);
       if (last && last.t !== 'trong' && TYPES[last.t].g !== 'tall' && left > 0 && left <= H.door) last.w += left;
     }
+    // tủ góc cuối dãy luôn sát góc tường: phần hở / thừa trước nó dồn vào khoảng trống ngay trước (lẻ < 200 thì tủ thường bên cạnh nới ra)
+    for (const wi of [0, 1, 2]) if (cE(st, wi)) for (const r of ['lo', 'up']) {
+      const row = st.walls[wi][r], z = row.at(-1), y = row.at(-2), left = limit(st, wi, r) - sum(row);
+      if (!z || !TYPES[z.t].corner || !y || !left) continue;
+      if (y.t === 'trong' && !y.p) { y.w += left; if (y.w <= 0) row.splice(-2, 1); }
+      else if (left > 0 && left < 200 && !TYPES[y.t].corner && !TYPES[y.t].axis && !MAIN.has(y.t) && TYPES[y.t].g !== 'tall') y.w += left;
+      else if (left > 0) row.splice(-1, 0, {t: 'trong', w: left});
+      else shrinkRow(row, -left, st);   // dãy dài quá: co ngăn chèn giữa để tủ góc không lòi qua góc
+    }
     return st;
   }
   // đặt / đổi tủ góc: luôn bắt vào góc. Tường đang giữ góc thì đổi loại tủ ở góc đó; tường có góc mà chưa giữ thì chuyển quyền giữ góc
@@ -322,11 +331,22 @@
     C.evenW(items);
     realign(st, pairs); tidy(st);
   }
+  // dàn đều diện tường: phần còn trống (hoặc thừa) của hàng chia đều vào các tủ đã chọn để hàng kín đúng chiều dài tường / đảo
+  function spread(st, wi, r, idxs) {
+    const row = st.walls[wi][r], items = idxs.map(i => row[i]).filter(x => x && x.t !== 'trong'), left = limit(st, wi, r) - sum(row);
+    if (!items.length || !left) return 0;
+    const pairs = pairsAll(st), k = items.length, base = Math.trunc(left / k);
+    items.forEach((x, i) => { x.w = Math.max(200, x.w + base + (i < Math.abs(left - base * k) ? Math.sign(left) : 0)); });
+    realign(st, pairs); tidy(st);
+    return left;
+  }
   // FIT: hàng nào dài quá thì co các ngăn chèn giữa (tủ ngăn kéo, cánh, giá kéo…), giữ kích thước khối chính anh chọn;
   // mỗi ngăn không dưới 200, chia theo phần còn co được, làm tròn 5 mm; hàng dưới co xong thì tủ trên gióng lại rồi mới FIT hàng trên
   const MAIN = new Set(['chau', 'bep', 'tl', 'lc', 'mrb', 'mrbn', 'lo', 'say', 'sayn', 'hut']);
-  function shrinkRow(row, over) {
-    const fl = row.filter(x => x.t !== 'trong' && !MAIN.has(x.t) && !TYPES[x.t].corner && !TYPES[x.t].axis), cap = x => Math.max(0, x.w - 200), tot = fl.reduce((a, x) => a + cap(x), 0);
+  // tủ góc cũng co được, nhưng không dưới cỡ nhỏ nhất (góc dưới 1050, góc trên 350 + nẹp + cánh 300)
+  function shrinkRow(row, over, st) {
+    const lowest = x => TYPES[x.t].corner ? (TYPES[x.t].g === 'up' ? D.up + nep(st) + 300 : TYPES[x.t].ws[0]) : 200;
+    const fl = row.filter(x => x.t !== 'trong' && !MAIN.has(x.t) && !TYPES[x.t].axis), cap = x => Math.max(0, x.w - lowest(x)), tot = fl.reduce((a, x) => a + cap(x), 0);
     const take = Math.min(over, tot);
     let done = 0;
     if (take <= 0) return over;
@@ -334,13 +354,18 @@
     for (const x of [...fl].sort((a, b) => b.w - a.w)) { const d = Math.min(cap(x), take - done); x.w -= d; done += d; }
     return over - done;
   }
+  // chạy lại tới khi ổn định: gióng tủ trên / tủ góc (tidy) có thể làm hàng dài ra lại, bấm FIT lần 2 không được khác lần 1
   function autoFit(st) {
+    for (let k = 0, last = ''; k < 6; k++) { fitOnce(st); const now = JSON.stringify(st.walls); if (now === last) break; last = now; }
+    return st;
+  }
+  function fitOnce(st) {
     act(st).forEach(wi => { const w = st.walls[wi];
       for (const r of ['lo', 'up']) {
         const pairs = pairsAll(st);
         let over = sum(w[r]) - limit(st, wi, r);
         if (over <= 0) continue;
-        over = shrinkRow(w[r], over);
+        over = shrinkRow(w[r], over, st);
         if (r === 'lo') for (const g of w.lo.filter(x => x.t === 'trong')) { const d = Math.min(g.w, over); g.w -= d; over -= d; }
         w[r] = w[r].filter(x => x.w > 0);
         if (r === 'lo') realign(st, pairs);
@@ -804,10 +829,11 @@
       q('.kb-pal').innerHTML = (A.length > 1 ? '<div class="kb-seg kb-cur" role="group" aria-label="Thêm vào tường">' + A.map(i => '<button type="button" data-cur="' + i + '"' + (cur === i ? ' class="is-on"' : '') + '>' + WN(i) + '</button>').join('') + '</div>' : '') +
         GROUPS.map(([g, label]) => '<h4>' + label + '</h4><div class="kb-pal-list kb-pal-' + g + '">' + Object.entries(TYPES).filter(([, t]) => t.g === g)
           .map(([k, t]) => '<button type="button" draggable="true" data-add="' + k + '" title="Kéo thả vào hình, hoặc bấm để thêm vào tường ' + (cur + 1) + '">' + t.name + '<small>' + t.w + '</small></button>').join('') + '</div>').join('');
+      const FILL = '<button type="button" class="btn btn-outline btn-sm" data-fill title="Phần trống / thừa của hàng chia đều vào các tủ đang chọn cho kín tường">⇹ Dàn kín tường</button>';
       if (msel.length > 1) {
         const row = st.walls[sel.wi][sel.row], ix = msel.map(x => x.i).sort((a, b) => a - b), ok = ix.every((v, k) => !k || v === ix[k - 1] + 1);
         q('.kb-insp').innerHTML = U.multi(WN(sel.wi) + ' · ' + ROW_NAME[sel.row], msel.length + ' khối', sum(ix.map(i => row[i])),
-          ok ? '<button type="button" class="btn btn-primary btn-sm" data-merge>⊞ Gộp thành 1 khối</button>' : '<span class="kb-muted">Chỉ gộp được các khối liền nhau</span>');
+          FILL + (ok ? '<button type="button" class="btn btn-primary btn-sm" data-merge>⊞ Gộp thành 1 khối</button>' : '<span class="kb-muted">Chỉ gộp được các khối liền nhau</span>'));
       } else if (sel) {
         const it = st.walls[sel.wi][sel.row][sel.i];
         q('.kb-insp').innerHTML = '<b>' + WN(sel.wi) + ' · ' + ROW_NAME[sel.row] + ' #' + (sel.i + 1) + '</b>' +
@@ -816,7 +842,7 @@
           (it.t === 'tl' ? '<label>Tủ lạnh rộng <input type="number" data-fw step="10" min="400" max="1500" value="' + (it.w - FPAD) + '"></label><label>cao <input type="number" data-fh step="10" min="1200" max="2300" value="' + it.h + '"></label><label>sâu <input type="number" data-fd step="10" min="400" max="1000" value="' + it.d + '"> mm</label>' +
             '<input type="text" class="kb-paste" data-fpaste placeholder="Dán kích thước: 912 x 654 x 1780 mm / Cao 154.5 cm - Ngang 55.5 cm…" aria-label="Dán kích thước tủ lạnh">' : '') +
           '<button type="button" class="btn btn-outline btn-sm" data-move="-1" title="Dời sang trái">◀</button><button type="button" class="btn btn-outline btn-sm" data-move="1" title="Dời sang phải">▶</button>' +
-          '<button type="button" class="btn btn-outline btn-sm" data-dup>⧉ Nhân đôi</button><button type="button" class="btn btn-outline btn-sm" data-del>✕ Xoá</button>';
+          FILL + '<button type="button" class="btn btn-outline btn-sm" data-dup>⧉ Nhân đôi</button><button type="button" class="btn btn-outline btn-sm" data-del>✕ Xoá</button>';
       } else q('.kb-insp').innerHTML = '<span class="kb-muted">Chưa chọn tủ – bấm vào một tủ trên hình để sửa, chuột phải để đổi loại.</span>';
       const ov = overOf(st);
       U.show({warn: warnings(st), fit: ov.length && '⤢ FIT – co ngăn chèn giữa cho vừa (thừa ' + Math.max(0, ...ov) + ' mm)', svg: drawSvg(st, msel.length ? msel : sel, det), info: A.map(wi => [st.walls[wi], wi]).map(([w, wi]) => WN(wi) + ': ' + (wi === 3 ? ['lo'] : ['lo', 'up']).map(r => { const left = limit(st, wi, r) - sum(w[r]); return (r === 'lo' ? 'dưới ' : 'trên ') + sum(w[r]) + '/' + limit(st, wi, r) + (left > 0 ? ' (trống ' + left + ')' : left < 0 ? ' (thừa ' + -left + ')' : ''); }).join(', ')).join(' · ')});
@@ -975,6 +1001,7 @@
       if (sel && b?.dataset.move) { const list = st.walls[sel.wi][sel.row], j = sel.i + +b.dataset.move; if (j < 0 || j >= list.length) return; [list[sel.i], list[j]] = [list[j], list[sel.i]]; sel.i = j; return commit(); }
       if (sel && b?.hasAttribute('data-dup')) { const list = st.walls[sel.wi][sel.row]; list.splice(sel.i + 1, 0, {...list[sel.i]}); sel.i++; return commit(); }
       if (sel && b?.hasAttribute('data-del')) return delSel();
+      if (sel && b?.hasAttribute('data-fill')) { const ix = msel.length ? msel.map(x => x.i) : [sel.i]; if (!spread(st, sel.wi, sel.row, ix)) say('Hàng này đã kín đúng chiều dài'); return commit(); }
       if (sel && b?.hasAttribute('data-even')) { even(st, sel.wi, sel.row, msel.map(x => x.i)); return commit(); }
       if (sel && b?.hasAttribute('data-merge')) { const i = merge(st, sel.wi, sel.row, msel.map(x => x.i)); if (i >= 0) sel = {wi: sel.wi, row: sel.row, i}; return commit(); }
       if (b?.dataset.act === 'fit') { autoFit(st); return commit(); }
@@ -1013,7 +1040,7 @@
     return {get state() { return st; }};
   }
 
-  const api = {TYPES, H, D, FPAD, SHAPES, act, cs, ce, cE, vS, frame, islX, drawSvg, cadScript, dim, chainH, chainV, uniq, zoomPan, lv, parseSize, snapGaps, sample, sampleL, sampleU, normalize, merge, even, placeCorner, autoFit, encode, decode, warnings, summary, limit, indexAt, move, retype, fit, fixCorner, tiedOf, relocate, resize, mount};
+  const api = {TYPES, H, D, FPAD, SHAPES, act, cs, ce, cE, vS, frame, islX, drawSvg, cadScript, dim, chainH, chainV, uniq, zoomPan, lv, parseSize, snapGaps, sample, sampleL, sampleU, normalize, merge, even, spread, placeCorner, autoFit, encode, decode, warnings, summary, limit, indexAt, move, retype, fit, fixCorner, tiedOf, relocate, resize, mount};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else {
     root.GDKitchen = api;
