@@ -262,3 +262,10 @@ test('tủ bếp: đổi tường giữ góc', () => {
   const back = K.normalize({...K.normalize({...K.sampleL(), own: {a: 1}}), own: {a: 0}});
   assert.ok(!back.walls[0].lo.some(x => x.p) && K.TYPES[back.walls[0].lo[0].t].corner, 'đổi lại: bỏ ô khoá, tủ góc về tường 1');
 });
+
+test('tủ bếp: chia đều các khối đã chọn, giữ tổng', () => {
+  const st = K.sample();
+  st.walls[0].lo.splice(2, 1, {t: 'nk', w: 300}, {t: 'canh', w: 400}, {t: 'canh', w: 301});
+  K.even(st, 0, 'lo', [2, 3, 4]);
+  assert.deepEqual(st.walls[0].lo.slice(2, 5).map(x => x.w), [333, 334, 334]);
+});

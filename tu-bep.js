@@ -298,6 +298,12 @@
     realign(st, pairs); tidy(st);
     return row.indexOf(keep);
   }
+  // chia đều tổng rộng các khối đã chọn (giữ tổng, lệch tối đa 1 mm), tủ trên gắn đi theo
+  function even(st, wi, r, idxs) {
+    const row = st.walls[wi][r], items = idxs.map(i => row[i]).filter(Boolean), n = items.length, tot = sum(items), pairs = pairsAll(st);
+    items.forEach((x, k) => { x.w = Math.floor(tot * (k + 1) / n) - Math.floor(tot * k / n); });
+    realign(st, pairs); tidy(st);
+  }
   // FIT: hàng nào dài quá thì co các ngăn chèn giữa (tủ ngăn kéo, cánh, giá kéo…), giữ kích thước khối chính anh chọn;
   // mỗi ngăn không dưới 200, chia theo phần còn co được, làm tròn 5 mm; hàng dưới co xong thì tủ trên gióng lại rồi mới FIT hàng trên
   const MAIN = new Set(['chau', 'bep', 'tl', 'lc', 'mrb', 'mrbn', 'lo', 'say', 'sayn', 'hut']);
@@ -876,6 +882,7 @@
         const row = st.walls[sel.wi][sel.row], ix = msel.map(x => x.i).sort((a, b) => a - b), ok = ix.every((v, k) => !k || v === ix[k - 1] + 1);
         q('.kb-insp').innerHTML = '<b>' + WN(sel.wi) + ' · ' + ROW_NAME[sel.row] + ' · đã chọn ' + msel.length + ' khối, tổng ' + sum(ix.map(i => row[i])) + ' mm</b>' +
           (ok ? '<button type="button" class="btn btn-primary btn-sm" data-merge>⊞ Gộp thành 1 khối</button>' : '<span class="kb-muted">Chỉ gộp được các khối liền nhau</span>') +
+          '<button type="button" class="btn btn-outline btn-sm" data-even>⇔ Chia đều</button>' +
           '<button type="button" class="btn btn-outline btn-sm" data-del>✕ Xoá ' + msel.length + ' khối</button><span class="kb-muted">Ctrl + bấm để chọn thêm / bỏ chọn</span>';
       } else if (sel) {
         const it = st.walls[sel.wi][sel.row][sel.i];
@@ -1080,6 +1087,7 @@
       if (sel && b?.dataset.move) { const list = st.walls[sel.wi][sel.row], j = sel.i + +b.dataset.move; if (j < 0 || j >= list.length) return; [list[sel.i], list[j]] = [list[j], list[sel.i]]; sel.i = j; return commit(); }
       if (sel && b?.hasAttribute('data-dup')) { const list = st.walls[sel.wi][sel.row]; list.splice(sel.i + 1, 0, {...list[sel.i]}); sel.i++; return commit(); }
       if (sel && b?.hasAttribute('data-del')) return delSel();
+      if (sel && b?.hasAttribute('data-even')) { even(st, sel.wi, sel.row, msel.map(x => x.i)); return commit(); }
       if (sel && b?.hasAttribute('data-merge')) { const i = merge(st, sel.wi, sel.row, msel.map(x => x.i)); if (i >= 0) sel = {wi: sel.wi, row: sel.row, i}; return commit(); }
       if (b?.dataset.act === 'fit') { autoFit(st); return commit(); }
       const g = t.closest('[data-m]');
@@ -1117,7 +1125,7 @@
     return {get state() { return st; }};
   }
 
-  const api = {TYPES, H, D, FPAD, SHAPES, act, cs, ce, cE, vS, frame, islX, drawSvg, cadScript, dim, chainH, chainV, uniq, lv, parseSize, snapGaps, sample, sampleL, sampleU, normalize, merge, autoFit, encode, decode, warnings, summary, limit, indexAt, move, retype, fit, fixCorner, tiedOf, relocate, resize, mount};
+  const api = {TYPES, H, D, FPAD, SHAPES, act, cs, ce, cE, vS, frame, islX, drawSvg, cadScript, dim, chainH, chainV, uniq, lv, parseSize, snapGaps, sample, sampleL, sampleU, normalize, merge, even, autoFit, encode, decode, warnings, summary, limit, indexAt, move, retype, fit, fixCorner, tiedOf, relocate, resize, mount};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else {
     root.GDKitchen = api;

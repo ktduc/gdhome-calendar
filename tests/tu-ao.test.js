@@ -50,3 +50,10 @@ test('tủ áo: hình vẽ đủ mặt đứng ngoài / trong, mặt bằng, m�
   }
   assert.match(W.summary(W.normalize(W.sample())), /Khoang 1 rộng 600: Treo dài 1500 \+ kệ đợt 524/);
 });
+
+test('tủ áo: chia đều các khoang đã chọn, giữ tổng', () => {
+  const st = W.normalize(W.sample()), tot = st.cols[0].w + st.cols[1].w;
+  W.even(st, [0, 1]);
+  assert.equal(st.cols[0].w + st.cols[1].w, tot);
+  assert.ok(Math.abs(st.cols[0].w - st.cols[1].w) <= 1);
+});

@@ -63,6 +63,14 @@
     } catch { return null; }
   }
   const used = c => sum(c.it, x => x.h);
+  // khoang đang chọn: sel.cs khi Ctrl chọn nhiều, không thì sel.c
+  const colSel = (sel, ci) => !!sel && sel.k == null && (sel.cs ? sel.cs.includes(ci) : sel.c === ci);
+  // chia đều tổng rộng các khoang (giữ tổng, lệch tối đa 1 mm)
+  function even(st, idxs) {
+    const cs = idxs.map(i => st.cols[i]).filter(Boolean), n = cs.length, tot = sum(cs, c => c.w);
+    cs.forEach((c, k) => { c.w = Math.floor(tot * (k + 1) / n) - Math.floor(tot * k / n); });
+    return st;
+  }
   // FIT: tổng rộng khoang khớp dài tường – chia phần chênh theo tỉ lệ rộng, làm tròn 5, khoang 300–1500; lẻ dồn khoang rộng nhất
   function autoFit(st) {
     for (let k = 0; k < 12; k++) {
@@ -129,7 +137,7 @@
     };
     const doors = (x, w, y0, y1) => { const k = Math.max(1, Math.ceil(w / H.door)), lw = w / k; let a = ''; for (let i = 0; i < k; i++) a += door(x + i * lw, lw, y0, y1, k === 1 ? 'r' : i % 2 ? 'l' : 'r'); return a; };
     st.cols.forEach((c, ci) => {
-      const x = X[ci], isSel = sel && sel.c === ci && sel.k == null;
+      const x = X[ci], isSel = colSel(sel, ci);
       o.push('<g class="kb-m kb-g-lo' + (isSel ? ' is-sel' : '') + (x + c.w > W ? ' is-over' : '') + '" data-m data-col="' + ci + '"><title>Khoang ' + (ci + 1) + ' rộng ' + c.w + '</title>');
       o.push(R(x + 20, 0, c.w - 40, H.chan, 'kb-plinth'), R(x, H.chan, c.w, V.body - H.chan, 'kb-box'));
       if (st.top) o.push(R(x, V.body, c.w, V.top - V.body, 'kb-box'));
@@ -186,7 +194,7 @@
     o.push('<text x="' + n(W / 2) + '" y="' + n(D + 900) + '" class="kb-dim kb-ttl" style="font-size:90px">MẶT BẰNG TỦ QUẦN ÁO</text>');
     st.cols.forEach((c, ci) => {
       const x = X[ci];
-      o.push('<g class="kb-m kb-g-lo' + (sel && sel.c === ci && sel.k == null ? ' is-sel' : '') + '" data-m data-col="' + ci + '"><title>Khoang ' + (ci + 1) + ' rộng ' + c.w + '</title>' + rect(x, 0, c.w, D, 'kb-box kb-pdiv'));
+      o.push('<g class="kb-m kb-g-lo' + (colSel(sel, ci) ? ' is-sel' : '') + '" data-m data-col="' + ci + '"><title>Khoang ' + (ci + 1) + ' rộng ' + c.w + '</title>' + rect(x, 0, c.w, D, 'kb-box kb-pdiv'));
       if (c.it.some(t => ITEMS[t.t].f === 'hang')) o.push('<line x1="' + n(x + 40) + '" y1="' + n(D / 2 - 20) + '" x2="' + n(x + c.w - 40) + '" y2="' + n(D / 2 - 20) + '" class="wd-rail"/>');
       o.push('<text x="' + n(x + c.w / 2) + '" y="' + n(D / 2 + 90) + '" class="kb-t" style="font-size:' + n(Math.min(70, c.w / 6)) + 'px">K' + (ci + 1) + '</text></g>');
       if (st.door === 'mo') {
@@ -275,7 +283,7 @@
     }
     addEventListener('resize', fitScreen);
     function render() {
-      if (sel && (!st.cols[sel.c] || (sel.k != null && !st.cols[sel.c].it[sel.k]))) sel = null;
+      if (sel && (!st.cols[sel.c] || (sel.k != null && !st.cols[sel.c].it[sel.k]) || sel.cs?.some(i => !st.cols[i]))) sel = null;
       q('[data-len]').value = st.len; q('[data-ceil]').value = st.ceil;
       rootEl.querySelectorAll('[data-door]').forEach(b => b.classList.toggle('is-on', b.dataset.door === st.door));
       rootEl.querySelectorAll('[data-khe]').forEach(b => b.classList.toggle('is-on', (b.dataset.khe === '1') === st.khe));
@@ -288,6 +296,8 @@
         q('.kb-insp').innerHTML = '<b>Khoang ' + (sel.c + 1) + ' · công năng #' + (sel.k + 1) + ' (từ dưới lên)</b><select data-it-type aria-label="Loại công năng">' + Object.entries(ITEMS).map(([k, x]) => '<option value="' + k + '"' + (k === t.t ? ' selected' : '') + '>' + x.name + '</option>').join('') + '</select>' +
           '<label>Cao <input type="number" data-it-h step="10" min="80" max="2400" value="' + t.h + '" list="wd-hs"> mm</label><datalist id="wd-hs">' + ITEMS[t.t].hs.map(v => '<option value="' + v + '">').join('') + '</datalist>' +
           '<button type="button" class="btn btn-outline btn-sm" data-up="-1" title="Xuống dưới">▼</button><button type="button" class="btn btn-outline btn-sm" data-up="1" title="Lên trên">▲</button><button type="button" class="btn btn-outline btn-sm" data-dup>⧉ Nhân đôi</button><button type="button" class="btn btn-outline btn-sm" data-del>✕ Xoá</button>';
+      } else if (sel?.cs) {
+        q('.kb-insp').innerHTML = '<b>Đã chọn ' + sel.cs.length + ' khoang, tổng ' + sum(sel.cs, i => st.cols[i].w) + ' mm</b><button type="button" class="btn btn-primary btn-sm" data-even>⇔ Chia đều</button><button type="button" class="btn btn-outline btn-sm" data-del>✕ Xoá ' + sel.cs.length + ' khoang</button><span class="kb-muted">Ctrl + bấm để chọn thêm / bỏ chọn</span>';
       } else if (sel) {
         const c = st.cols[sel.c];
         q('.kb-insp').innerHTML = '<b>Khoang ' + (sel.c + 1) + '</b><label>Rộng <input type="number" data-w step="50" min="300" max="1500" value="' + c.w + '" list="wd-ws"> mm</label><datalist id="wd-ws">' + WS.map(v => '<option value="' + v + '">').join('') + '</datalist>' +
@@ -310,7 +320,7 @@
     }
     const addCol = (k, at) => { at = at ?? (sel ? sel.c + 1 : st.cols.length); st.cols.splice(at, 0, col(k)); sel = {c: at}; commit(); };
     const addItem = (t, c, k) => { if (!st.cols[c]) return say('Chọn 1 khoang trước (hoặc kéo thả vào khoang)'); const list = st.cols[c].it; k = k ?? list.length; list.splice(k, 0, it(t)); sel = {c, k}; commit(); };
-    function del() { if (!sel) return; if (sel.k != null) st.cols[sel.c].it.splice(sel.k, 1); else st.cols.splice(sel.c, 1); sel = null; commit(); }
+    function del() { if (!sel) return; if (sel.k != null) st.cols[sel.c].it.splice(sel.k, 1); else (sel.cs || [sel.c]).sort((a, b) => b - a).forEach(i => st.cols.splice(i, 1)); sel = null; commit(); }
     // toạ độ trong lớp mặt đứng / mặt bằng -> khoang + chỗ chèn theo chiều cao
     function locate(layer, e) {
       const pt = layer.ownerSVGElement.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
@@ -398,10 +408,17 @@
         return copy(text, 'Đã copy lệnh vẽ – AutoCAD: bấm ô Command rồi Ctrl+V (Ctrl+Z 1 lần là gỡ).');
       }
       if (sel && b?.hasAttribute('data-del')) return del();
+      if (sel?.cs && b?.hasAttribute('data-even')) { even(st, sel.cs); return commit(); }
       if (sel && b?.hasAttribute('data-dup')) { if (sel.k != null) { const l = st.cols[sel.c].it; l.splice(sel.k + 1, 0, {...l[sel.k]}); sel.k++; } else { st.cols.splice(sel.c + 1, 0, JSON.parse(JSON.stringify(st.cols[sel.c]))); sel.c++; } return commit(); }
       if (sel && b?.dataset.move) { const j = sel.c + +b.dataset.move; if (j < 0 || j >= st.cols.length) return; [st.cols[sel.c], st.cols[j]] = [st.cols[j], st.cols[sel.c]]; sel.c = j; return commit(); }
       if (sel && b?.dataset.up) { const l = st.cols[sel.c].it, j = sel.k + +b.dataset.up; if (j < 0 || j >= l.length) return; [l[sel.k], l[j]] = [l[j], l[sel.k]]; sel.k = j; return commit(); }
       const g = t.closest('[data-col]');
+      if (g && !g.hasAttribute('data-it') && (e.ctrlKey || e.metaKey) && sel && sel.k == null) {
+        const cs = sel.cs || [sel.c], ci = +g.dataset.col, j = cs.indexOf(ci);
+        if (j >= 0) cs.splice(j, 1); else cs.push(ci);
+        sel = cs.length ? {c: cs.at(-1)} : null; if (cs.length > 1) sel.cs = cs;
+        return render();
+      }
       if (g) { sel = {c: +g.dataset.col}; if (g.hasAttribute('data-it')) sel.k = +g.dataset.it; return render(); }
     });
     rootEl.addEventListener('change', e => {
@@ -416,7 +433,7 @@
     return {get state() { return st; }};
   }
 
-  const api = {ITEMS, PRESETS, H, DEP, lv, sample, normalize, encode, decode, autoFit, warnings, summary, drawSvg, mount};
+  const api = {ITEMS, PRESETS, H, DEP, lv, sample, normalize, encode, decode, autoFit, even, warnings, summary, drawSvg, mount};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else {
     root.GDWardrobe = api;

@@ -6870,6 +6870,14 @@ cases['tu-ao'] = async page => {
   assert.ok(await page.locator(R + '.kb-fitbtn').isVisible(), 'Thừa dài: hiện FIT');
   await page.locator(R + '.kb-fitbtn').click();
   assert.ok(await page.locator(R + '.kb-fitbtn').isHidden(), 'FIT xong khớp tường');
+  // Ctrl chọn nhiều khoang rồi chia đều: giữ tổng, rộng bằng nhau
+  await page.locator(R + '[data-layer=plan] [data-col="0"]').click();
+  await page.locator(R + '[data-layer=plan] [data-col="2"]').click({modifiers: ['Control']});
+  assert.equal(await page.locator(R + '[data-layer=plan] .is-sel').count(), 2, 'Ctrl chọn 2 khoang');
+  await page.locator(R + '[data-even]').click();
+  const ws = await page.locator(R + '[data-layer=plan] [data-col="0"] title, ' + R + '[data-layer=plan] [data-col="2"] title').allTextContents();
+  assert.equal(new Set(ws.map(s => s.replace(/^Khoang \d+ /, ''))).size, 1, 'Chia đều: ' + ws);
+  assert.ok(await page.locator(R + '.kb-fitbtn').isHidden(), 'Chia đều giữ tổng');
   assert.match(await page.locator(R + '.kb-info').innerText(), /Khoang 2400\/2400/);
   // kéo công năng từ danh sách thả vào khoang 1 (mặt đứng trong)
   await page.evaluate(() => {   // thả HTML5 (dragTo bị vùng công năng che): gần đáy khoang 1
