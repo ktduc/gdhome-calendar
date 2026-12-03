@@ -541,7 +541,7 @@
       const S = (d0, d1, y0, h, cls) => R(Math.min(b + k * d0, b + k * d1), y0, Math.abs(d1 - d0), h, cls), a = [];
       const K = H.panel, top = V.mat - H.da, CB = D.lo - 2 * K, B = V.upB, T0 = V.top, UB = D.up - K;
       if (lo) a.push(S(0, CB, H.chan, top - H.chan, 'kb-sv'), S(0, CB, H.chan, K, 'kb-cut'), S(0, 100, top - K, K, 'kb-cut'), S(CB - 100, CB, top - K, K, 'kb-cut'), S(12, 20, H.chan + K, top - 2 * K - H.chan, 'kb-cut'),
-        S(CB, CB + K, H.chan + 3, top - H.chan - 6, 'kb-cut'), S(CB - 50, CB - 50 + K, 0, H.chan, 'kb-cut'), S(0, D.lo, top, H.da, 'kb-stone'));
+        S(CB, CB + K, H.chan + 3, top - H.chan - 6, 'kb-cut'), S(CB - 50, CB - 50 + K, 0, H.chan, 'kb-cut'), S(0, D.lo, top + 20, H.da - 20, 'kb-stone'), S(D.lo - 50, D.lo, top, 20, 'kb-stone'));   // đá 20 + kẹp lợi mép ngoài
       if (up) a.push(S(0, UB, B, T0 - B, 'kb-sv'), S(0, UB, B, K, 'kb-cut'), S(0, UB, T0 - K, K, 'kb-cut'), S(12, 20, B + K, T0 - B - 2 * K, 'kb-cut'), S(UB, D.up, B, T0 - B, 'kb-cut'), S(UB, D.up, T0, st.ceil - T0, 'kb-cut'));
       return '<g class="kb-secg">' + a.join('') + '</g>';
     };
@@ -688,8 +688,8 @@
         let x = s.x, mw = s.w;
         const rowA = low || t.g === 'tall' ? w.lo : w.up, cend = t.corner && cE(st, wi) && s.i === rowA.length - 1;
         // tủ góc: thùng băng hết vào góc, phần khuất che bằng ván mặt 18 thẳng hàng cánh + nẹp
-        // nẹp đứng thẳng mặt cánh tủ dãy vuông góc, sâu tới đầu tủ dãy đó (lấp khe giữa mặt tủ góc và tủ dãy kia)
-        if (t.corner) { const B = up ? D.up : H.corner, NV = up ? D.up : D.lo; if (cend) { o.push(box(f, x + mw - B, B - K, CB, FV, 'kb-cut'), box(f, x + mw - B - nep(st), nep(st), CB, NV, 'kb-cut')); } else { o.push(box(f, x + K, B - K, CB, FV, 'kb-cut'), box(f, x + B, nep(st), CB, NV, 'kb-cut')); x += B + nep(st); } mw -= B + nep(st); }
+        // nẹp đứng thẳng mặt cánh tủ dãy vuông góc, bằng mặt cánh (không nhô ra trước cánh) – khớp 3D
+        if (t.corner) { const B = up ? D.up : H.corner; if (cend) { o.push(box(f, x + mw - B, B - K, CB, FV, 'kb-cut'), box(f, x + mw - B - nep(st), nep(st), CB, FV, 'kb-cut')); } else { o.push(box(f, x + K, B - K, CB, FV, 'kb-cut'), box(f, x + B, nep(st), CB, FV, 'kb-cut')); x += B + nep(st); } mw -= B + nep(st); }
         const f0 = t.f, last = (ce(st, wi) || cE(st, wi)) && rowA.findLastIndex(z => z.t !== 'trong') === s.i;
         if (f0 === 'open') { /* kệ hở: không cánh */ }
         else if (f0 === 'c' || f0 === 'tallc' || f0 === 'ovens' && !low) {
@@ -738,7 +738,7 @@
     R(60, 0, 100, H.chan, 'kb-sv'); R(CB - 120, 0, CB - 80, H.chan, 'kb-sv'); R(CB + K - 50 - K, 0, CB + K - 50, H.chan, 'kb-cut');
     R(0, H.chan, CB, top, 'kb-sv'); R(0, H.chan, CB, H.chan + K, 'kb-cut'); R(12, H.chan + K, 20, top - K, 'kb-cut');
     R(0, top - K, 100, top, 'kb-cut'); R(CB - 100, top - K, CB, top, 'kb-cut'); R(20, sl, CB - 20, sl + K, 'kb-cut');
-    R(CB, H.chan + 3, CB + K, top - 3, 'kb-cut'); R(0, top, D.lo, M, 'kb-stone'); R(0, M, 10, B, 'kb-sv');
+    R(CB, H.chan + 3, CB + K, top - 3, 'kb-cut'); R(0, top + 20, D.lo, M, 'kb-stone'); R(D.lo - 50, top, D.lo, top + 20, 'kb-stone');   // đá 20 + kẹp lợi 20 rộng 50 R(0, M, 10, B, 'kb-sv');
     // tủ trên: đáy, nóc, hậu, thanh treo, đợt cố định giữa 2 hàng cánh, đợt di động, cánh, trương lên trần, LED âm
     R(0, B, UB, T0, 'kb-sv'); R(0, B, UB, B + K, 'kb-cut'); R(0, T0 - K, UB, T0, 'kb-cut'); R(12, B + K, 20, T0 - K, 'kb-cut'); R(20, T0 - K - 100, 38, T0 - K, 'kb-cut');
     if (mid < T0) R(0, mid - K / 2, UB, mid + K / 2, 'kb-cut');
@@ -748,7 +748,7 @@
     Ln(UB - 80, B - 10, UB + 120, B - 160, 'kb-lead'); T(UB + 130, B - 175, 'LED ÂM', 'kb-lab');
     Ln(D.lo - 40, M - 20, D.lo + 120, M + 150, 'kb-lead'); T(D.lo + 130, M + 140, 'ĐÁ 20 KẸP LỢI ' + H.da + ' · ĐUA 18', 'kb-lab');
     // dim: trái chi tiết ván / lòng, rồi cao độ chính, ngoài cùng tổng; phải cao độ mặt cánh; dưới sâu tủ dưới, trên sâu tủ trên, lòng tủ
-    a.push(chainV(uniq([0, H.chan, H.chan + K, top - K, top, M, B, B + K, ...(mid < T0 ? [mid - K / 2, mid + K / 2] : []), T0 - K, T0, C]).map(Y), -TW, -300, 40));
+    a.push(chainV(uniq([0, H.chan, H.chan + K, top - K, top, top + 20, M, B, B + K, ...(mid < T0 ? [mid - K / 2, mid + K / 2] : []), T0 - K, T0, C]).map(Y), -TW, -300, 40));
     a.push(chainV(uniq([0, M, B, C]).map(Y), -TW, -450), dim(-TW, Y(0), -TW, Y(C), 'v', -600));
     a.push(chainV(uniq([0, H.chan, top, M, B, mid, T0, C]).map(Y), D.lo, D.lo + 200, 45), dim(D.lo, Y(0), D.lo, Y(C), 'v', D.lo + 350));
     a.push(chainH(uniq([0, CB, CB + K, D.lo]), Y(0), Y(-130), 40), dim(0, Y(0), D.lo, Y(0), 'h', Y(-280)));
