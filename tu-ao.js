@@ -118,7 +118,11 @@
     const door = (x, w, y0, y1, side) => {
       const a = [R(x, y0, w, y1 - y0, 'kb-door')];
       if (st.khe) a.push(R(side === 'l' ? x : x + w - 20, y0, 20, y1 - y0, 'kb-khe'));
-      else a.push(L(side === 'l' ? x + 50 : x + w - 50, Math.min(y1 - 100, 1050), side === 'l' ? x + 50 : x + w - 50, Math.min(y1 - 100, 1050) - 300, 'kb-handle'));
+      else {
+        // tay nắm trong mặt cánh: cánh thân cao 750–1050; cánh kho nóc (cao trên đầu) tay nắm sát mép dưới
+        const hx = side === 'l' ? x + 50 : x + w - 50, hy = y0 > 1200 ? y0 + 80 : Math.min(y1 - 100, 1050) - 300;
+        a.push(L(hx, hy, hx, hy + (y0 > 1200 ? Math.min(150, y1 - y0 - 160) : 300), 'kb-handle'));
+      }
       const xh = side === 'l' ? x + 16 : x + w - 16, xg = side === 'l' ? x + w - 16 : x + 16;
       a.push(sym(['M', xh, y0 + 16], ['L', xg, (y0 + y1) / 2], ['L', xh, y1 - 16]));
       return a.join('');

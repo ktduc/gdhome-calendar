@@ -6887,6 +6887,8 @@ cases['tu-ao'] = async page => {
   assert.match(await page.locator(R + '[data-view=in] [data-col="0"][data-it="0"] title').textContent(), /Treo dài/, 'Delete xoá công năng đang chọn');
   await page.locator(R + '[data-door=lua]').click();
   assert.ok(await page.locator(R + '.wd-slide').count() >= 2, 'Cánh lùa');
+  const kb = await page.locator(R + '[data-view=out] [data-col="1"]').first().boundingBox();
+  assert.equal(await page.evaluate(([x, y]) => document.elementFromPoint(x, y).closest('[data-col]')?.dataset.col, [kb.x + kb.width / 2, kb.y + kb.height / 2]), '1', 'Cánh lùa không che: vẫn bấm / kéo được khoang ở mặt đứng ngoài');
   await page.evaluate(() => { navigator.clipboard.writeText = async t => { window.__cad = t; }; });
   await page.locator(R + '[data-act=cad]').click();
   assert.match(await page.evaluate(() => window.__cad), /^\(progn[\s\S]*\(gdh "D" 5 [\s\S]*\(command "_\.UNDO" "_E"\)/, 'Copy AutoCAD');

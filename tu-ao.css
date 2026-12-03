@@ -4,5 +4,5 @@
 .wd .wd-it:hover > .wd-zone { stroke: var(--gd-primary, #7d2025); }
 .wd .wd-it.is-sel > .wd-zone { stroke: var(--gd-primary, #7d2025); stroke-width: 16; }
 .wd .wd-it.is-over > .wd-zone { fill: #fbe4e1; stroke: #b42318; }
-.wd-slide { fill: rgba(243, 237, 228, .55); }
+.wd-slide { fill: rgba(243, 237, 228, .55); pointer-events: none; }
 .wd-slide2 { fill: rgba(233, 224, 210, .55); }
