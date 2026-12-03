@@ -239,7 +239,7 @@
         const nb = [w.up[k - 1], w.up[k + 1]].find(x => x && x.t !== 'trong' && !TYPES[x.t].axis);
         if (g.w < 200) { if (nb) { nb.w += g.w; w.up.splice(k, 1); } continue; }
         const x0 = spans(w.up)[k].x, x1 = x0 + g.w, under = spans(w.lo).filter(s => s.x < x1 && x0 < s.x + s.w);
-        if (under.length && under[0].x <= x0 && under.at(-1).x + under.at(-1).w >= x1 && under.every(s => TYPES[s.t].g === 'lo')) g.t = 'tc';
+        if (under.length && under[0].x <= x0 && under.at(-1).x + under.at(-1).w >= x1 && under.every(s => TYPES[s.t].g === 'lo' || s.p)) g.t = 'tc';   // trên ô góc của tủ góc dãy kia vẫn đặt được tủ trên
       }
     });
     return st;
@@ -297,7 +297,9 @@
       if (v > 0) { prev.w = v; return; }
       w.up.splice(k - 1, 1); k--; prev = w.up[k - 1]; diff = v;
     }
-    if (diff > 0) w.up.splice(k, 0, {t: 'trong', w: diff});
+    // tủ trên đầu tiên sau khoảng khoá góc (tường bắt đầu sau góc): kéo dài sát tủ trên góc tường kia, không chừa ô trống chết
+    if (diff > 0 && prev?.p && !ax) up.w += diff;
+    else if (diff > 0) w.up.splice(k, 0, {t: 'trong', w: diff});
     else if (diff < 0 && prev && !prev.p && !TYPES[prev.t].axis && prev.w + diff >= 200) prev.w += diff;
     else if (diff < 0 && !ax && up.w + diff >= 200) up.w += diff;
   }

@@ -332,3 +332,15 @@ test('tủ bếp: tường bắt đầu sau góc vẫn gióng tủ trên theo t�
   assert.equal(mid(w.up, 'say'), mid(w.lo, 'chau'), 'giá bát cùng trục chậu');
   assert.equal(mid(w.up, 'hut'), mid(w.lo, 'bep'), 'hút mùi cùng trục bếp');
 });
+
+test('tủ bếp: tường bắt đầu sau góc – tủ trên đầu tiên sát tủ trên góc, không chừa ô trống', () => {
+  const st = K.normalize(Object.assign(K.sampleU(), {own: {a: 0, b: 0}}));   // tường 3 bắt đầu sau góc
+  K.fixCorner(st);
+  const w = st.walls[2], i = w.lo.findIndex(x => !x.p);
+  K.resize(st, 2, 'lo', i, w.lo[i].w); K.fixCorner(st); K.snapGaps(st);
+  assert.ok(w.up[0].p && w.up[1].t !== 'trong', 'không còn ô trống sau khoảng khoá: ' + w.up.map(x => x.t + x.w).join(' '));
+  assert.equal(w.up[0].w + w.up[1].w, w.lo[0].w + w.lo[1].w, 'tủ trên đầu tiên cùng mép phải tủ dưới đầu tiên');
+  // ô trống sau khoảng khoá (do kéo thả) cũng thành tủ trên
+  w.up.splice(1, 0, {t: 'trong', w: 250}); K.snapGaps(st);
+  assert.equal(w.up[1].t, 'tc');
+});
