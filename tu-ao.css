@@ -1,0 +1,8 @@
+/* Công năng tủ quần áo (tu-ao.js): dùng chung khung + nét vẽ của tủ bếp (tu-bep.css), chỉ thêm nét riêng */
+.wd-rail { stroke: #5a4e41; stroke-width: 14; stroke-linecap: round; }
+.wd .wd-zone { fill: #fbf8f3; stroke: #c9bfb1; stroke-width: 3; }
+.wd .wd-it:hover > .wd-zone { stroke: var(--gd-primary, #7d2025); }
+.wd .wd-it.is-sel > .wd-zone { stroke: var(--gd-primary, #7d2025); stroke-width: 16; }
+.wd .wd-it.is-over > .wd-zone { fill: #fbe4e1; stroke: #b42318; }
+.wd-slide { fill: rgba(243, 237, 228, .55); }
+.wd-slide2 { fill: rgba(233, 224, 210, .55); }

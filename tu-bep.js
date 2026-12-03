@@ -990,7 +990,7 @@
     return {get state() { return st; }};
   }
 
-  const api = {TYPES, H, D, FPAD, SHAPES, act, cs, ce, frame, islX, drawSvg, cadScript, lv, parseSize, snapGaps, sample, sampleL, sampleU, normalize, merge, autoFit, encode, decode, warnings, summary, limit, indexAt, move, retype, fit, fixCorner, tiedOf, relocate, resize, mount};
+  const api = {TYPES, H, D, FPAD, SHAPES, act, cs, ce, frame, islX, drawSvg, cadScript, dim, chainH, chainV, uniq, lv, parseSize, snapGaps, sample, sampleL, sampleU, normalize, merge, autoFit, encode, decode, warnings, summary, limit, indexAt, move, retype, fit, fixCorner, tiedOf, relocate, resize, mount};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else {
     root.GDKitchen = api;

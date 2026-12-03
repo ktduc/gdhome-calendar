@@ -1,0 +1,100 @@
+---
+name: gdhome-tao-khoi-tu
+description: Tạo / nâng cấp công cụ "công năng tủ" của GD HOME (tủ bếp tu-bep.js, tủ quần áo tu-ao.js, sau này tủ giày, tủ tivi, tủ sách…) – bộ module kéo thả, mặt bằng + mặt đứng + mặt cắt cùng tỉ lệ, dim thật, link gửi khách, copy AutoCAD. Dùng khi anh Đức muốn thêm loại tủ, thêm module, sửa quy chuẩn kích thước, sửa cách xếp góc / fit, hoặc làm danh mục chốt tủ mới trong Tool nhỏ.
+---
+
+# Tạo khối tủ – quy chuẩn GD HOME
+
+Trả lời anh Đức bằng tiếng Việt, ngắn gọn. Mỗi lần sửa phải chạy đủ quy trình trong CLAUDE.md:
+`node --test`, Playwright `node docs/gd8-playwright.cjs tu-bep` (hoặc ca của tủ mới) + `tool-nho`, rồi commit, `git pull --rebase`, push.
+
+## 1. Kiến trúc chung (mẫu là `tu-bep.js`)
+- **1 file JS thuần**, IIFE, xuất `window.GDxxx` và `module.exports` để test bằng Node. CSS riêng `tu-xxx.css`, tiền tố class riêng (`kb-` tủ bếp, `wd-` tủ áo).
+- **Trạng thái nằm gọn trong link** `#p=` (base64url của JSON rút gọn). Không lưu server. localStorage chỉ là nháp.
+  - Mọi dữ liệu từ link/bộ nhớ đi qua `normalize()`: chỉ nhận loại đã biết, kẹp số đo trong khoảng hợp lý (`clamp`). Link ai cũng sửa được, nên coi là dữ liệu không tin cậy.
+  - Kiểm tra key bằng `Object.hasOwn`, không dùng `obj[x]` trần với chuỗi lạ.
+- **Danh mục module `TYPES`**: `{g: nhóm, name, s: chữ ngắn trên hình, w: rộng chuẩn, ws: các rộng hay dùng, f: kiểu mặt cánh, …cờ}`.
+  - Thêm module mới chỉ cần thêm 1 dòng TYPES, vẽ mặt cánh trong `front()` nếu là kiểu mới.
+- **Chuỗi tự dọn `tidy()`**: chạy sau mỗi thao tác. Phải idempotent: dọn lần 2 không đổi gì; test ngẫu nhiên kiểm tra điều này.
+- **Vẽ**: 1 SVG đơn vị mm, cùng tỉ lệ.
+  - Mặt bằng ở dưới, mặt đứng gióng thẳng phía trên (đường gióng nét đứt).
+  - Mặt cắt cấu tạo nằm ngang hàng mặt bằng.
+  - Mỗi lớp là `<g data-layer=plan|elev data-wall=i>`. Module là `<g class="kb-m" data-m data-wall data-row data-i>`, có `<title>` để chọn, kéo và test.
+- **Dim thật**: hàm `dim(x1,y1,x2,y2,'h'|'v',at)` vẽ `<g class="kb-dg" data-d="…">`. Nút **Copy AutoCAD** (`cadScript(svg)`, dùng chung được) đọc toạ độ thật qua `getScreenCTM` và sinh AutoLISP:
+  - entmake LINE / LWPOLYLINE / CIRCLE / TEXT, font Arial, chữ Việt mã `\U+XXXX`;
+  - `DIMLINEAR` thật với DIMSCALE 25, tick;
+  - lớp `GDH-NET`, `NETMANH`, `KYHIEU`, `CHU`, `MATCAT`, `DIM`;
+  - gói `UNDO BE/E`, đặt bên phải bản vẽ đang có;
+  - mỗi dòng 1 biểu thức, dòng dài phải ngắt (< 600 ký tự).
+  - Người dùng bấm vào ô Command rồi Ctrl+V. Phần tử nào không muốn sang CAD thì thêm class vào danh sách bỏ qua trong `cadScript`.
+- **Giao diện**:
+  - 3 cột: danh sách module (kéo thả, tô màu theo nhóm) | hình | bảng công năng.
+  - Vừa 1 màn hình từ 1100 px (`fitScreen`, các cột tự cuộn).
+  - Cảnh báo là hộp nổi `<details>` thu gọn ở góc hình.
+  - Nút **FIT** hiện khi hàng dài quá.
+- **Thao tác anh Đức cần có**:
+  - kéo thả từ danh sách vào hình và kéo đổi chỗ trên hình; tủ trên / dưới gắn nhau đi cùng;
+  - chuột phải: đổi loại, rồi chọn rộng;
+  - Ctrl + bấm chọn nhiều khối, rồi Gộp hoặc Xoá;
+  - phím Delete;
+  - FIT co các ngăn chèn giữa (≥ 200, làm tròn 5) và giữ khối chính (`MAIN`);
+  - nút Chi tiết bật/tắt; In/PDF; copy link gửi khách. Khách bấm "Chốt & gửi lại" là copy bảng công năng + link.
+- **Nhúng vào Tool nhỏ**:
+  - thêm nút `data-cat` trong `tool-nho.html`;
+  - thêm `<section id="tn-xxx">`, nạp css/js;
+  - nhánh hiển thị trong `tool-nho-app.js`;
+  - trang khách `/tu-xxx` (html riêng, route trong `server.js`) và tên file trong `STATIC_FILES`.
+
+## 2. Quy chuẩn kích thước tủ bếp (mm)
+- **Cao độ**:
+  - chân 100, đá 40, mặt bếp 850; có máy rửa bát âm thì 860 (tháo nắp) hoặc 890 (giữ nắp);
+  - hở giữa bếp dưới và tủ trên luôn 600;
+  - trương 40 từ đỉnh tủ trên / tủ cao lên trần; trần mặc định 2700.
+- **Sâu**: tủ dưới 600 (thùng 564 + cánh 18 + đá đua 18), tủ trên 350 (thùng 332 + cánh 18).
+- **Cấu tạo**:
+  - ván MDF chống ẩm 18; hậu 8 lùi 12 để đi ống;
+  - đố trên 18×100 trước và sau; chân nhựa tăng chỉnh 100, len chân lùi 50;
+  - tủ trên có thanh treo + ke treo chỉnh, đèn LED hắt dưới tủ.
+- **Tủ trên 2 hàng cánh**: hàng dưới ≥ 650 (vừa giá bát), hàng kho trên 400–600, giữa là đợt cố định.
+- **Cánh**:
+  - ≤ 450 thì 1 cánh; rộng hơn chia đều, mỗi cánh ≤ 500, không cánh nào < 200;
+  - cánh mở dùng núm; ngăn kéo dùng tay nắm ngang;
+  - tuỳ chọn khe móc (rãnh 20 ở mép, bỏ núm / tay nắm), phủ hồi (sát, không khe) / lọt hồi (lùi 18), phẳng / huỳnh pano;
+  - 1 cặp cánh không có hồi giữa;
+  - khe móc + lọt hồi thì cảnh báo.
+- **Ngăn kéo ≤ 300**: cảnh báo (nên ≥ 400 hoặc đổi giá kéo).
+- **Tủ lạnh**: 2 hồi 18 + khe 45 mỗi bên; hộc cao hơn tủ lạnh 60, đợt 18, tủ kho trên 2 cánh. Dán được kích thước kiểu "912 x 654 x 1780 mm" / "Cao … cm".
+- **Thiết bị**: giá bát 800 cố định, cùng trục tủ chậu; hút mùi 700/900 (800 ít mã), cùng trục bếp. Lò âm chỉ 600: thùng rộng hơn thì nẹp bù 2 bên.
+- **Góc**:
+  - tủ góc liên hoàn ≥ 1050: 600 khuất + nẹp 50;
+  - tủ trên góc ≥ 700: 350 khuất + nẹp 50 + cánh;
+  - dãy có đầu bị che trừ 600 (dưới) / 350 (trên);
+  - 1 cánh sát góc: bản lề phía góc;
+  - đồ cao, MRB, lò sát góc thì cảnh báo.
+- **Dạng bếp**: I, L (tường 2 bên trái), U (tường 3 bên phải), song song (dãy đối diện), + bàn đảo (đá đua 300 phía ghế). Lối đi mặc định 1200; dưới 900 thì cảnh báo.
+- **Quan hệ công năng (cảnh báo)**:
+  - chậu – bếp ≥ 600 mặt sơ chế;
+  - MRB sát chậu;
+  - bếp không sát tủ cao;
+  - hút mùi thẳng bếp.
+
+## 3. Cách anh Đức làm việc
+- Màn 21:9 (2502×901) và 16:9. Trang dạng tool **không muốn cuộn**; phải ổn ở 1280 / 1440 / 1920 / 2560.
+- Khối chính anh tự chọn kích thước; ngăn chèn giữa tự fit. Hạn chế bắt chỉnh tay.
+- Hình phải "đúng bản vẽ":
+  - nét chia khoang trên mặt bằng là nét mờ (mặt bằng nhìn mặt đá);
+  - kí hiệu cánh nét đứt mảnh; bản lề nét mảnh;
+  - hình người mờ để thấy tỉ lệ.
+- Tự review mọi trường hợp: viết test thao tác ngẫu nhiên (300 lượt × 12 thao tác, nhiều seed), kiểm tra bất biến:
+  - rộng hữu hạn > 0;
+  - góc luôn đúng;
+  - tidy idempotent;
+  - link giải ra đúng;
+  - số đo làm tròn mm (link chỉ giữ số nguyên).
+
+## 4. Quy trình làm khối tủ mới
+1. Đọc `tu-bep.js` để nắm mẫu, giữ cùng cấu trúc: TYPES → normalize / encode / decode → tidy → warnings / summary → vẽ → mount.
+2. Ghi quy chuẩn kích thước thành hằng số có chú thích nguồn (lời anh Đức).
+3. Viết test Node (`tests/tu-xxx.test.js`): link, lọc dữ liệu lạ, cảnh báo, fit, thao tác ngẫu nhiên.
+4. Thêm ca Playwright `cases['tu-xxx']` trong `docs/gd8-playwright.cjs`: mở trong Tool nhỏ, kéo thả, chuột phải, link khách, không tràn ngang ở 5 bề rộng.
+5. Render ảnh SVG độ phân giải cao (Playwright + Edge) để tự xem bản vẽ trước khi báo anh.

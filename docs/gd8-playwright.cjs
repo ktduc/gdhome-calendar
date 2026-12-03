@@ -6842,6 +6842,67 @@ cases['tu-bep'] = async page => {
   if (process.env.GD8_SHOTS) await page.screenshot({path:path.join(process.env.GD8_SHOTS,'tu-bep-390.png'),fullPage:true});
 };
 
+cases['tu-ao'] = async page => {
+  // Công năng tủ quần áo: danh mục trong Tool nhỏ – mặt đứng ngoài + trong, mặt bằng, mặt cắt; thêm khoang / công năng, FIT, chuột phải, Delete, link khách
+  await page.setViewportSize({width:2139,height:1043});
+  await page.goto('/tool-nho',{waitUntil:'domcontentloaded'});
+  await page.evaluate(() => { try { localStorage.removeItem('gd-tu-ao'); } catch {} });
+  await page.locator('#tn-nav [data-cat=ao]').click();
+  const R = '#tn-ao ';
+  await page.locator(R + '.kb-draw svg').waitFor();
+  assert.ok(await page.locator('#tn-bep').isHidden() && await page.locator('.tn-pane').isHidden(), 'Chỉ hiện tủ áo');
+  assert.equal(await page.locator(R + '[data-layer=elev]').count(), 2, 'Mặt đứng ngoài + trong');
+  assert.equal(await page.locator(R + '.kb-secd').count(), 1, 'Mặt cắt');
+  assert.equal(await page.locator(R + '.kb-warn li').count(), 0, 'Mẫu hợp lệ');
+  assert.ok(await page.locator(R + '.kb-dg').count() > 30, 'Dim đầy đủ');
+  // bấm khoang 2 rồi thêm khoang mẫu: thừa dài -> FIT
+  await page.locator(R + '[data-layer=plan] [data-col="1"]').click();
+  await page.locator(R + '[data-preset=ket]').click();
+  assert.equal(await page.locator(R + '[data-layer=plan] [data-col]').count(), 5);
+  assert.ok(await page.locator(R + '.kb-fitbtn').isVisible(), 'Thừa dài: hiện FIT');
+  await page.locator(R + '.kb-fitbtn').click();
+  assert.ok(await page.locator(R + '.kb-fitbtn').isHidden(), 'FIT xong khớp tường');
+  assert.match(await page.locator(R + '.kb-info').innerText(), /Khoang 2400\/2400/);
+  // kéo công năng từ danh sách thả vào khoang 1 (mặt đứng trong)
+  await page.evaluate(() => {   // thả HTML5 (dragTo bị vùng công năng che): gần đáy khoang 1
+    const dt = new DataTransfer(); dt.setData('text/x-wd', 'i:nk');
+    const el = document.querySelector('#tn-ao [data-view=in] [data-col="0"][data-it="0"]'), r = el.getBoundingClientRect();
+    el.dispatchEvent(new DragEvent('drop', {bubbles: true, cancelable: true, dataTransfer: dt, clientX: r.x + r.width / 2, clientY: r.bottom - 3}));
+  });
+  assert.match(await page.locator(R + '[data-view=in] [data-col="0"][data-it="0"] title').textContent(), /Ngăn kéo 200/, 'Thả ngăn kéo vào đáy khoang 1');
+  // chuột phải công năng -> đổi cao
+  await page.locator(R + '[data-view=in] [data-col="0"][data-it="0"]').click({button: 'right'});
+  await page.locator('.kb-menu:visible [data-mh="250"]').click();
+  assert.match(await page.locator(R + '[data-view=in] [data-col="0"][data-it="0"] title').textContent(), /Ngăn kéo 250/);
+  await page.locator(R + '[data-view=in] [data-col="0"][data-it="0"]').click();
+  await page.keyboard.press('Delete');
+  assert.match(await page.locator(R + '[data-view=in] [data-col="0"][data-it="0"] title').textContent(), /Treo dài/, 'Delete xoá công năng đang chọn');
+  await page.locator(R + '[data-door=lua]').click();
+  assert.ok(await page.locator(R + '.wd-slide').count() >= 2, 'Cánh lùa');
+  await page.evaluate(() => { navigator.clipboard.writeText = async t => { window.__cad = t; }; });
+  await page.locator(R + '[data-act=cad]').click();
+  assert.match(await page.evaluate(() => window.__cad), /^\(progn[\s\S]*\(gdh "D" 5 [\s\S]*\(command "_\.UNDO" "_E"\)/, 'Copy AutoCAD');
+  for (const width of [1280,1440,1920,2560,390]) {
+    await page.setViewportSize({width,height:900});
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),width,'Không tràn ngang ở ' + width);
+  }
+  await page.setViewportSize({width:1440,height:900});
+  await page.evaluate(() => { navigator.clipboard.writeText = async t => { window.__copied = t; }; });
+  await page.locator(R + '[data-act=share]').click();
+  const link = await page.evaluate(() => window.__copied);
+  assert.match(link, /\/tu-ao#p=[\w-]+$/);
+  await page.evaluate(() => { try { localStorage.removeItem('gd-tu-ao'); } catch {} });
+  await page.goto(link.replace(/^https?:\/\/[^/]+/, ''), {waitUntil:'domcontentloaded'});
+  await page.locator('#wd-root .kb-draw svg').waitFor();
+  assert.equal(await page.locator('#wd-root [data-door=lua].is-on').count(), 1, 'Khách thấy đúng phương án');
+  assert.equal(await page.locator('#wd-root [data-layer=plan] [data-col]').count(), 5);
+  await page.evaluate(() => { navigator.clipboard.writeText = async t => { window.__copied = t; }; });
+  await page.locator('#wd-root [data-act=share]').click();
+  assert.match(await page.evaluate(() => window.__copied), /PHƯƠNG ÁN CÔNG NĂNG TỦ QUẦN ÁO – dài 2400[\s\S]*cánh lùa[\s\S]*Link phương án: .*\/tu-ao#p=/);
+  await page.setViewportSize({width:390,height:844});
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),390,'Trang khách vừa điện thoại');
+};
+
 cases['tool-nho'] = async page => {
   // Tool nhỏ: Bìa 3D / Văn bản lưu ý – sửa chữ, nhân đôi bằng chuột phải, dán ảnh vào ô chờ, chọn nhiều trang tải ảnh lẻ (JPG đúng rộng + PPI)
   for (const width of [1280,1440,1920,2560,390]) {

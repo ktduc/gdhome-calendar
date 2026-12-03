@@ -4,7 +4,7 @@
   const Shell = window.GDHomeShell, P = window.GDHomeToolPages, Img = window.GDHomeImages;
   const byId = id => document.getElementById(id);
   const state = {cat: 'bia', doc: {pages: [], updatedAt: 0}, sel: new Set()};
-  try { const c = localStorage.getItem('tool-nho-cat'); state.cat = ['luu-y', 'bep'].includes(c) ? c : 'bia'; } catch { /* mặc định Bìa 3D */ }
+  try { const c = localStorage.getItem('tool-nho-cat'); state.cat = ['luu-y', 'bep', 'ao'].includes(c) ? c : 'bia'; } catch { /* mặc định Bìa 3D */ }
   const uid = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const tplOf = page => P.TEMPLATES[page.tpl];
   const inCat = () => state.doc.pages.filter(p => tplOf(p).cat === state.cat);
@@ -62,14 +62,14 @@
       '</div></details>').join('');
   }
   function render() {
-    // Công năng tủ bếp: công cụ riêng (tu-bep.js), không dùng lưới trang
-    const bep = state.cat === 'bep';
-    document.querySelector('.tn-pane').hidden = bep;
-    byId('tn-bep').hidden = !bep;
-    if (bep) {
-      byId('tn-nav').querySelectorAll('[data-cat]').forEach(b => b.classList.toggle('is-on', b.dataset.cat === 'bep'));
+    // Công năng tủ bếp / tủ áo: công cụ riêng (tu-bep.js, tu-ao.js), không dùng lưới trang
+    const tool = {bep: ['tn-bep', 'GDKitchen'], ao: ['tn-ao', 'GDWardrobe']}[state.cat];
+    document.querySelector('.tn-pane').hidden = !!tool;
+    byId('tn-bep').hidden = state.cat !== 'bep'; byId('tn-ao').hidden = state.cat !== 'ao';
+    if (tool) {
+      byId('tn-nav').querySelectorAll('[data-cat]').forEach(b => b.classList.toggle('is-on', b.dataset.cat === state.cat));
       byId('tn-lists').hidden = true;
-      if (!byId('tn-bep').childElementCount) window.GDKitchen.mount(byId('tn-bep'), {toast: Shell.toast});
+      if (!byId(tool[0]).childElementCount) window[tool[1]].mount(byId(tool[0]), {toast: Shell.toast});
       return;
     }
     renderNav();
