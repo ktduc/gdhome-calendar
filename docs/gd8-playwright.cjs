@@ -6768,6 +6768,12 @@ cases['tu-bep'] = async page => {
   assert.equal(await page.locator('[data-layer=elev] .kb-secg').count(), 2, 'Mặt cắt tủ tường vuông góc ở cả 2 mặt đứng');
   assert.ok(await page.locator('.kb-table tr.kb-w0').count() > 0 && await page.locator('.kb-table tr.kb-w1').count() > 0, 'Bảng tô màu theo tường');
   assert.ok(await page.locator('[data-layer=elev] .kb-sym').count() > 10, 'Kí hiệu cánh nét đứt');
+  assert.ok(await page.locator('[data-layer=elev] .kb-knob').count() > 10, 'Cánh mở dùng núm');
+  await page.locator('[data-opt=khe][data-v="1"]').click();
+  assert.equal(await page.locator('[data-layer=elev] :is(.kb-knob, .kb-handle)').count(), 2, 'Khe móc: bỏ hết núm / tay nắm (còn tay nắm tủ lạnh)');
+  await page.locator('[data-opt=pano][data-v="1"]').click();
+  assert.ok(await page.locator('.kb-pano').count() > 10, 'Huỳnh pano');
+  await page.locator('[data-opt=khe][data-v="0"]').click(); await page.locator('[data-opt=pano][data-v="0"]').click();
   assert.match(await page.locator('[data-layer=elev][data-wall="0"] [data-row=up][data-i="0"] title').textContent(), /Khoảng trống 350$/, 'Tủ trên tường 1 chừa mặt cắt 350');
   // kéo chậu rửa từ tường 1 sang tường 2 trên mặt bằng: giá bát phía trên đi theo, tủ tường 2 tự co
   const src = await box('[data-layer=plan] [data-wall="0"][data-row=lo][data-i="1"] .kb-box');

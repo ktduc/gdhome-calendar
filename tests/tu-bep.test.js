@@ -135,3 +135,12 @@ test('tủ bếp: khoảng trống tủ trên ≥ 200 nằm trên tủ dưới t
   const st = K.normalize({shape: 'I', walls: [{len: 3200, lo: [{t: 'tl', w: 876}, {t: 'chau', w: 850}, {t: 'gv', w: 300}, {t: 'dao', w: 300}], up: [{t: 'trong', w: 901}, {t: 'sayn', w: 800}, {t: 'trong', w: 325}, {t: 'tc', w: 300}]}, {}]});
   assert.deepEqual(st.walls[0].up.map(x => x.t + x.w), ['trong901', 'sayn800', 'tc325', 'tc300']);
 });
+
+test('tủ bếp: tuỳ chọn cánh giữ qua link, cảnh báo ngăn kéo ≤ 300', () => {
+  const st = K.sample();
+  st.opt = {khe: true, lot: false, pano: true};
+  assert.deepEqual(K.decode(K.encode(st)).opt, {khe: true, lot: false, pano: true});
+  assert.match(K.summary(st), /Cánh: phủ hồi · huỳnh pano · khe móc/);
+  st.walls[0].lo[2].w = 300;
+  assert.match(K.warnings(st).join(' | '), /Tủ ngăn kéo rộng 300 – ngăn kéo ≤ 300 rất bé/);
+});
