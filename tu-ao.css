@@ -6,3 +6,6 @@
 .wd .wd-it.is-over > .wd-zone { fill: #fbe4e1; stroke: #b42318; }
 .wd-slide { fill: rgba(243, 237, 228, .55); pointer-events: none; }
 .wd-slide2 { fill: rgba(233, 224, 210, .55); }
+/* ô hở không cánh (kệ hở, hộc dép, ghế ngồi – tủ giày) + đệm ghế */
+.wd .wd-niche { fill: #e7dfd2; stroke: #5a4e41; stroke-width: 3; }
+.wd .wd-cushion { fill: #c9b79c; stroke: #5a4e41; stroke-width: 3; }

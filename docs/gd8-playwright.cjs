@@ -6854,6 +6854,45 @@ cases['tu-bep'] = async page => {
   if (process.env.GD8_SHOTS) await page.screenshot({path:path.join(process.env.GD8_SHOTS,'tu-bep-390.png'),fullPage:true});
 };
 
+cases['tu-giay'] = async page => {
+  // Công năng tủ giày: cùng bộ dựng tủ chia khoang với tủ áo – ô hở chừa cánh, tủ thấp, ghế ngồi, link khách
+  await page.setViewportSize({width:2139,height:1043});
+  await page.goto('/tool-nho',{waitUntil:'domcontentloaded'});
+  await page.evaluate(() => { try { localStorage.removeItem('gd-tu-giay'); } catch {} });
+  await page.locator('#tn-nav [data-cat=giay]').click();
+  const R = '#tn-giay ';
+  await page.locator(R + '.kb-draw svg').waitFor();
+  assert.ok(await page.locator('#tn-ao').isHidden() && await page.locator('#tn-bep').isHidden(), 'Chỉ hiện tủ giày');
+  assert.equal(await page.locator(R + '.kb-warn li').count(), 0, 'Mẫu hợp lệ');
+  assert.equal(await page.locator(R + '[data-door]').count(), 0, 'Tủ giày không có cánh lùa');
+  assert.ok(await page.locator(R + '[data-view=out] .wd-niche').count() >= 2, 'Mặt ngoài chừa ô hở (hộc dép + kệ hở)');
+  // thêm khoang ghế ngồi -> FIT -> tủ thấp 1050
+  await page.locator(R + '[data-preset=ghe]').click();
+  await page.locator(R + '.kb-fitbtn').click();
+  assert.ok(await page.locator(R + '[data-view=out] .wd-cushion').count() >= 1, 'Ghế ngồi có đệm');
+  await page.locator(R + '[data-low]').fill('1050'); await page.locator(R + '[data-low]').press('Enter');
+  assert.match(await page.locator(R + '.kb-info').innerText(), /lòng tủ cao 914/, 'Tủ thấp 1050');
+  assert.equal(await page.locator(R + '.kb-cap').count(), 0, 'Tủ thấp không trương lên trần');
+  // Ctrl chọn 2 khoang + chia đều, Delete
+  await page.locator(R + '[data-layer=plan] [data-col="0"]').click();
+  await page.locator(R + '[data-layer=plan] [data-col="1"]').click({modifiers: ['Control']});
+  await page.locator(R + '[data-even]').click();
+  assert.match(await page.locator(R + '.kb-info').innerText(), /Khoang 1800\/1800/);
+  await page.evaluate(() => { navigator.clipboard.writeText = async t => { window.__copied = t; }; });
+  await page.locator(R + '[data-act=share]').click();
+  const link = await page.evaluate(() => window.__copied);
+  assert.match(link, /\/tu-giay#p=[\w-]+$/);
+  await page.goto(link.replace(/^https?:\/\/[^/]+/, ''), {waitUntil:'domcontentloaded'});
+  await page.locator('#sh-root .kb-draw svg').waitFor();
+  assert.equal(await page.locator('#sh-root [data-low]').inputValue(), '1050', 'Khách thấy đúng tủ thấp');
+  await page.evaluate(() => { navigator.clipboard.writeText = async t => { window.__copied = t; }; });
+  await page.locator('#sh-root [data-act=share]').click();
+  assert.match(await page.evaluate(() => window.__copied), /PHƯƠNG ÁN CÔNG NĂNG TỦ GIÀY – dài 1800 · tủ thấp cao 1050[\s\S]*Ghế ngồi[\s\S]*\/tu-giay#p=/);
+  for (const width of [1280,1440,1920,2560,390]) {
+    await page.setViewportSize({width,height:900});
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),width,'Không tràn ngang ở ' + width);
+  }
+};
 cases['tu-ao'] = async page => {
   // Công năng tủ quần áo: danh mục trong Tool nhỏ – mặt đứng ngoài + trong, mặt bằng, mặt cắt; thêm khoang / công năng, FIT, chuột phải, Delete, link khách
   await page.setViewportSize({width:2139,height:1043});
