@@ -81,15 +81,16 @@
     });
   }
 
-  function edit(el, index) {
+  // el.rdPick(e): thành phần tự mô tả chỗ bấm bên trong (vd tấm ván trong khung 3D)
+  function edit(el, index, inner) {
     pop?.remove();
-    const note = index != null ? notes[index] : null, info = note || describe(el);
+    const note = index != null ? notes[index] : null, info = note || inner || describe(el);
     const r = el.getBoundingClientRect();
     pop = document.createElement('div');
     pop.className = 'rd-ui rd-pop';
     pop.innerHTML = '<div class="rd-target">' + esc(info.selector) + (info.text ? '<br><i>“' + esc(info.text) + '”</i>' : '') + '</div>' +
       '<textarea placeholder="Góp ý cho thành phần này… (Ctrl+Enter để lưu)">' + esc(note?.comment || '') + '</textarea>' +
-      '<div class="rd-actions">' + (!note && el.parentElement !== document.body ? '<button type="button" data-act="up" title="Chọn rộng ra khối chứa thành phần này">⬆ Khối cha</button>' : '') + (note ? '<button type="button" data-act="del">Xoá</button>' : '') + '<button type="button" data-act="cancel">Huỷ</button><button type="button" data-act="ok" class="rd-ok">Lưu</button></div>';
+      '<div class="rd-actions">' + (!note && !inner && el.parentElement !== document.body ? '<button type="button" data-act="up" title="Chọn rộng ra khối chứa thành phần này">⬆ Khối cha</button>' : '') + (note ? '<button type="button" data-act="del">Xoá</button>' : '') + '<button type="button" data-act="cancel">Huỷ</button><button type="button" data-act="ok" class="rd-ok">Lưu</button></div>';
     layer().append(pop);
     pop.style.left = Math.min(innerWidth - pop.offsetWidth - 8, Math.max(8, r.left)) + 'px';
     pop.style.top = (r.bottom + pop.offsetHeight + 8 < innerHeight ? r.bottom + 6 : Math.max(8, r.top - pop.offsetHeight - 6)) + 'px';
@@ -118,8 +119,8 @@
     notes.forEach((n, i) => (byPage[n.page] ||= []).push([i + 1, n]));
     return 'Góp ý giao diện GD HOME Tools (chế độ R&D) – sửa theo từng mục:\n\n' + Object.entries(byPage).map(([p, list]) =>
       '## Trang ' + p + ' (' + (list[0][1].title || '') + ', màn ' + list[0][1].viewport + ')\n' + list.map(([i, n]) =>
-        i + '. ' + n.comment + '\n   - Thành phần: `' + n.selector + '` (' + n.tag + ', ' + n.size + ')' +
-        (n.text ? '\n   - Chữ trên đó: "' + n.text + '"' : '') + (n.hint ? '\n   - Nhãn: "' + n.hint + '"' : '')).join('\n')).join('\n\n');
+        i + '. ' + n.comment + '\n   - Thành phần: `' + n.selector + '` (' + n.tag + ', ' + n.size + ')' + (n.tag === 'tấm 3D' ? '\n   - Vị trí: ' + n.text + '\n   - Mã: ' + n.hint : '') +
+        (n.text && n.tag !== 'tấm 3D' ?'\n   - Chữ trên đó: "' + n.text + '"' : '') + (n.hint && n.tag !== 'tấm 3D' ? '\n   - Nhãn: "' + n.hint + '"' : '')).join('\n')).join('\n\n');
   }
   async function copy() {
     const text = prompt();
@@ -145,7 +146,8 @@
     hovered = e.target;
     const r = hovered.getBoundingClientRect();
     Object.assign(box.style, {left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px'});
-    box.dataset.label = selectorOf(hovered).split(' > ').pop();
+    const inner = hovered.rdPick?.(e, true);
+    box.dataset.label = inner ? inner.selector.split(' › ').slice(-2).join(' › ') + ' · ' + inner.size : selectorOf(hovered).split(' > ').pop();
     box.hidden = false;
   }
   function onClick(e) {
@@ -153,7 +155,7 @@
     if (pop) { if (!ours(e.target)) { e.preventDefault(); e.stopPropagation(); } return; }
     e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
     box.hidden = true;
-    edit(e.target);
+    edit(e.target, null, e.target.rdPick?.(e) || null);
   }
   const swallow = e => { if (picking && !ours(e.target) && !pop) { e.preventDefault(); e.stopPropagation(); } };
   function onKey(e) { if (e.key === 'Escape' && picking && !pop) { picking = false; box.hidden = true; paint(); } }

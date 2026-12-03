@@ -877,6 +877,7 @@
       state: () => st, full: () => drawSvg(st, null, true), onDelete: () => { if (sel) delSel(); },
       load: x => { st = normalize(x); sel = null; commit(); },
       model: () => model(st).map(b => b.m && sel && b.m[0] === sel.wi && b.m[1] === sel.row && b.m[2] === sel.i && b.k !== 'stone' ? {...b, on: 1} : b),
+      name3: ([wi, row, i]) => { const x = st.walls[wi]?.[row]?.[i]; return WN(wi) + ' · ' + ROW_NAME[row] + ' #' + (i + 1) + (x ? ' (' + TYPES[x.t].name + ' ' + x.w + ')' : ''); },
       pick: ([wi, row, i]) => { sel = {wi, row, i}; msel = []; cur = wi; render(); },
       reset: () => { st = normalize(Object.assign(sample(), {opt: st.opt})); sel = null; commit(); },
     });

@@ -7,8 +7,8 @@
     .then(([THREE, oc]) => ({THREE, OrbitControls: oc.OrbitControls})));
   const COLOR = {wall: 0xdcd6cd, body: 0xeee5d6, front: 0xf8f3eb, stone: 0x5b5048, plinth: 0x3d3530, app: 0xb9bdc3, cap: 0xe6ddd0};
 
-  // el: khung chứa; trả về {update(boxes), fit()}
-  function view(el, onPick) {
+  // el: khung chứa; onPick(m) chọn tủ; nameOf(m) tên tủ cho chế độ R&D. Trả về {update(boxes), fit()}
+  function view(el, onPick, nameOf) {
     let api = null, boxes = [], fitted = false;
     const ready = load().then(({THREE, OrbitControls}) => {
       const renderer = new THREE.WebGLRenderer({antialias: true, preserveDrawingBuffer: true});
@@ -32,7 +32,7 @@
         cam.aspect = w / h; cam.updateProjectionMatrix(); draw();
       }
       function build() {
-        group.clear();
+        group.clear(); lit = null;
         // sàn: phủ dưới toàn bộ khối
         if (boxes.length) {
           const lo = [Math.min(...boxes.map(b => b.x[0])), Math.min(...boxes.map(b => b.z[0]))], hi = [Math.max(...boxes.map(b => b.x[1])), Math.max(...boxes.map(b => b.z[1]))];
@@ -43,7 +43,7 @@
           const mesh = new THREE.Mesh(geo, mat(b.k, b.on ? 1 : 0));
           mesh.scale.set(b.x[1] - b.x[0], b.y[1] - b.y[0], b.z[1] - b.z[0]);
           mesh.position.set((b.x[0] + b.x[1]) / 2, (b.y[0] + b.y[1]) / 2, (b.z[0] + b.z[1]) / 2);
-          mesh.userData.m = b.m;
+          mesh.userData.m = b.m; mesh.userData.b = b;
           group.add(mesh);
           if (b.k !== 'wall') { const e = new THREE.LineSegments(edgeGeo, lineMat); e.scale.copy(mesh.scale); e.position.copy(mesh.position); group.add(e); }
         }
@@ -58,15 +58,34 @@
         cam.position.set(c[0] + d.x * dist, c[1] * .7 + d.y * dist, c[2] + d.z * dist);
         ctl.update(); draw();
       }
+      const hitAt = e => {
+        const r = renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster();
+        ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), cam);
+        return ray.intersectObjects(group.children.filter(o => o.isMesh && o.userData.b)).find(h => h.object.userData.b.k !== 'wall') || null;
+      };
+      // chế độ R&D: chỉ thẳng vào từng tấm – rê chuột tô sáng, bấm lấy mô tả tấm (tủ › tấm, kích thước, toạ độ) để ghi góp ý
+      const HI = new THREE.MeshLambertMaterial({color: 0xff3b6b});
+      let lit = null;
+      const light = mesh => { if (lit === mesh) return; if (lit) lit.material = lit.userData.mat; lit = mesh; if (mesh) { mesh.userData.mat = mesh.material; mesh.material = HI; } draw(); };
+      const r0 = v => Math.round(v);
+      renderer.domElement.rdPick = (e, hover) => {
+        const h = hitAt(e);
+        light(h ? h.object : null);
+        if (!h) return null;
+        const b = h.object.userData.b, dx = r0(b.x[1] - b.x[0]), dy = r0(b.y[1] - b.y[0]), dz = r0(b.z[1] - b.z[0]);
+        const [t, l, s] = [dx, dy, dz].sort((p, q) => p - q);
+        return {selector: '3D › ' + (b.m && nameOf ? nameOf(b.m) : '') + ' › ' + b.n, tag: 'tấm 3D', size: s + ' × ' + l + ' × ' + t + ' mm',
+          text: 'x ' + r0(b.x[0]) + '..' + r0(b.x[1]) + ' · cao ' + r0(b.y[0]) + '..' + r0(b.y[1]) + ' · sâu ' + r0(b.z[0]) + '..' + r0(b.z[1]) + ' (mm, gốc góc trái tường 1, sàn)',
+          hint: 'model() k=' + b.k + ' n=' + b.n + (b.m ? ' m=' + JSON.stringify(b.m) : '')};
+      };
+      renderer.domElement.addEventListener('pointerleave', () => light(null));
       // bấm (không kéo) vào khối -> chọn tủ
       let down = null;
       renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
       renderer.domElement.addEventListener('pointerup', e => {
         if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4 || e.button !== 0) return;
-        const r = renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster();
-        ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), cam);
-        const hit = ray.intersectObjects(group.children.filter(o => o.isMesh)).find(h => h.object.userData.m);
-        if (hit && onPick) onPick(hit.object.userData.m);
+        const hit = hitAt(e);
+        if (hit?.object.userData.m && onPick) onPick(hit.object.userData.m);
       });
       if (typeof ResizeObserver !== 'undefined') new ResizeObserver(size).observe(el);
       api = {
