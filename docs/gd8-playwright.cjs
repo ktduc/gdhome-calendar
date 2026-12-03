@@ -6774,7 +6774,7 @@ cases['tu-bep'] = async page => {
   await page.locator('[data-opt=pano][data-v="1"]').click();
   assert.ok(await page.locator('.kb-pano').count() > 10, 'Huỳnh pano');
   await page.locator('[data-opt=khe][data-v="0"]').click(); await page.locator('[data-opt=pano][data-v="0"]').click();
-  assert.match(await page.locator('[data-layer=elev][data-wall="0"] [data-row=up][data-i="0"] title').textContent(), /Khoảng trống 400$/, 'Tủ trên tường 1 chừa mặt cắt 350');
+  assert.match(await page.locator('[data-layer=elev][data-wall="0"] [data-row=up][data-i="0"] title').textContent(), /Tủ trên góc 1075$/, 'Ô góc tủ trên có tủ trên góc');
   // kéo chậu rửa từ tường 1 sang tường 2 trên mặt bằng: giá bát phía trên đi theo, tủ tường 2 tự co
   const src = await box('[data-layer=plan] [data-wall="0"][data-row=lo][data-i="1"] .kb-box');
   const dst = await box('[data-layer=plan] [data-wall="1"][data-row=lo][data-i="0"] .kb-box');

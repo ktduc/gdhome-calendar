@@ -69,7 +69,7 @@
 .kb-m:hover > .kb-box { stroke: var(--gd-primary, #7d2025); }
 .kb-m.is-sel > .kb-box { stroke: var(--gd-primary, #7d2025); stroke-width: 26; }
 .kb-m.is-over > .kb-box { fill: #fbe4e1; stroke: #b42318; }
-.kb-door { fill: none; stroke: #9a8f82; stroke-width: 6; }
+.kb-door { fill: none; stroke: #5a4e41; stroke-width: 5; }
 .kb-handle { stroke: #5a4e41; stroke-width: 8; stroke-linecap: round; }
 .kb-app { fill: #d9d4cc; stroke: #5a4e41; stroke-width: 6; }
 .kb-glass { fill: #3d3a36; opacity: .7; }
@@ -135,4 +135,7 @@ body.kb-page main { box-sizing: border-box; max-width: 2400px; margin: 0 auto; p
 /* hình người mờ để thấy tỉ lệ, không bấm / kéo được */
 .kb-human { fill: #3c342b; opacity: .1; pointer-events: none; }
 .kb-knob { fill: #fff; stroke: #5a4e41; stroke-width: 4; }
-.kb-pano { stroke-width: 4; }
+.kb-pano { stroke: #9a8f82; stroke-width: 4; }
+.kb-khe { fill: #5a4e41; opacity: .35; }
+.kb-fitbtn { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); box-shadow: 0 6px 18px rgba(50, 42, 34, .2); }
+.kb-fitbtn[hidden] { display: none; }
