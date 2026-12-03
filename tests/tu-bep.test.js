@@ -364,6 +364,9 @@ test('tủ bếp: mô hình 3D – mỗi tủ đủ tấm, khối không âm, t�
   assert.equal(c.find(b => b.n === 'Nẹp góc').z[1], door.z[1]);
   const ch = M.filter(b => b.n === 'Chân'), p1 = ch.find(b => b.m[0] === 0 && b.m[2] === 0);
   assert.ok(ch.some(b => b.m[0] === 1 && b.z[0] <= p1.z[0]), 'chân tường 2 kéo tới chân tường 1');
+  // nẹp chèn 18 lấp khe giữa mặt cánh tủ góc (582) và thùng đầu dãy tường 2 (600)
+  const ne = M.find(b => b.n === 'Nẹp chèn');
+  assert.deepEqual([ne.z, ne.x], [[582, 600], [0, 582]]);
 });
 
 test('tủ bếp: 3D theo tuỳ chọn – lọt hồi, huỳnh pano, khe móc / tay nắm', () => {
