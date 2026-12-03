@@ -9,6 +9,8 @@ Trả lời anh Đức bằng tiếng Việt, ngắn gọn. Mỗi lần sửa ph
 `node --test`, Playwright `node docs/gd8-playwright.cjs tu-bep` (hoặc ca của tủ mới) + `tool-nho`, rồi commit, `git pull --rebase`, push.
 
 ## 1. Kiến trúc chung (mẫu là `tu-bep.js`)
+- **Lõi dùng chung `tu-core.js` (`GDCabinet`)**, nạp trước mọi file tủ (thêm vào `STATIC_FILES` + thẻ script trang). Gồm: hàm vẽ `n / clamp / esc / dim / chainH / chainV / uniq`, `cadScript` (Copy AutoCAD), `zoomPan`, `evenW` (chia đều), `toggle` (Ctrl chọn), và `ui(rootEl, o)` dựng khung + thao tác chung: thanh công cụ phải (Mẫu gợi ý / In / Copy AutoCAD / link khách), gợi ý chung, ô sửa, hình + cảnh báo + FIT, bảng công năng, menu chuột phải (`openMenu(html, x, y)`), Esc / Delete, lưu nháp + link (`initial / save`), `show({warn, info, svg, fit})`, `multi(...)` ô sửa khi chọn nhiều.
+  - File tủ chỉ khai báo model + vẽ + phần riêng của thanh công cụ (`bar`, `hint`) rồi gọi `C.ui`. Sửa thao tác chung thì sửa ở lõi để mọi loại tủ giống nhau.
 - **1 file JS thuần**, IIFE, xuất `window.GDxxx` và `module.exports` để test bằng Node. CSS riêng `tu-xxx.css`, tiền tố class riêng (`kb-` tủ bếp, `wd-` tủ áo).
 - **Trạng thái nằm gọn trong link** `#p=` (base64url của JSON rút gọn). Không lưu server. localStorage chỉ là nháp.
   - Mọi dữ liệu từ link/bộ nhớ đi qua `normalize()`: chỉ nhận loại đã biết, kẹp số đo trong khoảng hợp lý (`clamp`). Link ai cũng sửa được, nên coi là dữ liệu không tin cậy.
@@ -98,10 +100,10 @@ Trả lời anh Đức bằng tiếng Việt, ngắn gọn. Mỗi lần sửa ph
   - số đo làm tròn mm (link chỉ giữ số nguyên).
 
 ## 4. Quy trình làm khối tủ mới
-1. Đọc `tu-bep.js` để nắm mẫu, giữ cùng cấu trúc: TYPES → normalize / encode / decode → tidy → warnings / summary → vẽ → mount.
+1. Đọc `tu-core.js` + `tu-ao.js` (mẫu gọn nhất) để nắm mẫu, giữ cùng cấu trúc: TYPES → normalize / encode / decode → tidy → warnings / summary → vẽ → mount.
 2. Ghi quy chuẩn kích thước thành hằng số có chú thích nguồn (lời anh Đức).
 3. Viết test Node (`tests/tu-xxx.test.js`): link, lọc dữ liệu lạ, cảnh báo, fit, thao tác ngẫu nhiên.
 4. Thêm ca Playwright `cases['tu-xxx']` trong `docs/gd8-playwright.cjs`: mở trong Tool nhỏ, kéo thả, chuột phải, link khách, không tràn ngang ở 5 bề rộng.
 5. Render ảnh SVG độ phân giải cao (Playwright + Edge) để tự xem bản vẽ trước khi báo anh.
-- **Thao tác chung tủ bếp + tủ áo** (luôn giữ giống nhau): Ctrl + bấm chọn nhiều → Chia đều / Xoá (bếp thêm Gộp); bấm đúp phóng to, giữ chuột giữa pan (`K.zoomPan(draw)` dùng chung, gọi lại sau mỗi lần vẽ); chuột phải đổi nhanh; kéo đổi chỗ; Delete.
+- **Thao tác chung tủ bếp + tủ áo** (luôn giữ giống nhau): Ctrl + bấm chọn nhiều → Chia đều / Xoá (bếp thêm Gộp); bấm đúp phóng to, giữ chuột giữa pan (tất cả nằm ở `tu-core.js`); chuột phải đổi nhanh; kéo đổi chỗ; Delete.
 - **Đảo**: `st.ix` lối đi đầu trái (null = giữa, mã link `x`), dim lối đi trước + 2 đầu đảo trên mặt bằng; mặt cắt 1-1 đặt sau mặt đứng đảo.

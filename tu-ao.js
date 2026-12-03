@@ -3,8 +3,8 @@
    (bố trí công năng), mặt bằng gióng dưới mặt đứng ngoài, mặt cắt cấu tạo bên phải. Phương án nằm trong link #p=…, khách chỉnh rồi Chốt gửi lại.
    Dùng trong Tool nhỏ (danh mục "Công năng tủ áo") và trang khách /tu-ao. */
 (function (root) {
-  const K = root.GDKitchen || (typeof require !== 'undefined' ? require('./tu-bep.js') : null);
-  const {dim, chainH, chainV, uniq, cadScript} = K;
+  const C = root.GDCabinet || (typeof require !== 'undefined' ? require('./tu-core.js') : null);
+  const {n, clamp, esc, dim, chainH, chainV, uniq, evenW, toggle} = C;
   // Quy chuẩn (mm): chân / len 100, trương 40 lên trần, kho nóc 500 (để cánh thân ≤ 2400 không cong vênh), ván 18.
   // Sâu 600 cánh mở, 650 cánh lùa (ray + cánh 2 lớp). Khoang 400–1200; thanh treo > 1000 dễ võng; cánh mở ≤ 500 / cánh.
   const H = {chan: 100, cap: 40, ceil: 2700, top: 500, p: 18, doorMax: 2400, door: 500};
@@ -35,7 +35,6 @@
   };
   const WS = [400, 450, 500, 550, 600, 650, 700, 750, 800, 900, 1000, 1100, 1200];
   const KEY = 'gd-tu-ao';
-  const clamp = (v, a, b) => Math.min(b, Math.max(a, Math.round(+v || 0)));
   const sum = (a, f) => a.reduce((s, x) => s + f(x), 0);
   const col = (k, w) => ({w: w || PRESETS[k].w, it: PRESETS[k].it()});
   const sample = () => ({len: 2400, ceil: H.ceil, door: 'mo', top: true, khe: false, cols: [col('dai'), col('tnk'), col('ke'), col('nkk')]});
@@ -67,8 +66,7 @@
   const colSel = (sel, ci) => !!sel && sel.k == null && (sel.cs ? sel.cs.includes(ci) : sel.c === ci);
   // chia đều tổng rộng các khoang (giữ tổng, lệch tối đa 1 mm)
   function even(st, idxs) {
-    const cs = idxs.map(i => st.cols[i]).filter(Boolean), n = cs.length, tot = sum(cs, c => c.w);
-    cs.forEach((c, k) => { c.w = Math.floor(tot * (k + 1) / n) - Math.floor(tot * k / n); });
+    evenW(idxs.map(i => st.cols[i]).filter(Boolean));
     return st;
   }
   // FIT: tổng rộng khoang khớp dài tường – chia phần chênh theo tỉ lệ rộng, làm tròn 5, khoang 300–1500; lẻ dồn khoang rộng nhất
@@ -113,7 +111,6 @@
   }
 
   // ---------- vẽ (mm, y SVG xuống; mặt đứng gốc trần y = 0, sàn y = trần) ----------
-  const n = v => Math.round(v);
   const xs = st => { let x = 0; return st.cols.map(c => { const a = x; x += c.w; return a; }); };
   function elev(st, inner, sel) {
     const V = lv(st), C = st.ceil, Y = y => C - y, o = [], X = xs(st), W = st.len;
@@ -252,36 +249,20 @@
 
   // ---------- giao diện (khung + CSS dùng chung tủ bếp) ----------
   function mount(rootEl, opts = {}) {
-    const client = opts.mode === 'client', esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
-    const fromHash = () => { const mt = /[#&]p=([\w-]+)/.exec(location.hash); return mt ? decode(mt[1]) : null; };
-    const load = () => { try { const raw = localStorage.getItem(KEY); return raw ? normalize(JSON.parse(raw)) : null; } catch { return null; } };
-    let st = (client && fromHash()) || load() || normalize(sample()), sel = null, drag = null, swallow = false;
-    rootEl.classList.add('kb', 'wd');
-    rootEl.innerHTML = '<div class="kb-bar">' +
-      '<label>Dài tường <input type="number" data-len step="50" min="600" max="9000"> mm</label>' +
+    const client = opts.mode === 'client';
+    let st, sel = null, drag = null, swallow = false;
+    const U = C.ui(rootEl, {
+      key: KEY, path: '/tu-ao', client, toast: opts.toast, cls: 'wd', normalize, decode, encode, summary, palLabel: 'Khoang và công năng', title: 'Mặt đứng ngoài + trong · mặt bằng · mặt cắt',
+      hint: 'Kéo khoang mẫu / công năng từ danh sách thả vào hình (hoặc bấm để thêm vào khoang đang chọn) · kéo khoang trên hình để đổi chỗ',
+      bar: '<label>Dài tường <input type="number" data-len step="50" min="600" max="9000"> mm</label>' +
       '<label>Trần <input type="number" data-ceil step="50" min="2200" max="4500"> mm</label>' +
       '<div class="kb-seg" role="group" aria-label="Kiểu cánh"><button type="button" data-door="mo">Cánh mở</button><button type="button" data-door="lua">Cánh lùa</button></div>' +
       '<div class="kb-seg" role="group" aria-label="Tay nắm"><button type="button" data-khe="0">Tay nắm</button><button type="button" data-khe="1">Khe móc</button></div>' +
-      '<button type="button" class="btn btn-outline btn-sm kb-det" data-act="top" title="Kho nóc 500 trên thân tủ – cánh thân không quá 2400">Kho nóc</button>' +
-      '<span class="kb-fill"></span>' +
-      '<button type="button" class="btn btn-outline btn-sm" data-act="reset">↺ Mẫu gợi ý</button>' +
-      '<button type="button" class="btn btn-outline btn-sm" data-act="print">In / PDF</button>' +
-      '<button type="button" class="btn btn-outline btn-sm" data-act="cad" title="Copy lệnh vẽ (nét + dim thật). AutoCAD: bấm ô Command rồi Ctrl+V">⧉ Copy AutoCAD</button>' +
-      '<button type="button" class="btn btn-primary btn-sm" data-act="share">' + (client ? '✓ Chốt &amp; gửi lại GD HOME' : '🔗 Copy link gửi khách') + '</button></div>' +
-      '<p class="kb-hint">Kéo khoang mẫu / công năng từ danh sách thả vào hình (hoặc bấm để thêm vào khoang đang chọn) · kéo khoang trên hình để đổi chỗ · Ctrl + bấm chọn nhiều khoang để chia đều · bấm đúp phóng to, giữ chuột giữa để kéo · chuột phải đổi rộng / loại · Delete xoá · số đo mm</p>' +
-      '<div class="kb-body"><aside class="kb-pal" aria-label="Khoang và công năng"></aside><div class="kb-views"><div class="kb-insp"></div>' +
-      '<section class="kb-card kb-drawcard"><h3>Mặt đứng ngoài + trong · mặt bằng · mặt cắt<small class="kb-info"></small></h3><div class="kb-draw"></div>' +
-      '<details class="kb-warnbox"><summary></summary><ul class="kb-warn"></ul></details><button type="button" class="btn btn-primary btn-sm kb-fitbtn" data-act="fit" hidden></button></section></div>' +
-      '<aside class="kb-side"><section class="kb-card"><h3>Bảng công năng</h3><div class="kb-sum"></div></section></aside></div><div class="kb-menu" role="menu" hidden></div>';
-    const q = s => rootEl.querySelector(s), draw = q('.kb-draw'), menu = q('.kb-menu'), zp = K.zoomPan(draw);
-    const say = msg => { if (opts.toast) return opts.toast(msg); const el = document.getElementById('kb-toast'); if (el) { el.textContent = msg; el.classList.add('is-on'); clearTimeout(say.t); say.t = setTimeout(() => el.classList.remove('is-on'), 3500); } };
-    function fitScreen() {
-      if (!rootEl.offsetParent) return;
-      const on = innerWidth >= 1100 && innerHeight >= 560;
-      rootEl.classList.toggle('is-fit', on);
-      rootEl.style.height = on ? Math.max(520, innerHeight - rootEl.getBoundingClientRect().top - 26) + 'px' : '';
-    }
-    addEventListener('resize', fitScreen);
+      '<button type="button" class="btn btn-outline btn-sm kb-det" data-act="top" title="Kho nóc 500 trên thân tủ – cánh thân không quá 2400">Kho nóc</button>',
+      state: () => st, full: () => drawSvg(st, null), onDelete: () => { if (sel) del(); },
+    });
+    st = U.initial() || normalize(sample());
+    const {q, draw, menu, say} = U;
     function render() {
       if (sel && (!st.cols[sel.c] || (sel.k != null && !st.cols[sel.c].it[sel.k]) || sel.cs?.some(i => !st.cols[i]))) sel = null;
       q('[data-len]').value = st.len; q('[data-ceil]').value = st.ceil;
@@ -297,25 +278,20 @@
           '<label>Cao <input type="number" data-it-h step="10" min="80" max="2400" value="' + t.h + '" list="wd-hs"> mm</label><datalist id="wd-hs">' + ITEMS[t.t].hs.map(v => '<option value="' + v + '">').join('') + '</datalist>' +
           '<button type="button" class="btn btn-outline btn-sm" data-up="-1" title="Xuống dưới">▼</button><button type="button" class="btn btn-outline btn-sm" data-up="1" title="Lên trên">▲</button><button type="button" class="btn btn-outline btn-sm" data-dup>⧉ Nhân đôi</button><button type="button" class="btn btn-outline btn-sm" data-del>✕ Xoá</button>';
       } else if (sel?.cs) {
-        q('.kb-insp').innerHTML = '<b>Đã chọn ' + sel.cs.length + ' khoang, tổng ' + sum(sel.cs, i => st.cols[i].w) + ' mm</b><button type="button" class="btn btn-primary btn-sm" data-even>⇔ Chia đều</button><button type="button" class="btn btn-outline btn-sm" data-del>✕ Xoá ' + sel.cs.length + ' khoang</button><span class="kb-muted">Ctrl + bấm để chọn thêm / bỏ chọn</span>';
+        q('.kb-insp').innerHTML = U.multi('Tủ áo', sel.cs.length + ' khoang', sum(sel.cs, i => st.cols[i].w));
       } else if (sel) {
         const c = st.cols[sel.c];
         q('.kb-insp').innerHTML = '<b>Khoang ' + (sel.c + 1) + '</b><label>Rộng <input type="number" data-w step="50" min="300" max="1500" value="' + c.w + '" list="wd-ws"> mm</label><datalist id="wd-ws">' + WS.map(v => '<option value="' + v + '">').join('') + '</datalist>' +
           '<span class="kb-muted">công năng ' + used(c) + ' / lòng ' + V.inner + '</span><button type="button" class="btn btn-outline btn-sm" data-move="-1">◀</button><button type="button" class="btn btn-outline btn-sm" data-move="1">▶</button><button type="button" class="btn btn-outline btn-sm" data-dup>⧉ Nhân đôi</button><button type="button" class="btn btn-outline btn-sm" data-del>✕ Xoá khoang</button>';
       } else q('.kb-insp').innerHTML = '<span class="kb-muted">Chưa chọn – bấm vào khoang (hoặc công năng ở mặt đứng trong) để sửa, chuột phải để đổi nhanh.</span>';
-      const ws = warnings(st), tot = sum(st.cols, c => c.w);
-      q('.kb-warn').innerHTML = ws.map(x => '<li>' + esc(x) + '</li>').join('');
-      q('.kb-warnbox').hidden = !ws.length; q('.kb-warnbox summary').textContent = '⚠ ' + ws.length + ' lưu ý';
-      q('.kb-info').textContent = 'Khoang ' + tot + '/' + st.len + (tot < st.len ? ' (trống ' + (st.len - tot) + ')' : tot > st.len ? ' (thừa ' + (tot - st.len) + ')' : '') + ' · lòng tủ cao ' + V.inner + ' · sâu ' + V.D;
-      draw.innerHTML = drawSvg(st, sel); zp();
-      const fb = q('.kb-fitbtn'); fb.hidden = tot === st.len || !st.cols.length; fb.textContent = '⤢ FIT – chia lại rộng khoang cho khớp ' + st.len;
-      fitScreen();
+      const tot = sum(st.cols, c => c.w);
+      U.show({warn: warnings(st), svg: drawSvg(st, sel), fit: tot !== st.len && st.cols.length && '⤢ FIT – chia lại rộng khoang cho khớp ' + st.len,
+        info: 'Khoang ' + tot + '/' + st.len + (tot < st.len ? ' (trống ' + (st.len - tot) + ')' : tot > st.len ? ' (thừa ' + (tot - st.len) + ')' : '') + ' · lòng tủ cao ' + V.inner + ' · sâu ' + V.D});
       q('.kb-sum').innerHTML = '<table class="kb-table"><thead><tr><th>Khoang</th><th>Rộng</th><th>Công năng (dưới → trên)</th></tr></thead><tbody>' +
         st.cols.map((c, i) => '<tr class="kb-w' + (i % 2) + '"><td>' + (i + 1) + '</td><td>' + c.w + '</td><td>' + (c.it.map(x => esc(ITEMS[x.t].s) + ' ' + x.h).join(' · ') || '—') + (V.inner - used(c) > 150 ? ' · kệ đợt' : '') + '</td></tr>').join('') + '</tbody></table>';
     }
     function commit() {
-      try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* chỉ còn link */ }
-      if (client) history.replaceState(null, '', '#p=' + encode(st));
+      U.save(st);
       render();
     }
     const addCol = (k, at) => { at = at ?? (sel ? sel.c + 1 : st.cols.length); st.cols.splice(at, 0, col(k)); sel = {c: at}; commit(); };
@@ -363,10 +339,9 @@
     });
     function openMenu(x, y) {
       const isIt = sel.k != null, cur = isIt ? st.cols[sel.c].it[sel.k] : st.cols[sel.c];
-      menu.innerHTML = isIt
+      U.openMenu(isIt
         ? '<div class="kb-menu-h">Cao (mm)</div><div class="kb-menu-ws">' + ITEMS[cur.t].hs.map(v => '<button type="button" data-mh="' + v + '"' + (v === cur.h ? ' class="is-on"' : '') + '>' + v + '</button>').join('') + '</div><div class="kb-menu-h">Đổi loại</div>' + Object.entries(ITEMS).map(([k, t]) => '<button type="button" data-mt="' + k + '"' + (k === cur.t ? ' class="is-on"' : '') + '>' + t.name + '</button>').join('')
-        : '<div class="kb-menu-h">Rộng khoang (mm)</div><div class="kb-menu-ws">' + WS.map(v => '<button type="button" data-mw="' + v + '"' + (v === cur.w ? ' class="is-on"' : '') + '>' + v + '</button>').join('') + '</div><div class="kb-menu-h">Đổi theo khoang mẫu</div>' + Object.entries(PRESETS).map(([k, p]) => '<button type="button" data-mp="' + k + '">' + p.name + '</button>').join('');
-      menu.hidden = false; menu.style.left = Math.min(x, innerWidth - 250) + 'px'; menu.style.top = Math.max(8, Math.min(y, innerHeight - menu.offsetHeight - 8)) + 'px';
+        : '<div class="kb-menu-h">Rộng khoang (mm)</div><div class="kb-menu-ws">' + WS.map(v => '<button type="button" data-mw="' + v + '"' + (v === cur.w ? ' class="is-on"' : '') + '>' + v + '</button>').join('') + '</div><div class="kb-menu-h">Đổi theo khoang mẫu</div>' + Object.entries(PRESETS).map(([k, p]) => '<button type="button" data-mp="' + k + '">' + p.name + '</button>').join(''), x, y);
     }
     draw.addEventListener('contextmenu', e => {
       const g = e.target.closest('[data-col]');
@@ -383,9 +358,6 @@
       else if (b.dataset.mp) c.it = PRESETS[b.dataset.mp].it();
       menu.hidden = true; commit();
     });
-    document.addEventListener('pointerdown', e => { if (!menu.hidden && !menu.contains(e.target)) menu.hidden = true; }, true);
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') menu.hidden = true; if (e.key === 'Delete' && sel && rootEl.offsetParent && !e.target.closest?.('input, select, textarea')) del(); });
-    async function copy(text, ok) { try { await navigator.clipboard.writeText(text); say(ok); } catch { window.prompt('Copy nội dung này:', text); } }
     rootEl.addEventListener('click', e => {
       if (swallow) return;
       const t = e.target, b = t.closest('button');
@@ -397,16 +369,7 @@
       const act = b?.dataset.act;
       if (act === 'top') { st.top = !st.top; return commit(); }
       if (act === 'reset') { st = normalize(sample()); sel = null; return commit(); }
-      if (act === 'print') return window.print();
       if (act === 'fit') { autoFit(st); return commit(); }
-      if (act === 'share') { const link = location.origin + '/tu-ao#p=' + encode(st); return copy(client ? summary(st) + '\nLink phương án: ' + link : link, client ? 'Đã copy phương án – dán gửi lại GD HOME.' : 'Đã copy link – gửi khách tự chỉnh và chốt.'); }
-      if (act === 'cad') {
-        const box = document.createElement('div');
-        box.style.cssText = 'position:fixed;left:-10000px;top:0;width:1600px;height:900px;visibility:hidden';
-        box.className = 'kb'; box.innerHTML = '<div class="kb-draw">' + drawSvg(st, null) + '</div>'; rootEl.appendChild(box);
-        const text = cadScript(box.querySelector('svg')); box.remove();
-        return copy(text, 'Đã copy lệnh vẽ – AutoCAD: bấm ô Command rồi Ctrl+V (Ctrl+Z 1 lần là gỡ).');
-      }
       if (sel && b?.hasAttribute('data-del')) return del();
       if (sel?.cs && b?.hasAttribute('data-even')) { even(st, sel.cs); return commit(); }
       if (sel && b?.hasAttribute('data-dup')) { if (sel.k != null) { const l = st.cols[sel.c].it; l.splice(sel.k + 1, 0, {...l[sel.k]}); sel.k++; } else { st.cols.splice(sel.c + 1, 0, JSON.parse(JSON.stringify(st.cols[sel.c]))); sel.c++; } return commit(); }
@@ -414,8 +377,7 @@
       if (sel && b?.dataset.up) { const l = st.cols[sel.c].it, j = sel.k + +b.dataset.up; if (j < 0 || j >= l.length) return; [l[sel.k], l[j]] = [l[j], l[sel.k]]; sel.k = j; return commit(); }
       const g = t.closest('[data-col]');
       if (g && !g.hasAttribute('data-it') && (e.ctrlKey || e.metaKey) && sel && sel.k == null) {
-        const cs = sel.cs || [sel.c], ci = +g.dataset.col, j = cs.indexOf(ci);
-        if (j >= 0) cs.splice(j, 1); else cs.push(ci);
+        const cs = toggle(sel.cs || [sel.c], +g.dataset.col, (a, b) => a === b);
         sel = cs.length ? {c: cs.at(-1)} : null; if (cs.length > 1) sel.cs = cs;
         return render();
       }
