@@ -17,7 +17,7 @@ test('tủ áo: dữ liệu lạ bị lọc, số đo kẹp trong khoảng', () 
   const bad = W.normalize({len: 5, door: 'x', cols: [{w: 99999, it: [{t: 'toString', h: 1}, {t: 'nk', h: 99999}, {t: '<b>'}]}]});
   assert.equal(bad.len, 600);
   assert.equal(bad.door, 'mo');
-  assert.deepEqual(bad.cols, [{w: 1500, it: [{t: 'nk', h: 2400}]}]);
+  assert.deepEqual(bad.cols, [{w: 1500, lo: 0, it: [{t: 'nk', h: 2400}]}]);
 });
 
 test('tủ áo: cảnh báo công năng', () => {
@@ -48,7 +48,7 @@ test('tủ áo: hình vẽ đủ mặt đứng ngoài / trong, mặt bằng, m�
     for (const t of ['MẶT ĐỨNG NGOÀI', 'MẶT ĐỨNG TRONG', 'MẶT BẰNG TỦ QUẦN ÁO', 'MẶT CẮT TỦ ÁO']) assert.ok(d.includes(t), t);
     assert.ok((d.match(/class="kb-dg"/g) || []).length > 20);
   }
-  assert.match(W.summary(W.normalize(W.sample())), /Khoang 1 rộng 600: Treo dài 1500 \+ kệ đợt 524/);
+  assert.match(W.summary(W.normalize(W.sample())), /Khoang 1 rộng 600: Treo dài 2024\nKhoang 2 rộng 900: Ngăn kéo 200 \+ Ngăn kéo 200 \+ Ngăn kéo 200 \+ Treo dài 1424/);
 });
 
 test('tủ áo: chia đều các khoang đã chọn, giữ tổng', () => {
@@ -56,4 +56,12 @@ test('tủ áo: chia đều các khoang đã chọn, giữ tổng', () => {
   W.even(st, [0, 1]);
   assert.equal(st.cols[0].w + st.cols[1].w, tot);
   assert.ok(Math.abs(st.cols[0].w - st.cols[1].w) <= 1);
+});
+
+test('tủ áo: treo trên cùng kéo sát nóc, ngăn kéo lộ mặt', () => {
+  const st = W.normalize({...W.sample(), cols: [{w: 900, lo: 2, it: [{t: 'nk', h: 200}, {t: 'nk', h: 200}, {t: 'nk', h: 200}, {t: 'tn', h: 1000}]}]});
+  assert.match(W.summary(st), /Ngăn kéo 200 \+ Ngăn kéo 200 \+ Ngăn kéo 200 \+ Treo dài 1424 \+ lộ mặt 2 ngăn kéo/, 'treo ngắn 1000 kéo sát nóc thành treo dài');
+  assert.equal(W.decode(W.encode(st)).cols[0].lo, 2);
+  assert.equal(W.normalize({...st, cols: [{w: 600, lo: 2, it: [{t: 'ke', h: 300}]}]}).cols[0].lo, 2, 'giữ lựa chọn, vẽ thì chỉ lộ ngăn kéo thật');
+  assert.match(W.drawSvg(st, null), /kb-handle/);
 });

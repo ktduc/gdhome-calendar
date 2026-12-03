@@ -6913,6 +6913,11 @@ cases['tu-ao'] = async page => {
   assert.ok(await page.locator(R + '.kb-fitbtn').isVisible(), 'Thừa dài: hiện FIT');
   await page.locator(R + '.kb-fitbtn').click();
   assert.ok(await page.locator(R + '.kb-fitbtn').isHidden(), 'FIT xong khớp tường');
+  // khoang treo + ngăn kéo: lộ mặt 2 ngăn kéo dưới, treo kéo sát nóc thành treo dài
+  await page.locator(R + '[data-layer=plan] [data-col="1"]').click();
+  await page.locator(R + '[data-lo="2"]').click();
+  assert.equal(await page.locator(R + '[data-lo="2"].is-on').count(), 1, 'Lộ 2 ngăn kéo');
+  assert.match(await page.locator(R + '[data-view=in] [data-col="1"][data-it="3"] title').textContent(), /Treo dài/, 'Treo trên cùng kéo sát nóc');
   // bấm đúp phóng to giống tủ bếp
   const wvb = () => page.evaluate(() => document.querySelector('.wd .kb-draw svg').viewBox.baseVal.width), w0 = await wvb();
   await page.locator(R + '.kb-draw svg').dblclick({position: {x: 40, y: 40}});

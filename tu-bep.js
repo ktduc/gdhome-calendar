@@ -10,7 +10,9 @@
   // hở giữa bếp dưới và tủ trên luôn 600, trương 40 trên đỉnh tủ trên / tủ cao đến trần (trần nhập được, mặc định 2700)
   // Tủ trên 2 hàng cánh: hàng dưới ≥ 650 (vừa giá bát), hàng kho phía trên 400–600. Cánh ≤ 450 thì 1 cánh, không cánh nào < 200.
   // Tủ lạnh: 2 hồi gỗ 18 hai bên, khe 45 mỗi bên (40-50), hộc cao hơn tủ lạnh 60, đợt 18 rồi tủ kho phía trên
-  const H = {chan: 100, da: 40, mat: 850, hop: 600, cap: 40, ceil: 2700, fridge: 1800, fdepth: 650, panel: 18, fgap: 45, fair: 60, upLow: 650, door: 450, corner: 600, nep: 50};
+  const H = {chan: 100, da: 40, mat: 850, hop: 600, cap: 40, ceil: 2700, fridge: 1800, fdepth: 650, panel: 18, fgap: 45, fair: 60, upLow: 650, door: 450, corner: 600};
+  // nẹp góc (giữa phần khuất tủ góc và cánh): khe móc 20, có núm / tay nắm 40 cho tay nắm không vướng tủ vuông góc
+  const nep = st => st.opt?.khe ? 20 : 40;
   const D = {lo: 600, up: 350};
   const FPAD = 2 * (H.panel + H.fgap);   // rộng thùng tủ lạnh = rộng tủ lạnh + FPAD
   const BIG = [600, 700, 800, 900], SMALL = [250, 300, 350, 400, 450];   // khoang lớn / khoang nhỏ
@@ -34,7 +36,7 @@
     // tủ góc liên hoàn ≥ 1050: 600 khuất sau tủ tường kia, phần cánh > 450
     goc: {g: 'lo', name: 'Tủ góc liên hoàn cánh mở', s: 'Góc', w: 1050, ws: [1050, 1100, 1150, 1200], f: 'c', corner: true},
     gock: {g: 'lo', name: 'Tủ góc liên hoàn cánh kéo', s: 'Góc kéo', w: 1050, ws: [1050, 1100, 1150, 1200], f: 'd2', corner: true},
-    // tủ trên góc chữ L: 350 khuất sau tủ trên tường 2 + nẹp 50, cánh phần còn lại (thường bằng tủ góc dưới)
+    // tủ trên góc chữ L: 350 khuất sau tủ trên tường 2 + nẹp 20 / 40, cánh phần còn lại (thường bằng tủ góc dưới)
     tcg: {g: 'up', name: 'Tủ trên góc', s: 'Tủ trên góc', w: 1050, ws: [700, 750, 800, 850, 900, 950, 1000, 1050, 1100, 1150, 1200], f: 'c', corner: true},
     tc: {g: 'up', name: 'Tủ trên cánh mở', s: 'Tủ trên', w: 800, ws: [300, 350, 400, 450, ...BIG], f: 'c'},
     // axis: giữ rộng, gióng cùng tâm với tủ dưới (giá bát 800 cố định theo phụ kiện; hút mùi 800 ít mã nên hay dùng 700 / 900)
@@ -161,8 +163,11 @@
       }
       if (cs(st, wi)) cornerStart(st, wi);
       if (cE(st, wi)) cornerEnd(st, wi);   // chữ U tường 1 có thể giữ cả 2 góc
-      if (!cs(st, wi) && !cE(st, wi) && LU(st)) for (const x of [...st.walls[wi].lo, ...st.walls[wi].up]) if (TYPES[x.t].corner) retype(x, {goc: 'canh', gock: 'xoong', tcg: 'tc'}[x.t]);   // tường thôi giữ góc
     }
+    // tủ góc chỉ đứng ở góc: tủ góc nằm chỗ khác (giữa dãy, tường không giữ góc, chữ I / song song / đảo) đổi về tủ thường
+    st.walls.forEach((w, wi) => ['lo', 'up'].forEach(r => w[r].forEach((x, i) => {
+      if (TYPES[x.t].corner && !(wi < 3 && ((cs(st, wi) && i === 0) || (cE(st, wi) && i === w[r].length - 1)))) retype(x, {goc: 'canh', gock: 'xoong', tcg: 'tc'}[x.t]);
+    })));
     // dãy có đầu phải bị che: tủ cuối (sát mặt cắt tủ dãy kia) nới ra khớp mặt cắt nếu chỉ hở ≤ 450
     for (const wi of [0, 1]) if (ce(st, wi)) for (const r of ['lo', 'up']) {
       const list = st.walls[wi][r], last = list.at(-1), left = limit(st, wi, r) - sum(list);
@@ -170,14 +175,26 @@
     }
     return st;
   }
+  // đặt / đổi tủ góc: luôn bắt vào góc. Tường đang giữ góc thì đổi loại tủ ở góc đó; tường có góc mà chưa giữ thì chuyển quyền giữ góc
+  // sang tường này; không có góc (chữ I, song song, đảo) thì -1. at: vị trí thả, để chọn góc gần hơn khi tường 1 chữ U giữ cả 2 góc
+  function placeCorner(st, wi, r, t, at = 0) {
+    const opts = [[0, 'a', 0], [0, 'b', 0], [1, 'a', 1], [2, 'b', 2]].filter(([w, k]) => w === wi && (k === 'a' ? LU(st) : st.shape === 'U'));
+    if (!opts.length) return -1;
+    if (!cs(st, wi) && !cE(st, wi)) { const [, k, v] = opts[0]; st.own = {...st.own, [k]: v}; }
+    tidy(st);
+    const row = st.walls[wi][r], end = cE(st, wi) && (!cs(st, wi) || at > row.length / 2), i = end ? row.length - 1 : 0;
+    if (!row[i] || !TYPES[row[i].t].corner) return -1;
+    retype(row[i], t); tidy(st);
+    return end ? row.length - 1 : 0;
+  }
   function cornerStart(st, wi) {
     const row = st.walls[wi].lo, k = row.findIndex(x => TYPES[x.t].corner);
     if (k > 0) row.unshift(row.splice(k, 1)[0]);
     if (k < 0) { row.unshift(m('goc')); fit(row, limit(st, wi, 'lo')); }
     if (row[0].w < TYPES.goc.w) row[0].w = TYPES.goc.w;
-    // tủ trên tường 1: đầu hàng luôn là tủ trên góc (350 khuất + nẹp 50 + cánh ≥ 300); kéo tủ khác vào đầu hàng thì đứng sau tủ góc.
+    // tủ trên tường 1: đầu hàng luôn là tủ trên góc (350 khuất + nẹp 20 / 40 + cánh ≥ 300); kéo tủ khác vào đầu hàng thì đứng sau tủ góc.
     // Phương án cũ (khoảng trống góc + tủ kế bên) gộp thành tủ trên góc
-    const up = st.walls[wi].up, kc = up.findIndex(x => TYPES[x.t].corner), MIN = D.up + H.nep + 300;
+    const up = st.walls[wi].up, kc = up.findIndex(x => TYPES[x.t].corner), MIN = D.up + nep(st) + 300;
     if (kc > 0) up.unshift(up.splice(kc, 1)[0]);
     else if (kc < 0 && up.length) {
       if (up[0].t === 'trong') { up[0].t = 'tcg'; if (up[1]?.t === 'tc') up[0].w += up.splice(1, 1)[0].w; }
@@ -192,7 +209,7 @@
     if (k >= 0 && k < row.length - 1) row.push(row.splice(k, 1)[0]);
     if (k < 0) { row.push(m('goc')); fit(row, limit(st, wi, 'lo')); }
     if (row.at(-1).w < TYPES.goc.w) row.at(-1).w = TYPES.goc.w;
-    const up = st.walls[wi].up, kc = up.findLastIndex((x, i) => i >= k0 && TYPES[x.t].corner), MIN = D.up + H.nep + 300;
+    const up = st.walls[wi].up, kc = up.findLastIndex((x, i) => i >= k0 && TYPES[x.t].corner), MIN = D.up + nep(st) + 300;
     if (kc >= 0 && kc < up.length - 1) up.push(up.splice(kc, 1)[0]);
     else if (kc < 0 && up.length) {
       const z = up.at(-1);
@@ -446,8 +463,8 @@
       // tủ góc: 600 khuất sau tủ tường kia (tấm che), cánh ở phần còn lại
       if (it && TYPES[it.t].corner) {
         const B = up ? D.up : H.corner;
-        if (it.cend) { a.push(R(x + mw - B + 8, y0 + 8, B - 16, y1 - y0 - 16, 'kb-blind'), R(x + mw - B - H.nep, y0, H.nep, y1 - y0, 'kb-panel')); mw -= B + H.nep; }
-        else { a.push(R(x + 8, y0 + 8, B - 16, y1 - y0 - 16, 'kb-blind'), R(x + B, y0, H.nep, y1 - y0, 'kb-panel')); x += B + H.nep; mw -= B + H.nep; }
+        if (it.cend) { a.push(R(x + mw - B + 8, y0 + 8, B - 16, y1 - y0 - 16, 'kb-blind'), R(x + mw - B - nep(st), y0, nep(st), y1 - y0, 'kb-panel')); mw -= B + nep(st); }
+        else { a.push(R(x + 8, y0 + 8, B - 16, y1 - y0 - 16, 'kb-blind'), R(x + B, y0, nep(st), y1 - y0, 'kb-panel')); x += B + nep(st); mw -= B + nep(st); }
       }
       if (up) {
         // tủ trên 2 hàng cánh: hàng dưới ≥ 650 (vừa giá bát), hàng kho trên 400–600; tủ thấp quá thì 1 hàng
@@ -643,7 +660,7 @@
         let x = s.x, mw = s.w;
         const rowA = low || t.g === 'tall' ? w.lo : w.up, cend = t.corner && cE(st, wi) && s.i === rowA.length - 1;
         // tủ góc: thùng băng hết vào góc, phần khuất che bằng ván mặt 18 thẳng hàng cánh + nẹp
-        if (t.corner) { const B = up ? D.up : H.corner; if (cend) { o.push(box(f, x + mw - B, B - K, CB, FV, 'kb-cut'), box(f, x + mw - B - H.nep, H.nep, CB, FV, 'kb-cut')); } else { o.push(box(f, x + K, B - K, CB, FV, 'kb-cut'), box(f, x + B, H.nep, CB, FV, 'kb-cut')); x += B + H.nep; } mw -= B + H.nep; }
+        if (t.corner) { const B = up ? D.up : H.corner; if (cend) { o.push(box(f, x + mw - B, B - K, CB, FV, 'kb-cut'), box(f, x + mw - B - nep(st), nep(st), CB, FV, 'kb-cut')); } else { o.push(box(f, x + K, B - K, CB, FV, 'kb-cut'), box(f, x + B, nep(st), CB, FV, 'kb-cut')); x += B + nep(st); } mw -= B + nep(st); }
         const f0 = t.f, last = (ce(st, wi) || cE(st, wi)) && rowA.findLastIndex(z => z.t !== 'trong') === s.i;
         if (f0 === 'open') { /* kệ hở: không cánh */ }
         else if (f0 === 'c' || f0 === 'tallc' || f0 === 'ovens' && !low) {
@@ -817,10 +834,22 @@
     function insert(t, wi, row, at) {
       if (wi === 3 && row === 'up') return say('Bàn đảo không có tủ trên');
       const list = st.walls[wi][row];
+      if (TYPES[t].corner) {
+        const was = st.own?.a + '' + st.own?.b, i = placeCorner(st, wi, row, t, at);
+        if (i < 0) return say('Tủ góc chỉ đặt ở góc bếp chữ L / U (tường có góc)');
+        if (was !== st.own.a + '' + st.own.b) say('Đã chuyển tủ góc sang ' + WN(wi));
+        sel = {wi, row, i}; cur = wi; return commit();
+      }
       at = Math.min(at, list.length);
       list.splice(at, 0, m(t));
       sel = {wi, row, i: at}; cur = wi;
       commit();
+    }
+    // đổi tủ đang chọn sang tủ góc: tủ góc bắt vào góc của tường, tủ đang chọn giữ nguyên
+    function toCorner(t) {
+      const i = placeCorner(st, sel.wi, sel.row, t, sel.i);
+      if (i < 0) { say('Tủ góc chỉ đặt ở góc bếp chữ L / U (tường có góc)'); return render(); }
+      sel = {wi: sel.wi, row: sel.row, i}; commit();
     }
     function delSel() {
       const list = st.walls[sel.wi][sel.row];
@@ -919,6 +948,7 @@
       if (!b || !sel) return;
       const it = st.walls[sel.wi][sel.row][sel.i];
       if (b.dataset.menuType) {
+        if (TYPES[b.dataset.menuType].corner) return toCorner(b.dataset.menuType), closeMenu();
         retype(it, b.dataset.menuType); commit();
         if (TYPES[it.t].ws.length > 1) openMenu(null, null, 'w'); else closeMenu();
       } else if (b.dataset.menuW) { resize(st, sel.wi, sel.row, sel.i, +b.dataset.menuW); commit(); closeMenu(); }
@@ -976,14 +1006,14 @@
         say('Tủ lạnh ' + z.w + ' × ' + z.d + ' × ' + z.h + ' mm (ngang × sâu × cao)'); return commit();
       }
       if (sel && t.hasAttribute('data-fh')) { st.walls[sel.wi][sel.row][sel.i].h = clamp(t.value, 1200, 2300); return commit(); }
-      if (sel && t.hasAttribute('data-type')) { retype(st.walls[sel.wi][sel.row][sel.i], t.value); return commit(); }
+      if (sel && t.hasAttribute('data-type')) { if (TYPES[t.value].corner) return toCorner(t.value); retype(st.walls[sel.wi][sel.row][sel.i], t.value); return commit(); }
       if (sel && t.hasAttribute('data-w')) { resize(st, sel.wi, sel.row, sel.i, clamp(t.value, 100, 3000)); return commit(); }
     });
     render();
     return {get state() { return st; }};
   }
 
-  const api = {TYPES, H, D, FPAD, SHAPES, act, cs, ce, cE, vS, frame, islX, drawSvg, cadScript, dim, chainH, chainV, uniq, zoomPan, lv, parseSize, snapGaps, sample, sampleL, sampleU, normalize, merge, even, autoFit, encode, decode, warnings, summary, limit, indexAt, move, retype, fit, fixCorner, tiedOf, relocate, resize, mount};
+  const api = {TYPES, H, D, FPAD, SHAPES, act, cs, ce, cE, vS, frame, islX, drawSvg, cadScript, dim, chainH, chainV, uniq, zoomPan, lv, parseSize, snapGaps, sample, sampleL, sampleU, normalize, merge, even, placeCorner, autoFit, encode, decode, warnings, summary, limit, indexAt, move, retype, fit, fixCorner, tiedOf, relocate, resize, mount};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else {
     root.GDKitchen = api;

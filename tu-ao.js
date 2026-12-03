@@ -57,23 +57,35 @@
   function normalize(raw) {
     const s = raw && typeof raw === 'object' ? raw : {};
     const cols = (Array.isArray(s.cols) ? s.cols : []).slice(0, 20).map(c => ({
-      w: clamp(c?.w, 300, 1500),
+      w: clamp(c?.w, 300, 1500), lo: c?.lo ? clamp(c.lo, 0, 2) : 0,
       it: (Array.isArray(c?.it) ? c.it : []).slice(0, 20).filter(x => Object.hasOwn(ITEMS, x?.t)).map(x => ({t: x.t, h: clamp(x.h, 80, 2400)})),
     }));
     const ceil = clamp(s.ceil || H.ceil, 2200, 4500);
     return {len: clamp(s.len || 2400, 600, 9000), ceil, door: cfg.lua && s.door === 'lua' ? 'lua' : 'mo', top: s.top !== false && s.top !== 0, khe: !!s.khe, low: cfg.low && +s.low ? clamp(s.low, 600, ceil - 100) : 0, cols};
   }
   function encode(st) {
-    const o = {l: st.len, c: st.ceil, d: st.door === 'lua' ? 1 : 0, k: st.top ? 1 : 0, e: st.khe ? 1 : 0, h: st.low || undefined, w: st.cols.map(c => c.w + ':' + c.it.map(x => x.t + '.' + x.h).join(','))};
+    const o = {l: st.len, c: st.ceil, d: st.door === 'lua' ? 1 : 0, k: st.top ? 1 : 0, e: st.khe ? 1 : 0, h: st.low || undefined, w: st.cols.map(c => c.w + (c.lo ? '~' + c.lo : '') + ':' + c.it.map(x => x.t + '.' + x.h).join(','))};
     return btoa(JSON.stringify(o)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   }
   function decode(code) {
     try {
       const o = JSON.parse(atob(String(code).replace(/-/g, '+').replace(/_/g, '/')));
-      return normalize({len: o.l, ceil: o.c, door: o.d ? 'lua' : 'mo', top: !!o.k, khe: !!o.e, low: o.h, cols: (o.w || []).map(s => { const [w, r] = String(s).split(':'); return {w: +w, it: String(r || '').split(',').filter(Boolean).map(x => { const [t, h] = x.split('.'); return {t, h: +h}; })}; })});
+      return normalize({len: o.l, ceil: o.c, door: o.d ? 'lua' : 'mo', top: !!o.k, khe: !!o.e, low: o.h, cols: (o.w || []).map(s => { const [wl, r] = String(s).split(':'), [w, lo] = wl.split('~'); return {w: +w, lo: +lo || 0, it: String(r || '').split(',').filter(Boolean).map(x => { const [t, h] = x.split('.'); return {t, h: +h}; })}; })});
     } catch { return null; }
   }
   const used = c => sum(c.it, x => x.h);
+  // treo trên cùng khoang tự kéo sát nóc (thanh treo cách nóc 60, không chừa hộc trống phía trên); đủ cao thì thành treo dài
+  function eff(c, V) {
+    const r = c.it.map(x => ({...x})), top = r.at(-1), rest = V.inner - used(c);
+    if (top && ITEMS[top.t].f === 'hang' && rest > 0) {
+      top.h += rest;
+      const best = Object.entries(ITEMS).filter(([, I]) => I.f === 'hang' && (I.min || 0) <= top.h).sort((a, b) => b[1].min - a[1].min)[0];
+      if (best) top.t = best[0];
+    }
+    return r;
+  }
+  // số ngăn kéo lộ mặt (không cánh che) ở đáy khoang: tối đa c.lo, chỉ tính các ngăn kéo liền nhau từ dưới lên
+  const loN = c => { let k = 0; while (k < (c.lo || 0) && c.it[k] && ITEMS[c.it[k].t].f === 'drawer') k++; return k; };
   // khoang đang chọn: sel.cs khi Ctrl chọn nhiều, không thì sel.c
   const colSel = (sel, ci) => !!sel && sel.k == null && (sel.cs ? sel.cs.includes(ci) : sel.c === ci);
   // chia đều tổng rộng các khoang (giữ tổng, lệch tối đa 1 mm)
@@ -102,7 +114,7 @@
       if (u > V.inner) out.push(T + 'công năng cao ' + u + ' > lòng tủ ' + V.inner + ' mm (thừa ' + (u - V.inner) + ')');
       if (c.w > 1000 && c.it.some(x => ITEMS[x.t].f === 'hang')) out.push(T + 'thanh treo dài ' + c.w + ' > 1000 dễ võng – thêm đỡ giữa hoặc chia khoang');
       let y = H.chan + H.p;
-      c.it.forEach(x => {
+      eff(c, V).forEach(x => {
         const I = ITEMS[x.t];
         if (I.min && x.h < I.min) out.push(T + I.s.toLowerCase() + ' cao ' + x.h + ' < ' + I.min + ' – ' + (I.why || 'đồ treo chạm đáy'));
         if (I.minW && c.w < I.minW) out.push(T + 'két sắt cần khoang ≥ ' + I.minW);
@@ -117,7 +129,7 @@
   }
   function summary(st) {
     const V = lv(st), lines = ['PHƯƠNG ÁN CÔNG NĂNG ' + cfg.name + ' – dài ' + st.len + (st.low ? ' · tủ thấp cao ' + st.low : ' · trần ' + st.ceil) + ' · sâu ' + V.D + ' · ' + (st.door === 'lua' ? 'cánh lùa' : 'cánh mở' + (st.khe ? ' khe móc' : ' tay nắm')) + (st.top && !st.low ? ' · kho nóc ' + H.top : '')];
-    st.cols.forEach((c, i) => lines.push('Khoang ' + (i + 1) + ' rộng ' + c.w + ': ' + [...c.it.map(x => ITEMS[x.t].s + ' ' + x.h), ...(V.inner - used(c) > 150 ? [cfg.rest.s.toLowerCase() + ' ' + (V.inner - used(c))] : [])].join(' + ')));
+    st.cols.forEach((c, i) => lines.push('Khoang ' + (i + 1) + ' rộng ' + c.w + ': ' + [...eff(c, V).map(x => ITEMS[x.t].s + ' ' + x.h), ...(loN(c) ? ['lộ mặt ' + loN(c) + ' ngăn kéo'] : []), ...(V.inner - sum(eff(c, V), x => x.h) > 150 ? [cfg.rest.s.toLowerCase() + ' ' + (V.inner - used(c))] : [])].join(' + ')));
     const w = warnings(st);
     if (w.length) lines.push('Lưu ý: ' + w.join('; '));
     return lines.join('\n');
@@ -158,9 +170,14 @@
           // đoạn kín thấp < 150 (sát ô hở) làm ván che liền, không cánh
           const seg = (a, b) => b - a >= 150 ? doors(x, c.w, a, b) : b - a > 0 ? R(x, a, c.w, b - a, 'kb-door') : '';
           let y = H.chan + H.p, a0 = H.chan;
-          c.it.forEach(t => {
+          const nl = loN(c);
+          c.it.forEach((t, j) => {
             const I = ITEMS[t.t];
-            if (I.open) {
+            if (j < nl) {   // ngăn kéo lộ mặt: mặt hộc liền từ đáy, cánh bắt đầu phía trên
+              const b = y + t.h, m = (a0 + b) / 2;
+              o.push(R(x + 2, a0 + 2, c.w - 4, b - a0 - 4, 'kb-door'), st.khe ? R(x, b - 22, c.w, 20, 'kb-khe') : L(x + c.w / 2 - Math.min(150, c.w / 4), m, x + c.w / 2 + Math.min(150, c.w / 4), m, 'kb-handle'));
+              a0 = b;
+            } else if (I.open) {
               o.push(seg(a0, y));
               o.push(R(x + H.p, y, c.w - 2 * H.p, t.h - H.p, 'wd-niche'), T(x + c.w / 2, y + t.h / 2, I.s, Math.min(55, c.w / 6), 'kb-dim'));
               if (I.f === 'bench') o.push(R(x + H.p, y, c.w - 2 * H.p, 60, 'wd-cushion'));
@@ -176,7 +193,7 @@
         if (kn) o.push(R(x, V.top - H.p, c.w, H.p, 'kb-panel'), L(x + H.p, (V.body + V.top) / 2, x + c.w - H.p, (V.body + V.top) / 2, 'kb-shelf'), T(x + c.w / 2, V.body + 90, 'Kho nóc', Math.min(60, c.w / 6), 'kb-dim'));
         const xi = x + H.p, wi = c.w - 2 * H.p, ys = [H.chan + H.p];
         let y = H.chan + H.p;
-        c.it.forEach((t, k) => {
+        eff(c, V).forEach((t, k) => {
           const I = ITEMS[t.t], y1 = y + t.h, s = sel && sel.c === ci && sel.k === k, a = [];
           a.push(R(xi, y, wi, t.h, 'kb-box wd-zone'));
           if (I.f === 'hang') {
@@ -316,13 +333,14 @@
       } else if (sel) {
         const c = st.cols[sel.c];
         q('.kb-insp').innerHTML = '<b>Khoang ' + (sel.c + 1) + '</b><label>Rộng <input type="number" data-w step="50" min="300" max="1500" value="' + c.w + '" list="wd-ws"> mm</label><datalist id="wd-ws">' + WS.map(v => '<option value="' + v + '">').join('') + '</datalist>' +
+          (c.it[0] && ITEMS[c.it[0].t].f === 'drawer' && st.door === 'mo' ? '<div class="kb-seg" role="group" aria-label="Ngăn kéo lộ mặt">' + [0, 1, 2].map(k => '<button type="button" data-lo="' + k + '"' + (loN(c) === k ? ' class="is-on"' : '') + '>' + (k ? 'Lộ ' + k + ' ngăn kéo' : 'Cánh che hết') + '</button>').join('') + '</div>' : '') +
           '<span class="kb-muted">công năng ' + used(c) + ' / lòng ' + V.inner + '</span><button type="button" class="btn btn-outline btn-sm" data-move="-1">◀</button><button type="button" class="btn btn-outline btn-sm" data-move="1">▶</button><button type="button" class="btn btn-outline btn-sm" data-dup>⧉ Nhân đôi</button><button type="button" class="btn btn-outline btn-sm" data-del>✕ Xoá khoang</button>';
       } else q('.kb-insp').innerHTML = '<span class="kb-muted">Chưa chọn – bấm vào khoang (hoặc công năng ở mặt đứng trong) để sửa, chuột phải để đổi nhanh.</span>';
       const tot = sum(st.cols, c => c.w);
       U.show({warn: warnings(st), svg: drawSvg(st, sel), fit: tot !== st.len && st.cols.length && '⤢ FIT – chia lại rộng khoang cho khớp ' + st.len,
         info: 'Khoang ' + tot + '/' + st.len + (tot < st.len ? ' (trống ' + (st.len - tot) + ')' : tot > st.len ? ' (thừa ' + (tot - st.len) + ')' : '') + ' · lòng tủ cao ' + V.inner + ' · sâu ' + V.D});
       q('.kb-sum').innerHTML = '<table class="kb-table"><thead><tr><th>Khoang</th><th>Rộng</th><th>Công năng (dưới → trên)</th></tr></thead><tbody>' +
-        st.cols.map((c, i) => '<tr class="kb-w' + (i % 2) + '"><td>' + (i + 1) + '</td><td>' + c.w + '</td><td>' + (c.it.map(x => esc(ITEMS[x.t].s) + ' ' + x.h).join(' · ') || '—') + (V.inner - used(c) > 150 ? ' · ' + cfg.rest.s.toLowerCase() : '') + '</td></tr>').join('') + '</tbody></table>';
+        st.cols.map((c, i) => '<tr class="kb-w' + (i % 2) + '"><td>' + (i + 1) + '</td><td>' + c.w + '</td><td>' + (eff(c, V).map(x => esc(ITEMS[x.t].s) + ' ' + x.h).join(' · ') || '—') + (V.inner - sum(eff(c, V), x => x.h) > 150 ? ' · ' + cfg.rest.s.toLowerCase() : '') + '</td></tr>').join('') + '</tbody></table>';
     }
     function commit() {
       U.save(st);
@@ -405,6 +423,7 @@
       if (act === 'reset') { st = normalize(sample()); sel = null; return commit(); }
       if (act === 'fit') { autoFit(st); return commit(); }
       if (sel && b?.hasAttribute('data-del')) return del();
+      if (sel && b?.dataset.lo != null) { st.cols[sel.c].lo = +b.dataset.lo; return commit(); }
       if (sel?.cs && b?.hasAttribute('data-even')) { even(st, sel.cs); return commit(); }
       if (sel && b?.hasAttribute('data-dup')) { if (sel.k != null) { const l = st.cols[sel.c].it; l.splice(sel.k + 1, 0, {...l[sel.k]}); sel.k++; } else { st.cols.splice(sel.c + 1, 0, JSON.parse(JSON.stringify(st.cols[sel.c]))); sel.c++; } return commit(); }
       if (sel && b?.dataset.move) { const j = sel.c + +b.dataset.move; if (j < 0 || j >= st.cols.length) return; [st.cols[sel.c], st.cols[j]] = [st.cols[j], st.cols[sel.c]]; sel.c = j; return commit(); }

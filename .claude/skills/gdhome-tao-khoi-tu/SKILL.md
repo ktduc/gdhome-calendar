@@ -11,6 +11,7 @@ Trả lời anh Đức bằng tiếng Việt, ngắn gọn. Mỗi lần sửa ph
 ## 1. Kiến trúc chung (mẫu là `tu-bep.js`)
 - **Lõi dùng chung `tu-core.js` (`GDCabinet`)**, nạp trước mọi file tủ (thêm vào `STATIC_FILES` + thẻ script trang). Gồm: hàm vẽ `n / clamp / esc / dim / chainH / chainV / uniq`, `cadScript` (Copy AutoCAD), `zoomPan`, `evenW` (chia đều), `toggle` (Ctrl chọn), và `ui(rootEl, o)` dựng khung + thao tác chung: thanh công cụ phải (Mẫu gợi ý / In / Copy AutoCAD / link khách), gợi ý chung, ô sửa, hình + cảnh báo + FIT, bảng công năng, menu chuột phải (`openMenu(html, x, y)`), Esc / Delete, lưu nháp + link (`initial / save`), `show({warn, info, svg, fit})`, `multi(...)` ô sửa khi chọn nhiều.
   - **Tủ chia khoang** (khoang đứng cạnh nhau, công năng xếp chồng, phần trên tự chia đợt): bộ dựng `GDWardrobe.make(cfg)` trong `tu-ao.js`. Tủ áo = cấu hình `AO`, tủ giày = `tu-giay.js` (`GIAY`, trang khách `/tu-giay`, `#sh-root`). cfg: `key, path, name, short, lua (có cánh lùa), low (cho tủ thấp), H, DEP, rest {step, s}, WS, ITEMS (open: ô hở chừa cánh, f: hang/drawer/shelf/shoes/bench/open…, min + why), PRESETS (it: 'mã', 'mã:cao', 'mã*số'), sample, need, warn(st), hint`. Tủ tivi / tủ sách nhiều khả năng chỉ cần thêm cấu hình.
+  - Tủ áo: công năng treo trên cùng khoang tự kéo sát nóc (thanh treo cách nóc 60, đủ cao thành treo dài, không chừa hộc trống); tuỳ chọn khoang "lộ 1 / 2 ngăn kéo" (`c.lo`, mã link `w~lo:`) – mặt ngăn kéo dưới cùng không cánh che.
   - Tủ giày: sâu 350, đợt tự chia 180, cánh ≤ 450, ô hở (hộc dép, kệ hở, ghế ngồi) – mặt ngồi 420–480, tủ thấp mặt 900–1100.
   - File tủ chỉ khai báo model + vẽ + phần riêng của thanh công cụ (`bar`, `hint`) rồi gọi `C.ui`. Sửa thao tác chung thì sửa ở lõi để mọi loại tủ giống nhau.
 - **1 file JS thuần**, IIFE, xuất `window.GDxxx` và `module.exports` để test bằng Node. CSS riêng `tu-xxx.css`, tiền tố class riêng (`kb-` tủ bếp, `wd-` tủ áo).
@@ -73,11 +74,12 @@ Trả lời anh Đức bằng tiếng Việt, ngắn gọn. Mỗi lần sửa ph
 - **Tủ lạnh**: 2 hồi 18 + khe 45 mỗi bên; hộc cao hơn tủ lạnh 60, đợt 18, tủ kho trên 2 cánh. Dán được kích thước kiểu "912 x 654 x 1780 mm" / "Cao … cm".
 - **Thiết bị**: giá bát 800 cố định, cùng trục tủ chậu; hút mùi 700/900 (800 ít mã), cùng trục bếp. Lò âm chỉ 600: thùng rộng hơn thì nẹp bù 2 bên.
 - **Góc**:
-  - tủ góc liên hoàn ≥ 1050: 600 khuất + nẹp 50;
-  - tủ trên góc ≥ 700: 350 khuất + nẹp 50 + cánh;
+  - tủ góc liên hoàn ≥ 1050: 600 khuất + nẹp 20 (khe móc) / 40 (núm, tay nắm);
+  - tủ trên góc ≥ 700: 350 khuất + nẹp 20 / 40 + cánh;
   - dãy có đầu bị che trừ 600 (dưới) / 350 (trên);
   - 1 cánh sát góc: bản lề phía góc;
   - đồ cao, MRB, lò sát góc thì cảnh báo;
+  - tủ góc luôn bắt vào góc (`placeCorner`): thả / đổi loại sang tủ góc ở tường chưa giữ góc thì chuyển quyền giữ góc sang tường đó; tủ góc nằm chỗ khác (giữa dãy, chữ I, song song, đảo) tự đổi về tủ thường;
   - mặt bằng cắt: thùng tủ góc băng hết vào góc (trên + dưới), phần khuất che bằng ván mặt 18 thẳng hàng cánh + nẹp, không tô khối;
   - chọn tường giữ góc `st.own = {a: 0|1, b: 0|2}` (góc trái T1/T2, góc phải U T1/T3; mã link `g`). Tường giữ góc có tủ góc (`cs` đầu / `cE` cuối dãy); tường kia bị che (`vS` đầu = ô trống khoá `p:1` rộng D[r] ở index 0, `ce` cuối = trừ limit). Tường không giữ góc tự đổi tủ góc về loại thường.
 - **Dạng bếp**: I, L (tường 2 bên trái), U (tường 3 bên phải), song song (dãy đối diện), + bàn đảo (đá đua 300 phía ghế). Lối đi mặc định 1200; dưới 900 thì cảnh báo.

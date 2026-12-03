@@ -279,3 +279,22 @@ test('tủ bếp: chỉnh lối đi đầu đảo, link giữ nguyên', () => {
   assert.equal(K.normalize({...K.sampleU(), island: true}).ix, null, 'mặc định đảo ở giữa');
   assert.ok(K.warnings(st).some(w => /Lối đi đầu đảo/.test(w)));
 });
+
+test('tủ bếp: tủ góc luôn bắt vào góc', () => {
+  const st = K.normalize(K.sampleL());   // tường 1 giữ góc
+  st.walls[0].lo.splice(2, 0, {t: 'goc', w: 1050});
+  K.fixCorner(st);
+  assert.equal(st.walls[0].lo.filter(x => K.TYPES[x.t].corner).length, 1, 'tủ góc giữa dãy đổi về tủ thường');
+  assert.ok(K.TYPES[st.walls[0].lo[0].t].corner);
+  // thả tủ góc kéo vào tường 2: chuyển quyền giữ góc sang tường 2, tủ góc ở cuối dãy tường 2
+  const i = K.placeCorner(st, 1, 'lo', 'gock');
+  assert.equal(st.own.a, 1);
+  assert.equal(st.walls[1].lo[i].t, 'gock');
+  assert.equal(i, st.walls[1].lo.length - 1);
+  assert.ok(!st.walls[0].lo.some(x => K.TYPES[x.t].corner), 'tường 1 thôi giữ góc');
+  const I = K.normalize(K.sample());
+  I.walls[0].lo.push({t: 'goc', w: 1050});
+  assert.equal(K.placeCorner(I, 0, 'lo', 'goc'), -1, 'chữ I không có góc');
+  K.fixCorner(I);
+  assert.ok(!I.walls[0].lo.some(x => K.TYPES[x.t].corner));
+});
