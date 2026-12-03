@@ -6807,6 +6807,8 @@ cases['tu-bep'] = async page => {
   assert.match(cad, /^\(progn[\s\S]*\(gdh "D" 5 \(list [\d. -]+"_[HV]"\)\)[\s\S]*\(command "_\.UNDO" "_E"\)/, 'Lệnh AutoCAD: nét + dim thật, gói 1 lần undo');
   assert.match(cad, /\(gdh "T" 3 .*\\\\U\+1EB6T B/, 'Chữ tiếng Việt mã \\U+ (font Arial)');
   assert.ok(cad.split('\n').every(l => l.length < 600), 'Mỗi dòng ngắn');
+  // mọi toạ độ (cả điểm cuối nét LINE) đã dời về gốc bản vẽ: không số âm lớn
+  assert.ok([...cad.matchAll(/\(gdh "[LP]" \d \(list ([^)]*)\)/g)].every(m => m[1].split(' ').every(v => +v > -100)), 'Nét không bị kéo về gốc toạ độ cũ');
   await page.locator('[data-shape=II]').click();
   assert.ok(await page.locator('[data-act=island]').isHidden(), 'Song song: không có đảo');
   assert.equal(await page.locator('[data-layer=elev]').count(), 2);

@@ -698,19 +698,20 @@
     const xs = [], ys = [];
     items.forEach(it => { if (it.k === 'L' || it.k === 'D') { xs.push(it.v[0], it.v[2]); ys.push(it.v[1], it.v[3]); } else if (it.k === 'P') it.v.slice(1).forEach((v, i) => (i % 2 ? ys : xs).push(v)); else { xs.push(it.v[0]); ys.push(it.v[1]); } });
     const mx = Math.min(...xs), my = Math.min(...ys), W = Math.max(...xs) - mx, Hh = Math.max(...ys) - my;
-    const sh = it => it.k === 'P' ? [it.v[0], ...it.v.slice(1).map((v, i) => v - (i % 2 ? my : mx))] : it.k === 'D' ? it.v.map((v, i) => i < 6 ? v - (i % 2 ? my : mx) : v) : it.v.map((v, i) => i === 0 ? v - mx : i === 1 ? v - my : v);
+    const sh = it => it.k === 'P' ? [it.v[0], ...it.v.slice(1).map((v, i) => v - (i % 2 ? my : mx))] : it.k === 'D' || it.k === 'L' ? it.v.map((v, i) => i < 6 ? v - (i % 2 ? my : mx) : v) : it.v.map((v, i) => i === 0 ? v - mx : i === 1 ? v - my : v);
     const VARS = '"OSMODE" "CMDECHO" "CLAYER" "DIMSCALE" "DIMTSZ" "DIMTAD" "DIMTIH" "DIMTOH" "DIMDEC" "DIMTXSTY" "DIMASZ" "DIMEXO" "DIMEXE" "DIMGAP"';
     const out = [
-      '(progn (setq gdh-v (list ' + VARS + ') gdh-o (mapcar (quote getvar) gdh-v)) (setvar "CMDECHO" 0) (setvar "OSMODE" 0) (command "_.UNDO" "_BE")' +
+      '(progn (vl-load-com) (setq gdh-v (list ' + VARS + ') gdh-o (mapcar (quote getvar) gdh-v)) (setvar "CMDECHO" 0) (setvar "OSMODE" 0) (command "_.UNDO" "_BE")' +
         ' (if (not (tblsearch "STYLE" "GDH")) (entmake (list (cons 0 "STYLE") (cons 100 "AcDbSymbolTableRecord") (cons 100 "AcDbTextStyleTableRecord") (cons 2 "GDH") (cons 70 0) (cons 40 0.0) (cons 41 1.0) (cons 50 0.0) (cons 71 0) (cons 42 2.5) (cons 3 "arial.ttf") (cons 4 ""))))' +
+        ' (if (not (tblsearch "LTYPE" "DASHED")) (vl-catch-all-apply (function (lambda () (vla-load (vla-get-linetypes (vla-get-activedocument (vlax-get-acad-object))) "DASHED" "acadiso.lin")))))' +
         ' (setq gdh-ly (list ' + CAD_LAYERS.map(l => '"' + l[0] + '"').join(' ') + '))' +
-        ' (foreach l (list ' + CAD_LAYERS.map(l => '(list "' + l[0] + '" ' + l[1] + ')').join(' ') + ') (if (not (tblsearch "LAYER" (car l))) (entmake (list (cons 0 "LAYER") (cons 100 "AcDbSymbolTableRecord") (cons 100 "AcDbLayerTableRecord") (cons 2 (car l)) (cons 70 0) (cons 62 (cadr l)) (cons 6 "Continuous")))))' +
+        ' (foreach l (list ' + CAD_LAYERS.map(l => '(list "' + l[0] + '" ' + l[1] + ')').join(' ') + ') (if (not (tblsearch "LAYER" (car l))) (entmake (list (cons 0 "LAYER") (cons 100 "AcDbSymbolTableRecord") (cons 100 "AcDbLayerTableRecord") (cons 2 (car l)) (cons 70 0) (cons 62 (cadr l)) (cons 6 (if (and (= (car l) "GDH-KYHIEU") (tblsearch "LTYPE" "DASHED")) "DASHED" "Continuous"))))))' +
         ' (setq gdh-a (getvar "EXTMIN") gdh-z (getvar "EXTMAX") gdh-b (if (and (> (car gdh-z) (car gdh-a)) (< (car gdh-z) 1e15)) (list (+ (car gdh-z) 3000.0) (cadr gdh-a)) (list 0.0 0.0)))' +
         ' (setvar "DIMSCALE" 25.0) (setvar "DIMTSZ" 0.8) (setvar "DIMTAD" 1) (setvar "DIMTIH" 0) (setvar "DIMTOH" 0) (setvar "DIMDEC" 0) (setvar "DIMTXSTY" "GDH") (setvar "DIMEXO" 0.6) (setvar "DIMEXE" 1.0) (setvar "DIMGAP" 0.4)' +
         ' (defun gdh-p (x y) (list (+ x (car gdh-b)) (+ y (cadr gdh-b)) 0.0)) (defun gdh-q (x y) (list (+ x (car gdh-b)) (+ y (cadr gdh-b))))' +
-        ' (defun gdh (k la r / ps c) (setq la (nth la gdh-ly)) (cond' +
-        ' ((= k "L") (entmake (list (cons 0 "LINE") (cons 8 la) (cons 10 (gdh-p (nth 0 r) (nth 1 r))) (cons 11 (gdh-p (nth 2 r) (nth 3 r))))))' +
-        ' ((= k "P") (setq c (car r) r (cdr r)) (while r (setq ps (cons (cons 10 (gdh-q (car r) (cadr r))) ps) r (cddr r))) (entmake (append (list (cons 0 "LWPOLYLINE") (cons 100 "AcDbEntity") (cons 8 la) (cons 100 "AcDbPolyline") (cons 90 (length ps)) (cons 70 c)) (reverse ps))))' +
+        ' (defun gdh (k la r / ps c lt) (setq lt (if (= la 2) (list (cons 48 10.0)) nil) la (nth la gdh-ly)) (cond' +
+        ' ((= k "L") (entmake (append (list (cons 0 "LINE") (cons 8 la)) lt (list (cons 10 (gdh-p (nth 0 r) (nth 1 r))) (cons 11 (gdh-p (nth 2 r) (nth 3 r)))))))' +
+        ' ((= k "P") (setq c (car r) r (cdr r)) (while r (setq ps (cons (cons 10 (gdh-q (car r) (cadr r))) ps) r (cddr r))) (entmake (append (list (cons 0 "LWPOLYLINE") (cons 100 "AcDbEntity") (cons 8 la)) lt (list (cons 100 "AcDbPolyline") (cons 90 (length ps)) (cons 70 (if lt (+ c 128) c))) (reverse ps))))' +
         ' ((= k "C") (entmake (list (cons 0 "CIRCLE") (cons 8 la) (cons 10 (gdh-p (nth 0 r) (nth 1 r))) (cons 40 (nth 2 r)))))' +
         ' ((= k "T") (setq c (gdh-p (nth 0 r) (nth 1 r))) (entmake (list (cons 0 "TEXT") (cons 8 la) (cons 10 c) (cons 11 c) (cons 40 (nth 2 r)) (cons 50 (nth 3 r)) (cons 7 "GDH") (cons 72 (nth 4 r)) (cons 73 (nth 5 r)) (cons 1 (nth 6 r)))))' +
         ' ((= k "D") (setvar "CLAYER" la) (command "_.DIMLINEAR" (gdh-p (nth 0 r) (nth 1 r)) (gdh-p (nth 2 r) (nth 3 r)) (nth 6 r) (gdh-p (nth 4 r) (nth 5 r)))))) (princ))',
