@@ -90,7 +90,10 @@
 .kb-m:hover > .kb-box { stroke: var(--gd-primary, #7d2025); }
 .kb-m.is-sel > .kb-box { stroke: var(--gd-primary, #7d2025); stroke-width: 26; }
 .kb-m.is-over > .kb-box { fill: #fbe4e1; stroke: #b42318; }
-.kb-door { fill: none; stroke: #5a4e41; stroke-width: 5; }
+.kb-door { fill: #f7f2ea; stroke: #5a4e41; stroke-width: 5; }   /* cánh đặc: che ruột tủ (mặt đứng chiếu từ 3D) */
+.kb-m.is-over .kb-door { fill: #fbe4e1; }
+.kb-m.is-sel .kb-door { fill: #fbeeea; }
+.kb-g-up .kb-door { fill: #fbf8f3; }
 .kb-handle { stroke: #5a4e41; stroke-width: 8; stroke-linecap: round; }
 .kb-app { fill: #d9d4cc; stroke: #5a4e41; stroke-width: 6; }
 .kb-acc { fill: #c9d1d8; stroke: #4d5a66; stroke-width: 5; }   /* phụ kiện inox (giá kéo, giá bát, hộc kéo) */

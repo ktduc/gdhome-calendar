@@ -6709,7 +6709,7 @@ cases['tu-bep'] = async page => {
   assert.ok(sum.x >= drw.x + drw.width, 'Bảng công năng nằm bên phải');
   // tủ lạnh: 2 hồi gỗ + đợt, tủ kho phía trên; nhập rộng tủ lạnh -> thùng tràn ra (2 hồi 18 + 2 khe 45), tủ trên gióng theo
   assert.equal(await page.locator('[data-layer=elev] [data-i="0"][data-row=lo] .kb-app').count(), 1);
-  assert.equal(await page.locator('[data-layer=elev] [data-i="0"][data-row=lo] .kb-panel').count(), 3);
+  assert.ok(await page.locator('[data-layer=elev] [data-i="0"][data-row=lo] .kb-panel').count() >= 3, 'tủ lạnh: 2 hồi + đợt (chiếu từ 3D)');
   await page.locator('[data-layer=plan] [data-row=lo][data-i="0"]').click();
   await page.locator('.kb-insp [data-fw]').fill('800');
   await page.locator('.kb-insp [data-fw]').press('Enter');

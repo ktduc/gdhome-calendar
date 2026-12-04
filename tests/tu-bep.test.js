@@ -476,6 +476,6 @@ test('ruột tủ 3D: phụ kiện theo nấc lọt lòng; mặt đứng bỏ c�
   assert.ok(acc.some(b => b.m[1] === 'up' && /Giá bát/.test(b.n)));
   assert.equal(st.walls[0].lo[0].w, 291, 'gộp hồi: tự về nấc 264 + 27'); assert.ok(!K.warnings(st).some(w => /hở \d+ mm/.test(w)));
   const svg = K.drawSvg(st, null, true), bare = svg.slice(svg.indexOf('data-layer="elevbare"'));
-  assert.match(bare, /class="kb-acc"><title>Thùng gạo 264/);
+  assert.match(bare, /class="kb-acc"/);
   assert.doesNotMatch(bare.slice(0, bare.indexOf('</g>')), /kb-door|Tay nắm/, 'bỏ cánh: không còn cánh / tay nắm');
 });
