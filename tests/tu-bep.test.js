@@ -452,3 +452,17 @@ test('gộp hồi: 1 hồi chung, phụ kiện giữ lòng chuẩn, dư dồn v�
   n.walls[0].lo[2].t = 'mrb'; K.normalize(n);
   assert.ok(!K.normalize(n).walls[0].lo[1].sh, 'máy âm không chung hồi');
 });
+
+test('gộp hồi: tủ góc nhận dư tới cánh 500; xoá / kéo tủ bỏ chung hồi; gộp khối giữ chung hồi khối cuối', () => {
+  const st = K.normalize(K.sampleL()), lo = st.walls[0].lo;   // goc 1050, chau, nk, bep
+  lo[0].w = K.H.corner + 40 + 495; lo[1].t = 'gao'; lo[1].w = 300; lo[1].sh = 1; lo[2].t = 'gv'; lo[2].w = 300; lo[2].sh = 1;
+  const f = K.stdFit(st, 0, 'lo', [1, 2, 3]);
+  assert.equal(lo[0].w, K.H.corner + 40 + 500, 'cánh tủ góc nới tới 500 thì dừng'); assert.equal(f.d, 31, 'phần còn lại báo lệch');
+  assert.equal(f.v + f.d, 9 + 18 + 9);
+  const row = [{t: 'nk', w: 600, sh: 1}, {t: 'canh', w: 600, sh: 1}, {t: 'nk', w: 600}];
+  const a = row[0]; K.move(row, 0, 1700);
+  assert.equal(row.at(-1), a); assert.ok(!a.sh && !row[1].sh && row[0].sh, 'kéo đi thì bỏ chung hồi chỗ cũ / chỗ mới, cặp còn lại giữ');
+  const s2 = K.normalize({shape: 'I', walls: [{len: 3000, lo: [{t: 'canh', w: 500, sh: 1}, {t: 'canh', w: 500}, {t: 'nk', w: 600, sh: 1}, {t: 'canh', w: 600}], up: []}]});
+  const i = K.merge(s2, 0, 'lo', [0, 1]);
+  assert.ok(!s2.walls[0].lo[i].sh, 'khối cuối cụm không chung hồi -> khối gộp cũng không');
+});
