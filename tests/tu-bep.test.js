@@ -434,3 +434,21 @@ test('hút mùi âm tủ / hở khớp 2D, giằng nhô 20 sát kẹp lợi, tư
   assert.ok(K.model(st).some(b => b.n === 'Tường đầu dãy'));
   assert.match(K.drawSvg(st, null, true), /BỎ CÁNH/);
 });
+
+test('gộp hồi: 1 hồi chung, phụ kiện giữ lòng chuẩn, dư dồn vào chậu', () => {
+  const st = K.normalize({shape: 'I', walls: [{len: 3200, lo: [{t: 'gao', w: 300}, {t: 'gv', w: 300}, {t: 'chau', w: 850}, {t: 'nk', w: 600}], up: []}]});
+  st.walls[0].lo[0].sh = 1; st.walls[0].lo[1].sh = 1;
+  const f = K.stdFit(st, 0, 'lo'), lo = st.walls[0].lo;
+  assert.deepEqual([lo[0].w, lo[1].w], [291, 282], 'gạo 1 bên chung: 264 + 27; gia vị 2 bên chung: 264 + 18');
+  assert.equal(lo[2].w, 850 + 9 + 18, 'dư dồn vào chậu');
+  assert.equal(f.d, 0);
+  const n = K.normalize(st), hoi = K.model(n).filter(b => b.n === 'Hồi' && b.m[2] <= 2);
+  assert.equal(hoi.length, 4, '3 khối: 6 hồi -> 4');
+  assert.ok(hoi.some(b => b.x[0] === 291 - 9 && b.x[1] === 291 + 9), 'hồi chung nằm giữa ranh giới');
+  assert.equal(K.decode(K.encode(n)).walls[0].lo[1].sh, 1);
+  assert.ok(!K.warnings(n).some(w => /gộp hồi: lòng/.test(w)));
+  n.walls[0].lo[0].w = 300;
+  assert.ok(K.warnings(n).some(w => /Thùng gạo gộp hồi: lòng 273 – phụ kiện chuẩn cần 264/.test(w)));
+  n.walls[0].lo[2].t = 'mrb'; K.normalize(n);
+  assert.ok(!K.normalize(n).walls[0].lo[1].sh, 'máy âm không chung hồi');
+});
