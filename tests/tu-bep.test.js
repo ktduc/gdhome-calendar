@@ -1,4 +1,4 @@
-﻿const test = require('node:test');
+const test = require('node:test');
 const assert = require('node:assert/strict');
 const K = require('../tu-bep');
 
@@ -380,7 +380,7 @@ test('tủ bếp: mô hình 3D – mỗi tủ đủ tấm, khối không âm, t�
   // giằng đứng 70 đỡ đá: trước sát cánh, sau; hồi khấu 18 × 70 ở góc trước trên
   const gt = p.find(b => b.n === 'Giằng trước');
   assert.deepEqual([gt.y[1] - gt.y[0], gt.z[1]], [70, 564]);
-  assert.ok(p.some(b => b.n === 'Giằng sau') && p.some(b => b.n === 'Hồi (phần khấu)' && b.z[1] === 564 && b.y[1] === 740));
+  assert.ok(p.some(b => b.n === 'Giằng sau') && p.some(b => b.n === 'Hồi (phần khấu)' && b.z[1] === 564 && b.y[1] === 760));
   assert.ok(['Đáy', 'Hậu', 'Đá', 'Chân', 'Cánh'].every(n => p.some(b => b.n === n)), 'tủ chậu đủ tấm: ' + [...new Set(p.map(b => b.n))]);
   const c = of(0, 'lo', 0);
   assert.ok(c.some(b => b.n === 'Ván che góc') && c.some(b => b.n === 'Nẹp góc'), 'tủ góc có ván che + nẹp');
@@ -413,4 +413,24 @@ test('tủ bếp: 3D theo tuỳ chọn – lọt hồi, huỳnh pano, khe móc /
   assert.ok(b.some(x => x.n === 'Khe móc' && x.m[1] === 'up'));
   const hoi = m => Math.max(...m.filter(x => /^Hồi/.test(x.n) && x.m[0] === 0 && x.m[1] === 'lo' && x.m[2] === 1).map(x => x.z[1]));
   assert.equal(hoi(b) - hoi(a), 18);
+});
+
+test('hút mùi âm tủ / hở khớp 2D, giằng nhô 20 sát kẹp lợi, tường đầu dãy + cảnh báo tủ lạnh, mặt đứng bỏ cánh', () => {
+  const st = K.normalize({shape: 'I', walls: [{len: 3200, lo: [{t: 'tl', w: 800}, {t: 'chau', w: 850}, {t: 'nk', w: 600}, {t: 'bep', w: 800}], up: [{t: 'trong', w: 800}, {t: 'tc', w: 850}, {t: 'tc', w: 600}, {t: 'huta', w: 800}]}]});
+  const V = K.lv(st), m = K.model(st), top = V.mat - K.H.da;
+  const face = m.find(b => b.n === 'Hút mùi âm – mặt hút');
+  assert.ok(face && face.y[0] === V.upB && face.y[1] === V.upB + 50);
+  assert.ok(m.some(b => b.k === 'front' && b.m[1] === 'up' && b.m[2] === 3 && Math.abs(b.y[0] - (V.upB + 51.5)) < 1), 'cánh che phía trên mặt hút');
+  const g = m.filter(b => b.n === 'Giằng trước'), lg = m.filter(b => b.n === 'Kẹp lợi');
+  assert.ok(g.length && g.every(b => b.y[1] === top + 20 && b.y[0] === top - 50));
+  for (const a of g) for (const b of lg) assert.ok(!(a.x[0] < b.x[1] && b.x[0] < a.x[1] && a.z[0] < b.z[1] && b.z[0] < a.z[1] && a.y[0] < b.y[1] && b.y[0] < a.y[1]), 'kẹp lợi không đè giằng');
+  st.walls[0].up[3].t = 'hut';
+  const m2 = K.model(st), pipe = m2.find(b => b.n === 'Ống hút mùi');
+  assert.ok(pipe.y[1] < V.top && m2.some(b => b.k === 'front' && b.m[1] === 'up' && b.m[2] === 3 && b.y[0] >= pipe.y[1]), 'ống tới đợt cố định, phía trên vẫn có cánh kho');
+  assert.ok(!K.warnings(st).some(w => /tủ lạnh sát tường/.test(w)));
+  st.ends = [1, 0, 0];
+  assert.ok(K.warnings(st).some(w => /tủ lạnh sát tường đầu trái/.test(w)));
+  assert.equal(K.decode(K.encode(st)).ends[0], 1);
+  assert.ok(K.model(st).some(b => b.n === 'Tường đầu dãy'));
+  assert.match(K.drawSvg(st, null, true), /BỎ CÁNH/);
 });

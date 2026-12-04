@@ -575,6 +575,15 @@ window.GDHomeShell = (() => {
   }
   setTimeout(() => {
     if (/^\/(khao-sat|duyet)\//.test(location.pathname) && location.pathname !== '/khao-sat/mau') return;   // trang công khai cho khách (trừ phiếu mẫu)
+    // Việc cần làm luôn có ở mọi trang nội bộ (trang nào chưa tự nạp thì nạp ở đây)
+    // chờ đọc hết trang: trang Lịch nạp timeline-todo.js ở cuối body, kiểm tra sớm sẽ nạp trùng
+    const addTodo = () => {
+      if (document.querySelector('script[src*="timeline-todo.js"]')) return;
+      const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '/timeline-todo.css';
+      const js = document.createElement('script'); js.src = '/timeline-todo.js';
+      document.head.append(css, js);
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addTodo); else addTodo();
     api('/api/home').then(data => {
       if (!data.rd) return;   // chế độ R&D chỉ cho nick anh Đức (server quyết)
       document.querySelectorAll('.shell-rd-item').forEach(item => { item.hidden = false; });
