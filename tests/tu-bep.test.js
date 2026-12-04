@@ -490,3 +490,12 @@ test('mặt cắt + mặt bằng cắt trích từ 3D: cùng 1 lát cắt, có c
   assert.ok(/class="kb-sym" d="M[^"]*L[^"]*L/.test(cuts[0]) && /kb-wallp/.test(cuts[0]), 'mặt bằng cắt tủ dưới: tường + cung mở cánh');
   assert.ok(!/NaN|undefined/.test(svg));
 });
+
+test('mặt đứng hiện vật liệu: pattern 2440 × 1220, tấm đứng xoay vân', () => {
+  const st = K.normalize(K.sampleL()), svg = K.drawSvg(st, null, true, {lf: {u: 'https://x/a.webp?a=1&b=2'}, lb: {h: '#6b8e23'}});
+  assert.match(svg, /<pattern id="kbm-lf-v" patternUnits="userSpaceOnUse" width="2440" height="1220" patternTransform="rotate\(90\)">/);
+  assert.match(svg, /href="https:\/\/x\/a\.webp\?a=1&amp;b=2"/);
+  assert.match(svg, /\.kb-panel\.kb-r-lo:not\(\.kb-gh\)\{fill:url\(#kbm-lb-v\)\}/);
+  assert.match(svg, /class="kb-gh kb-door/, 'mặt ngăn kéo nằm ngang: vân ngang');
+  assert.ok(!K.drawSvg(st, null, true).includes('<pattern'), 'tắt: không tô');
+});

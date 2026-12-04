@@ -10,7 +10,7 @@
   // el: khung chứa; onPick(m) chọn tủ; nameOf(m) tên tủ cho chế độ R&D. Trả về {update(boxes), fit()}
   // texUrl(tex) -> URL (hoặc Promise) ảnh map vật liệu của khối có b.tex {a, h}; map gỗ thật 1220 × 2440, vân dọc cạnh dài
   function view(el, onPick, nameOf, texUrl) {
-    let api = null, boxes = [], fitted = false;
+    let api = null, boxes = [], fitted = false, noDoor = false;
     const ready = load().then(({THREE, OrbitControls}) => {
       const renderer = new THREE.WebGLRenderer({antialias: true, preserveDrawingBuffer: true});
       renderer.setPixelRatio(Math.min(2, root.devicePixelRatio || 1));
@@ -25,8 +25,9 @@
       const group = new THREE.Group(); scene.add(group);
       const geo = new THREE.BoxGeometry(1, 1, 1), edgeGeo = new THREE.EdgesGeometry(geo), lineMat = new THREE.LineBasicMaterial({color: 0x4a4036});
       const mats = {}, mat = (k, on) => mats[k + on] || (mats[k + on] = new THREE.MeshLambertMaterial({color: on ? 0xe8b4a8 : COLOR[k] || 0xdddddd, transparent: k === 'wall', opacity: k === 'wall' ? .55 : 1}));
-      // vật liệu chọn: ảnh map (nạp xong thì dựng lại) hoặc màu; mỗi khối 1 bản texture riêng để lặp đúng kích thước tấm
-      const tx = {}, SHEET = [1220, 2440];
+      // vật liệu chọn: ảnh map (nạp xong thì dựng lại) hoặc màu. Ảnh map nằm ngang = tấm thật 2440 × 1220: UV mỗi mặt tính theo mm,
+      // chiều dài ảnh chạy theo cạnh dài nhất của tấm (vân dọc tấm), nên 1 ảnh phủ đúng 2440 × 1220 mm trên mọi tấm
+      const tx = {}, SHEET = [2440, 1220];
       const texOf = a => {
         if (a in tx) return tx[a];
         tx[a] = null;
@@ -40,10 +41,14 @@
       const texMat = (b, on) => {
         const base = b.tex.a && texOf(b.tex.a);
         if (on || !base) return new THREE.MeshLambertMaterial({color: on ? 0xe8b4a8 : b.tex.h || COLOR[b.k]});
-        // mặt chính của tấm = 2 cạnh lớn; cạnh dài theo chiều dài tấm gỗ (vân)
-        const d = [b.x[1] - b.x[0], b.y[1] - b.y[0], b.z[1] - b.z[0]], s = d.slice().sort((p, q) => p - q), t = base.clone();
-        t.repeat.set(s[1] / SHEET[0], s[2] / SHEET[1]); t.needsUpdate = true;
-        return new THREE.MeshLambertMaterial({map: t});
+        return new THREE.MeshLambertMaterial({map: base});
+      };
+      // hộp kích thước thật d [x, y, z] mm, UV theo mm / tấm 2440 × 1220. Thứ tự mặt BoxGeometry: ±x (trục z, y), ±y (x, z), ±z (x, y)
+      const AX = [[2, 1], [2, 1], [0, 2], [0, 2], [0, 1], [0, 1]];
+      const texGeo = d => {
+        const g = new THREE.BoxGeometry(d[0], d[1], d[2]), uv = g.attributes.uv, gr = d.indexOf(Math.max(...d));
+        AX.forEach(([a, c], f) => { for (let i = f * 4; i < f * 4 + 4; i++) { const p = uv.getX(i), q = uv.getY(i); if (c === gr) uv.setXY(i, q * d[c] / SHEET[0], p * d[a] / SHEET[1]); else uv.setXY(i, p * d[a] / SHEET[0], q * d[c] / SHEET[1]); } });
+        return g;
       };
       const draw = () => renderer.render(scene, cam);
       ctl.addEventListener('change', draw);
@@ -54,7 +59,7 @@
       }
       function build() {
         // vật liệu riêng từng khối (có map) dựng mới mỗi lần: giải phóng bản cũ
-        group.children.forEach(o => { if (o.userData.own) { const m = o.userData.mat || o.material; m.map?.dispose(); m.dispose(); } });
+        group.children.forEach(o => { if (o.userData.own) { (o.userData.mat || o.material).dispose(); o.geometry.dispose(); } });
         group.clear(); lit = null;
         // sàn: phủ dưới toàn bộ khối
         if (boxes.length) {
@@ -62,13 +67,14 @@
           const fl = new THREE.Mesh(new THREE.PlaneGeometry(hi[0] - lo[0] + 2000, hi[1] - lo[1] + 2000), new THREE.MeshLambertMaterial({color: 0xe9e4dc}));
           fl.rotation.x = -Math.PI / 2; fl.position.set((lo[0] + hi[0]) / 2, -1, (lo[1] + hi[1]) / 2); group.add(fl);
         }
-        for (const b of boxes) {
-          const mesh = new THREE.Mesh(geo, b.tex ? texMat(b, b.on) : mat(b.k, b.on ? 1 : 0));
-          mesh.scale.set(b.x[1] - b.x[0], b.y[1] - b.y[0], b.z[1] - b.z[0]);
+        for (const b of boxes.filter(b => !(noDoor && (b.k === 'front' || /^(Tay nắm|Khe móc)$/.test(b.n))))) {
+          const d = [b.x[1] - b.x[0], b.y[1] - b.y[0], b.z[1] - b.z[0]], own = !!b.tex;
+          const mesh = new THREE.Mesh(own ? texGeo(d) : geo, own ? texMat(b, b.on) : mat(b.k, b.on ? 1 : 0));
+          if (!own) mesh.scale.set(...d);
           mesh.position.set((b.x[0] + b.x[1]) / 2, (b.y[0] + b.y[1]) / 2, (b.z[0] + b.z[1]) / 2);
-          mesh.userData.m = b.m; mesh.userData.b = b; mesh.userData.own = !!b.tex;
+          mesh.userData.m = b.m; mesh.userData.b = b; mesh.userData.own = own;
           group.add(mesh);
-          if (b.k !== 'wall') { const e = new THREE.LineSegments(edgeGeo, lineMat); e.scale.copy(mesh.scale); e.position.copy(mesh.position); group.add(e); }
+          if (b.k !== 'wall') { const e = new THREE.LineSegments(edgeGeo, lineMat); e.scale.set(...d); e.position.copy(mesh.position); group.add(e); }
         }
       }
       // nhìn từ trong phòng, chếch trên – phải về phía tường 1
@@ -119,6 +125,8 @@
     });
     return {
       update(list) { boxes = list; return ready.then(a => a.update()); },
+      // ẩn cánh / mặt ngăn kéo / tay nắm / khe móc để nhìn ruột tủ
+      doors(hide) { noDoor = !!hide; return ready.then(a => a.update()); },
       fit() { return ready.then(a => a.fit()); },
       ready,
     };
