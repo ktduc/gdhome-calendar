@@ -64,8 +64,8 @@
   const SHAPES = {I: 'chữ I', L: 'chữ L', U: 'chữ U', II: 'song song 2 vế'};
   const ROW_NAME = {lo: 'Tủ dưới / tủ cao', up: 'Tủ trên'};
   const KEY = 'gd-tu-bep';
-  const EL = st => st.ceil + 1300;
-  const TW = 140, GW = TW;   // tường dày 140; 2 mặt đứng gặp nhau ở góc kẹp sát tường cắt ở giữa   // khoảng dời mặt đứng ra khỏi mặt bằng (mm trên hình): sàn mặt đứng cách tường mặt bằng 1300 (chỗ cho dim)
+  const EL = st => st.ceil + 1700;
+  const TW = 140, GW = TW;   // tường dày 140; 2 mặt đứng gặp nhau ở góc kẹp sát tường cắt ở giữa   // khoảng dời mặt đứng ra khỏi mặt bằng (mm trên hình): sàn mặt đứng cách tường mặt bằng 1700 (chỗ cho dim + tên mặt đứng sát bản vẽ của nó)
   const m = (t, w) => t === 'tl' ? {t, w: w || TYPES[t].w, h: H.fridge, d: H.fdepth} : {t, w: w || TYPES[t].w};
   const TLW = TYPES.tl.w;
   // cao độ theo phương án: mặt bếp theo máy rửa bát, đáy tủ trên = mặt bếp + 600, đỉnh tủ = trần - trương
@@ -553,7 +553,7 @@
     // cao độ: chân, mặt bếp, hở 600, tủ trên, trương + tổng trần (kích thước dọc ở mép ngoài cùng)
     const levels = (x, k) => chainV(uniq([0, V.mat, V.upB, V.top, C]).map(Y), x, x + k * 150) + dim(x, Y(0), x, Y(C), 'v', x + k * 280);
     if (wi !== 3) o.push('<rect x="0" y="0" width="' + W + '" height="' + C + '" class="kb-wall"/>');
-    o.push(T(W / 2, -560, 'MẶT ĐỨNG ' + WN(wi).toUpperCase(), 90, 'kb-dim kb-ttl'));
+    o.push(T(W / 2, -450, 'MẶT ĐỨNG ' + WN(wi).toUpperCase(), 90, 'kb-dim kb-ttl'));
     if (ce(st, wi) && !det) o.push(R(W - D.lo, 0, D.lo, V.mat, 'kb-blind'), R(W - D.up, V.upB, D.up, V.top - V.upB, 'kb-blind'), T(W - D.lo / 2, V.mat / 2, 'Góc', 70, 'kb-dim'));
     if (vS(st, wi) && !det) o.push(R(0, 0, D.lo, V.mat, 'kb-blind'), R(0, V.upB, D.up, V.top - V.upB, 'kb-blind'), T(D.lo / 2, V.mat / 2, 'Góc', 70, 'kb-dim'));
     const talls = spans(w.lo).filter(s => TYPES[s.t].g === 'tall');
@@ -722,7 +722,7 @@
     a.push(chainV(uniq([0, H.chan, top, M, B, mid, T0, C]).map(Y), D.lo, D.lo + 200, 45), dim(D.lo, Y(0), D.lo, Y(C), 'v', D.lo + 350));
     a.push(chainH(uniq([0, CB, CB + K, D.lo]), Y(0), Y(-130), 40), dim(0, Y(0), D.lo, Y(0), 'h', Y(-280)));
     a.push(chainH(uniq([0, UB, D.up]), Y(C), Y(C + 130), 40), dim(20, Y(sl + 200), CB, Y(sl + 200), 'h', Y(sl + 200), 40), dim(20, Y(B + lowH / 2 + 150), UB, Y(B + lowH / 2 + 150), 'h', Y(B + lowH / 2 + 150), 40));
-    T(D.lo / 2, -560, 'MẶT CẮT 1-1', 'kb-dim kb-ttl', 90);
+    T(D.lo / 2, -450, 'MẶT CẮT 1-1', 'kb-dim kb-ttl', 90);
     return a.join('');
   }
 
@@ -902,7 +902,7 @@
     const C = st.ceil, W = st.walls[wi].len, Y = y => C - y, o = [];
     if (wi !== 3) o.push('<rect x="0" y="0" width="' + W + '" height="' + C + '" class="kb-wall"/>');
     o.push(proj(M, b => b.w === wi, Y, true));
-    o.push('<text x="' + n(W / 2) + '" y="' + n(Y(-560)) + '" class="kb-dim kb-ttl" style="font-size:90px">MẶT ĐỨNG ' + WN(wi).toUpperCase() + ' – BỎ CÁNH (từ 3D)</text>', '<line x1="-100" y1="' + C + '" x2="' + (W + 100) + '" y2="' + C + '" class="kb-floor"/>');
+    o.push('<text x="' + n(W / 2) + '" y="' + n(Y(-250)) + '" class="kb-dim kb-ttl" style="font-size:90px">MẶT ĐỨNG ' + WN(wi).toUpperCase() + ' – BỎ CÁNH (từ 3D)</text>', '<line x1="-100" y1="' + C + '" x2="' + (W + 100) + '" y2="' + C + '" class="kb-floor"/>');
     return o.join('');
   }
 
