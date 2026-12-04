@@ -550,15 +550,6 @@
     const R = (x, y0, rw, h, cls) => '<rect x="' + n(x) + '" y="' + n(Y(y0 + h)) + '" width="' + n(Math.max(0, rw)) + '" height="' + n(Math.max(0, h)) + '" class="' + cls + '"/>';
     const Ln = (x1, y1, x2, y2, cls) => '<line x1="' + n(x1) + '" y1="' + n(Y(y1)) + '" x2="' + n(x2) + '" y2="' + n(Y(y2)) + '" class="' + cls + '"/>';
     const T = (x, y, s, size, cls) => '<text x="' + n(x) + '" y="' + n(Y(y)) + '" class="' + (cls || 'kb-t') + '"' + (size ? ' style="font-size:' + n(size) + 'px"' : '') + '>' + s + '</text>';
-    // mặt cắt đơn giản tủ tường vuông góc ở đầu góc: thùng dưới 582 + đá 600, chân lùi 70; tủ trên sâu 350 có 2 đợt
-    const section = (b, k, lo, up) => {
-      const S = (d0, d1, y0, h, cls) => R(Math.min(b + k * d0, b + k * d1), y0, Math.abs(d1 - d0), h, cls), a = [];
-      const K = H.panel, top = V.mat - H.da, CB = D.lo - 2 * K, B = V.upB, T0 = V.top, UB = D.up - K;
-      if (lo) a.push(S(0, CB, H.chan, top - H.chan, 'kb-sv'), S(0, CB, H.chan, K, 'kb-cut'), S(20, 20 + K, top - 50, 70, 'kb-cut'), S(CB - K, CB, top - 50, 70, 'kb-cut'), S(12, 20, H.chan + K, top - 2 * K - H.chan, 'kb-cut'),
-        S(CB, CB + K, H.chan + 3, top - H.chan - 6, 'kb-cut'), S(CB - 50, CB - 50 + K, 0, H.chan, 'kb-cut'), S(0, D.lo, top + 20, H.da - 20, 'kb-stone'), S(CB, D.lo, top, 20, 'kb-stone'));   // đá 20 + kẹp lợi mép ngoài sát giằng trước (giằng nhô 20 đỡ đá)
-      if (up) a.push(S(0, UB, B, T0 - B, 'kb-sv'), S(0, UB, B, K, 'kb-cut'), S(0, UB, T0 - K, K, 'kb-cut'), S(12, 20, B + K, T0 - B - 2 * K, 'kb-cut'), S(UB, D.up, B, T0 - B, 'kb-cut'), S(UB, D.up, T0, st.ceil - T0, 'kb-cut'));
-      return '<g class="kb-secg">' + a.join('') + '</g>';
-    };
     // cao độ: chân, mặt bếp, hở 600, tủ trên, trương + tổng trần (kích thước dọc ở mép ngoài cùng)
     const levels = (x, k) => chainV(uniq([0, V.mat, V.upB, V.top, C]).map(Y), x, x + k * 150) + dim(x, Y(0), x, Y(C), 'v', x + k * 280);
     if (wi !== 3) o.push('<rect x="0" y="0" width="' + W + '" height="' + C + '" class="kb-wall"/>');
@@ -585,7 +576,8 @@
     o.push(chainH(uniq([0, ...spans(w.lo).map(s => s.x + s.w)]), Y(0), Y(-150)));
     if (w.up.length) o.push(chainH(uniq([0, ...spans(w.up).map(s => s.x + s.w)]), Y(C), Y(C + 150)));
     o.push(wi === 3 ? dim(0, Y(0), W, Y(0), 'h', Y(-280)) : dim(0, Y(C), W, Y(C), 'h', Y(C + 280)));
-    if (det) for (const [nb, at, k] of [[nbS(st, wi), 0, 1], [nbE(st, wi), W, -1]]) if (nb >= 0) { const ow = st.walls[nb], has = r => ow[r].some(x => TYPES[x.t].g !== 'gap'); o.push(section(at, k, has('lo'), has('up'))); }
+    // mặt cắt dãy vuông góc ở đầu góc: cắt từ 3D ngay ngoài ô góc (đầu góc của dãy kia: nbS -> cuối dãy, nbE -> đầu dãy)
+    if (det) for (const [nb, at, k, end] of [[nbS(st, wi), 0, 1, 1], [nbE(st, wi), W, -1, 0]]) if (nb >= 0) o.push('<g class="kb-secg">' + slice(M, nb, end ? st.walls[nb].len - D.lo - 60 : D.lo + 60, at, k, Y) + '</g>');
     o.push(Ln(-100, 0, W + 100, 0, 'kb-floor'));
     if (det && wi === 0) o.push('<g class="kb-human" aria-hidden="true" transform="translate(' + n(W * .62) + ' ' + (C - 1700) + ')"><ellipse cx="0" cy="112" rx="82" ry="108"/><path d="' + HUMAN + '"/></g>');
     // cao độ ở mép ngoài cùng dải mặt đứng: chữ L/U tường 2 bên trái, tường 1 chữ U thì để tường 3 ghi
@@ -664,10 +656,8 @@
 
   // mặt bằng cắt ngang (không phải mặt cắt đứng): tủ dưới cắt ở +500, tủ trên cắt giữa tủ, cùng khung toạ độ mặt bằng chính.
   // Cấu tạo: hồi 18, hậu 8 lùi 12, cánh 18 (tủ dưới thùng 564 + cánh 18, tủ trên 332 + 18); cánh mở vẽ cung mở 90°, ngăn kéo vẽ hộc nét đứt
-  function cutPlan(st, low) {
+  function cutPlan(st, low, M = model(st)) {
     const o = [], V = lv(st), K = H.panel, pb = planBox(st);
-    const box = (f, u, w, v0, v1, cls) => { const [ax, ay] = at(f, u, v0), [bx, by] = at(f, u + w, v1);
-      return '<rect x="' + n(Math.min(ax, bx)) + '" y="' + n(Math.min(ay, by)) + '" width="' + n(Math.abs(bx - ax)) + '" height="' + n(Math.abs(by - ay)) + '" class="' + cls + '"/>'; };
     const path = (f, pts, cls) => '<path class="' + cls + '" d="' + pts.map(([u, v], i) => (i ? 'L' : 'M') + at(f, u, v).map(n).join(' ')).join('') + '"/>';
     const dimU = (f, u1, u2, v, lv) => { const [x1, y1] = at(f, u1, v), [x2, y2] = at(f, u2, v), [lx, ly] = at(f, u1, lv); return f.a[0] ? dim(x1, y1, x2, y2, 'h', ly) : dim(x1, y1, x2, y2, 'v', lx); };
     const dimV = (f, v1, v2, u, lu) => { const [x1, y1] = at(f, u, v1), [x2, y2] = at(f, u, v2), [lx, ly] = at(f, lu, v1); return f.a[0] ? dim(x1, y1, x2, y2, 'v', lx) : dim(x1, y1, x2, y2, 'h', ly); };
@@ -678,50 +668,13 @@
     act(st).forEach(wi => {
       const w = st.walls[wi], f = frame(st, wi), isl = wi === 3;
       if (!low && isl) return;
-      if (!isl) o.push(box(f, -TW, w.len + 2 * TW, -TW, 0, 'kb-wallp')); endWalls(st, wi).forEach(u => o.push(box(f, u, TW, -TW, D.lo + 600, 'kb-wallp')));
-      chen(st, wi).forEach(c => { if (low || TYPES[c.s.t].g === 'tall') o.push('<g class="kb-pm"><title>Nẹp chèn 18</title>' + box(f, c.u, H.panel, D.lo - H.panel - 50, D.lo - H.panel, 'kb-cut') + '</g>'); });
-      // tủ trên: hàng tủ trên + tủ cao (tủ cao cắt qua cả 2 mặt bằng)
+      // tên tủ (tủ trên: hàng tủ trên + tủ cao); hình cắt lấy từ 3D bên dưới
       const mods = low ? spans(w.lo) : spans(w.up).filter(s => TYPES[s.t].g !== 'gap').concat(spans(w.lo).filter(s => TYPES[s.t].g === 'tall'));
       mods.forEach(s => {
-        const t = TYPES[s.t], up = t.g === 'up', CB = (up ? D.up : D.lo - K) - K, FV = CB + K;
+        const t = TYPES[s.t], CB = t.g === 'up' ? D.up - K : D.lo - 2 * K;
         if (t.g === 'gap' || s.p) return;
-        o.push('<g class="kb-pm"><title>' + t.name + ' ' + s.w + '</title>');
         const [tx, ty] = at(f, s.x + s.w / 2, CB / 2);
-        const lab = () => o.push('<text x="' + n(tx) + '" y="' + n(ty) + '" class="kb-t" style="font-size:' + n(Math.min(70, s.w / 5)) + 'px">' + t.s + '</text>');
-        if (t.f === 'fridge') {
-          const fd = s.d || H.fdepth;
-          o.push(box(f, s.x, K, 0, D.lo, 'kb-cut'), box(f, s.x + s.w - K, K, 0, D.lo, 'kb-cut'), box(f, s.x + K + H.fgap, s.w - FPAD, 30, 30 + fd, 'kb-app'));
-          lab(); o.push('</g>'); return;
-        }
-        if (t.f === 'app') { o.push(box(f, s.x + 10, s.w - 20, 30, CB, 'kb-app'), box(f, s.x, s.w, CB, FV, 'kb-cut')); lab(); o.push('</g>'); return; }
-        if (t.f === 'hood') { const cw = Math.max(240, s.w / 3); o.push(box(f, s.x + 30, s.w - 60, 0, 480, 'kb-sym'), box(f, s.x + s.w / 2 - cw / 2, cw, 20, 20 + cw * .8, 'kb-app')); lab(); o.push('</g>'); return; }
-        // thùng: 2 hồi cắt, hậu 8 lùi 12, đáy / đợt nhìn thấy nét mảnh
-        const lK = s.shL ? K / 2 : K, rK = s.sh ? K / 2 : K;   // gộp hồi: hồi chung 18 vẽ 1 lần, giữa ranh giới
-        if (!s.shL) o.push(box(f, s.x, K, 0, CB, 'kb-cut'));
-        o.push(box(f, s.x + s.w - rK, K, 0, CB, 'kb-cut'), box(f, s.x + lK, s.w - lK - rK, 12, 20, 'kb-cut'), box(f, s.x + lK, s.w - lK - rK, 20, CB, 'kb-sv'));
-        let x = s.x, mw = s.w;
-        const rowA = low || t.g === 'tall' ? w.lo : w.up, cend = t.corner && cE(st, wi) && s.i === rowA.length - 1;
-        // tủ góc: thùng băng hết vào góc, phần khuất che bằng ván mặt 18 thẳng hàng cánh + nẹp
-        // nẹp đứng thẳng mặt cánh tủ dãy vuông góc, bằng mặt cánh (không nhô ra trước cánh) – khớp 3D
-        if (t.corner) { const B = up ? D.up : H.corner; if (cend) { o.push(box(f, x + mw - B, B, CB, FV, 'kb-cut'), box(f, x + mw - B - nep(st), nep(st), CB, FV, 'kb-cut')); } else { o.push(box(f, x, B, CB, FV, 'kb-cut'), box(f, x + B, nep(st), CB, FV, 'kb-cut')); x += B + nep(st); } mw -= B + nep(st); }
-        const f0 = t.f, last = (ce(st, wi) || cE(st, wi)) && rowA.findLastIndex(z => z.t !== 'trong') === s.i;
-        if (f0 === 'open') { /* kệ hở: không cánh */ }
-        else if (f0 === 'c' || f0 === 'tallc' || f0 === 'ovens' && !low) {
-          const k = mw <= H.door ? 1 : Math.ceil(mw / 500), lw = mw / k;
-          for (let i = 0; i < k; i++) {
-            const dx = x + i * lw, hingeR = k === 1 ? last : i % 2 === 1, hu = hingeR ? dx + lw : dx, tip = hingeR ? dx : dx + lw;
-            o.push(box(f, dx, lw, CB, FV, 'kb-cut'));
-            // cung mở 90°: gốc ở bản lề, nét đứt mảnh (vẽ đa tuyến để sang CAD)
-            const arc = []; for (let j = 0; j <= 12; j++) { const q = j / 12 * Math.PI / 2; arc.push([hu + (tip - hu) * Math.cos(q), FV + Math.abs(tip - hu) * Math.sin(q)]); }
-            o.push(path(f, [[hu, FV], [hu, FV + lw]], 'kb-sym'), path(f, arc, 'kb-sym'));
-          }
-        } else {
-          o.push(box(f, x, mw, CB, FV, 'kb-cut'));
-          if (/^d|^p/.test(f0) && low) o.push(box(f, x + K + 15, mw - 2 * K - 30, 40, CB - 10, 'kb-sym'));
-          if (f0 === 'oven' && low) { const ow = Math.min(mw, 600); o.push(box(f, x + (mw - ow) / 2 + 20, ow - 40, 60, CB, 'kb-app')); if (ow < mw) o.push(box(f, x, (mw - ow) / 2, CB - 60, FV, 'kb-panel'), box(f, x + mw - (mw - ow) / 2, (mw - ow) / 2, CB - 60, FV, 'kb-panel')); }
-          if (f0 === 'ovens') o.push(box(f, x + K + 20, mw - 2 * K - 40, 60, CB, 'kb-app'));
-        }
-        lab(); o.push('</g>');
+        o.push('<g class="kb-pm"><title>' + t.name + ' ' + s.w + '</title><text x="' + n(tx) + '" y="' + n(ty) + '" class="kb-t" style="font-size:' + n(Math.min(70, s.w / 5)) + 'px">' + t.s + '</text></g>');
       });
       // kích thước: chuỗi rộng từng tủ sau lưng dãy, ngoài cùng tổng dài
       const row = low ? w.lo : w.up, vb = isl ? -350 : 0;
@@ -735,30 +688,32 @@
       }
       function chainV0(f, vs, u, lu) { return vs.slice(1).map((v, i) => dimV(f, vs[i], v, u, lu)).join(''); }
     });
+    // hình cắt từ 3D (tủ trên bỏ đảo, nét thấy chỉ phần tủ trên) + cung mở 90° cánh mở bị mặt cắt đi qua (kí hiệu cánh của 3D)
+    const keep = b => low || b.w !== 3;
+    o.splice(2, 0, hslice(M, cut, low ? 0 : V.upB - 1, keep));
+    for (const sy of (M.syms || []).filter(sy => sy.kind === 'swing' && sy.y[0] < cut && cut < sy.y[1] && keep(sy))) {
+      const f = frame(st, sy.w), hu = sy.side === 'l' ? sy.u[1] : sy.u[0], tip = sy.side === 'l' ? sy.u[0] : sy.u[1], lw = Math.abs(tip - hu), arc = [];
+      for (let j = 0; j <= 12; j++) { const q = j / 12 * Math.PI / 2; arc.push([hu + (tip - hu) * Math.cos(q), sy.v + lw * Math.sin(q)]); }
+      o.push(path(f, [[hu, sy.v], [hu, sy.v + lw]], 'kb-sym'), path(f, arc, 'kb-sym'));
+    }
     return o.join('');
   }
 
   // mặt cắt 1-1 điển hình kiểu hồ sơ kỹ thuật: tủ dưới + đá + ốp + tủ trên một mặt cắt đứng suốt sàn – trần,
   // dim chi tiết bên trái (ván 18, lòng), cao độ bên phải. x = sâu từ mặt tường, y = cao từ sàn (lật như mặt đứng)
-  function section11(st) {
+  function section11(st, M3 = model(st)) {
     const V = lv(st), K = H.panel, C = st.ceil, Y = y => C - y, a = [];
     const R = (x0, y0, x1, y1, cls) => a.push('<rect x="' + n(Math.min(x0, x1)) + '" y="' + n(Y(Math.max(y0, y1))) + '" width="' + n(Math.abs(x1 - x0)) + '" height="' + n(Math.abs(y1 - y0)) + '" class="' + cls + '"/>');
     const Ln = (x1, y1, x2, y2, cls) => a.push('<line x1="' + n(x1) + '" y1="' + n(Y(y1)) + '" x2="' + n(x2) + '" y2="' + n(Y(y2)) + '" class="' + cls + '"/>');
     const T = (x, y, s, cls, fs) => a.push('<text x="' + n(x) + '" y="' + n(Y(y)) + '" class="' + cls + '"' + (fs ? ' style="font-size:' + fs + 'px"' : '') + '>' + s + '</text>');
     const M = V.mat, top = M - H.da, CB = D.lo - 2 * K, B = V.upB, T0 = V.top, UB = D.up - K;
     const tot = T0 - B, lowH = tot >= H.upLow + 400 ? Math.max(H.upLow, tot - 600) : tot, mid = B + lowH, sl = Math.round((H.chan + K + top - K) / 2);
-    R(-TW, 0, 0, C, 'kb-wallp'); Ln(-TW, 0, D.lo + 150, 0, 'kb-floor'); Ln(-TW, C, D.up + 150, C, 'kb-floor');
-    // tủ dưới: chân tăng chỉnh, len chân lùi 50, đáy, hậu 8 lùi 12, đố trên trước + sau, đợt, cánh, đá đua 18
-    R(60, 0, 100, H.chan, 'kb-sv'); R(CB - 120, 0, CB - 80, H.chan, 'kb-sv'); R(CB + K - 50 - K, 0, CB + K - 50, H.chan, 'kb-cut');
-    R(0, H.chan, CB, top, 'kb-sv'); R(0, H.chan, CB, H.chan + K, 'kb-cut'); R(12, H.chan + K, 20, top - K, 'kb-cut');
-    R(20, top - 50, 20 + K, top + 20, 'kb-cut'); R(CB - K, top - 50, CB, top + 20, 'kb-cut'); R(20, sl, CB - 20, sl + K, 'kb-cut');   // giằng đứng 70 đỡ đá: sau + trước sát cánh
-    R(CB, H.chan + 3, CB + K, top - 3, 'kb-cut'); R(0, top + 20, D.lo, M, 'kb-stone'); R(CB, top, D.lo, top + 20, 'kb-stone'); R(0, M, 10, B, 'kb-sv');   // đá 20 + kẹp lợi 20 từ mặt giằng trước ra mép đá
-    // tủ trên: đáy, nóc, hậu, thanh treo, đợt cố định giữa 2 hàng cánh, đợt di động, cánh, trương lên trần, LED âm
-    R(0, B, UB, T0, 'kb-sv'); R(0, B, UB, B + K, 'kb-cut'); R(0, T0 - K, UB, T0, 'kb-cut'); R(12, B + K, 20, T0 - K, 'kb-cut'); R(20, T0 - K - 100, 38, T0 - K, 'kb-cut');
-    if (mid < T0) R(0, mid - K / 2, UB, mid + K / 2, 'kb-cut');
-    R(20, B + lowH / 2 - K / 2, UB - 20, B + lowH / 2 + K / 2, 'kb-cut');
-    R(UB, B, D.up, mid - 2, 'kb-cut'); if (mid < T0) R(UB, mid + 2, D.up, T0, 'kb-cut');
-    R(UB, T0, D.up, C, 'kb-cut'); R(UB - 100, B - 10, UB - 60, B, 'kb-sv');
+    // hình cắt trích thẳng từ 3D: cắt qua tủ dưới cánh mở thường (ưu tiên tường 1) (có tủ trên cánh mở phía trên nếu có), lệch 0,3 rộng tủ để không trúng khe giữa 2 cánh
+    const at3 = s => s.x + s.w * .3, C3 = act(st).filter(wi => wi !== 3).flatMap(wi => spans(st.walls[wi].lo).filter(s => TYPES[s.t].g === 'lo' && !s.p && !TYPES[s.t].corner).map(s => ({wi, s, up: spans(st.walls[wi].up)})));
+    const plain = c => TYPES[c.s.t].f === 'c' && TYPES[c.s.t].top !== 'sink';
+    const c3 = C3.find(c => plain(c) && c.up.some(u => TYPES[u.t].f === 'c' && !ACC.has(u.t) && u.x < at3(c.s) && at3(c.s) < u.x + u.w)) || C3.find(plain) || C3[0];
+    a.push(slice(M3, c3 ? c3.wi : 0, c3 ? at3(c3.s) : st.walls[0].len / 2, 0, 1, Y, true));
+    Ln(-TW, 0, D.lo + 150, 0, 'kb-floor'); Ln(-TW, C, D.up + 150, C, 'kb-floor'); R(UB - 100, B - 10, UB - 60, B, 'kb-sv');
     Ln(UB - 80, B - 10, UB + 120, B - 160, 'kb-lead'); T(UB + 130, B - 175, 'LED ÂM', 'kb-lab');
     Ln(D.lo - 40, M - 20, D.lo + 120, M + 150, 'kb-lead'); T(D.lo + 130, M + 140, 'ĐÁ 20 KẸP LỢI ' + H.da + ' · ĐUA 18', 'kb-lab');
     // dim: trái chi tiết ván / lòng, rồi cao độ chính, ngoài cùng tổng; phải cao độ mặt cánh; dưới sâu tủ dưới, trên sâu tủ trên, lòng tủ
@@ -860,7 +815,7 @@
           const pp = O.pano && p1 - p0 > 150 && q1 - q0 > 150 ? Math.min(70, (p1 - p0) / 5, (q1 - q0) / 5) : 0;
           if (pp) { B(p0, p1, CB, FV, q0, q0 + pp, 'front', nm); B(p0, p1, CB, FV, q1 - pp, q1, 'front', nm); B(p0, p0 + pp, CB, FV, q0 + pp, q1 - pp, 'front', nm); B(p1 - pp, p1, CB, FV, q0 + pp, q1 - pp, 'front', nm); B(p0 + pp, p1 - pp, CB, FV - 6, q0 + pp, q1 - pp, 'front', nm + ' – lõi pano'); }
           else B(p0, p1, CB, FV, q0, q1, 'front', nm);
-          syms.push({w: CW, m: mm, u: [p0, p1], y: [q0, q1], kind: bar ? (up ? 'lift' : 'pull') : 'swing', side});
+          syms.push({w: CW, m: mm, u: [p0, p1], y: [q0, q1], v: FV, kind: bar ? (up ? 'lift' : 'pull') : 'swing', side});
           if (O.khe) return;   // khe móc: tủ trên vát mép dưới, không tay nắm
           // núm / tay nắm cách mép cánh = nửa bề rộng khung huỳnh (cánh phẳng 60) như 2D
           const off = pp ? pp / 2 : 60, hy = e === 'b' || e === 'n' ? q0 + off : e === 'v' ? z0 + 800 : q1 - off, hx = bar ? (p0 + p1) / 2 : side === 'l' ? p0 + off : p1 - off, hw = bar ? Math.min(90, (p1 - p0) / 4) : 10;
@@ -926,6 +881,20 @@
     }
     return o.join('');
   }
+  // mặt cắt đứng trích từ 3D: cắt dãy wi tại u = uc, vẽ (sâu v -> x = x0 + k·v, cao). Tấm bị cắt tô theo loại; tấm còn lại của tủ bị cắt vẽ nét thấy.
+  // Mặt cắt 1-1 và mặt cắt nhỏ ở góc mặt đứng cùng dùng hàm này nên luôn khớp nhau và khớp 3D.
+  const CCLS = b => b.k === 'wall' ? 'kb-wallp' : b.k === 'stone' ? 'kb-stone' : b.k === 'app' ? 'kb-app' : b.k === 'acc' ? 'kb-acc' : 'kb-cut';
+  function slice(M, wi, uc, x0, k, Y, wall) {
+    const cut = M.filter(b => b.w === wi && (wall || b.k !== 'wall') && b.u[0] < uc && uc < b.u[1]), ms = new Set(cut.filter(b => b.m).map(b => b.m.join()));
+    const R = (b, cls) => { const a = x0 + k * b.v[0], c = x0 + k * b.v[1]; return '<rect x="' + n(Math.min(a, c)) + '" y="' + n(Y(b.y[1])) + '" width="' + n(Math.abs(c - a)) + '" height="' + n(b.y[1] - b.y[0]) + '" class="' + cls + '"/>'; };
+    return M.filter(b => b.w === wi && b.m && ms.has(b.m.join()) && !cut.includes(b) && b.k !== 'front' && !/^Tay nắm/.test(b.n)).map(b => R(b, 'kb-sv')).join('') + cut.map(b => R(b, CCLS(b))).join('');
+  }
+  // mặt bằng cắt ngang trích từ 3D tại cao y = cut: tấm bị cắt tô, tấm thấp hơn (từ lo trở lên) nét thấy; toạ độ mặt bằng = (x, z) mô hình
+  function hslice(M, cut, lo, keep) {
+    const R = (b, cls) => '<rect x="' + n(b.x[0]) + '" y="' + n(b.z[0]) + '" width="' + n(b.x[1] - b.x[0]) + '" height="' + n(b.z[1] - b.z[0]) + '" class="' + cls + '"/>';
+    const L = M.filter(keep), seen = L.filter(b => b.k !== 'wall' && b.k !== 'stone' && b.y[1] < cut && b.y[0] >= lo).sort((p, q) => p.y[1] - q.y[1]);
+    return seen.map(b => R(b, 'kb-sv')).join('') + L.filter(b => b.y[0] < cut && cut < b.y[1]).map(b => R(b, CCLS(b))).join('');
+  }
   // mặt đứng bỏ cánh: chiếu thẳng mô hình 3D lên mặt tường (u, cao), ẩn cánh / tay nắm / khe – ruột tủ (hồi, đợt, phụ kiện, thiết bị) đúng như 3D.
   // Vẽ từ sâu ra nông (v lớn đè lên v nhỏ) như nhìn từ trong phòng.
   function bareElev(st, wi, M) {
@@ -955,8 +924,8 @@
       // sát mặt bằng chính, ngoài vùng đường gióng ngang (chữ L / U), 2 bên cách đều
       const lObs = st.shape === 'L' || st.shape === 'U' ? Math.min(pb[0], -W[1] - GW) : pb[0], rObs = st.shape === 'U' ? Math.max(pb[2], W[0] + GW + W[2]) : pb[2];
       const G = Math.max(pb[0] - lObs, rObs - pb[2]) + 300, gl = pb[0] - G - pb[2], gu = pb[2] + G - pb[0];
-      secs = '<g class="kb-secd kb-cutp" transform="translate(' + n(gl) + ' 0)">' + cutPlan(st, true) + '</g>' +
-        '<g class="kb-secd kb-cutp" transform="translate(' + n(gu) + ' 0)">' + cutPlan(st, false) + '</g>';
+      secs = '<g class="kb-secd kb-cutp" transform="translate(' + n(gl) + ' 0)">' + cutPlan(st, true, M) + '</g>' +
+        '<g class="kb-secd kb-cutp" transform="translate(' + n(gu) + ' 0)">' + cutPlan(st, false, M) + '</g>';
       x0 = Math.min(x0, pb[0] - G - PW - 200); x1 = Math.max(x1, pb[2] + G + PW + 200); y1 += 400;
     }
     // đường gióng từ mép tủ dưới trên mặt bằng lên mặt đứng; tường 2 / tường 3 bẻ vuông góc qua đường chéo 45° ở góc
@@ -971,7 +940,7 @@
       '<g data-layer="plan">' + planBody(st, sel, det) + '</g>' +
       (gio.length ? '<path class="kb-gio" d="' + gio.join('') + '"/>' : '') +
       A.map(wi => '<g data-layer="elev" data-wall="' + wi + '" transform="translate(' + ex[wi] + ' ' + -E + ')">' + elevBody(st, wi, sel, det, M) + '</g>' + (det ? '<g data-layer="elevbare" data-wall="' + wi + '" transform="translate(' + ex[wi] + ' ' + (-E - BE) + ')">' + bareElev(st, wi, M) + '</g>' : '')).join('') + walls + secs +
-      (det ? '<g class="kb-secd kb-cutp" transform="translate(' + n(sx) + ' ' + -E + ')">' + section11(st) + '</g>' : '') + '</svg>';
+      (det ? '<g class="kb-secd kb-cutp" transform="translate(' + n(sx) + ' ' + -E + ')">' + section11(st, M) + '</g>' : '') + '</svg>';
   }
 
   // ---------- giao diện ----------

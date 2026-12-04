@@ -479,3 +479,14 @@ test('ruột tủ 3D: phụ kiện theo nấc lọt lòng; mặt đứng bỏ c�
   assert.match(bare, /class="kb-acc"/);
   assert.doesNotMatch(bare.slice(0, bare.indexOf('</g>')), /kb-door|Tay nắm/, 'bỏ cánh: không còn cánh / tay nắm');
 });
+
+test('mặt cắt + mặt bằng cắt trích từ 3D: cùng 1 lát cắt, có cung mở cánh', () => {
+  const st = K.normalize(K.sampleL()), svg = K.drawSvg(st, null, true);
+  const secs = svg.split('class="kb-secg"').slice(1).map(s => s.slice(0, s.indexOf('</g>')));
+  assert.ok(secs.length >= 1 && secs.every(s => /kb-cut/.test(s) && /kb-stone/.test(s)), 'mặt cắt góc mặt đứng có thùng + đá từ 3D');
+  const cuts = svg.split('class="kb-secd kb-cutp"').slice(1);
+  assert.equal(cuts.length, 3);
+  assert.ok(/kb-wallp/.test(cuts[2]) && /kb-cut/.test(cuts[2]) && /kb-stone/.test(cuts[2]), 'mặt cắt 1-1: tường, ván, đá');
+  assert.ok(/class="kb-sym" d="M[^"]*L[^"]*L/.test(cuts[0]) && /kb-wallp/.test(cuts[0]), 'mặt bằng cắt tủ dưới: tường + cung mở cánh');
+  assert.ok(!/NaN|undefined/.test(svg));
+});
