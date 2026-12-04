@@ -20,22 +20,28 @@
   // f: mặt cánh – c cánh mở (tự chia số cánh theo rộng), d2/d3 ngăn kéo, p1 giá kéo, lift cánh nâng, lift2 cánh nâng 2 tầng
   const TYPES = {
     chau: {g: 'lo', name: 'Tủ chậu rửa', s: 'Chậu', w: 850, ws: [600, 700, 800, 850, 900], f: 'c', top: 'sink'},
-    bep: {g: 'lo', name: 'Tủ bếp nấu', s: 'Bếp', w: 800, ws: BIG, f: 'd2', top: 'hob'},
+    // dưới bếp nấu: giá xoong nồi (phụ kiện) / ngăn kéo tự làm (vẫn tính theo nấc xoong nồi để sau đổi được) / lò nướng âm
+    bep: {g: 'lo', name: 'Tủ bếp nấu – giá xoong nồi', s: 'Bếp', w: 800, ws: BIG, f: 'd2', top: 'hob'},
+    bepk: {g: 'lo', name: 'Tủ bếp nấu – ngăn kéo (nấc xoong nồi)', s: 'Bếp', w: 800, ws: BIG, f: 'd2', top: 'hob'},
+    bepl: {g: 'lo', name: 'Tủ bếp nấu – lò nướng âm', s: 'Bếp + lò', w: 600, ws: [600, 700, 800, 900], f: 'oven', top: 'hob'},
     xoong: {g: 'lo', name: 'Giá xoong nồi', s: 'Xoong nồi', w: 800, ws: BIG, f: 'd2'},
     nk: {g: 'lo', name: 'Tủ ngăn kéo', s: 'Ngăn kéo', w: 600, ws: [400, 450, ...BIG], f: 'd3'},
     canh: {g: 'lo', name: 'Tủ cánh mở', s: 'Cánh', w: 800, ws: [400, 450, ...BIG], f: 'c'},
     gv: {g: 'lo', name: 'Giá gia vị', s: 'Gia vị', w: 300, ws: SMALL, f: 'p1'},
     dao: {g: 'lo', name: 'Giá dao thớt', s: 'Dao thớt', w: 300, ws: SMALL, f: 'p1'},
-    dn: {g: 'lo', name: 'Giá đa năng', s: 'Đa năng', w: 400, ws: SMALL, f: 'p1'},
+    dn: {g: 'lo', name: 'Giá đa năng (bát đĩa kéo)', s: 'Đa năng', w: 600, ws: BIG, f: 'p1'},
     gao: {g: 'lo', name: 'Thùng gạo', s: 'Gạo', w: 300, ws: SMALL, f: 'p1'},
     rac: {g: 'lo', name: 'Thùng rác', s: 'Rác', w: 400, ws: SMALL, f: 'p1'},
-    mrb: {g: 'lo', name: 'Máy rửa bát âm (tháo nắp)', s: 'MRB', w: 600, ws: [450, 600], f: 'app', mat: 860},
-    mrbn: {g: 'lo', name: 'Máy rửa bát âm (giữ nắp)', s: 'MRB', w: 600, ws: [450, 600], f: 'app', mat: 890},
+    // máy rửa bát: lọt lòng 600 cố định (2 tủ bên cạnh có hồi riêng)
+    mrb: {g: 'lo', name: 'Máy rửa bát âm (tháo nắp)', s: 'MRB', w: 600, ws: [600], f: 'app', mat: 860},
+    mrbn: {g: 'lo', name: 'Máy rửa bát âm (giữ nắp)', s: 'MRB', w: 600, ws: [600], f: 'app', mat: 890},
     // lò âm chỉ 600: thùng rộng hơn thì 2 bên nẹp bù, ngăn kéo trên chạy suốt
     lo: {g: 'lo', name: 'Lò nướng âm dưới', s: 'Lò', w: 600, ws: [600, 650, 700, 750, 800, 900], f: 'oven'},
     // tủ góc liên hoàn ≥ 1050: 600 khuất sau tủ tường kia, phần cánh > 450
-    goc: {g: 'lo', name: 'Tủ góc liên hoàn cánh mở', s: 'Góc', w: 1050, ws: [1050, 1100, 1150, 1200], f: 'c', corner: true},
-    gock: {g: 'lo', name: 'Tủ góc liên hoàn cánh kéo', s: 'Góc kéo', w: 1050, ws: [1050, 1100, 1150, 1200], f: 'd2', corner: true},
+    // tủ góc liên hoàn: ruột là phụ kiện liên hoàn, không đợt; cánh kéo vẫn 1 mặt cánh như cánh mở, chỉ đổi kiểu mở. Tủ góc cánh mở thường: có đợt
+    goc: {g: 'lo', name: 'Tủ góc liên hoàn cánh mở', s: 'Góc', w: 1050, ws: [1050, 1100, 1150, 1200], f: 'c', corner: true, lh: true},
+    gock: {g: 'lo', name: 'Tủ góc liên hoàn cánh kéo', s: 'Góc kéo', w: 1050, ws: [1050, 1100, 1150, 1200], f: 'p1', corner: true, lh: true},
+    gocd: {g: 'lo', name: 'Tủ góc cánh mở (đợt)', s: 'Góc', w: 1050, ws: [1050, 1100, 1150, 1200], f: 'c', corner: true},
     // tủ trên góc chữ L: 350 khuất sau tủ trên tường 2 + nẹp 20 / 40, cánh phần còn lại (thường bằng tủ góc dưới)
     tcg: {g: 'up', name: 'Tủ trên góc', s: 'Tủ trên góc', w: 1050, ws: [700, 750, 800, 850, 900, 950, 1000, 1050, 1100, 1150, 1200], f: 'c', corner: true},
     tc: {g: 'up', name: 'Tủ trên cánh mở', s: 'Tủ trên', w: 800, ws: [300, 350, 400, 450, ...BIG], f: 'c'},
@@ -156,7 +162,21 @@
   const fixShare = st => { st.walls.forEach(w => ['lo', 'up'].forEach(r => w[r].forEach((x, i) => { if (x.sh && !canShare(x, w[r][i + 1])) delete x.sh; }))); return st; };
   // phụ kiện lắp trong khoang 2 hồi: lòng chuẩn = rộng chuẩn - 36 (vd thùng gạo cánh 300 -> phụ kiện 264). Gộp hồi thì rộng khối đổi để giữ lòng chuẩn,
   // phần dư dồn vào khoang co giãn: chậu, cánh mở không phụ kiện, tủ góc (cánh 430-450, lên tới 500)
-  const ACC = new Set(['xoong', 'bep', 'gv', 'dao', 'dn', 'gao', 'rac', 'say', 'sayn']), FLEX = ['chau', 'canh', 'goc', 'gock', 'tc', 'tcg'];
+  const ACC = new Set(['xoong', 'bep', 'bepk', 'gv', 'dao', 'dn', 'gao', 'rac', 'say', 'sayn']), FLEX = ['chau', 'canh', 'goc', 'gock', 'gocd', 'tc', 'tcg'];
+  // máy rửa bát âm cũng theo nấc (lọt lòng 600)
+  const NOTCH = t => ACC.has(t) || t === 'mrb' || t === 'mrbn';
+  // khoang phụ kiện / máy âm lệch nấc (do chia đều, co dãy, bù tủ bên cạnh…) tự về nấc gần nhất, phần lệch dồn vào chậu / cánh mở / tủ góc / tủ trên cánh mở.
+  // Không có khoang co giãn đủ chỗ thì để nguyên (warnings báo)
+  function notchFix(st) {
+    st.walls.forEach((w, wi) => ['lo', 'up'].forEach(r => {
+      const row = w[r], ix = spans(row).filter(s => NOTCH(s.t) && (ACC.has(s.t) ? Math.abs(s.w - lossOf(s) - stdOf(s)) > .5 : !TYPES[s.t].ws.includes(s.w))).map(s => s.i);
+      if (!ix.length) return;
+      const tmp = row.map(x => ({...x}));
+      const f = stdFit({walls: [{[r]: tmp}], opt: st.opt}, 0, r, ix);
+      if (!f.d && tmp.every(x => x.w >= 200)) tmp.forEach((x, i) => { row[i].w = x.w; });
+    }));
+    return st;
+  }
   const lossOf = s => (s.shL ? H.panel / 2 : H.panel) + (s.sh ? H.panel / 2 : H.panel);
   // phụ kiện lắp được: nấc chuẩn lớn nhất (rộng chuẩn - 36) lọt lòng thực; 0 = không lọt nấc nào
   const accOf = s => Math.max(0, ...TYPES[s.t].ws.map(v => v - 36).filter(v => v <= s.w - lossOf(s) + .5));
@@ -166,7 +186,7 @@
   // ix: chỉ chỉnh các khối này (cụm đang chọn) – phụ kiện ngoài cụm có rộng riêng thì giữ nguyên
   function stdFit(st, wi, r, ix) {
     const row = st.walls[wi][r]; let d = 0;
-    spans(row).forEach(s => { if (!ACC.has(s.t) || (ix && !ix.includes(s.i))) return; const w = stdOf(s) + lossOf(s); d += s.w - w; row[s.i].w = w; });
+    spans(row).forEach(s => { if (!NOTCH(s.t) || (ix && !ix.includes(s.i))) return; const w = ACC.has(s.t) ? stdOf(s) + lossOf(s) : TYPES[s.t].ws.reduce((a, v) => Math.abs(v - s.w) < Math.abs(a - s.w) ? v : a); d += s.w - w; row[s.i].w = w; });
     // dồn theo thứ tự FLEX; tủ góc chỉ nới tới cánh 500 (phần khuất + nẹp + 500)
     let left = d; const got = [];
     for (const t of FLEX) for (const x of row) if (x.t === t && left) {
@@ -214,7 +234,7 @@
     }
     // tủ góc chỉ đứng ở góc: tủ góc nằm chỗ khác (giữa dãy, tường không giữ góc, chữ I / song song / đảo) đổi về tủ thường
     st.walls.forEach((w, wi) => ['lo', 'up'].forEach(r => w[r].forEach((x, i) => {
-      if (TYPES[x.t].corner && !(wi < 3 && ((cs(st, wi) && i === 0) || (cE(st, wi) && i === w[r].length - 1)))) retype(x, {goc: 'canh', gock: 'xoong', tcg: 'tc'}[x.t]);
+      if (TYPES[x.t].corner && !(wi < 3 && ((cs(st, wi) && i === 0) || (cE(st, wi) && i === w[r].length - 1)))) retype(x, {goc: 'canh', gock: 'xoong', gocd: 'canh', tcg: 'tc'}[x.t]);
     })));
     // dãy có đầu phải bị che: tủ cuối (sát mặt cắt tủ dãy kia) nới ra khớp mặt cắt nếu chỉ hở ≤ 450
     for (const wi of [0, 1]) if (ce(st, wi)) for (const r of ['lo', 'up']) {
@@ -303,7 +323,7 @@
     });
     return st;
   }
-  const tidy = st => fixShare(snapGaps(hoodAxis(fixCorner(st))));
+  const tidy = st => fixShare(snapGaps(hoodAxis(notchFix(fixCorner(st)))));
   // dán kích thước tủ lạnh: "Cao 154.5 cm - Ngang 55.5 cm - Sâu 63.7 cm" hoặc "912 x 654 x 1780 mm" (ngang x sâu x cao, số lớn nhất là cao)
   function parseSize(text) {
     const s = String(text || '').toLowerCase().replace(/(\d),(\d)/g, '$1.$2');
@@ -373,7 +393,7 @@
   }
   // hút mùi bao giờ cũng thẳng trục bếp nấu (cùng tường)
   const HOOD = t => t === 'hut' || t === 'huta';
-  const hoodAxis = st => { st.walls.forEach((w, wi) => { const hs = w.up.filter(x => HOOD(x.t)), b = w.lo.find(x => x.t === 'bep'); if (hs.length === 1 && b) align(st, wi, b, hs[0]); }); return st; };
+  const hoodAxis = st => { st.walls.forEach((w, wi) => { const hs = w.up.filter(x => HOOD(x.t)), b = w.lo.find(x => TYPES[x.t].top === 'hob'); if (hs.length === 1 && b) align(st, wi, b, hs[0]); }); return st; };
   // shortcut: chỉ gióng khi tủ dưới gắn đúng 1 tủ trên, gắn nhiều tủ (vd 2 tủ trên 400 trên chậu 800) thì để nguyên
   const pairOf = (st, wi, r, i) => { const t = tiedOf(st, wi, r, i); if (t.length !== 1) return []; const a = st.walls[wi][r][i], b = st.walls[wi][other(r)][t[0]]; return r === 'lo' ? [a, b] : [b, a]; };
   // các cặp tủ dưới – tủ trên gắn 1-1 trên mọi tường (chụp trước khi sửa, sửa xong gióng lại từ trái sang)
@@ -424,7 +444,7 @@
   }
   // FIT: hàng nào dài quá thì co các ngăn chèn giữa (tủ ngăn kéo, cánh, giá kéo…), giữ kích thước khối chính anh chọn;
   // mỗi ngăn không dưới 200, chia theo phần còn co được, làm tròn 5 mm; hàng dưới co xong thì tủ trên gióng lại rồi mới FIT hàng trên
-  const MAIN = new Set(['chau', 'bep', 'tl', 'lc', 'mrb', 'mrbn', 'lo', 'say', 'sayn', 'hut', 'huta']);
+  const MAIN = new Set(['chau', 'bep', 'bepk', 'bepl', 'tl', 'lc', 'mrb', 'mrbn', 'lo', 'say', 'sayn', 'hut', 'huta']);
   // tủ góc cũng co được, nhưng không dưới cỡ nhỏ nhất (góc dưới 1050, góc trên 350 + nẹp + cánh 300)
   function shrinkRow(row, over, st) {
     const lowest = x => TYPES[x.t].corner ? (TYPES[x.t].g === 'up' ? D.up + nep(st) + 300 : TYPES[x.t].ws[0]) : 200;
@@ -470,7 +490,7 @@
       for (const r of ['lo', 'up']) { const over = sum(w[r]) - limit(st, wi, r); if (over > 0) out.push(WN(wi) + ': ' + ROW_NAME[r].toLowerCase() + ' dài quá ' + over + ' mm'); }
       const talls = spans(w.lo).filter(s => TYPES[s.t].g === 'tall');
       spans(w.up).forEach(s => { if (TYPES[s.t].g === 'up' && talls.some(t => s.x < t.x + t.w && t.x < s.x + s.w)) out.push(WN(wi) + ': ' + TYPES[s.t].name + ' chồng lên tủ cao'); });
-      const hood = spans(w.up).find(s => HOOD(s.t)), hob = spans(w.lo).find(s => s.t === 'bep');
+      const hood = spans(w.up).find(s => HOOD(s.t)), hob = spans(w.lo).find(s => TYPES[s.t].top === 'hob');
       const T = WN(wi) + ': ', lo = spans(w.lo), mid = x => x.x + x.w / 2, find = t => lo.find(x => x.t === t);
       if (hood && hob && Math.abs(mid(hood) - mid(hob)) > 20) out.push(T + 'hút mùi chưa thẳng trên bếp nấu');
       // tủ lạnh sát tường đầu dãy: cánh chỉ mở ~90°, khay rau / ngăn kéo khó rút
@@ -498,7 +518,7 @@
     if (st.opt?.khe && st.opt?.lot) out.push('Cánh lọt hồi thường dùng tay nắm – khe móc hợp với cánh phủ hồi');
     const all = act(st).flatMap(wi => st.walls[wi].lo.map(x => x.t));
     if (!all.includes('chau')) out.push('Chưa có tủ chậu rửa');
-    if (!all.includes('bep')) out.push('Chưa có tủ bếp nấu');
+    if (!all.some(t => TYPES[t].top === 'hob')) out.push('Chưa có tủ bếp nấu');
     return out;
   }
 
@@ -589,7 +609,7 @@
         if (f === 'hood') { const cw = Math.max(240, mw / 3); a.push(R(x + 30, y0, mw - 60, 120, 'kb-app'), R(x + mw / 2 - cw / 2, y0 + 120, cw, mid - y0 - 120, 'kb-app')); }
         else if (f === 'open') a.push(Ln(x, y0 + low / 3, x + mw, y0 + low / 3, 'kb-shelf'), Ln(x, y0 + low * 2 / 3, x + mw, y0 + low * 2 / 3, 'kb-shelf'));
         else if (f === 'lift') lift(x, mw, y0, mid);
-        else if (f === 'lift2') { const k2 = O.khe ? 10 : 0, h2 = y0 + low / 2; lift(x, mw, y0, h2 - k2, false, !k2); lift(x, mw, h2 + k2, mid, !k2, false, y0 + OUT); if (k2) a.push(R(x, h2 - k2, mw, 2 * k2, 'kb-khe')); }   // giá bát nâng hạ: hàng dưới 2 tầng cánh ngang nâng
+        else if (f === 'lift2') { const k2 = 0, h2 = y0 + low / 2; lift(x, mw, y0, h2 - k2, false, !k2); lift(x, mw, h2 + k2, mid, !k2, false, y0 + OUT); if (k2) a.push(R(x, h2 - k2, mw, 2 * k2, 'kb-khe')); }   // giá bát nâng hạ: hàng dưới 2 tầng cánh ngang nâng
         else if (f === 'hoodin') { a.push(R(x + H.panel, y0, mw - 2 * H.panel, 50, 'kb-app')); doors(x, mw, y0 + 50, mid); }   // hút mùi âm: hở mặt hút 50, cánh che phía trên
         else doors(x, mw, y0, mid);
         if (mid < y1) { if (f === 'lift') lift(x, mw, mid, y1); else doors(x, mw, mid, y1, true); }   // hàng kho trên: cánh mở (trừ tủ cánh nâng)
@@ -945,7 +965,7 @@
         const cols = (z0, z1, nm, kk) => { const k = kk || (b - a <= H.door ? 1 : Math.ceil((b - a) / 500)), lw = (b - a) / k; for (let i = 0; i < k; i++) door(a + i * lw, a + (i + 1) * lw, z0, z1, nm, edge(z0, z1), k === 1 || i % 2 === 0 ? 'r' : 'l'); };
         const rows = (k, z0, z1, nm) => { const hh = (z1 - z0) / k; for (let i = 0; i < k; i++) door(a, b, z0 + i * hh, z0 + (i + 1) * hh, nm, up ? 'n' : 't', 'r', true); };   // cánh nâng: vát mép như 2D, không khe
         // ruột tủ: phụ kiện lắp trong lòng thùng, rộng theo nấc chuẩn (lòng chuẩn = rộng chuẩn - 36); không lọt thì bỏ (cảnh báo ở warnings). Khoang thường: hộc kéo / đợt
-        const ga = Math.max(xa, a), gb = Math.min(xb, b), nmA = s.t === 'bep' ? 'Giá xoong nồi' : ACC.has(s.t) ? TYPES[s.t].name : 'Hộc kéo';
+        const ga = Math.max(xa, a), gb = Math.min(xb, b), nmA = s.t === 'bep' ? 'Giá xoong nồi' : s.t === 'bepk' ? 'Hộc kéo (nấc xoong nồi)' : ACC.has(s.t) ? TYPES[s.t].name : 'Hộc kéo';
         const acc = () => { const aw = ACC.has(s.t) ? accOf(s) : gb - ga - 26, cx = (ga + gb) / 2; return aw > 0 ? {aw, tray: (z0, z1, nm) => B(cx - aw / 2, cx + aw / 2, 40, CB - 20, z0, z1, 'acc', nm + ' ' + aw)} : null; };
         if (up) {
           const tot = y1 - y0, low = tot >= H.upLow + 400 ? Math.max(H.upLow, tot - 600) : tot, mid = y0 + low;
@@ -965,7 +985,8 @@
         else if (t.f === 'tallc') { cols(y0, y0 + 1300, 'Cánh'); cols(y0 + 1300, y1, 'Cánh'); }
         if (!up) {   // ruột tủ dưới / tủ cao
           const g = acc();
-          if (t.f === 'p1' && g) { const k = {gv: 3, dao: 2, dn: 3, gao: 1, rac: 1}[s.t] || 2, hh = (y1 - y0 - 2 * K) / k; for (let i = 0; i < k; i++) { const z = y0 + K + i * hh; g.tray(z + 20, z + (k === 1 ? hh - 60 : Math.min(140, hh - 40)), nmA); } }
+          if (t.lh) { const hh = (y1 - y0) / 2; for (const z of [y0 + 60, y0 + hh + 40]) B(xa + 20, xb - 20, 40, CB - 20, z, z + 160, 'acc', 'Phụ kiện góc liên hoàn'); }   // liên hoàn: 2 tầng rổ, không đợt
+          else if (t.f === 'p1' && g) { const k = {gv: 3, dao: 2, dn: 3, gao: 1, rac: 1}[s.t] || 2, hh = (y1 - y0 - 2 * K) / k; for (let i = 0; i < k; i++) { const z = y0 + K + i * hh; g.tray(z + 20, z + (k === 1 ? hh - 60 : Math.min(140, hh - 40)), nmA); } }
           else if ((t.f === 'd2' || t.f === 'd3') && g) { const k = t.f === 'd2' ? 2 : 3, hh = (y1 - y0) / k; for (let i = 0; i < k; i++) g.tray(y0 + i * hh + 40, y0 + (i + 1) * hh - 50, nmA); }
           else if (t.f === 'c' && t.top !== 'sink') B(xa, xb, 20, CB - 10, (y0 + y1) / 2, (y0 + y1) / 2 + K, 'body', 'Đợt di động');
           else if (t.f === 'tallc') for (const z of [400, 800, 1700, 2100]) if (y0 + z < y1 - 150) B(xa, xb, 20, CB - 10, y0 + z, y0 + z + K, 'body', 'Đợt');

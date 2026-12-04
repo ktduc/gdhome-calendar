@@ -474,7 +474,7 @@ test('ruột tủ 3D: phụ kiện theo nấc lọt lòng; mặt đứng bỏ c�
   assert.equal(gao.u[1] - gao.u[0], 264, 'thùng gạo lòng 273 -> phụ kiện nấc 264');
   assert.equal(gv.length, 3, 'gia vị 3 tầng');
   assert.ok(acc.some(b => b.m[1] === 'up' && /Giá bát/.test(b.n)));
-  assert.ok(K.warnings(st).some(w => /Thùng gạo: lòng 273, phụ kiện nấc 264 hở 9/.test(w)));
+  assert.equal(st.walls[0].lo[0].w, 291, 'gộp hồi: tự về nấc 264 + 27'); assert.ok(!K.warnings(st).some(w => /hở \d+ mm/.test(w)));
   const svg = K.drawSvg(st, null, true), bare = svg.slice(svg.indexOf('data-layer="elevbare"'));
   assert.match(bare, /class="kb-acc"><title>Thùng gạo 264/);
   assert.doesNotMatch(bare.slice(0, bare.indexOf('</g>')), /kb-door|Tay nắm/, 'bỏ cánh: không còn cánh / tay nắm');
