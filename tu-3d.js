@@ -65,7 +65,7 @@
         if (boxes.length) {
           const lo = [Math.min(...boxes.map(b => b.x[0])), Math.min(...boxes.map(b => b.z[0]))], hi = [Math.max(...boxes.map(b => b.x[1])), Math.max(...boxes.map(b => b.z[1]))];
           const fl = new THREE.Mesh(new THREE.PlaneGeometry(hi[0] - lo[0] + 2000, hi[1] - lo[1] + 2000), new THREE.MeshLambertMaterial({color: 0xe9e4dc}));
-          fl.rotation.x = -Math.PI / 2; fl.position.set((lo[0] + hi[0]) / 2, -1, (lo[1] + hi[1]) / 2); group.add(fl);
+          fl.userData.own = true; fl.rotation.x = -Math.PI / 2; fl.position.set((lo[0] + hi[0]) / 2, -1, (lo[1] + hi[1]) / 2); group.add(fl);
         }
         for (const b of boxes.filter(b => !(noDoor && (b.k === 'front' || /^(Tay nắm|Khe móc)$/.test(b.n))))) {
           const d = [b.x[1] - b.x[0], b.y[1] - b.y[0], b.z[1] - b.z[0]], own = !!b.tex;

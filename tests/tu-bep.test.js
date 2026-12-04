@@ -499,3 +499,14 @@ test('mặt đứng hiện vật liệu: pattern 2440 × 1220, tấm đứng xoa
   assert.match(svg, /class="kb-gh kb-door/, 'mặt ngăn kéo nằm ngang: vân ngang');
   assert.ok(!K.drawSvg(st, null, true).includes('<pattern'), 'tắt: không tô');
 });
+
+test('review: lò âm ≤ 600 + ván bù, MRB khác 600 cảnh báo, khoảng trống nhỏ vẫn về nấc, chậu / góc không co dưới nấc', () => {
+  let st = K.normalize({shape: 'I', walls: [{len: 3000, lo: [{t: 'bepl', w: 900}], up: []}]});
+  assert.deepEqual(K.model(st).filter(b => /^(Lò nướng|Ván bù lò)$/.test(b.n)).map(b => b.u[1] - b.u[0]), [560, 150, 150]);
+  st = K.normalize({shape: 'I', walls: [{len: 3000, lo: [{t: 'chau', w: 600}, {t: 'mrb', w: 450}, {t: 'nk', w: 600}], up: []}]});
+  assert.equal(st.walls[0].lo[0].w, 600, 'chậu không co dưới nấc nhỏ nhất');
+  assert.ok(K.warnings(st).some(w => /lọt lòng phải 600/.test(w)));
+  st = K.normalize({shape: 'I', walls: [{len: 3000, lo: [{t: 'canh', w: 600}], up: [{t: 'trong', w: 50}, {t: 'say', w: 790}, {t: 'tc', w: 600}]}]});
+  assert.equal(st.walls[0].up[1].w, 800);
+  assert.ok(K.model(K.normalize(K.sampleL())).filter(b => b.n === 'Chân').every(b => Math.abs(b.u[1] - b.u[0] - Math.max(b.x[1] - b.x[0], b.z[1] - b.z[0])) < 1 || Math.abs(b.u[1] - b.u[0] - Math.min(b.x[1] - b.x[0], b.z[1] - b.z[0])) < 1), 'chân nối góc: u khớp x / z');
+});
