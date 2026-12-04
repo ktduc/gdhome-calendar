@@ -6766,6 +6766,12 @@ cases['tu-bep'] = async page => {
   await page.locator('.kb-insp [data-fill]').click();
   assert.match(await page.locator('.kb-info').innerText(), /Tường 1: dưới (\d+)\/\1,/, 'Dàn kín tường');
   await page.locator('[data-act=reset]').click();
+  // Ctrl chọn lẫn tủ dưới + tủ trên -> nút Thẳng trục
+  await page.locator('[data-layer=plan] [data-row=lo][data-i="1"]').click();
+  await page.locator('[data-layer=elev] [data-wall="0"][data-row=up][data-i="1"]').first().click({modifiers: ['Control']});
+  assert.match(await page.locator('.kb-insp').innerText(), /1 tủ dưới \+ 1 tủ trên/, 'Chọn lẫn tủ trên + dưới');
+  await page.locator('.kb-insp [data-axis]').click();
+  assert.doesNotMatch(await page.locator('.kb-insp').innerText(), /tủ dưới \+/, 'Thẳng trục xong bỏ chọn nhiều');
   // chữ L: góc luôn là tủ góc; mặt đứng tường 2 trải lên trên, bên trái (có tường cắt ở giữa) mặt đứng tường 1; đường gióng bẻ góc
   await page.locator('[data-shape=L]').click();
   assert.equal(await page.locator('[data-layer=elev]').count(), 2);

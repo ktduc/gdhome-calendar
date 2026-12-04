@@ -339,10 +339,25 @@ test('tủ bếp: tường bắt đầu sau góc – tủ trên đầu tiên sá
   const w = st.walls[2], i = w.lo.findIndex(x => !x.p);
   K.resize(st, 2, 'lo', i, w.lo[i].w); K.fixCorner(st); K.snapGaps(st);
   assert.ok(w.up[0].p && w.up[1].t !== 'trong', 'không còn ô trống sau khoảng khoá: ' + w.up.map(x => x.t + x.w).join(' '));
-  assert.equal(w.up[0].w + w.up[1].w, w.lo[0].w + w.lo[1].w, 'tủ trên đầu tiên cùng mép phải tủ dưới đầu tiên');
+  // hút mùi luôn thẳng trục bếp (ưu tiên hơn việc tủ trên đầu tiên cùng mép tủ dưới đầu tiên)
+  const mid = (row, t) => { let a = 0; for (const it of row) { if (it.t === t) return a + it.w / 2; a += it.w; } return NaN; };
+  assert.equal(mid(w.up, 'hut'), mid(w.lo, 'bep'));
   // ô trống sau khoảng khoá (do kéo thả) cũng thành tủ trên
   w.up.splice(1, 0, {t: 'trong', w: 250}); K.snapGaps(st);
   assert.equal(w.up[1].t, 'tc');
+});
+
+test('tủ bếp: sửa rộng tay giữ đúng số, thẳng trục giá bát – chậu', () => {
+  // tủ cuối dãy trước góc bị che (tự nới khớp mặt cắt): sửa nhỏ đi thì tủ bên cạnh bù, số nhập giữ nguyên
+  const st = K.normalize(K.sampleL()), row = st.walls[1].lo, i = row.length - 1, want = row[i].w - 50;
+  K.resize(st, 1, 'lo', i, want);
+  assert.equal(K.normalize(JSON.parse(JSON.stringify(st))).walls[1].lo[i].w, want);
+  // giá bát lệch trục chậu -> Thẳng trục đưa về cùng tâm, hết cảnh báo
+  const s = K.normalize(K.sample()), w = s.walls[0];
+  w.up[0].w += 120;
+  assert.ok(K.warnings(s).some(x => /giá bát chưa cùng trục/.test(x)));
+  K.axisAlign(s, 0, [w.lo.findIndex(x => x.t === 'chau')], [w.up.findIndex(x => x.t === 'say')]);
+  assert.ok(!K.warnings(K.normalize(s)).some(x => /giá bát chưa cùng trục/.test(x)));
 });
 
 test('tủ bếp: mô hình 3D – mỗi tủ đủ tấm, khối không âm, tủ góc có ván che + nẹp', () => {

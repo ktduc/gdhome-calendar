@@ -254,7 +254,7 @@
     });
     return st;
   }
-  const tidy = st => snapGaps(fixCorner(st));
+  const tidy = st => snapGaps(hoodAxis(fixCorner(st)));
   // dán kích thước tủ lạnh: "Cao 154.5 cm - Ngang 55.5 cm - Sâu 63.7 cm" hoặc "912 x 654 x 1780 mm" (ngang x sâu x cao, số lớn nhất là cao)
   function parseSize(text) {
     const s = String(text || '').toLowerCase().replace(/(\d),(\d)/g, '$1.$2');
@@ -295,13 +295,14 @@
   }
   // gióng thẳng tủ trên với tủ dưới gắn nó: cùng rộng + cùng mép trái; giá bát / hút mùi giữ rộng, cùng tâm.
   // Bù bằng khoảng trống ngay trước tủ trên; không có khoảng trống thì co tủ bên trái (hoặc chính tủ này) nhưng không dưới 200
-  function align(st, wi, lo, up) {
-    if (!lo || !up) return;
-    const w = st.walls[wi], ax = TYPES[up.t].axis;
+  // cx: tâm đích cho trước (nút Thẳng trục) – giữ rộng, dời tâm tủ trên về cx
+  function align(st, wi, lo, up, cx) {
+    if ((!lo && cx == null) || !up) return;
+    const w = st.walls[wi], ax = cx != null || TYPES[up.t].axis;
     let k = w.up.indexOf(up), prev = w.up[k - 1];
     if (!ax) up.w = lo.w;
-    const ls = spans(w.lo)[w.lo.indexOf(lo)];
-    let diff = Math.round((ax ? ls.x + (ls.w - up.w) / 2 : ls.x) - spans(w.up)[k].x);   // mm chẵn: link chỉ giữ số nguyên
+    const ls = lo && spans(w.lo)[w.lo.indexOf(lo)];
+    let diff = Math.round((cx != null ? cx - up.w / 2 : ax ? ls.x + (ls.w - up.w) / 2 : ls.x) - spans(w.up)[k].x);   // mm chẵn: link chỉ giữ số nguyên
     if (prev?.t === 'trong' && !prev.p) {   // khoảng khoá đầu bị che (p) giữ nguyên, bù bằng khoảng trống mới sau nó
       const v = prev.w + diff;
       if (v > 0) { prev.w = v; return; }
@@ -310,9 +311,19 @@
     // tủ trên đầu tiên sau khoảng khoá góc (tường bắt đầu sau góc): kéo dài sát tủ trên góc tường kia, không chừa ô trống chết
     if (diff > 0 && prev?.p && !ax) up.w += diff;
     else if (diff > 0) w.up.splice(k, 0, {t: 'trong', w: diff});
-    else if (diff < 0 && prev && !prev.p && !TYPES[prev.t].axis && prev.w + diff >= 200) prev.w += diff;
+    else if (diff < 0 && prev && !prev.p && !TYPES[prev.t].axis && prev.w + diff > 0) { prev.w += diff; if (prev.w < 200) prev.t = 'trong'; }   // tủ trên trước co dưới 200 thì thành khe, tủ bên cạnh lấp
     else if (diff < 0 && !ax && up.w + diff >= 200) up.w += diff;
   }
+  // thẳng trục: cụm tủ trên đang chọn (liền nhau, giữ rộng) dời cho tâm trùng tâm cụm tủ dưới đang chọn
+  function axisAlign(st, wi, loIx, upIx) {
+    const lo = spans(st.walls[wi].lo).filter(s => loIx.includes(s.i)), up = upIx.map(i => st.walls[wi].up[i]).filter(Boolean);
+    if (!lo.length || !up.length) return false;
+    const first = st.walls[wi].up[Math.min(...upIx)], cx = (Math.min(...lo.map(s => s.x)) + Math.max(...lo.map(s => s.x + s.w))) / 2;
+    align(st, wi, null, first, cx - sum(up) / 2 + first.w / 2);
+    return true;
+  }
+  // hút mùi bao giờ cũng thẳng trục bếp nấu (cùng tường)
+  const hoodAxis = st => { st.walls.forEach((w, wi) => { const h = w.up.find(x => x.t === 'hut'), b = w.lo.find(x => x.t === 'bep'); if (h && b) align(st, wi, b, h); }); return st; };
   // shortcut: chỉ gióng khi tủ dưới gắn đúng 1 tủ trên, gắn nhiều tủ (vd 2 tủ trên 400 trên chậu 800) thì để nguyên
   const pairOf = (st, wi, r, i) => { const t = tiedOf(st, wi, r, i); if (t.length !== 1) return []; const a = st.walls[wi][r][i], b = st.walls[wi][other(r)][t[0]]; return r === 'lo' ? [a, b] : [b, a]; };
   // các cặp tủ dưới – tủ trên gắn 1-1 trên mọi tường (chụp trước khi sửa, sửa xong gióng lại từ trái sang)
@@ -322,9 +333,15 @@
       .sort((a, b) => w.lo.indexOf(a[0]) - w.lo.indexOf(b[0])).forEach(([lo, up]) => align(st, wi, lo, up)));
   }
   // đổi rộng 1 tủ: các tủ trên gắn tủ dưới đổi / dời theo
+  // sửa rộng tay: số nhập phải giữ nguyên. Hàng đang kín (hoặc tủ trên) thì phần chênh bù vào tủ / khoảng trống bên cạnh (phải trước),
+  // để bước tự căn (tủ cạnh góc hút phần lẻ, tủ trên gióng theo tủ dưới) không trả số về như cũ. Tủ trên sửa tay thôi gióng theo tủ dưới.
   function resize(st, wi, r, i, w) {
-    const pairs = pairsAll(st);
-    st.walls[wi][r][i].w = w;
+    const row = st.walls[wi][r], it = row[i], d = w - it.w, full = sum(row) === limit(st, wi, r);
+    const ok = x => x && !x.p && !TYPES[x.t].corner && !TYPES[x.t].axis && x.t !== 'tl' && x.w - d >= (x.t === 'trong' ? 0 : 200);
+    const nb = d && (full || r === 'up') ? [row[i + 1], row[i - 1]].find(ok) : null;
+    const pairs = pairsAll(st).filter(p => r !== 'up' || (p[1] !== it && p[1] !== nb));
+    it.w = w;
+    if (nb) { nb.w -= d; if (!nb.w) row.splice(row.indexOf(nb), 1); }
     realign(st, pairs);
   }
 
@@ -405,7 +422,7 @@
       if (hood && hob && Math.abs(mid(hood) - mid(hob)) > 20) out.push(T + 'hút mùi chưa thẳng trên bếp nấu');
       if (hood && hood.w === 800) out.push(T + 'hút mùi rộng 800 ít mã – nên chọn 700 hoặc 900, giữ cùng trục bếp');
       const rack = spans(w.up).find(x => x.t === 'say' || x.t === 'sayn'), sink = find('chau');
-      if (rack && sink && Math.abs(mid(rack) - mid(sink)) > 20) out.push(T + 'giá bát chưa cùng trục tủ chậu');
+      if (rack && sink && Math.abs(mid(rack) - mid(sink)) > 20) out.push(T + 'giá bát chưa cùng trục tủ chậu – Ctrl + bấm chọn cả 2 rồi bấm ⇕ Thẳng trục');
       const nb = x => [lo[x.i - 1], lo[x.i + 1]].filter(Boolean);
       lo.filter(x => x.t === 'mrb' || x.t === 'mrbn').forEach(x => { if (!nb(x).some(y => y.t === 'chau')) out.push(T + 'máy rửa bát nên đặt sát tủ chậu (chung đường cấp / thoát nước)'); });
       if (hob && nb(hob).some(y => TYPES[y.t].g === 'tall')) out.push(T + 'bếp nấu sát tủ cao / tủ lạnh – nên có mặt bàn ≥ 300 ngăn cách');
@@ -949,7 +966,12 @@
         GROUPS.map(([g, label]) => '<h4>' + label + '</h4><div class="kb-pal-list kb-pal-' + g + '">' + Object.entries(TYPES).filter(([, t]) => t.g === g)
           .map(([k, t]) => '<button type="button" draggable="true" data-add="' + k + '" title="Kéo thả vào hình, hoặc bấm để thêm vào tường ' + (cur + 1) + '">' + t.name + '<small>' + t.w + '</small></button>').join('') + '</div>').join('');
       const FILL = '<button type="button" class="btn btn-outline btn-sm" data-fill title="Phần trống / thừa của hàng chia đều vào các tủ đang chọn cho kín tường">⇹ Dàn kín tường</button>';
-      if (msel.length > 1) {
+      if (msel.length > 1 && msel.some(x => x.row !== sel.row)) {
+        const lo = msel.filter(x => x.row === 'lo'), up = msel.filter(x => x.row === 'up');
+        q('.kb-insp').innerHTML = '<b>' + WN(sel.wi) + ' · đã chọn ' + lo.length + ' tủ dưới + ' + up.length + ' tủ trên</b>' +
+          '<button type="button" class="btn btn-primary btn-sm" data-axis title="Dời cụm tủ trên đang chọn (giữ rộng) cho tâm trùng tâm cụm tủ dưới – vd giá bát với chậu rửa">⇕ Thẳng trục</button>' +
+          '<button type="button" class="btn btn-outline btn-sm" data-del>✕ Xoá</button>';
+      } else if (msel.length > 1) {
         const row = st.walls[sel.wi][sel.row], ix = msel.map(x => x.i).sort((a, b) => a - b), ok = ix.every((v, k) => !k || v === ix[k - 1] + 1);
         q('.kb-insp').innerHTML = U.multi(WN(sel.wi) + ' · ' + ROW_NAME[sel.row], msel.length + ' khối', sum(ix.map(i => row[i])),
           FILL + (ok ? '<button type="button" class="btn btn-primary btn-sm" data-merge>⊞ Gộp thành 1 khối</button>' : '<span class="kb-muted">Chỉ gộp được các khối liền nhau</span>'));
@@ -997,8 +1019,7 @@
       sel = {wi: sel.wi, row: sel.row, i}; commit();
     }
     function delSel() {
-      const list = st.walls[sel.wi][sel.row];
-      (msel.length ? msel.map(x => x.i) : [sel.i]).sort((a, b) => b - a).forEach(i => list.splice(i, 1));
+      (msel.length ? msel : [sel]).slice().sort((a, b) => b.i - a.i).forEach(x => st.walls[x.wi][x.row].splice(x.i, 1));
       sel = null; commit();
     }
     function add(t) {
@@ -1121,13 +1142,14 @@
       if (sel && b?.hasAttribute('data-del')) return delSel();
       if (sel && b?.hasAttribute('data-fill')) { const ix = msel.length ? msel.map(x => x.i) : [sel.i]; if (!spread(st, sel.wi, sel.row, ix)) say('Hàng này đã kín đúng chiều dài'); return commit(); }
       if (sel && b?.hasAttribute('data-even')) { even(st, sel.wi, sel.row, msel.map(x => x.i)); return commit(); }
+      if (sel && b?.hasAttribute('data-axis')) { if (!axisAlign(st, sel.wi, msel.filter(x => x.row === 'lo').map(x => x.i), msel.filter(x => x.row === 'up').map(x => x.i))) say('Chọn ít nhất 1 tủ dưới và 1 tủ trên'); return commit(); }
       if (sel && b?.hasAttribute('data-merge')) { const i = merge(st, sel.wi, sel.row, msel.map(x => x.i)); if (i >= 0) sel = {wi: sel.wi, row: sel.row, i}; return commit(); }
       if (b?.dataset.act === 'fit') { autoFit(st); return commit(); }
       const g = t.closest('[data-m]');
       if (g) {
         const s = {wi: +g.dataset.wall, row: g.dataset.row, i: +g.dataset.i};
-        if ((e.ctrlKey || e.metaKey) && sel && sel.wi === s.wi && sel.row === s.row) {
-          const list = C.toggle(msel.length ? msel : [sel], s, (a, b) => a.i === b.i);
+        if ((e.ctrlKey || e.metaKey) && sel && sel.wi === s.wi) {   // chọn nhiều: cùng tường, được lẫn tủ trên + tủ dưới
+          const list = C.toggle(msel.length ? msel : [sel], s, (a, b) => a.i === b.i && a.row === b.row);
           msel = list.length > 1 ? list : []; sel = list.at(-1) || null;
         } else { msel = []; sel = s; }
         cur = s.wi; return render();
@@ -1152,13 +1174,19 @@
       }
       if (sel && t.hasAttribute('data-fh')) { st.walls[sel.wi][sel.row][sel.i].h = clamp(t.value, 1200, 2300); return commit(); }
       if (sel && t.hasAttribute('data-type')) { if (TYPES[t.value].corner) return toCorner(t.value); retype(st.walls[sel.wi][sel.row][sel.i], t.value); return commit(); }
-      if (sel && t.hasAttribute('data-w')) { resize(st, sel.wi, sel.row, sel.i, clamp(t.value, 100, 3000)); return commit(); }
+      if (sel && t.hasAttribute('data-w')) {
+        const want = clamp(t.value, 100, 3000), it = st.walls[sel.wi][sel.row][sel.i];
+        resize(st, sel.wi, sel.row, sel.i, want); commit();
+        // không giữ được số nhập (tủ góc dưới cỡ nhỏ nhất, khe < 200 cạnh giá bát / hút mùi tự lấp…): báo lý do thay vì im lặng trả số cũ
+        if (it.w !== want) say('Rộng tự căn về ' + it.w + ' mm: ' + (TYPES[it.t].corner ? 'tủ góc không nhỏ hơn cỡ tối thiểu' : 'khe lẻ < 200 cạnh giá bát / hút mùi / tủ góc được lấp vào tủ này – chỉnh tủ bên cạnh hoặc thêm khoảng trống ≥ 200'));
+        return;
+      }
     });
     render();
     return {get state() { return st; }};
   }
 
-  const api = {TYPES, H, D, FPAD, SHAPES, act, cs, ce, cE, vS, frame, islX, drawSvg, cadScript, dim, chainH, chainV, uniq, zoomPan, lv, parseSize, snapGaps, sample, sampleL, sampleU, normalize, merge, even, spread, model, placeCorner, autoFit, encode, decode, warnings, summary, limit, indexAt, move, retype, fit, fixCorner, tiedOf, relocate, resize, mount};
+  const api = {TYPES, H, D, FPAD, SHAPES, act, cs, ce, cE, vS, frame, islX, drawSvg, cadScript, dim, chainH, chainV, uniq, zoomPan, lv, parseSize, snapGaps, sample, sampleL, sampleU, normalize, merge, even, spread, model, placeCorner, autoFit, encode, decode, warnings, summary, limit, indexAt, move, retype, fit, fixCorner, tiedOf, relocate, resize, axisAlign, mount};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else {
     root.GDKitchen = api;
