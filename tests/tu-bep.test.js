@@ -360,6 +360,17 @@ test('tủ bếp: sửa rộng tay giữ đúng số, thẳng trục giá bát �
   assert.ok(!K.warnings(K.normalize(s)).some(x => /giá bát chưa cùng trục/.test(x)));
 });
 
+test('tủ bếp: gộp tủ trên đang gióng tủ dưới, tủ góc; vật liệu thùng / cánh', () => {
+  const s = K.normalize(K.sample()), up = s.walls[1].up, n = up.length;   // trong 450 + tc 800 (gióng tủ dưới)
+  assert.ok(K.merge(s, 1, 'up', [0, 1]) >= 0);
+  assert.equal(K.normalize(JSON.parse(JSON.stringify(s))).walls[1].up.length, n - 1, 'gộp xong không bị tách lại');
+  const L = K.normalize(K.sampleL());
+  K.merge(L, 0, 'lo', [0, 1]);
+  assert.ok(K.TYPES[L.walls[0].lo[0].t].corner && L.walls[0].lo[0].w === 1900, 'gộp vào tủ góc giữ tủ góc');
+  const m = K.normalize({mat: {lf: {n: 'An Cường 388', a: 'abc.webp', h: '#a07850'}, ub: {n: 'x', a: '../bad', h: 'red'}, zz: {n: 'y'}}}).mat;
+  assert.deepEqual(m, {lf: {n: 'An Cường 388', a: 'abc.webp', h: '#a07850'}, ub: {n: 'x', a: '', h: ''}});
+});
+
 test('tủ bếp: mô hình 3D – mỗi tủ đủ tấm, khối không âm, tủ góc có ván che + nẹp', () => {
   const st = K.normalize(K.sampleL()), M = K.model(st);
   assert.ok(M.every(b => b.x[1] > b.x[0] && b.y[1] > b.y[0] && b.z[1] > b.z[0]), 'khối có kích thước dương');

@@ -8,7 +8,8 @@
   const COLOR = {wall: 0xdcd6cd, body: 0xeee5d6, front: 0xf8f3eb, stone: 0x5b5048, plinth: 0x3d3530, app: 0xb9bdc3, cap: 0xe6ddd0};
 
   // el: khung chứa; onPick(m) chọn tủ; nameOf(m) tên tủ cho chế độ R&D. Trả về {update(boxes), fit()}
-  function view(el, onPick, nameOf) {
+  // texUrl(tex) -> URL (hoặc Promise) ảnh map vật liệu của khối có b.tex {a, h}; map gỗ thật 1220 × 2440, vân dọc cạnh dài
+  function view(el, onPick, nameOf, texUrl) {
     let api = null, boxes = [], fitted = false;
     const ready = load().then(({THREE, OrbitControls}) => {
       const renderer = new THREE.WebGLRenderer({antialias: true, preserveDrawingBuffer: true});
@@ -24,6 +25,26 @@
       const group = new THREE.Group(); scene.add(group);
       const geo = new THREE.BoxGeometry(1, 1, 1), edgeGeo = new THREE.EdgesGeometry(geo), lineMat = new THREE.LineBasicMaterial({color: 0x4a4036});
       const mats = {}, mat = (k, on) => mats[k + on] || (mats[k + on] = new THREE.MeshLambertMaterial({color: on ? 0xe8b4a8 : COLOR[k] || 0xdddddd, transparent: k === 'wall', opacity: k === 'wall' ? .55 : 1}));
+      // vật liệu chọn: ảnh map (nạp xong thì dựng lại) hoặc màu; mỗi khối 1 bản texture riêng để lặp đúng kích thước tấm
+      const tx = {}, SHEET = [1220, 2440];
+      const texOf = a => {
+        if (a in tx) return tx[a];
+        tx[a] = null;
+        Promise.resolve(texUrl && texUrl({a})).then(u => {
+          if (!u) return;
+          const t = new THREE.TextureLoader().load(u, () => { build(); draw(); });
+          t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; tx[a] = t;
+        }).catch(() => {});
+        return null;
+      };
+      const texMat = (b, on) => {
+        const base = b.tex.a && texOf(b.tex.a);
+        if (on || !base) return new THREE.MeshLambertMaterial({color: on ? 0xe8b4a8 : b.tex.h || COLOR[b.k]});
+        // mặt chính của tấm = 2 cạnh lớn; cạnh dài theo chiều dài tấm gỗ (vân)
+        const d = [b.x[1] - b.x[0], b.y[1] - b.y[0], b.z[1] - b.z[0]], s = d.slice().sort((p, q) => p - q), t = base.clone();
+        t.repeat.set(s[1] / SHEET[0], s[2] / SHEET[1]); t.needsUpdate = true;
+        return new THREE.MeshLambertMaterial({map: t});
+      };
       const draw = () => renderer.render(scene, cam);
       ctl.addEventListener('change', draw);
       function size() {
@@ -32,6 +53,8 @@
         cam.aspect = w / h; cam.updateProjectionMatrix(); draw();
       }
       function build() {
+        // vật liệu riêng từng khối (có map) dựng mới mỗi lần: giải phóng bản cũ
+        group.children.forEach(o => { if (o.userData.own) { const m = o.userData.mat || o.material; m.map?.dispose(); m.dispose(); } });
         group.clear(); lit = null;
         // sàn: phủ dưới toàn bộ khối
         if (boxes.length) {
@@ -40,10 +63,10 @@
           fl.rotation.x = -Math.PI / 2; fl.position.set((lo[0] + hi[0]) / 2, -1, (lo[1] + hi[1]) / 2); group.add(fl);
         }
         for (const b of boxes) {
-          const mesh = new THREE.Mesh(geo, mat(b.k, b.on ? 1 : 0));
+          const mesh = new THREE.Mesh(geo, b.tex ? texMat(b, b.on) : mat(b.k, b.on ? 1 : 0));
           mesh.scale.set(b.x[1] - b.x[0], b.y[1] - b.y[0], b.z[1] - b.z[0]);
           mesh.position.set((b.x[0] + b.x[1]) / 2, (b.y[0] + b.y[1]) / 2, (b.z[0] + b.z[1]) / 2);
-          mesh.userData.m = b.m; mesh.userData.b = b;
+          mesh.userData.m = b.m; mesh.userData.b = b; mesh.userData.own = !!b.tex;
           group.add(mesh);
           if (b.k !== 'wall') { const e = new THREE.LineSegments(edgeGeo, lineMat); e.scale.copy(mesh.scale); e.position.copy(mesh.position); group.add(e); }
         }
