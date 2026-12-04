@@ -5,7 +5,7 @@
   let lib = null;
   const load = () => lib || (lib = Promise.all([import(CDN + '/+esm'), import(CDN + '/examples/jsm/controls/OrbitControls.js/+esm')])
     .then(([THREE, oc]) => ({THREE, OrbitControls: oc.OrbitControls})));
-  const COLOR = {wall: 0xdcd6cd, body: 0xeee5d6, front: 0xf8f3eb, stone: 0x5b5048, plinth: 0x3d3530, app: 0xb9bdc3, cap: 0xe6ddd0};
+  const COLOR = {wall: 0xdcd6cd, body: 0xeee5d6, front: 0xf8f3eb, stone: 0x5b5048, plinth: 0x3d3530, app: 0xb9bdc3, cap: 0xe6ddd0, acc: 0x9aa6b2};
 
   // el: khung chứa; onPick(m) chọn tủ; nameOf(m) tên tủ cho chế độ R&D. Trả về {update(boxes), fit()}
   // texUrl(tex) -> URL (hoặc Promise) ảnh map vật liệu của khối có b.tex {a, h}; map gỗ thật 1220 × 2440, vân dọc cạnh dài

@@ -448,7 +448,7 @@ test('gộp hồi: 1 hồi chung, phụ kiện giữ lòng chuẩn, dư dồn v�
   assert.equal(K.decode(K.encode(n)).walls[0].lo[1].sh, 1);
   assert.ok(!K.warnings(n).some(w => /gộp hồi: lòng/.test(w)));
   n.walls[0].lo[0].w = 300;
-  assert.ok(K.warnings(n).some(w => /Thùng gạo gộp hồi: lòng 273 – phụ kiện chuẩn cần 264/.test(w)));
+  assert.ok(K.warnings(n).some(w => /Thùng gạo: lòng 273, phụ kiện nấc 264 hở 9 mm/.test(w)));
   n.walls[0].lo[2].t = 'mrb'; K.normalize(n);
   assert.ok(!K.normalize(n).walls[0].lo[1].sh, 'máy âm không chung hồi');
 });
@@ -465,4 +465,17 @@ test('gộp hồi: tủ góc nhận dư tới cánh 500; xoá / kéo tủ bỏ c
   const s2 = K.normalize({shape: 'I', walls: [{len: 3000, lo: [{t: 'canh', w: 500, sh: 1}, {t: 'canh', w: 500}, {t: 'nk', w: 600, sh: 1}, {t: 'canh', w: 600}], up: []}]});
   const i = K.merge(s2, 0, 'lo', [0, 1]);
   assert.ok(!s2.walls[0].lo[i].sh, 'khối cuối cụm không chung hồi -> khối gộp cũng không');
+});
+
+test('ruột tủ 3D: phụ kiện theo nấc lọt lòng; mặt đứng bỏ cánh chiếu từ 3D', () => {
+  const st = K.normalize({shape: 'I', walls: [{len: 3200, lo: [{t: 'gao', w: 300, sh: 1}, {t: 'gv', w: 300}, {t: 'chau', w: 850}, {t: 'nk', w: 600}], up: [{t: 'say', w: 800}]}]});
+  const m = K.model(st), acc = m.filter(b => b.k === 'acc');
+  const gao = acc.find(b => b.m[2] === 0), gv = acc.filter(b => b.m[2] === 1);
+  assert.equal(gao.u[1] - gao.u[0], 264, 'thùng gạo lòng 273 -> phụ kiện nấc 264');
+  assert.equal(gv.length, 3, 'gia vị 3 tầng');
+  assert.ok(acc.some(b => b.m[1] === 'up' && /Giá bát/.test(b.n)));
+  assert.ok(K.warnings(st).some(w => /Thùng gạo: lòng 273, phụ kiện nấc 264 hở 9/.test(w)));
+  const svg = K.drawSvg(st, null, true), bare = svg.slice(svg.indexOf('data-layer="elevbare"'));
+  assert.match(bare, /class="kb-acc"><title>Thùng gạo 264/);
+  assert.doesNotMatch(bare.slice(0, bare.indexOf('</g>')), /kb-door|Tay nắm/, 'bỏ cánh: không còn cánh / tay nắm');
 });
