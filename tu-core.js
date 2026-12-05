@@ -159,6 +159,10 @@
       '<button type="button" class="btn btn-primary btn-sm" data-act="share">' + (client ? '✓ Chốt &amp; gửi lại GD HOME' : '🔗 Link<span class="kb-tx"> gửi</span> khách') + '</button>';
     const head = !client && document.querySelector('.app-header .shell-toolbar');
     if (head) head.prepend(acts); else rootEl.querySelector('.kb-left').prepend(acts);
+    // mọi ô số nhận chữ dán từ web ("Rộng 73 cm", "0,6 m"): ô số đổi thành ô chữ ngay khi được vẽ, lúc đổi giá trị lấy số mm đầu tiên
+    const txt = () => rootEl.querySelectorAll('input[type=number]').forEach(t => { t.type = 'text'; t.inputMode = 'decimal'; });
+    txt(); if (typeof MutationObserver !== 'undefined') new MutationObserver(txt).observe(rootEl, {childList: true, subtree: true});
+    rootEl.addEventListener('change', e => { const t = e.target; if (t.matches?.('input[inputmode=decimal]')) { const v = mmList(t.value)[0]; if (v != null) t.value = v; } }, true);
     const q = s => rootEl.querySelector(s), draw = q('.kb-draw'), menu = q('.kb-menu'), zp = zoomPan(draw);
     // xem 3D (o.model() trả danh sách khối, o.pick(m) chọn tủ khi bấm trong 3D); nhớ kiểu xem trên máy này
     const V3 = 'gd-kb-3d', box3 = q('.kb-3d');
@@ -272,7 +276,14 @@
     };
   }
 
-  const api = {n, clamp, esc, dim, chainH, chainV, uniq, zoomPan, cadScript, evenW, toggle, ui};
+  // số mm từ chữ dán từ web: "Rộng 73 cm" -> 730, "0,6 m" -> 600, "730 x 430 mm" -> [730, 430]. Không có đơn vị: số < 300 coi là cm khi cả dãy đều < 300 và có số lẻ
+  function mmList(text) {
+    const s = String(text || '').toLowerCase().replace(/(\d),(\d)/g, '$1.$2'), out = [];
+    for (const mt of s.matchAll(/(\d+(?:\.\d+)?)\s*(mm|cm|m(?![a-zà-ỹ]))?/g)) out.push([+mt[1], mt[2] || '']);
+    const unit = (out.find(o => o[1]) || [0, /\bcm\b/.test(s) ? 'cm' : ''])[1];
+    return out.map(([v, u]) => Math.round(v * ({mm: 1, cm: 10, m: 1000}[u || unit] || 1)));
+  }
+  const api = {n, clamp, esc, mmList, dim, chainH, chainV, uniq, zoomPan, cadScript, evenW, toggle, ui};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GDCabinet = api;
 })(typeof window !== 'undefined' ? window : globalThis);

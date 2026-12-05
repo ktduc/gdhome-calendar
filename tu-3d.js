@@ -40,7 +40,7 @@
       };
       const texMat = (b, on) => {
         const base = b.tex.a && texOf(b.tex.a);
-        if (on || !base) return new THREE.MeshLambertMaterial({color: on ? 0xe8b4a8 : b.tex.h || COLOR[b.k]});
+        if (on || !base) return new THREE.MeshLambertMaterial({color: on ? 0xe8b4a8 : b.tex.h || COLOR[b.col || b.k]});
         return new THREE.MeshLambertMaterial({map: base});
       };
       // hộp kích thước thật d [x, y, z] mm, UV theo mm / tấm 2440 × 1220. Thứ tự mặt BoxGeometry: ±x (trục z, y), ±y (x, z), ±z (x, y)
@@ -69,7 +69,7 @@
         }
         for (const b of boxes.filter(b => !(noDoor && (b.k === 'front' || /^(Tay nắm|Khe móc)$/.test(b.n))))) {
           const d = [b.x[1] - b.x[0], b.y[1] - b.y[0], b.z[1] - b.z[0]], own = !!b.tex;
-          const mesh = new THREE.Mesh(own ? texGeo(d) : geo, own ? texMat(b, b.on) : mat(b.k, b.on ? 1 : 0));
+          const mesh = new THREE.Mesh(own ? texGeo(d) : geo, own ? texMat(b, b.on) : mat(b.col || b.k, b.on ? 1 : 0));
           if (!own) mesh.scale.set(...d);
           mesh.position.set((b.x[0] + b.x[1]) / 2, (b.y[0] + b.y[1]) / 2, (b.z[0] + b.z[1]) / 2);
           mesh.userData.m = b.m; mesh.userData.b = b; mesh.userData.own = own;

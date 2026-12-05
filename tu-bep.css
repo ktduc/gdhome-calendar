@@ -16,8 +16,8 @@
 .kb.kb-noside .kb-body { grid-template-columns: 260px minmax(0, 1fr); }
 .kb.kb-noside .kb-side { display: none; }
 .kb-bar label, .kb-insp label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
-.kb input[type=number], .kb select { box-sizing: border-box; height: 30px; padding: 0 8px; border: 1px solid #d8d2c8; border-radius: 8px; background: #fff; font: inherit; font-size: 13px; }
-.kb input[type=number] { width: 86px; }
+.kb input[type=number], .kb input[inputmode=decimal], .kb select { box-sizing: border-box; height: 30px; padding: 0 8px; border: 1px solid #d8d2c8; border-radius: 8px; background: #fff; font: inherit; font-size: 13px; }
+.kb input[type=number], .kb input[inputmode=decimal] { width: 86px; }
 .kb-fill { flex: 1; }
 .kb [hidden] { display: none; }
 .kb-seg { display: inline-flex; border: 1px solid #d8d2c8; border-radius: 8px; overflow: hidden; background: #fff; }
@@ -100,7 +100,7 @@
 .kb-glass { fill: #3d3a36; opacity: .7; }
 .kb-shelf { stroke: #9a8f82; stroke-width: 10; }
 .kb-top { fill: #6f655a; }
-.kb-plinth { fill: #d8d2c8; }
+.kb-plinth { fill: #f7f2ea; stroke: #5a4e41; stroke-width: 4; }   /* chân tủ cùng vật liệu cánh */
 .kb-blind { fill: #ebe5db; stroke: #b9ad9c; stroke-width: 6; stroke-dasharray: 30 20; }
 .kb-sink { fill: #fff; stroke: #5a4e41; stroke-width: 8; }
 .kb-burner { fill: none; stroke: #5a4e41; stroke-width: 10; }
@@ -203,7 +203,25 @@ body.kb-page main { box-sizing: border-box; max-width: 2400px; margin: 0 auto; p
 .kb-m:hover > .kb-hitbox, .kb-m.is-sel > .kb-hitbox { stroke: var(--gd-primary, #7d2025); }
 .kb-splash { fill: #e3eaec; stroke: #6b7c84; stroke-width: 3; pointer-events: none; }   /* ốp tường đá / gạch / kính */
 .kb-bsh[hidden], .kb-bst[hidden], .kb-bsj[hidden] { display: none; }
-.kb-bst input[type=number] { width: 70px; }
+.kb-bst input[type=number], .kb-bst input[inputmode=decimal] { width: 70px; }
 .kb-bsj input { box-sizing: border-box; height: 30px; width: 130px; padding: 0 8px; border: 1px solid #d8d2c8; border-radius: 8px; font: inherit; font-size: 13px; }
 .kb-led { fill: #ffd84d; stroke: #b08d00; stroke-width: 3; }   /* LED dưới đợt ngang */
 .kb-shelf > .kb-box { fill: transparent; stroke: #b9ad9c; stroke-dasharray: 40 30; }
+.kb-bsj-hit { stroke: transparent; stroke-width: 80; cursor: ew-resize; pointer-events: stroke; }
+.kb-bsj-l { stroke: #2f6f8a; stroke-width: 8; stroke-dasharray: 30 20; pointer-events: none; }
+.kb-bsjh:hover .kb-bsj-l { stroke: var(--gd-primary, #7d2025); stroke-width: 14; }
+.kb-axis { stroke: #2f6f8a; stroke-width: 4; stroke-dasharray: 60 30 10 30; opacity: .45; pointer-events: none; }   /* trục giá bát – chậu, hút mùi – bếp */
+.kb-eq { box-sizing: border-box; height: 30px; width: 110px; padding: 0 8px; border: 1px solid #d8d2c8; border-radius: 8px; font: inherit; font-size: 13px; }
+/* cột trái 260: mọi ô thiết lập nằm gọn trong cột, xuống dòng thay vì bị khuất bên phải */
+.kb-left { overflow-x: hidden; }
+.kb-left .kb-bar { gap: 6px; }
+.kb-left .kb-bar > * { max-width: 100%; box-sizing: border-box; }
+.kb-left .kb-bar > label { flex-wrap: wrap; row-gap: 4px; }
+.kb-left .kb-bar input[type=number], .kb-left .kb-bar input[inputmode=decimal] { width: 74px; }
+.kb-left .kb-bar select { max-width: 150px; }
+.kb-left .kb-seg { max-width: 100%; }
+.kb-left .kb-seg button { padding: 5px 6px; font-size: 12.5px; }
+.kb-left .kb-bar > .btn { white-space: normal; }
+.kb-left .kb-bst input[type=number], .kb-left .kb-bst input[inputmode=decimal] { width: 58px; }
+.kb-left .kb-bsj input { width: 100%; }
+.kb-left .kb-bsj { width: 100%; }
