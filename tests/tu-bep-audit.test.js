@@ -145,3 +145,12 @@ test('đá: cung bo góc liền vào tấm kề (không mảnh vụn), mạch t�
   for (const f of [K.sample, K.sampleL, K.sampleU]) for (const L of [4700, 5000, 5100]) { const st = mk(f, x => { x.walls[0].len = L; });
     for (const b of K.model(st).filter(b => b.n === 'Đá' && !b.pl)) assert.ok(b.u[1] - b.u[0] >= 150, 'tấm đá ' + (b.u[1] - b.u[0])); }
 });
+
+test('bản vẽ thống kê đá / ốp: dim thật + bảng thống kê trong hình, không chữ trắng trên đá', () => {
+  const st = mk(K.sampleU, s => { s.island = true; }), svg = K.drawSvg(st, null, true), q = svg.slice(svg.indexOf('data-layer="qty"'));
+  assert.ok((q.match(/class="kb-dg"/g) || []).length >= 15, 'dim dài / rộng tấm, lỗ khoét, mạch, ốp');
+  assert.match(q, /class="kb-qtb"/); assert.match(q, /Tổng đá \(mặt \+ kẹp lợi\)/); assert.match(q, /Ốp tường – tổng/);
+  assert.doesNotMatch(q, /kb-qw/); assert.doesNotMatch(q, /sau khoét/);
+  const x = n => +n, vb = /viewBox="([-\d. ]+)"/.exec(svg)[1].split(' ').map(Number), tb = /<rect x="(-?\d+)" y="-?\d+" width="(\d+)" height="\d+" class="kb-qtb"/.exec(q);
+  assert.ok(x(tb[1]) + x(tb[2]) <= vb[0] + vb[2], 'bảng nằm trong khung vẽ');
+});

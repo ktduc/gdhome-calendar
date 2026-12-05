@@ -851,7 +851,7 @@ test('thống kê chi tiết: đá, ốp, gạch, LED, tay nắm / núm khớp k
   assert.match(K.statsHtml(st), /Núm[^]*Tay nắm|Tay nắm[^]*Núm/);
   const sk = st.walls[0].lo.find(x => x.t === 'chau'); sk.mt = 2;
   const st2 = K.decode(K.encode(st)); assert.equal(st2.walls[0].lo.find(x => x.t === 'chau').mt, 2);
-  const svg = K.drawSvg(st, null, true); assert.match(svg, /chậu lắp bán âm/); assert.match(svg, /khoét \d+ × \d+ · cách đầu tấm/);
+  const svg = K.drawSvg(st, null, true); assert.match(svg, /chậu lắp bán âm/); assert.match(svg, /Khoét chậu \d+ × \d+/); assert.match(svg, /Tổng đá/); assert.doesNotMatch(svg, /cách đầu tấm|\(sau khoét\)/);
   delete sk.mt; assert.match(K.drawSvg(st, null, true), /chậu lắp âm \(mặc định\)/);
 });
 

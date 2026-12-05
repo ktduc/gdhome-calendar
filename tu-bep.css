@@ -236,6 +236,17 @@ body.kb-page main { box-sizing: border-box; max-width: 2400px; margin: 0 auto; p
 .kb-left .kb-bsj { width: 100%; }
 .kb-qs { text-anchor: start; fill: #3c342b; }   /* bảng thống kê đá – ốp */
 .kb-qw { fill: #fff; }
+/* bản vẽ thống kê đá: nền đá sáng + chữ tối, không chữ trắng trên đá; dim có viền sáng quanh chữ */
+.kb-qstone { fill: #d9d1c5; stroke: #5a4e41; stroke-width: 5; }
+.kb-qclad { fill: #e3eaec; stroke: #6b7c84; stroke-width: 4; }
+.kb-qd .kb-dg line { stroke: #4a4036; stroke-width: 4; }
+.kb-qd .kb-dg text { fill: #2b241d; paint-order: stroke; stroke: #fffdf8; stroke-width: 12px; stroke-linejoin: round; }
+.kb-qtb { fill: #fffdf8; stroke: #8a7f72; stroke-width: 5; }
+.kb-qth { fill: #ece6dc; stroke: #8a7f72; stroke-width: 5; }
+.kb-qln { stroke: #cfc6b8; stroke-width: 3; }
+.kb-qe { text-anchor: end; }
+.kb-qb { font-weight: 700; }
+.kb-qm { text-anchor: middle; }
 /* bảng công năng ẩn: nút nổi bật lại (trái nút Việc cần làm); cỡ chữ bảng */
 .kb-sidefab { display: none; position: fixed; right: 210px; bottom: 18px; z-index: 900; padding: 9px 14px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; background: rgba(110,98,84,.82); backdrop-filter: blur(12px); color: #fff; font: 600 13px/1 Roboto, system-ui, sans-serif; box-shadow: 0 6px 20px rgba(60,50,40,.3); cursor: pointer; }
 .kb.kb-noside .kb-sidefab { display: inline-flex; }

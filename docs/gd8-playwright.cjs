@@ -6720,7 +6720,7 @@ cases['tu-bep'] = async page => {
       assert.ok(seen > 0, 'Kéo đổi rộng: hít điểm có vạch dẫn');
       assert.equal(await page.locator('.kb-snapl').count(), 0, 'Thả chuột: vạch dẫn mất');
     }
-    for (let i = 0; i < 30 && await page.locator('[data-act=undo]').isEnabled(); i++) await page.locator('[data-act=undo]').click();
+    for (let i = 0; i < 200 && await page.locator('[data-act=undo]').isEnabled(); i++) await page.locator('[data-act=undo]').click();
     await page.locator('body').click({position: {x: 3, y: 3}});
   }
   // gióng thẳng: cùng 1 tủ ở mặt bằng và mặt đứng có cùng toạ độ ngang trên màn hình

@@ -1407,35 +1407,64 @@
       E.map(([k]) => k === 'st' || k === 'bs' ? '[data-layer^=elev] .' + (k === 'st' ? 'kb-top' : 'kb-splash') + '{fill:url(#kbm-' + k + '-h)}' : ['h', 'v'].map(o => (k[1] === 'f' ? ['kb-door', 'kb-plinth'] : ['kb-panel']).map(c => '[data-layer^=elev] .' + c + '.kb-r-' + (k[0] === 'u' ? 'up' : 'lo') + (o === 'h' ? '.kb-gh' : ':not(.kb-gh)')).join(',') + '{fill:url(#kbm-' + k + '-' + o + ')}').join('')).join('') + '</style>';
   }
   // bản vẽ thống kê đá / ốp (từ khối 3D), gióng thẳng với các bản vẽ phía trên: dải ốp từng tường dưới đúng mặt đứng của nó (ex),
-  // mặt đá trải theo mặt bằng (toạ độ x của mặt bằng = mặt đứng tường 1), có lỗ khoét + mạch ghép + dài từng tấm
+  // mặt đá trải theo mặt bằng (toạ độ x của mặt bằng = mặt đứng tường 1). Chỉ có dim thật (dài / rộng từng tấm, lỗ khoét, mạch ghép, ốp), không đoạn văn mô tả;
+  // dim ngắn (vị trí lỗ khoét) hàng trong, dim dài (từng tấm, cả dãy) hàng ngoài. Bảng thống kê (cùng nội dung 📊 Thống kê) nằm bên phải bản vẽ đá, ngay trong hình
   function qtyBody(st, M, ex, X0, top) {
-    const A = act(st), V = lv(st), Q = qty(st, M), o = [], R = (x, y, w, h, c) => '<rect x="' + n(x) + '" y="' + n(y) + '" width="' + n(w) + '" height="' + n(h) + '" class="' + c + '"/>', T = (x, y, s, c = 'kb-t', fs) => '<text x="' + n(x) + '" y="' + n(y) + '" class="' + c + '"' + (fs ? ' style="font-size:' + fs + 'px"' : '') + '>' + s + '</text>';
-    let y = top;
+    const A = act(st), V = lv(st), Q = qty(st, M), S = stats(st, M), o = [], R = (x, y, w, h, c) => '<rect x="' + n(x) + '" y="' + n(y) + '" width="' + n(w) + '" height="' + n(h) + '" class="' + c + '"/>', T = (x, y, s, c = 'kb-t', fs) => '<text x="' + n(x) + '" y="' + n(y) + '" class="' + c + '"' + (fs ? ' style="font-size:' + fs + 'px"' : '') + '>' + s + '</text>';
+    let y = top, xr = X0;
+    const yTab = top + 250;   // bảng thống kê cao ngang dải ốp, bên phải cả ốp lẫn bản vẽ đá
     o.push(T(X0, y, 'BẢNG THỐNG KÊ ĐÁ – ỐP TƯỜNG (từ 3D, gióng theo mặt đứng / mặt bằng)', 'kb-dim kb-ttl kb-qs', 90)); y += 250;
-    const BH = V.upB - V.mat;
-    if (st.bs?.k) {
-      for (const q of Q.bs) { const sp = M.filter(b => b.w === q.wi && b.k === 'splash'), e = ex[q.wi];
-        o.push(...sp.map(b => R(e + b.u[0], y + V.upB - b.y[1], b.u[1] - b.u[0], b.y[1] - b.y[0], 'kb-splash')));
-        o.push(T(e + st.walls[q.wi].len / 2, y + BH + 110, WN(q.wi) + ' – ốp ' + BSK[st.bs.k].toLowerCase() + ' ' + m2(q.area) + ' m²' + (q.n ? ' · ' + q.n + ' viên' : ''), 'kb-dim', 70)); }
-      y += BH + 450;
+    const BH = V.upB - V.mat, F1 = 50, F2 = 58;
+    if (st.bs?.k) {   // ốp tường: tấm / viên từng tường, dim dài dưới, cao bên trái
+      for (const q of Q.bs) { const sp = M.filter(b => b.w === q.wi && b.k === 'splash'), e = ex[q.wi]; if (!sp.length) continue;
+        o.push(...sp.map(b => R(e + b.u[0], y + V.upB - b.y[1], b.u[1] - b.u[0], b.y[1] - b.y[0], 'kb-splash kb-qclad')));
+        const tile = st.bs.k === 2, bot = y + BH, runs = bsRuns(st, q.wi);
+        for (const r of runs) { const E = [r[0], ...bsJoints(st, q.wi, r), r[1]];
+          if (tile) { o.push(dim(e + r[0], bot, e + r[0] + st.bs.tw, bot, 'h', bot + 130, F1)); if (r[1] - r[0] > st.bs.tw + 5) o.push(dim(e + r[0], bot, e + r[1], bot, 'h', bot + 330, F2)); }
+          else { o.push(chainH(E.map(v => e + v), bot, bot + 130, F2)); if (E.length > 2) o.push(dim(e + r[0], bot, e + r[1], bot, 'h', bot + 330, F2)); } }
+        const l0 = e + runs[0][0];
+        if (tile) o.push(dim(l0, y + BH - st.bs.th, l0, y + BH, 'v', l0 - 130, F1));
+        o.push(dim(l0, y, l0, y + BH, 'v', l0 - (tile ? 330 : 130), F2));
+        o.push(T(e + st.walls[q.wi].len / 2, bot + 540, 'Ốp ' + BSK[st.bs.k].toLowerCase() + ' ' + WN(q.wi), 'kb-dim kb-qs kb-qm', 62)); xr = Math.max(xr, e + st.walls[q.wi].len); }
+      y += BH + 800;
     }
-    const da = M.filter(b => b.n === 'Đá'), z0 = Math.min(...da.map(b => b.z[0]));
-    o.push(...da.map(b => b.pl ? '<path d="M' + b.pl.map(p => n(p[0]) + ' ' + n(y + p[1] - z0)).join('L') + 'Z" class="kb-stone kb-top"/>' : R(b.x[0], y + b.z[0] - z0, b.x[1] - b.x[0], b.z[1] - b.z[0], 'kb-stone kb-top')), ...da.flatMap(b => (b.ho || []).map(h => '<path d="M' + h.map(p => n(p[0]) + ' ' + n(y + p[1] - z0)).join('L') + 'Z" class="kb-hole"/>')));   // lỗ khoét chậu / bếp
-    for (const c of Q.ct) { const f = frame(st, c.wi), dep = c.wi === 3 ? 150 : 300, P = u => [f.o[0] + u * f.a[0] + dep * f.d[0], f.o[1] + u * f.a[1] + dep * f.d[1]];
-      { const Q2 = (u, v) => [f.o[0] + u * f.a[0] + v * f.d[0], f.o[1] + u * f.a[1] + v * f.d[1]], P2 = (u, v, k) => Q2(u, v)[k]; let ji = 0, hh = '';   // mạch kéo được ngay trên bản vẽ thống kê (cùng toạ độ mặt bằng, dời theo y)
-        for (const r of ctRuns(st, c.wi)) for (const j of ctJoints(st, c.wi, r)) { const v1 = c.wi === 3 ? -300 : 0, L = '<line x1="' + n(P2(j, v1, 0)) + '" y1="' + n(P2(j, v1, 1)) + '" x2="' + n(P2(j, D.lo, 0)) + '" y2="' + n(P2(j, D.lo, 1)) + '" class="';
-          hh += '<g class="kb-bsjh kb-bsjp" data-jk="ct" data-jw="' + c.wi + '" data-ji="' + ji++ + '" data-ax="' + f.a[0] + ',' + f.a[1] + '" style="cursor:' + (f.a[0] ? 'ew-resize' : 'ns-resize') + '"><title>Mạch mặt đá ' + j + ' – kéo để chỉnh</title>' + L + 'kb-bsj-hit"/>' + L + 'kb-bsj-l kb-ctj"/></g>'; }
-        if (hh) o.push('<g data-jl="plan" transform="translate(0 ' + n(y - z0) + ')">' + hh + '</g>'); }
-      for (const r of ctRuns(st, c.wi)) { const e = [r[0], ...ctJoints(st, c.wi, r), r[1]]; e.slice(1).forEach((x, k) => { const [px, pz] = P((x + e[k]) / 2); o.push(T(px, y + pz - z0, (x - e[k]) + '', 'kb-t kb-qw', 70)); }); } }
-    // thống kê ngay dưới từng tấm đá: diện tích sau khoét + kích thước, vị trí lỗ khoét (chậu: ghi kiểu lắp, mặc định âm)
-    let ex2 = 0;
-    for (const b of da) { const a = (b.pl ? areaP(b.pl) : (b.u[1] - b.u[0]) * (b.v[1] - b.v[0])) - (b.ho || []).reduce((c, h) => c + areaP(h), 0), yb = y + b.z[1] - z0 + 90, L = ['Tấm ' + (b.u[1] - b.u[0]) + ' × ' + (b.v[1] - b.v[0]) + ' · ' + m2(a) + ' m² (sau khoét)'];
-      for (const h of b.ho || []) { const [u0, u1, v0, v1] = h.uv || [0, 0, 0, 0]; L.push((h.top === 'hob' ? 'Bếp' : 'Chậu') + ': khoét ' + n(u1 - u0) + ' × ' + n(v1 - v0) + ' · cách đầu tấm ' + n(u0 - b.u[0]) + ' · cách mép trước ' + n(b.v[1] - v1) + (h.top === 'sink' ? ' · ' + MT[h.mt | 0] : ''));
-        o.push(T((Math.min(...h.map(p => p[0])) + Math.max(...h.map(p => p[0]))) / 2, y + (Math.min(...h.map(p => p[1])) + Math.max(...h.map(p => p[1]))) / 2 - z0 + 20, n(u1 - u0) + '×' + n(v1 - v0), 'kb-t kb-qw', 50)); }
-      L.forEach((t, i) => o.push(T(b.x[0], yb + i * 80, t, 'kb-dim kb-qs', 55))); ex2 = Math.max(ex2, L.length * 80); }
-    y += Math.max(...da.map(b => b.z[1])) - z0 + 250 + ex2;
-    qtyLines(st, Q).forEach(s => { o.push(T(X0, y, s, 'kb-dim kb-qs', 70)); y += 110; });
-    return {svg: o.join(''), h: y - top};
+    const da = M.filter(b => b.n === 'Đá'), z0 = Math.min(...da.map(b => b.z[0])), yTop = y + 650;   // 650: chỗ cho 3 hàng dim phía sau dãy tường 1
+    y = yTop;
+    const stoneD = b => b.pl ? '<path d="M' + b.pl.map(p => n(p[0]) + ' ' + n(y + p[1] - z0)).join('L') + 'Z" class="kb-qstone"/>' : R(b.x[0], y + b.z[0] - z0, b.x[1] - b.x[0], b.z[1] - b.z[0], 'kb-qstone');
+    o.push(...da.map(stoneD), ...da.flatMap(b => (b.ho || []).map(h => '<path d="M' + h.map(p => n(p[0]) + ' ' + n(y + p[1] - z0)).join('L') + 'Z" class="kb-hole"/>')));   // lỗ khoét chậu / bếp
+    // tay kéo mạch (kéo được ngay trên bản vẽ thống kê: cùng toạ độ mặt bằng, dời theo y)
+    for (const c of Q.ct) { const f = frame(st, c.wi), Q2 = (u, v) => [f.o[0] + u * f.a[0] + v * f.d[0], f.o[1] + u * f.a[1] + v * f.d[1]], P2 = (u, v, k) => Q2(u, v)[k]; let ji = 0, hh = '';
+      for (const r of ctRuns(st, c.wi)) for (const j of ctJoints(st, c.wi, r)) { const v1 = c.wi === 3 ? -300 : 0, L = '<line x1="' + n(P2(j, v1, 0)) + '" y1="' + n(P2(j, v1, 1)) + '" x2="' + n(P2(j, D.lo, 0)) + '" y2="' + n(P2(j, D.lo, 1)) + '" class="';
+        hh += '<g class="kb-bsjh kb-bsjp" data-jk="ct" data-jw="' + c.wi + '" data-ji="' + ji++ + '" data-ax="' + f.a[0] + ',' + f.a[1] + '" style="cursor:' + (f.a[0] ? 'ew-resize' : 'ns-resize') + '"><title>Mạch mặt đá ' + j + ' – kéo để chỉnh</title>' + L + 'kb-bsj-hit"/>' + L + 'kb-bsj-l kb-ctj"/></g>'; }
+      if (hh) o.push('<g data-jl="plan" transform="translate(0 ' + n(y - z0) + ')">' + hh + '</g>'); }
+    // dim từng dãy đá theo khung tường: u dọc tường, v từ lưng ra mép trước; hàng ngoài nằm phía sau lưng tủ (v âm)
+    const Pt = (f, u, v) => { const [x, z] = at(f, u, v); return [x, y + z - z0]; };
+    const horiz = f => Math.abs(f.a[0]) > .5;
+    const dU = (f, u0, e0, u1, e1, vA, fs) => { const p = Pt(f, u0, e0), q = Pt(f, u1, e1), r = Pt(f, u0, vA); return horiz(f) ? dim(p[0], p[1], q[0], q[1], 'h', r[1], fs) : dim(p[0], p[1], q[0], q[1], 'v', r[0], fs); };   // đo theo u, ngoài ở v = vA
+    const dV = (f, v0, v1, u, fs) => { const p = Pt(f, u, v0), q = Pt(f, u, v1); return horiz(f) ? dim(p[0], p[1], q[0], q[1], 'v', p[0], fs) : dim(p[0], p[1], q[0], q[1], 'h', p[1], fs); };   // đo theo v, đặt ngay tại u
+    for (const c of Q.ct) { const f = frame(st, c.wi), sl = da.filter(b => b.w === c.wi).sort((p, q) => p.u[0] - q.u[0]); if (!sl.length) continue;
+      const runs = []; for (const b of sl) { const l = runs.at(-1); if (l && b.u[0] - l.at(-1).u[1] <= 3) l.push(b); else runs.push([b]); }
+      let depthShown = false;
+      for (const run of runs) { const vmin = Math.min(...run.map(b => b.v[0])), vA = [vmin - 130, vmin - 330, vmin - 530];
+        const ed = run.map((b, k) => [b.u[0] - (k ? .5 : 0), b.u[1] + (k < run.length - 1 ? .5 : 0)]);   // mạch hở 1: lấy giữa mạch để tấm đúng số tròn
+        run.forEach((b, k) => { const [L0, L1] = ed[k], hs = (b.ho || []).filter(h => h.uv).sort((p, q) => p.uv[0] - q.uv[0]), v0 = b.v[0];
+          // hàng trong: vị trí + rộng lỗ khoét (dim ngắn); hàng ngoài: dài cả tấm; lỗ khoét thêm dim sâu qua tâm lỗ (sau – lỗ – trước)
+          let cu = L0, cv = v0; for (const h of hs) { const [a0, a1, b0] = h.uv; o.push(dU(f, cu, cv, a0, b0, vA[0], F1), dU(f, a0, b0, a1, b0, vA[0], F1)); cu = a1; cv = b0; }
+          if (hs.length) o.push(dU(f, cu, cv, L1, v0, vA[0], F1));
+          o.push(dU(f, L0, v0, L1, v0, vA[1], F2));
+          for (const h of hs) { const [a0, a1, b0, b1] = h.uv; o.push(dV(f, v0, b0, (a0 + a1) / 2, F1), dV(f, b0, b1, (a0 + a1) / 2, F1), dV(f, b1, b.v[1], (a0 + a1) / 2, F1)); }
+          // chiều sâu tổng: 1 lần mỗi dãy, đặt giữa khoảng trống rộng nhất của tấm (tránh lỗ khoét)
+          if (!depthShown) { const G = [L0, ...hs.flatMap(h => [h.uv[0], h.uv[1]]), L1], gp = []; for (let i = 0; i + 1 < G.length; i += 2) gp.push([G[i], G[i + 1]]); const g = gp.sort((p, q) => (q[1] - q[0]) - (p[1] - p[0]))[0];
+            o.push(dV(f, v0, b.v[1], (g[0] + g[1]) / 2, F2)); depthShown = true; } });
+        if (run.length > 1) o.push(dU(f, ed[0][0], vmin, ed.at(-1)[1], vmin, vA[2], F2)); } }
+    let yb = y + Math.max(...da.map(b => b.z[1])) - z0 + (st.island ? 700 : 200);
+    // bảng thống kê bên phải bản vẽ đá, ngay trong hình (in cùng tờ)
+    const xT = Math.max(xr, ...da.map(b => b.x[1])) + 800, rows = statRows(st, S).concat(da.flatMap(b => (b.ho || []).filter(h => h.uv).map(h => ['Khoét ' + (h.top === 'hob' ? 'bếp ' : 'chậu ') + n(h.uv[1] - h.uv[0]) + ' × ' + n(h.uv[3] - h.uv[2]), h.top === 'sink' ? MT[h.mt | 0] : '']))), C1 = 1750, C2 = 1250, RH = 128, TH = RH * (rows.length + 1);
+    o.push(R(xT, yTab, C1 + C2, TH, 'kb-qtb'), R(xT, yTab, C1 + C2, RH, 'kb-qth'), T(xT + 40, yTab + RH / 2, 'THỐNG KÊ ĐÁ · ỐP · PHỤ KIỆN', 'kb-dim kb-qs kb-qb', 62));
+    rows.forEach((r, i) => { const yy = yTab + RH * (i + 1); o.push('<line x1="' + n(xT) + '" y1="' + n(yy) + '" x2="' + n(xT + C1 + C2) + '" y2="' + n(yy) + '" class="kb-qln"/>', T(xT + 40, yy + RH / 2, r[0], 'kb-dim kb-qs' + (r[2] ? ' kb-qb' : ''), 56), T(xT + C1 + C2 - 40, yy + RH / 2, r[1], 'kb-dim kb-qs kb-qe' + (r[2] ? ' kb-qb' : ''), 56)); });
+    o.push('<line x1="' + n(xT + C1) + '" y1="' + n(yTab) + '" x2="' + n(xT + C1) + '" y2="' + n(yTab + TH) + '" class="kb-qln"/>');
+    yb = Math.max(yb, yTab + TH + 200); xr = xT + C1 + C2;
+    return {svg: o.join(''), h: yb - top, xr};
   }
   function drawSvg(st, sel, det, vl) {
     const A = act(st), E = EL(st), fl = st.ceil - E, W = st.walls.map(w => w.len), pb = planBox(st);
@@ -1461,7 +1490,7 @@
       x0 = Math.min(x0, pb[0] - G - PW - 200); x1 = Math.max(x1, pb[2] + G + PW + 200); y1 += 400;
     }
     let qs = '';
-    if (det) { const qy = y1 + 300, QB = qtyBody(st, M, ex, x0 + 800, qy); qs = '<g data-layer="qty">' + QB.svg + '</g>'; y1 = qy + QB.h + 300; }
+    if (det) { const qy = y1 + 300, QB = qtyBody(st, M, ex, x0 + 800, qy); qs = '<g data-layer="qty" class="kb-qd">' + QB.svg + '</g>'; y1 = qy + QB.h + 300; x1 = Math.max(x1, QB.xr + 300); }
     // đường gióng từ mép tủ dưới trên mặt bằng lên mặt đứng; tường 2 / tường 3 bẻ vuông góc qua đường chéo 45° ở góc
     const edges = wi => [...new Set(spans(st.walls[wi].lo).flatMap(s => [s.x, s.x + s.w]))];
     const side = st.shape === 'L' || st.shape === 'U';
