@@ -88,17 +88,17 @@ const P = (n, x, y, z, k = 'body') => ({n, k, x, y, z});
 test('physics: 2 tấm chồng nhau và tấm cô lập bị báo; khấu ct không tính chồng', () => {
   const a = P('A', [0, 18], [0, 800], [0, 500]), b = P('B', [10, 28], [100, 118], [0, 500]), c = P('C', [100, 118], [0, 800], [0, 500]);
   const r = GDC.physics([a, b, c]);
-  assert.ok(r.some(m => /^Chồng: A .* × B /.test(m)), 'A × B chồng');
+  assert.ok(r.some(m => /^Lấn [\d.]+ mm: A .* × B /.test(m)), 'A × B chồng');
   assert.ok(r.some(m => /^Ít liên kết: C .*\(0\)/.test(m)), 'C cô lập');
   // B cắm vào hồi A qua khấu: không chồng
   const a2 = {...a, ct: [{a: 'z', r: [0, 500], y: [100, 118]}]}, b2 = P('B', [18, 400], [100, 118], [0, 500]), b3 = P('B3', [0, 400], [100, 118], [0, 500]);
-  assert.deepEqual(GDC.physics([a2, b2]).filter(m => /^Chồng/.test(m)), []);
-  assert.ok(GDC.physics([a2, b3]).filter(m => /^Chồng/.test(m)).length === 0, 'phần chồng nằm trọn trong khấu');
+  assert.deepEqual(GDC.physics([a2, b2]).filter(m => /^Lấn/.test(m)), []);
+  assert.ok(GDC.physics([a2, b3]).filter(m => /^Lấn/.test(m)).length === 0, 'phần chồng nằm trọn trong khấu');
   assert.ok(GDC.physics([P('Z', [0, 0], [0, 10], [0, 10])]).some(m => /≤ 0/.test(m)), 'tấm kích thước 0');
 });
 test('physics: lỗ xuyên tấm (ho) không tính chồng; cánh (front) không kiểm liên kết', () => {
   const nóc = {...P('Nóc', [0, 600], [2000, 2018], [0, 300]), ho: [[[200, 20], [300, 20], [300, 120], [200, 120]]]}, hop = P('Hộp', [200, 218], [1000, 2700], [20, 120]);
-  assert.deepEqual(GDC.physics([nóc, hop]).filter(m => /^Chồng/.test(m)), []);
+  assert.deepEqual(GDC.physics([nóc, hop]).filter(m => /^Lấn/.test(m)), []);
   assert.deepEqual(GDC.physics([P('Cánh', [0, 400], [0, 800], [500, 518], 'front')]), []);
 });
 // 2 tủ cao kề nhau (kho / tủ lạnh) chỉ 1 hồi giữa, thùng chạm hồi cả 2 bên
@@ -114,9 +114,9 @@ for (const order of [['tl', 'kho'], ['kho', 'tl'], ['kho', 'kho'], ['tl', 'tl'],
 // đá / kẹp lợi cũng soát chồng với gỗ (cau-kien.md mục 8): đá nằm trên thùng là chạm, kẹp lợi đè hồi là lỗi
 test('physics: đá / kẹp lợi chồng gỗ là lỗi, nằm trên / ngoài là hợp lệ', () => {
   const C = require('../tu-core'), hoi = {x: [0, 18], y: [100, 830], z: [0, 582], k: 'body', n: 'Hồi'};
-  assert.deepEqual(C.physics([hoi, {x: [0, 600], y: [830, 850], z: [0, 600], k: 'stone', n: 'Đá'}]).filter(s => /^Chồng đá/.test(s)), []);
-  assert.deepEqual(C.physics([hoi, {x: [0, 600], y: [810, 830], z: [582, 600], k: 'stone', n: 'Kẹp lợi'}]).filter(s => /^Chồng đá/.test(s)), []);
-  assert.equal(C.physics([hoi, {x: [0, 600], y: [810, 830], z: [580, 600], k: 'stone', n: 'Kẹp lợi'}]).filter(s => /^Chồng đá/.test(s)).length, 1);
+  assert.deepEqual(C.physics([hoi, {x: [0, 600], y: [830, 850], z: [0, 600], k: 'stone', n: 'Đá'}]).filter(s => /^Lấn đá/.test(s)), []);
+  assert.deepEqual(C.physics([hoi, {x: [0, 600], y: [810, 830], z: [582, 600], k: 'stone', n: 'Kẹp lợi'}]).filter(s => /^Lấn đá/.test(s)), []);
+  assert.equal(C.physics([hoi, {x: [0, 600], y: [810, 830], z: [580, 600], k: 'stone', n: 'Kẹp lợi'}]).filter(s => /^Lấn đá/.test(s)).length, 1);
 });
 test('đảo + lọt: kẹp lợi không trùng cạnh gỗ, đá đảo đua ra ngoài hồi đầu đảo', () => {
   const st = mk(K.sampleL, s => { s.island = true; s.opt.lot = true; }), M = K.model(st), I = M.filter(b => b.w === 3);
@@ -164,4 +164,12 @@ test('Tay nắm sò: mọi tay nắm là sò 96 × 40, 2D cùng kiểu, link gi�
     assert.equal(K.stats(st).cups, H.length);
   }
   assert.equal(K.decode(K.encode(mk(K.sample))).opt.tn, 0, 'mặc định núm / thanh');
+});
+
+test('Vật lí: báo Lấn x mm và khe x mm', () => {
+  const A = {n: 'A', k: 'body', x: [0, 18], y: [0, 700], z: [0, 560]}, B = {n: 'B', k: 'body', x: [15, 600], y: [0, 18], z: [0, 560]}, C = {n: 'C', k: 'body', x: [600, 618], y: [0, 700], z: [0, 560]};
+  const r = GDC.physics([A, B, C]);
+  assert.ok(r.some(m => /^Lấn 3 mm: A /.test(m)), r.join('\n'));
+  const D = {n: 'D', k: 'body', x: [623, 641], y: [0, 700], z: [0, 560]};
+  assert.ok(GDC.physics([A, B, C, D]).some(m => /^Ít liên kết: D .*\(0\) · khe 5 mm/.test(m)));
 });

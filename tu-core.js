@@ -354,7 +354,7 @@
     const P = boxes.filter(b => PH.panel.has(b.k) && !/^(Tay nắm|Khe móc)/.test(b.n || ''));
     for (const b of P) if (A.some(a => !(b[a][1] - b[a][0] > 0))) say('Tấm kích thước ≤ 0: ' + nm(b));
     const ok = P.filter(b => A.every(a => b[a][1] - b[a][0] > 0));
-    const ov = (a, b, ax) => Math.min(a[ax][1], b[ax][1]) - Math.max(a[ax][0], b[ax][0]);
+    const ov = (a, b, ax) => Math.min(a[ax][1], b[ax][1]) - Math.max(a[ax][0], b[ax][0]), mm = v => Math.round(v * 10) / 10;
     for (let i = 0; i < ok.length; i++) for (let j = i + 1; j < ok.length; j++) {
       const a = ok[i], b = ok[j], d = A.map(ax => ov(a, b, ax));
       if (d.some(v => v <= T)) continue;
@@ -364,7 +364,7 @@
       if (a.fp && b.fp && a.fp.ax === b.fp.ax) v = clipArea(a.fp.w, b.fp.w) * d[a.fp.ax === 'x' ? 2 : 0];   // khung ghép chéo: chỉ tính phần đa giác giao nhau
       for (const o of [a, b]) for (const c of o.ct || []) { const t = {...R, [c.a]: [Math.max(R[c.a][0], c.r[0]), Math.min(R[c.a][1], c.r[1])], y: [Math.max(R.y[0], c.y[0]), Math.min(R.y[1], c.y[1])]}; const w = A.map(ax => t[ax][1] - t[ax][0]); if (w.every(x => x > 0)) v -= w[0] * w[1] * w[2]; }
       for (const o of [a, b]) for (const h of o.ho || []) { const xs = h.map(p => p[0]), zs = h.map(p => p[1]), w = [Math.min(R.x[1], Math.max(...xs)) - Math.max(R.x[0], Math.min(...xs)), Math.min(R.z[1], Math.max(...zs)) - Math.max(R.z[0], Math.min(...zs))]; if (w[0] > 0 && w[1] > 0) v -= w[0] * w[1] * d[1]; }   // lỗ xuyên tấm (ho: đa giác x, z)
-      if (v > 1) say('Chồng: ' + nm(a) + ' × ' + nm(b));
+      if (v > 1) say('Lấn ' + mm(Math.min(...d)) + ' mm: ' + nm(a) + ' × ' + nm(b));
     }
     // đá / kẹp lợi (stone) cũng không được chồng tấm gỗ: đá nằm trên thùng (tiếp xúc, dung sai 0,5) hoặc kẹp lợi nằm ngoài mặt cánh / hồi. pl = đa giác mặt bằng (bo góc), ho = lỗ khoét
     for (const s of boxes.filter(b => b.k === 'stone')) for (const p of ok) {
@@ -373,14 +373,17 @@
       let v = d[0] * d[1] * d[2];
       if (s.pl) v = clipArea(s.pl, [[p.x[0], p.z[0]], [p.x[1], p.z[0]], [p.x[1], p.z[1]], [p.x[0], p.z[1]]]) * d[1];
       for (const h of s.ho || []) { const xs = h.map(q => q[0]), zs = h.map(q => q[1]), w = [Math.min(p.x[1], Math.max(...xs)) - Math.max(p.x[0], Math.min(...xs)), Math.min(p.z[1], Math.max(...zs)) - Math.max(p.z[0], Math.min(...zs))]; if (w[0] > 0 && w[1] > 0) v -= w[0] * w[1] * d[1]; }
-      if (v > 1) say('Chồng đá: ' + nm(s) + ' × ' + nm(p));
+      if (v > 1) say('Lấn đá ' + mm(Math.min(...d)) + ' mm: ' + nm(s) + ' × ' + nm(p));
     }
     const cont = (a, b) => { if (A.every(x => ov(a, b, x) > T)) return true;   // cài khớp trong khấu (đã kiểm ở Chồng): tính là chạm
       for (const ax of A) { const o = A.filter(x => x !== ax); if (o.every(x => ov(a, b, x) > T) && (Math.abs(a[ax][1] - b[ax][0]) <= T || Math.abs(b[ax][1] - a[ax][0]) <= T)) return true; } return false; };
     const S = boxes.filter(b => PH.sup.has(b.k) && !/^(Tay nắm|Khe móc)/.test(b.n || ''));
     for (const a of ok) { if (a.k === 'front') continue;
       const n = S.filter(b => b !== a && cont(a, b)).length;
-      if (n < 2) say('Ít liên kết: ' + nm(a) + ' (' + n + ')'); }
+      if (n >= 2) continue;
+      // khe gần nhất tới cấu kiện chưa chạm (2 trục giao nhau, trục còn lại hở) – để biết thiếu bao nhiêu mm
+      let g = Infinity; for (const b of S) { if (b === a || cont(a, b)) continue; for (const ax of A) { const o = A.filter(x => x !== ax); if (o.every(x => ov(a, b, x) > T)) { const h = -ov(a, b, ax); if (h > 0 && h < g) g = h; } } }
+      say('Ít liên kết: ' + nm(a) + ' (' + n + ')' + (g <= 100 ? ' · khe ' + mm(g) + ' mm' : '')); }
     return out;
   }
   const api = {physics, n, clamp, esc, mmList, mmGroups, dim, chainH, chainV, uniq, zoomPan, cadScript, evenW, toggle, ui, method: METHOD, methodOf};
