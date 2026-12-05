@@ -796,3 +796,28 @@ test('05/12 (9): thùng tủ chậu PVC, đá góc khít + đổi mạch, đảo
   // đáy tủ trên góc có rãnh LED ngang
   assert.ok(M.some(b => b.n === 'Đáy' && b.m[1] === 'up' && L.walls[b.m[0]].up[b.m[2]].t === 'tcg' && b.v[0] === 171 && b.u[1] - b.u[0] === 21), 'rãnh LED tường kia cắt đáy tủ trên góc');
 });
+
+test('máy rửa bát: âm toàn phần / bán âm / độc lập, lọc loại theo mã', () => {
+  assert.deepEqual(K.dwKinds(''), ['mrb', 'mrbn', 'mrbb', 'mrbd'], 'không mã: đủ lựa chọn');
+  assert.deepEqual(K.dwKinds('Bosch SMS6ZCI00E'), ['mrbd']);
+  assert.deepEqual(K.dwKinds('SMI4HVS31E'), ['mrbb']);
+  assert.deepEqual(K.dwKinds('SMV4HVX00E'), ['mrb', 'mrbn']);
+  assert.deepEqual(K.dwKinds('Hafele HDW-F60A'), ['mrbd']);
+  assert.deepEqual(K.dwKinds('XYZ-123'), ['mrb', 'mrbn', 'mrbb', 'mrbd'], 'mã lạ không đoán');
+  for (const t of ['mrbb', 'mrbd']) {
+    const st = K.normalize(K.sampleU()), row = st.walls[0].lo, i = row.findIndex(x => x.t === 'mrb');
+    row[i].t = t; row[i].mc = 'x';
+    const E = K.normalize(K.decode(K.encode(st))), M = K.model(E).filter(b => b.m && b.m[1] === 'lo' && b.m[2] === i && b.m[0] === 0);
+    assert.equal(E.walls[0].lo[i].t, t, 'giữ loại qua link');
+    assert.ok(M.some(b => b.n === 'Bảng điều khiển'), t + ' có bảng điều khiển');
+    assert.equal(M.some(b => b.n === 'Mặt máy'), t === 'mrbb', 'chỉ bán âm có cánh');
+  }
+});
+
+test('hiện vật liệu: mặt cắt cũng tô vật liệu, mặt cắt tối hơn 1 tông', () => {
+  const st = K.normalize(K.sample()), on = K.drawSvg(st, null, true, {lf: {h: '#aabbcc'}, st: {h: '#556677'}}), off = K.drawSvg(st, null, true, null);
+  assert.match(on, /\.kb-secd \.kb-mv-lf-h[^{]*\{fill:url\(#kbm-lf-h\);filter:brightness\(\.8\)\}/, 'luật tô mặt cắt');
+  assert.match(on, /class="kb-stone[^"]* kb-mv-st-h"/, 'đá bị cắt gắn khoá vật liệu');
+  assert.doesNotMatch(on, /class="[^"]*kb-sv kb-mv/, 'nét thấy không tô');
+  assert.doesNotMatch(off, /brightness/, 'tắt Hiện vật liệu: không luật tô');
+});
