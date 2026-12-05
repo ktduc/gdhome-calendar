@@ -953,3 +953,12 @@ test('R&D 05/12 (B): tủ lạnh sát tủ thấp dùng hồi tủ thấp (chỉ
   assert.equal(g[0].y[0], 830); assert.equal(g[1].y[0], 0); assert.deepEqual(K.audit(b), []);
   const c = mk([{t: 'tl', w: 960, h: 1800, d: 650}]); assert.ok(hoiTl(c, 0).every(x => x.y[0] === 0));
 });
+
+test('R&D 05/12 (C): lợi gỗ tủ trên màu cánh; giáp góc L thay bằng nẹp góc 40 màu cánh phủ trước hồi', () => {
+  const st = K.normalize(K.sampleL()), M = K.model(st), up = M.filter(b => b.m && b.m[1] === 'up' && /^(Lợi gỗ|Nẹp góc)$/.test(b.n));
+  assert.ok(up.length && up.filter(b => b.w === 1 || b.n === 'Lợi gỗ').every(b => b.bo), 'mọi lợi gỗ / nẹp tủ trên mang cờ màu cánh');
+  const nep = up.filter(b => b.n === 'Nẹp góc' && b.w === 1);
+  assert.equal(nep.length, 1); assert.equal(nep[0].u[1] - nep[0].u[0], K.D.up === 350 ? 40 : 40, 'nẹp góc 40'); assert.equal(nep[0].v[1], K.D.up, 'phẳng mặt cánh');
+  assert.ok(!up.some(b => b.n === 'Lợi gỗ' && b.w === 1 && b.u[1] > 2000), 'không còn lợi gỗ ở góc');
+  assert.deepEqual(K.audit(st), []);
+});
