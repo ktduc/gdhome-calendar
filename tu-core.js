@@ -367,6 +367,7 @@
     }
     // đá / kẹp lợi (stone) cũng không được chồng tấm gỗ: đá nằm trên thùng (tiếp xúc, dung sai 0,5) hoặc kẹp lợi nằm ngoài mặt cánh / hồi. pl = đa giác mặt bằng (bo góc), ho = lỗ khoét
     for (const s of boxes.filter(b => b.k === 'stone')) for (const p of ok) {
+      if (p.pl) continue;   // ván cong bo góc là đa giác: chưa so được theo hình thật (chỉ có hộp bao)
       const d = A.map(ax => ov(s, p, ax)); if (d.some(v => v <= T)) continue;
       let v = d[0] * d[1] * d[2];
       if (s.pl) v = clipArea(s.pl, [[p.x[0], p.z[0]], [p.x[1], p.z[0]], [p.x[1], p.z[1]], [p.x[0], p.z[1]]]) * d[1];
