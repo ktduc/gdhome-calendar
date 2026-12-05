@@ -302,7 +302,7 @@
     const client = opts.mode === 'client';
     let st, sel = null, drag = null, swallow = false;
     const U = C.ui(rootEl, {
-      key: KEY, path: cfg.path, client, toast: opts.toast, cls: 'wd', normalize, decode, encode, summary, palLabel: 'Khoang và công năng', title: 'Mặt đứng ngoài + trong · mặt bằng · mặt cắt',
+      key: KEY, path: cfg.path, client, toast: opts.toast, plan: opts.plan, cls: 'wd', normalize, decode, encode, summary, palLabel: 'Khoang và công năng', title: 'Mặt đứng ngoài + trong · mặt bằng · mặt cắt',
       hint: cfg.hint,
       bar: '<label>Dài tường <input type="number" data-len step="50" min="600" max="9000"> mm</label>' +
       '<label>Trần <input type="number" data-ceil step="50" min="2200" max="4500"> mm</label>' +

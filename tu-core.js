@@ -254,14 +254,16 @@
     });
     return {
       q, draw, menu, say, openMenu, closeMenu,
-      // phương án lúc mở: link khách > nháp máy này > null (dùng mẫu)
+      // phương án lúc mở: bản vẽ của dự án (o.plan, trang /ban-ve-tu) > link khách > nháp máy này > null (dùng mẫu)
       initial() {
+        if (o.plan) return o.plan.data ? o.normalize(o.plan.data) : null;
         const mt = client && /[#&]p=([\w-]+)/.exec(location.hash), fromHash = mt ? o.decode(mt[1]) : null;
         if (fromHash) return fromHash;
         try { const raw = localStorage.getItem(o.key); return raw ? o.normalize(JSON.parse(raw)) : null; } catch { return null; }
       },
       save(st) {
-        try { localStorage.setItem(o.key, JSON.stringify(st)); } catch { /* bộ nhớ trình duyệt bị chặn: vẫn còn link */ }
+        if (o.plan) o.plan.save(st);
+        else try { localStorage.setItem(o.key, JSON.stringify(st)); } catch { /* bộ nhớ trình duyệt bị chặn: vẫn còn link */ }
         if (client) history.replaceState(null, '', '#p=' + o.encode(st));
         const s = JSON.stringify(st);
         if (restoring) { hist[pos] = s; return; }

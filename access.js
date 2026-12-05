@@ -7,7 +7,7 @@ const TRIAL_DAYS = 7;
 const TOOLS = ['/thong-ke', '/mau-tra-loi', '/', '/chot-ma', '/du-an', '/giao-viec', '/so-sanh', '/du-lieu', '/ve-hien-trang', '/bang-trang', '/nhan-su', '/tool-nho'];
 // API riêng của từng mục: không có quyền mục đó thì server chặn luôn, không chỉ ẩn nút
 const API_TOOL = [['/api/library', '/du-lieu'], ['/api/staff', '/nhan-su'], ['/api/boards', '/bang-trang'], ['/api/site-plans', '/ve-hien-trang'],
-  ['/api/reply-templates', '/mau-tra-loi'], ['/api/surveys', '/mau-tra-loi'], ['/api/compare', '/so-sanh'], ['/api/work', '/giao-viec'], ['/api/tool-nho', '/tool-nho']];
+  ['/api/reply-templates', '/mau-tra-loi'], ['/api/surveys', '/mau-tra-loi'], ['/api/compare', '/so-sanh'], ['/api/work', '/giao-viec'], ['/api/tool-nho', '/tool-nho'], ['/api/cabinet-plans', '/tool-nho']];   // bản vẽ tủ tách từ Tool nhỏ: dùng chung quyền Tool nhỏ
 const EMAIL = /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/;
 const DAY = 864e5;
 // Nick quản trị mặc định (anh Đức yêu cầu 01/12/2026), lưu dạng SHA-256 vì repo công khai

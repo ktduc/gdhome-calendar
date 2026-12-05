@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bản vẽ tủ · GD HOME</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Condensed:wght@400;500;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/shell.css">
+  <link rel="stylesheet" href="/tools.css">
+  <link rel="stylesheet" href="/tu-bep.css">
+  <link rel="stylesheet" href="/tu-ao.css">
+  <link rel="stylesheet" href="/ban-ve-tu.css">
+  <script src="/shell.js" defer></script>
+  <script src="/tu-core.js" defer></script>
+  <script src="/tu-3d.js" defer></script>
+  <script src="/tu-bep.js" defer></script>
+  <script src="/tu-ao.js" defer></script>
+  <script src="/tu-giay.js" defer></script>
+  <script src="/ban-ve-tu.js" defer></script>
+</head>
+<body class="bv-body gd-layout-body">
+  <header class="app-header">
+    <div class="header-left">
+      <a class="app-logo" href="/ban-ve-tu">
+        <img src="/gdhome-icon.png" class="header-logo-img" alt="GD HOME">
+        <span>Bản vẽ tủ</span>
+      </a>
+      <details class="gd-tools-menu" data-shell-menu></details>
+    </div>
+    <div class="header-right">
+      <div class="shell-toolbar">
+        <span id="save-status" class="save-status is-inline is-saved" role="status">✓ Đã lưu</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="gd-app-layout">
+   <aside class="shell-sidebar sidebar-compact" id="bv-sidebar" aria-label="Bản vẽ tủ theo dự án">
+    <details class="sb-collapsible" open>
+      <summary class="sb-head">Dự án</summary>
+      <div class="sb-body"><select id="bv-project" aria-label="Chọn dự án"><option value="">- Chọn dự án -</option></select></div>
+    </details>
+    <details class="sb-collapsible" open>
+      <summary class="sb-head">Bản vẽ của dự án</summary>
+      <div class="sb-body">
+        <nav class="sb-nav bv-list" id="bv-list" aria-label="Bản vẽ của dự án"></nav>
+        <div class="bv-add" id="bv-add">
+          <button type="button" class="btn btn-outline btn-sm" data-add="bep">+ Tủ bếp</button>
+          <button type="button" class="btn btn-outline btn-sm" data-add="ao">+ Tủ áo</button>
+          <button type="button" class="btn btn-outline btn-sm" data-add="giay">+ Tủ giày</button>
+        </div>
+      </div>
+    </details>
+   </aside>
+   <main class="bv-main gd-app-main">
+    <p class="bv-empty" id="bv-empty">Chọn dự án rồi chọn hoặc thêm bản vẽ tủ ở cột trái.</p>
+    <section class="bv-tool" id="bv-tool" aria-label="Bản vẽ tủ" hidden></section>
+   </main>
+  </div>
+</body>
+</html>

@@ -1282,7 +1282,7 @@
     try { det = localStorage.getItem(DKEY) !== '0'; } catch { /* mặc định chi tiết */ }
     let st, sel = null, msel = [], cur = 0, drag = null, swallowClick = false;
     const U = C.ui(rootEl, {
-      key: KEY, path: '/tu-bep', client, toast: opts.toast, normalize, decode, encode, summary, palLabel: 'Module tủ bếp', title: 'Mặt bằng + mặt đứng',
+      key: KEY, path: '/tu-bep', client, toast: opts.toast, plan: opts.plan, normalize, decode, encode, summary, palLabel: 'Module tủ bếp', title: 'Mặt bằng + mặt đứng',
       hint: 'Kéo module từ danh sách thả vào hình (hoặc bấm để thêm vào tường đang chọn) · kéo tủ trên hình để đổi chỗ (tủ trên – dưới đi cùng nhau, chữ L kéo được sang tường kia) · chọn nhiều khối liền nhau để gộp',
       bar: '<div class="kb-seg" role="group" aria-label="Dạng bếp">' + Object.entries({I: 'Chữ I', L: 'Chữ L', U: 'Chữ U', II: 'Song song'}).map(([k, v]) => '<button type="button" data-shape="' + k + '">' + v + '</button>').join('') + '</div>' +
       '<div class="kb-seg kb-own" data-own="a" role="group" aria-label="Góc tường 1 – tường 2: tường nào giữ tủ góc"><button type="button" data-ov="0" title="Tường 1 giữ tủ góc, tường 2 dừng trước góc">Góc trái: T1</button><button type="button" data-ov="1" title="Tường 2 giữ tủ góc, tường 1 bắt đầu sau góc">T2</button></div>' +

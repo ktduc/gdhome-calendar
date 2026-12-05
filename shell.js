@@ -177,7 +177,7 @@ window.GDHomeShell = (() => {
       ['/','Lập tiến độ',TOOL_ICON.calendar,'Lịch thiết kế và Timeline thi công.'],['/chot-ma','Chốt mã vật liệu',TOOL_ICON.tag,'Chọn, xác nhận và đặt vật liệu.']],
     [['/du-an','Quản lý dự án',TOOL_ICON.folder,'Hồ sơ dự án, HSKT và phối cảnh 3D.'],['/giao-viec','Giao việc thầu',TOOL_ICON.clipboard,'Nhà thầu, phiếu giao việc, ghép PDF hồ sơ.'],
       ['/so-sanh','Bảng so sánh',TOOL_ICON.compare,'Soạn bảng so sánh phương án, vật liệu cho khách.'],['/ve-hien-trang','Vẽ hiện trạng',TOOL_ICON.plan,'Khảo sát đo vẽ mặt bằng hiện trạng, xuất DXF.']],
-    [['/bang-trang','Bảng trắng',TOOL_ICON.board,'Mỗi dự án 1 bảng: ảnh, ghi chú, mặt bằng, phiếu khảo sát.'],['/nhan-su','Nhân viên',TOOL_ICON.users,'Thông tin nhân viên, bộ phận, chuyên môn, TAG.'],['/tool-nho','Tool nhỏ',TOOL_ICON.wrench,'Công cụ lặt vặt hằng ngày: bìa 3D, văn bản lưu ý.']]
+    [['/bang-trang','Bảng trắng',TOOL_ICON.board,'Mỗi dự án 1 bảng: ảnh, ghi chú, mặt bằng, phiếu khảo sát.'],['/nhan-su','Nhân viên',TOOL_ICON.users,'Thông tin nhân viên, bộ phận, chuyên môn, TAG.'],['/tool-nho','Tool nhỏ',TOOL_ICON.wrench,'Công cụ lặt vặt hằng ngày: bìa 3D, văn bản lưu ý.'],['/ban-ve-tu','Bản vẽ tủ',TOOL_ICON.plan,'Công năng tủ bếp, tủ áo, tủ giày theo từng dự án.']]
   ];
 
   function dropdown(command,label,glyph,body,variant = 'outline') {

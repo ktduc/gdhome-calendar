@@ -2496,18 +2496,18 @@ cases['home-nhom'] = async page => {
 };
 cases['home'] = async page => {
   // Trang chủ: 2 hàng công cụ đúng thứ tự, menu cùng thứ tự, logo về trang chủ, ảnh bìa, đổi nền; /du-lieu là trang riêng; gộp dự án
-  const order = ['/thong-ke','/mau-tra-loi','/','/chot-ma','/du-an','/giao-viec','/so-sanh','/ve-hien-trang','/bang-trang','/nhan-su','/tool-nho'];   // Thư viện vật liệu (/du-lieu) mở từ Chốt mã
+  const order = ['/thong-ke','/mau-tra-loi','/','/chot-ma','/du-an','/giao-viec','/so-sanh','/ve-hien-trang','/bang-trang','/nhan-su','/tool-nho','/ban-ve-tu'];   // Thư viện vật liệu (/du-lieu) mở từ Chốt mã
   for (const width of [1280,1440,1920,2560]) {
     await page.setViewportSize({width,height:900});
     await page.goto('/tools',{waitUntil:'domcontentloaded'});
     await page.locator('.home-tile').first().waitFor();
-    assert.deepEqual(await page.$$eval('.home-row', rows => rows.map(r => r.querySelectorAll('.home-tile').length)),[4,4,3]);
+    assert.deepEqual(await page.$$eval('.home-row', rows => rows.map(r => r.querySelectorAll('.home-tile').length)),[4,4,4]);
     assert.deepEqual(await page.$$eval('.home-tile', a => a.map(x => x.getAttribute('href'))),order);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),'Không tràn ngang ở ' + width);
   }
   assert.equal(await page.locator('#projects').count(),0,'Bỏ danh sách Dự án của tôi');
   await page.locator('.gd-tools-menu summary').click();
-  assert.deepEqual((await page.$$eval('.gd-tools-menu nav a', a => a.map(x => x.getAttribute('href')))).slice(0,11),order);
+  assert.deepEqual((await page.$$eval('.gd-tools-menu nav a', a => a.map(x => x.getAttribute('href')))).slice(0,order.length),order);
   await page.keyboard.press('Escape');
   // Ảnh bìa (chế độ không đăng nhập = 1 tài khoản, được sửa)
   await page.locator('.home-cover-actions:not([hidden])').waitFor();
@@ -2521,7 +2521,7 @@ cases['home'] = async page => {
   assert.equal(await page.locator('[data-tone-pick=sage]').getAttribute('aria-pressed'),'true','Tone nhớ trên máy');
   await page.locator('.gd-tools-menu summary').click();
   assert.match(await page.locator('.gd-tools-menu nav').evaluate(n => getComputedStyle(n).boxShadow),/\d{3,}px/,'Menu mở làm tối nền');
-  assert.equal(await page.locator('.gd-tools-menu nav svg').count(),13,'Icon đơn sắc SVG');
+  assert.equal(await page.locator('.gd-tools-menu nav svg').count(),14,'Icon đơn sắc SVG');
   await page.keyboard.press('Escape');
   // Logo ở trang khác về trang chủ
   await page.goto('/thong-ke',{waitUntil:'domcontentloaded'});
@@ -6688,15 +6688,21 @@ cases['21.7'] = async page => {
   console.log('21.7 720 mẫu '+JSON.stringify({...opening,...timing,initialReads}));
 };
 
+// Bản vẽ tủ (/ban-ve-tu): dự án giả, xoá bản vẽ cũ + nháp máy, tạo 1 bản vẽ mới loại kind
+async function openCabinet(page, kind) {
+  await page.route('**/api/projects', route => route.fulfill({json: {projects: [{id: 'pw-tu', name: 'Dự án test tủ'}], version: 1}}));
+  await page.goto('/ban-ve-tu?du-an=pw-tu', {waitUntil: 'domcontentloaded'});
+  await page.evaluate(k => { try { localStorage.removeItem('gd-tu-' + k); } catch {} return GDHomeShell.api('/api/cabinet-plans/pw-tu', {method: 'POST', body: {plans: []}}); }, kind);
+  await page.goto('/ban-ve-tu?du-an=pw-tu', {waitUntil: 'domcontentloaded'});
+  await page.locator('#bv-add [data-add=' + kind + ']').click();
+  await page.locator('#bv-tool .kb-draw svg').waitFor();
+}
+
 cases['tu-bep'] = async page => {
   // Công năng tủ bếp: danh mục trong Tool nhỏ – 1 hình chung (mặt đứng gióng thẳng mặt bằng), kéo thả module, chuột phải đổi loại + cỡ,
   // link gửi khách mở /tu-bep không cần đăng nhập, khách Chốt copy lại link
   await page.setViewportSize({width:2139,height:1043});
-  await page.goto('/tool-nho',{waitUntil:'domcontentloaded'});
-  await page.evaluate(() => { try { localStorage.removeItem('gd-tu-bep'); } catch {} });
-  await page.locator('#tn-nav [data-cat=bep]').click();
-  await page.locator('#tn-bep .kb-draw svg').waitFor();
-  assert.ok(await page.locator('.tn-pane').isHidden(), 'Ẩn lưới trang bìa');
+  await openCabinet(page, 'bep');
   assert.equal(await page.locator('[data-layer=elev]').count(), 1, 'Bếp chữ I: 1 mặt đứng');
   assert.ok(await page.locator('.kb-len2').isHidden(), 'Chữ I: ẩn ô dài tường 2');
   assert.equal(await page.locator('.kb-warn li').count(), 0, 'Mẫu gợi ý hợp lệ');
@@ -6888,12 +6894,9 @@ cases['tu-bep'] = async page => {
 cases['tu-giay'] = async page => {
   // Công năng tủ giày: cùng bộ dựng tủ chia khoang với tủ áo – ô hở chừa cánh, tủ thấp, ghế ngồi, link khách
   await page.setViewportSize({width:2139,height:1043});
-  await page.goto('/tool-nho',{waitUntil:'domcontentloaded'});
-  await page.evaluate(() => { try { localStorage.removeItem('gd-tu-giay'); } catch {} });
-  await page.locator('#tn-nav [data-cat=giay]').click();
-  const R = '#tn-giay ';
+  await openCabinet(page, 'giay');
+  const R = '#bv-tool ';
   await page.locator(R + '.kb-draw svg').waitFor();
-  assert.ok(await page.locator('#tn-ao').isHidden() && await page.locator('#tn-bep').isHidden(), 'Chỉ hiện tủ giày');
   assert.equal(await page.locator(R + '.kb-warn li').count(), 0, 'Mẫu hợp lệ');
   assert.equal(await page.locator(R + '[data-door]').count(), 0, 'Tủ giày không có cánh lùa');
   assert.ok(await page.locator(R + '[data-view=out] .wd-niche').count() >= 2, 'Mặt ngoài chừa ô hở (hộc dép + kệ hở)');
@@ -6927,12 +6930,9 @@ cases['tu-giay'] = async page => {
 cases['tu-ao'] = async page => {
   // Công năng tủ quần áo: danh mục trong Tool nhỏ – mặt đứng ngoài + trong, mặt bằng, mặt cắt; thêm khoang / công năng, FIT, chuột phải, Delete, link khách
   await page.setViewportSize({width:2139,height:1043});
-  await page.goto('/tool-nho',{waitUntil:'domcontentloaded'});
-  await page.evaluate(() => { try { localStorage.removeItem('gd-tu-ao'); } catch {} });
-  await page.locator('#tn-nav [data-cat=ao]').click();
-  const R = '#tn-ao ';
+  await openCabinet(page, 'ao');
+  const R = '#bv-tool ';
   await page.locator(R + '.kb-draw svg').waitFor();
-  assert.ok(await page.locator('#tn-bep').isHidden() && await page.locator('.tn-pane').isHidden(), 'Chỉ hiện tủ áo');
   assert.equal(await page.locator(R + '[data-layer=elev]').count(), 2, 'Mặt đứng ngoài + trong');
   assert.equal(await page.locator(R + '.kb-secd').count(), 1, 'Mặt cắt');
   assert.equal(await page.locator(R + '.kb-warn li').count(), 0, 'Mẫu hợp lệ');
@@ -6950,7 +6950,7 @@ cases['tu-ao'] = async page => {
   assert.equal(await page.locator(R + '[data-lo="2"].is-on').count(), 1, 'Lộ 2 ngăn kéo');
   assert.match(await page.locator(R + '[data-view=in] [data-col="1"][data-it="3"] title').textContent(), /Treo dài/, 'Treo trên cùng kéo sát nóc');
   // Ctrl+Z / Ctrl+Y và nút ↶ ↷ trên thanh tiêu đề; ẩn / hiện bảng công năng
-  const lo = () => page.evaluate(() => JSON.parse(localStorage.getItem('gd-tu-ao') || '{}').cols?.[1]?.lo || 0);
+  const lo = () => page.evaluate(() => GDBanVeTu.plan()?.data?.cols?.[1]?.lo || 0);
   await page.locator(R + '.kb-info').click();
   await page.keyboard.press('Control+z');
   assert.equal(await lo(), 0, 'Ctrl+Z bỏ lộ ngăn kéo');
@@ -6983,7 +6983,7 @@ cases['tu-ao'] = async page => {
   // kéo công năng từ danh sách thả vào khoang 1 (mặt đứng trong)
   await page.evaluate(() => {   // thả HTML5 (dragTo bị vùng công năng che): gần đáy khoang 1
     const dt = new DataTransfer(); dt.setData('text/x-wd', 'i:nk');
-    const el = document.querySelector('#tn-ao [data-view=in] [data-col="0"][data-it="0"]'), r = el.getBoundingClientRect();
+    const el = document.querySelector('#bv-tool [data-view=in] [data-col="0"][data-it="0"]'), r = el.getBoundingClientRect();
     el.dispatchEvent(new DragEvent('drop', {bubbles: true, cancelable: true, dataTransfer: dt, clientX: r.x + r.width / 2, clientY: r.bottom - 3}));
   });
   assert.match(await page.locator(R + '[data-view=in] [data-col="0"][data-it="0"] title').textContent(), /Ngăn kéo 200/, 'Thả ngăn kéo vào đáy khoang 1');
