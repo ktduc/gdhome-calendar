@@ -337,3 +337,14 @@ body.kb-page main { box-sizing: border-box; max-width: 2400px; margin: 0 auto; p
 
 /* 3D: nhãn số khi kéo mặt tấm */
 .gd3d-tip { position: absolute; z-index: 5; pointer-events: none; padding: 2px 8px; border-radius: 6px; background: #b0412e; color: #fff; font: 600 13px/1.5 system-ui, sans-serif; white-space: nowrap; }
+
+/* bảng trong bản vẽ: nút copy Excel, ô ghi mã, thiết bị thiếu bôi đỏ */
+.kb-qcopy { cursor: pointer; }
+.kb-qcopy rect { fill: #fff; stroke: #7d2025; stroke-width: 6; }
+.kb-qcopy text { fill: #7d2025; font-size: 56px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+.kb-qcopy:hover rect { fill: #f6e9e8; }
+.kb-qhit { fill: transparent; cursor: pointer; }
+.kb-qhit:hover { fill: rgba(125, 32, 37, .08); }
+.kb-qred { fill: #fde3e1; stroke: none; }
+.kb-qredt { fill: #c0392b !important; font-weight: 700; }
+@media print { .kb-qcopy, .kb-qhit { display: none; } }

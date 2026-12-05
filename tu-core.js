@@ -65,7 +65,8 @@
       : el.matches('.kb-sym') ? 2 : el.matches('.kb-app, .kb-burner, .kb-sink') ? 7 : el.matches('.kb-lead, .kb-pdiv, .kb-up-plan, .kb-blind, .kb-sv, .kb-pano') ? 1 : 0;
     const A = (k, la, ...v) => items.push({k, la, v});
     for (const el of svg.querySelectorAll('rect, line, circle, polygon, path, text')) {
-      if (el.closest('.kb-human, .kb-gio, .is-hid, .kb-dg, .kb-wa, title') || el.matches('.kb-floorp, .kb-dimline, .kb-glass, .kb-leaddot') || (el.matches('.kb-dim') && !el.matches('.kb-ttl'))) continue;
+      if (el.closest('.kb-human, .kb-gio, .is-hid, .kb-dg, .kb-wa, .kb-qcopy, .kb-qhit, .kb-hitbox, title') || el.matches('.kb-floorp, .kb-dimline, .kb-glass, .kb-leaddot') || (el.matches('.kb-dim') && !el.matches('.kb-ttl, .kb-qs'))) continue;
+      if (el.tagName !== 'text') { const cs = getComputedStyle(el), no = c => !c || c === 'none' || c === 'transparent' || /,\s*0\)$/.test(c); if (no(cs.stroke) && no(cs.fill) || cs.display === 'none' || +cs.opacity === 0) continue; }   // nét vô hình (vùng bấm chọn tủ, mạch kéo…) không xuất
       const m = inv.multiply(el.getScreenCTM()), la = layer(el), g = k => +el.getAttribute(k) || 0;
       if (el.tagName === 'rect') { const x = g('x'), y = g('y'), w = g('width'), h = g('height'); if (w > 0 && h > 0) A('P', la, 1, ...[[x, y], [x + w, y], [x + w, y + h], [x, y + h]].flatMap(([a, b]) => tr(m, a, b))); }
       else if (el.tagName === 'line') A('L', la, ...tr(m, g('x1'), g('y1')), ...tr(m, g('x2'), g('y2')));

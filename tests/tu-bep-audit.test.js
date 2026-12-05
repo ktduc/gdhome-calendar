@@ -248,3 +248,15 @@ test('Ray ngăn kéo: dài chuẩn bội 50 = sâu thùng ngăn kéo, thống k�
   const S = K.stats(st); assert.equal(Object.values(S.rails).reduce((a, b) => a + b, 0), R.length / 2);
   assert.match(K.statsHtml(st), /Ray bi giảm chấn dài \d+/);
 });
+
+test('Bảng trong bản vẽ: đá – ốp · phụ kiện (mã tự ghi, giữ qua link) · thiết bị (khoang, thiếu mã bôi đỏ); copy Excel (R&D 06/12)', () => {
+  const st = K.normalize({...K.sampleL(), pk: {'Bản lề giảm chấn thẳng': 'Hafele 311.01.500'}});
+  const [da, pk, tb] = K.qTables(st);
+  assert.deepEqual([da.id, pk.id, tb.id], ['da', 'pk', 'tb']);
+  assert.equal(pk.r.find(r => r.pk === 'Bản lề giảm chấn thẳng').c[2], 'Hafele 311.01.500');
+  assert.equal(K.decode(K.encode(st)).pk['Bản lề giảm chấn thẳng'], 'Hafele 311.01.500', 'mã giữ qua link');
+  const fr = tb.r.find(r => r.c[0] === 'Tủ lạnh'); assert.ok(fr.red && /^\d+ × \d+ × \d+$/.test(fr.c[2]), 'tủ lạnh: khoang R × C × S, chưa mã = đỏ');
+  assert.ok(tb.r.some(r => r.c[0] === 'Bếp') && tb.r.some(r => r.c[0] === 'Chậu rửa'));
+  assert.equal(K.tsv(pk).split('\n')[0], 'Phụ kiện\tSố lượng\tMã (bấm để ghi)');
+  const svg = K.drawSvg(st, null, true); assert.ok(svg.includes('data-qcopy="tb"') && svg.includes('class="kb-qred"') && !/NaN|undefined/.test(svg));
+});

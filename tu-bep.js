@@ -182,6 +182,33 @@
   const statRows = (st, S = stats(st)) => [['Đá mặt bếp (tấm chưa khoét)', m2(S.stone) + ' m²'], ['Kẹp lợi (' + (Math.round(S.apron / 10) / 100) + ' m × 40)', m2(S.apronA) + ' m²'], ['Tổng đá (mặt + kẹp lợi)', m2(S.stoneAll) + ' m²', 1]]
     .concat(S.walls.map(w => ['Ốp ' + WN(w.wi), m2(w.area) + ' m²' + (w.tiles ? ' · ' + w.tiles + ' viên' : '')]), st.bs?.k ? [['Ốp tường – tổng', m2(S.clad) + ' m²', 1], ...(S.tiles ? [['Gạch ốp – tổng', S.tiles + ' viên (tính cả cắt)']] : [])] : [],
       [['LED', S.ledN + ' đoạn · ' + (Math.round(S.ledLen / 10) / 100) + ' m'], ['Tay nắm (thanh)', S.handles + ' cái'], ['Núm', S.knobs + ' cái'], ...(S.cups ? [['Tay nắm sò', S.cups + ' cái']] : []), ...Object.entries(S.hinges || {}).map(([k, v]) => ['Bản lề giảm chấn ' + k, v + ' cái']), ...Object.entries(S.rails || {}).map(([k, v]) => ['Ray bi giảm chấn dài ' + k, v + ' bộ']), ...(S.legs ? [['Chân tăng chỉnh (cao ' + H.chan + ')', S.legs + ' cái']] : [])]);
+  // bảng trong bản vẽ: [{id, t (tiêu đề), h (đầu cột), w (rộng cột), r: [{c: ô, b: in đậm, red: thiếu, pk: khoá ô mã, eq: mở bảng thiết bị}]}]
+  function qTables(st, M = model(st), S = stats(st, M)) {
+    const R0 = statRows(st, S), iL = R0.findIndex(r => r[0] === 'LED'), da = M.filter(b => b.n === 'Đá');
+    const dr = R0.slice(0, iL).map(r => ({c: [r[0], r[1]], b: r[2]})).concat(da.flatMap(b => (b.ho || []).filter(h => h.uv).map(h => ({c: ['Khoét ' + (h.top === 'hob' ? 'bếp ' : 'chậu ') + n(h.uv[1] - h.uv[0]) + ' × ' + n(h.uv[3] - h.uv[2]), h.top === 'sink' ? MT[h.mt | 0] : '']}))));
+    // phụ kiện: dòng thống kê (LED, tay nắm, bản lề, ray, chân) + phụ kiện trong tủ (rổ, giá…) đếm theo tủ
+    const acc = {}; new Set(M.filter(b => b.k === 'acc' && b.m && !/^(Bản lề|Ray bi|Chân tăng)$/.test(b.n)).map(b => b.m.join('|') + '|' + b.n)).forEach(k => { const nm = k.split('|').pop(); acc[nm] = (acc[nm] || 0) + 1; });
+    const pr = R0.slice(iL).filter(r => !/^\D+: 0|^0 /.test(r[1]) && !/^0 cái/.test(r[1])).map(r => [r[0], r[1]]).concat(Object.entries(acc).map(([k, v]) => [k, v + ' bộ'])).map(([a, b]) => ({c: [a, b, st.pk?.[a] || ''], pk: a}));
+    return [{id: 'da', t: 'THỐNG KÊ ĐÁ · ỐP', h: ['Hạng mục', 'Số lượng'], w: [1750, 1250], r: dr},
+      {id: 'pk', t: 'PHỤ KIỆN BẾP', h: ['Phụ kiện', 'Số lượng', 'Mã (bấm để ghi)'], w: [1600, 800, 1100], r: pr},
+      {id: 'tb', t: 'THIẾT BỊ – KHOANG ĐANG ĐỂ', h: ['Thiết bị', 'Vị trí', 'Khoang R × C × S', 'Mã'], w: [1050, 1050, 1250, 1000], r: equip(st, M).map(e => ({c: [e.n, e.at, e.sz, e.code || 'CHƯA CÓ'], red: !e.code, eq: 1}))}];
+  }
+  // thiết bị theo tủ: khoang lọt lòng (giữa 2 hồi, theo khối 3D) để gửi khách chọn máy. Mã: chậu / bếp = mã nhập ở 🔌 Thiết bị, máy khác = bảng thiết bị (st.eqt) theo loại, lần lượt
+  function equip(st, M = model(st)) {
+    const V = lv(st), K = H.panel, used = {}, out = [], take = k => { const L = (st.eqt || []).filter(x => x.k === k), i = used[k] = (used[k] ?? -1) + 1, x = L[i]; return x ? [x.c, x.b].filter(Boolean).join(' ') : ''; };
+    const wid = (wi, x, x1) => { const H2 = M.filter(b => b.w === wi && b.n === 'Hồi' && b.y[1] > V.mat), a = Math.max(x, ...H2.filter(b => b.u[1] <= x + K + 1 && b.u[1] >= x - 1).map(b => b.u[1])), c = Math.min(x1, ...H2.filter(b => b.u[0] >= x1 - K - 1 && b.u[0] <= x1 + 1).map(b => b.u[0])); return Math.round(c - a); };
+    for (const wi of act(st)) for (const r of ['lo', 'up']) for (const s of spans(st.walls[wi][r] || [])) { if (s.p) continue; const t = TYPES[s.t], it = st.walls[wi][r][s.i], at = WN(wi) + (r === 'up' ? ' · trên #' : ' · dưới #') + (s.i + 1), mm = [wi, r, s.i] + '', mine = M.filter(b => String(b.m) === mm);
+      const app = nm => mine.find(b => b.k === 'app' && b.n === nm), hy = b => b ? Math.round(b.y[1] - b.y[0] + 20) : '?', W = wid(wi, s.x, s.x + s.w), DZ = Math.round(Math.max(0, ...mine.filter(b => b.k === 'body').map(b => b.v[1]))) || D.lo, cut = k => { const c = cutOf(s, k, s.x, s.x + s.w); return Math.round(c[1] - c[0]) + ' × ' + Math.round(c[3] - c[2]); };
+      if (t.top === 'sink') { const k = eqOf(it); out.push({n: 'Chậu rửa', at, sz: 'khoét ' + cut(k) + ' · sâu chậu ≤ ' + k[2], code: it.mc}, {n: 'Vòi rửa', at, sz: '—', code: take('voi')}); }
+      if (t.top === 'hob') { const k = eqOf(it); out.push({n: 'Bếp', at, sz: 'khoét ' + cut(k) + ' · mặt kính ≤ ' + (s.w - 20), code: it.mc}); }
+      if (t.f === 'oven') out.push({n: 'Lò nướng âm', at, sz: W + ' × ' + hy(app('Lò nướng')) + ' × ' + DZ, code: take('lo')});
+      if (t.f === 'ovens') out.push({n: 'Lò nướng âm', at, sz: W + ' × ' + hy(app('Lò nướng')) + ' × ' + DZ, code: take('lo')}, {n: 'Lò vi sóng âm', at, sz: W + ' × ' + hy(app('Vi sóng')) + ' × ' + DZ, code: take('vs')});
+      if (/^mrb/.test(s.t)) out.push({n: 'Máy rửa bát', at, sz: s.w + ' × ' + Math.round(V.mat - H.da) + ' × ' + DZ, code: take('mrb')});
+      if (t.f === 'hood' || t.f === 'hoodin') out.push({n: 'Hút mùi', at, sz: (t.f === 'hoodin' ? 'lòng ' + (s.w - 2 * K) : 'rộng ' + s.w), code: take('hut')});
+      if (t.f === 'fridge') { const sh = mine.find(b => b.n === 'Đợt trên tủ lạnh'); out.push({n: 'Tủ lạnh', at, sz: W + ' × ' + (sh ? Math.round(sh.y[0]) : '?') + ' × ' + DZ, code: take('tl')}); } }
+    return out;
+  }
+  const tsv = tb => [tb.h, ...tb.r.map(r => r.c)].map(c => c.map(v => String(v).replace(/[\t\n]/g, ' ')).join('\t')).join('\n');   // copy dán thẳng vào Excel
   const statsHtml = (st, S = stats(st)) => '<table class="kb-stat"><thead><tr><th>Hạng mục</th><th>Số lượng</th></tr></thead><tbody>' +
     statRows(st, S).map(r => '<tr' + (r[2] ? ' class="kb-tot"' : '') + '><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>').join('') + '</tbody></table>';
 
@@ -205,6 +232,8 @@
   ], island: false, aisle: 1200});
   // Dữ liệu từ link/bộ nhớ: chỉ nhận loại tủ đã biết, số đo trong khoảng hợp lý (link ai cũng sửa được)
   // bảng thiết bị dán hàng loạt / đọc từ ảnh: {k: loại, c: mã, b: hãng, n: tên, p: KT sản phẩm, u: KT khoét đá}
+  // mã phụ kiện anh tự ghi trong bảng phụ kiện: {tên dòng: mã}
+  const normPk = p => Object.fromEntries(Object.entries(p && typeof p === 'object' ? p : {}).filter(([k, v]) => typeof k === 'string' && k.length <= 80 && typeof v === 'string' && v.trim()).slice(0, 60).map(([k, v]) => [k, v.trim().slice(0, 60)]));
   const EQK = {bep: 'Bếp', chau: 'Chậu', voi: 'Vòi', hut: 'Hút mùi', lo: 'Lò nướng', vs: 'Vi sóng', mrb: 'Máy rửa bát', tl: 'Tủ lạnh', khac: 'Khác'};
   const normEqt = L => (Array.isArray(L) ? L : []).filter(x => x && EQK[x.k]).slice(0, 60).map(x => ({k: x.k, ...Object.fromEntries(['c', 'b', 'n', 'p', 'u'].map(f => [f, String(x[f] || '').slice(0, f === 'n' ? 120 : 80)]))}));
   // đọc kết quả AI trả về theo dòng "LOẠI | MÃ | HÃNG | TÊN | KT sản phẩm | KT khoét" (dùng chung server /api/catalogue/equipment-list và ô "Dán kết quả")
@@ -225,7 +254,7 @@
     walls[4].len = walls[3].len;   // mặt sau đảo luôn dài bằng đảo
     const op = src.opt || {}, opt = {khe: !!op.khe, lot: !!op.lot, pano: !!op.pano, hs: op.pano && HS[op.hs | 0] ? op.hs | 0 : 0, gap: [0, 2, 3].includes(+op.gap) ? +op.gap : 0, tn: op.tn == 1 ? 1 : 0}, shape = Object.hasOwn(SHAPES, src.shape) ? src.shape : 'I';
     const ow = src.own || {}, own = {a: ow.a === 1 ? 1 : 0, b: ow.b === 0 ? 0 : 2};
-    return tidy({shape, ceil: clamp(src.ceil || H.ceil, M0.ceilMin, M0.ceilMax), walls, opt, own, eqt: normEqt(src.eqt), bs: normBs(src.bs), ct: {j: [0, 1, 2, 3, 4].map(i => (Array.isArray(src.ct?.j?.[i]) ? src.ct.j[i] : []).slice(0, 10).map(x => clamp(x, 0, 9000)).sort((p, q) => p - q))}, mat: normMat(src.mat), ends: [0, 1, 2].map(i => (+src.ends?.[i] || 0) & 3), island: !!src.island && shape !== 'II', aisle: clamp(src.aisle || 1200, 800, 3000), cw: [0, 1].map(i => src.cw?.[i] ? 1 : 0), ix: src.ix == null || src.ix === '' ? null : clamp(src.ix, 0, 9000)});
+    return tidy({shape, ceil: clamp(src.ceil || H.ceil, M0.ceilMin, M0.ceilMax), walls, opt, own, eqt: normEqt(src.eqt), pk: normPk(src.pk), bs: normBs(src.bs), ct: {j: [0, 1, 2, 3, 4].map(i => (Array.isArray(src.ct?.j?.[i]) ? src.ct.j[i] : []).slice(0, 10).map(x => clamp(x, 0, 9000)).sort((p, q) => p - q))}, mat: normMat(src.mat), ends: [0, 1, 2].map(i => (+src.ends?.[i] || 0) & 3), island: !!src.island && shape !== 'II', aisle: clamp(src.aisle || 1200, 800, 3000), cw: [0, 1].map(i => src.cw?.[i] ? 1 : 0), ix: src.ix == null || src.ix === '' ? null : clamp(src.ix, 0, 9000)});
   }
   // vật liệu: thùng / cánh, tủ dưới / tủ trên độc lập (lb lf ub uf) – mã gỗ từ Dữ liệu dùng chung: n tên, a ảnh map (tên asset), h màu
   const MATS = [['lb', 'Thùng dưới'], ['lf', 'Cánh dưới'], ['ub', 'Thùng trên'], ['uf', 'Cánh trên'], ['st', 'Mặt đá']];   // st: đá mặt bếp, ốp tường đá dùng chung
@@ -240,12 +269,12 @@
   const unpack = s => String(s || '').split(',').filter(Boolean).map(z0e => { const [z00, eds] = z0e.split('$'), [z0, mt] = z00.split('^'), [z, mc, mn] = z0.split('@'), [x, e] = z.split('~'), [t, w, h, d] = x.split('.'); const dec = v => { try { return decodeURIComponent(v || ''); } catch { return ''; } }; return {t: t.replace(/[+!]+$/, ''), w: +w, h: +h || 0, d: +d || 0, sh: /\+!?$/.test(t), fix: t.endsWith('!'), ...(e ? {k: e.split('x').map(Number)} : {}), ...(mc || mn ? {mc: dec(mc), mn: dec(mn)} : {}), ...(+mt ? {mt: +mt} : {}), ...(eds ? (() => { try { return {ed: JSON.parse(decodeURIComponent(eds))}; } catch { return {}; } })() : {})}; });
   function encode(st) {
     const op = st.opt || {};
-    return btoa(JSON.stringify({s: st.shape, c: st.ceil, o: (op.khe ? 1 : 0) | (op.lot ? 2 : 0) | (op.pano ? 4 : 0) | ((op.hs | 0) << 3) | ({0: 0, 2: 1, 3: 2}[op.gap | 0] << 6) | (op.tn ? 256 : 0), i: st.island ? 1 : 0, e: st.ends, a: st.aisle, x: st.ix ?? undefined, h: st.cw?.some(v => v) ? st.cw : undefined, g: (st.own?.a === 1 ? 1 : 0) | (st.own?.b === 0 ? 2 : 0), q: st.ct?.j.some(a => a.length) ? st.ct.j : undefined, b: st.bs && [st.bs.k, st.bs.h, st.bs.tw, st.bs.th, st.bs.m, st.bs.j, st.bs.c || undefined], w: st.walls.map(w => [w.len, pack(w.lo), pack(w.up)])})).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    return btoa(JSON.stringify({s: st.shape, c: st.ceil, o: (op.khe ? 1 : 0) | (op.lot ? 2 : 0) | (op.pano ? 4 : 0) | ((op.hs | 0) << 3) | ({0: 0, 2: 1, 3: 2}[op.gap | 0] << 6) | (op.tn ? 256 : 0), ...(Object.keys(st.pk || {}).length ? {pk: encodeURIComponent(JSON.stringify(st.pk))} : {}), i: st.island ? 1 : 0, e: st.ends, a: st.aisle, x: st.ix ?? undefined, h: st.cw?.some(v => v) ? st.cw : undefined, g: (st.own?.a === 1 ? 1 : 0) | (st.own?.b === 0 ? 2 : 0), q: st.ct?.j.some(a => a.length) ? st.ct.j : undefined, b: st.bs && [st.bs.k, st.bs.h, st.bs.tw, st.bs.th, st.bs.m, st.bs.j, st.bs.c || undefined], w: st.walls.map(w => [w.len, pack(w.lo), pack(w.up)])})).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   }
   function decode(code) {
     try {
       const o = JSON.parse(atob(String(code).replace(/-/g, '+').replace(/_/g, '/')));
-      return normalize({shape: o.s, ceil: o.c, opt: {khe: o.o & 1, lot: o.o & 2, pano: o.o & 4, hs: (o.o >> 3) & 7, gap: [0, 2, 3][(o.o >> 6) & 3] || 0, tn: o.o & 256 ? 1 : 0}, island: o.i, ends: o.e, aisle: o.a, ix: o.x, cw: o.h, own: {a: o.g & 1 ? 1 : 0, b: o.g & 2 ? 0 : 2}, ct: {j: o.q}, bs: o.b && {k: o.b[0], h: o.b[1], tw: o.b[2], th: o.b[3], m: o.b[4], j: o.b[5], c: o.b[6]}, walls: (o.w || []).map(w => ({len: w[0], lo: unpack(w[1]), up: unpack(w[2])}))});
+      return normalize({shape: o.s, ceil: o.c, opt: {khe: o.o & 1, lot: o.o & 2, pano: o.o & 4, hs: (o.o >> 3) & 7, gap: [0, 2, 3][(o.o >> 6) & 3] || 0, tn: o.o & 256 ? 1 : 0}, pk: (() => { try { return o.pk ? JSON.parse(decodeURIComponent(o.pk)) : {}; } catch { return {}; } })(), island: o.i, ends: o.e, aisle: o.a, ix: o.x, cw: o.h, own: {a: o.g & 1 ? 1 : 0, b: o.g & 2 ? 0 : 2}, ct: {j: o.q}, bs: o.b && {k: o.b[0], h: o.b[1], tw: o.b[2], th: o.b[3], m: o.b[4], j: o.b[5], c: o.b[6]}, walls: (o.w || []).map(w => ({len: w[0], lo: unpack(w[1]), up: unpack(w[2])}))});
     } catch { return null; }
   }
 
@@ -1527,11 +1556,18 @@
         if (run.length > 1) o.push(dU(f, ed[0][0], vmin, ed.at(-1)[1], vmin, vA[2], F2)); } }
     let yb = y + Math.max(...da.map(b => b.z[1])) - z0 + (st.island ? 700 : 200);
     // bảng thống kê bên phải bản vẽ đá, ngay trong hình (in cùng tờ)
-    const xT = Math.max(xr, ...da.map(b => b.x[1])) + 800, rows = statRows(st, S).concat(da.flatMap(b => (b.ho || []).filter(h => h.uv).map(h => ['Khoét ' + (h.top === 'hob' ? 'bếp ' : 'chậu ') + n(h.uv[1] - h.uv[0]) + ' × ' + n(h.uv[3] - h.uv[2]), h.top === 'sink' ? MT[h.mt | 0] : '']))), C1 = 1750, C2 = 1250, RH = 128, TH = RH * (rows.length + 1);
-    o.push(R(xT, yTab, C1 + C2, TH, 'kb-qtb'), R(xT, yTab, C1 + C2, RH, 'kb-qth'), T(xT + 40, yTab + RH / 2, 'THỐNG KÊ ĐÁ · ỐP · PHỤ KIỆN', 'kb-dim kb-qs kb-qb', 62));
-    rows.forEach((r, i) => { const yy = yTab + RH * (i + 1); o.push('<line x1="' + n(xT) + '" y1="' + n(yy) + '" x2="' + n(xT + C1 + C2) + '" y2="' + n(yy) + '" class="kb-qln"/>', T(xT + 40, yy + RH / 2, r[0], 'kb-dim kb-qs' + (r[2] ? ' kb-qb' : ''), 56), T(xT + C1 + C2 - 40, yy + RH / 2, r[1], 'kb-dim kb-qs kb-qe' + (r[2] ? ' kb-qb' : ''), 56)); });
-    o.push('<line x1="' + n(xT + C1) + '" y1="' + n(yTab) + '" x2="' + n(xT + C1) + '" y2="' + n(yTab + TH) + '" class="kb-qln"/>');
-    yb = Math.max(yb, yTab + TH + 200); xr = xT + C1 + C2;
+    let xT = Math.max(xr, ...da.map(b => b.x[1])) + 800; const RH = 128;
+    for (const tb of qTables(st, M, S)) {   // các bảng xếp ngang; nút copy Excel trên đầu mỗi bảng (không in, không xuất CAD)
+      const W = tb.w.reduce((a, b) => a + b, 0), TH = RH * (tb.r.length + 2), xs = tb.w.map((_, j) => xT + tb.w.slice(0, j).reduce((a, b) => a + b, 0));
+      o.push(R(xT, yTab, W, TH, 'kb-qtb'), R(xT, yTab, W, RH, 'kb-qth'), T(xT + 40, yTab + RH / 2, tb.t, 'kb-dim kb-qs kb-qb', 62),
+        '<g class="kb-qcopy" data-qcopy="' + tb.id + '"><rect x="' + n(xT + W - 520) + '" y="' + n(yTab - 150) + '" width="520" height="120" rx="24"/><text x="' + n(xT + W - 260) + '" y="' + n(yTab - 90) + '">⧉ Copy Excel</text></g>');
+      [tb.h, ...tb.r].forEach((r, i) => { const yy = yTab + RH * (i + 1), c = r.c || r; if (r.red) o.push(R(xT, yy, W, RH, 'kb-qred'));
+        o.push('<line x1="' + n(xT) + '" y1="' + n(yy) + '" x2="' + n(xT + W) + '" y2="' + n(yy) + '" class="kb-qln"/>');
+        c.forEach((v, j) => { const e = j && j === c.length - 1 && tb.id === 'da'; if (v !== '') o.push(T(e ? xs[j] + tb.w[j] - 40 : xs[j] + 40, yy + RH / 2, v, 'kb-dim kb-qs' + (e ? ' kb-qe' : '') + (!i || r.b ? ' kb-qb' : '') + (r.red && v === 'CHƯA CÓ' ? ' kb-qredt' : ''), 56)); });
+        if (r.pk) o.push('<rect x="' + n(xs.at(-1)) + '" y="' + n(yy) + '" width="' + n(tb.w.at(-1)) + '" height="' + RH + '" class="kb-qhit" data-pk="' + r.pk.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;') + '"><title>Bấm để ghi mã</title></rect>');
+        if (r.eq) o.push('<rect x="' + n(xT) + '" y="' + n(yy) + '" width="' + n(W) + '" height="' + RH + '" class="kb-qhit" data-act="eqdlg"><title>Bấm để nhập thông tin thiết bị</title></rect>'); });
+      xs.slice(1).forEach(x => o.push('<line x1="' + n(x) + '" y1="' + n(yTab + RH) + '" x2="' + n(x) + '" y2="' + n(yTab + TH) + '" class="kb-qln"/>'));
+      yb = Math.max(yb, yTab + TH + 200); xr = xT + W; xT += W + 300; }
     return {svg: o.join(''), h: yb - top, xr};
   }
   function drawSvg(st, sel, det, vl) {
@@ -2105,6 +2141,8 @@
         else { const q = model(st).find(q => q.m && q.m[0] === sel.wi && q.m[1] === sel.row && q.m[2] === sel.i && q.ek === pan); if (q) { const x0 = spans(st.walls[sel.wi][sel.row])[sel.i].x, k = '+' + (Math.max(0, ...Object.keys(it.ed).filter(k => k[0] === '+').map(k => +k.slice(1))) + 1);
           it.ed[k] = {n: q.n === 'Tấm thêm' || pan[0] === '+' ? q.n : q.n + ' thêm', k: ['body', 'front', 'cap', 'plinth', 'acc'].includes(q.k) ? q.k : 'body', u: [q.u[0] - x0 + 100, q.u[1] - x0 + 100], v: [...q.v], y: [...q.y]}; pan = k; say('Đã thêm tấm – chỉnh vị trí ở ô ✎'); } }
         if (!edN0(it.ed)) delete it.ed; return commit(); }
+      const qc = e.target.closest?.('[data-qcopy]'); if (qc) { const tb = qTables(st).find(t => t.id === qc.dataset.qcopy); if (tb) navigator.clipboard?.writeText(tsv(tb)).then(() => say('Đã copy bảng "' + tb.t + '" – dán vào Excel (Ctrl+V)'), () => say('Không copy được – trình duyệt chặn clipboard')); return; }
+      const pk = e.target.closest?.('[data-pk]'); if (pk) { const k = pk.dataset.pk, v = prompt('Mã cho "' + k + '" (để trống = xoá):', st.pk?.[k] || ''); if (v == null) return; st.pk = {...st.pk}; if (v.trim()) st.pk[k] = v.trim().slice(0, 60); else delete st.pk[k]; return commit(); }
       if (sel && b?.hasAttribute('data-iso')) { iso = !iso; pan = null; U.show3d(); render(); U.fit3(); return; }
       if (sel && b?.hasAttribute('data-dup')) { const list = st.walls[sel.wi][sel.row]; const cp = {...list[sel.i]}; delete cp.sh; list.splice(sel.i + 1, 0, cp); delete list[sel.i].sh; sel.i++; return commit(); }
       if (sel && b?.hasAttribute('data-del')) return delSel();
@@ -2283,7 +2321,7 @@
     return out;
   }
 
-  const api = {HS, DW, dwKinds, TYPES, H, D, FPAD, SHAPES, act, cs, ce, cE, vS, frame, islX, drawSvg, cadScript, dim, chainH, chainV, uniq, zoomPan, snapPts, snapPick, lv, parseSize, parseEq, parseEqLines, eqPrompt, normEqt, eqOf, stats, statsHtml, snapGaps, sample, sampleL, sampleU, audit, normalize, merge, even, spread, model, placeCorner, autoFit, encode, decode, warnings, summary, qty, limit, indexAt, move, retype, fit, fixCorner, tiedOf, relocate, resize, axisAlign, stdFit, mount};
+  const api = {qTables, equip, tsv, HS, DW, dwKinds, TYPES, H, D, FPAD, SHAPES, act, cs, ce, cE, vS, frame, islX, drawSvg, cadScript, dim, chainH, chainV, uniq, zoomPan, snapPts, snapPick, lv, parseSize, parseEq, parseEqLines, eqPrompt, normEqt, eqOf, stats, statsHtml, snapGaps, sample, sampleL, sampleU, audit, normalize, merge, even, spread, model, placeCorner, autoFit, encode, decode, warnings, summary, qty, limit, indexAt, move, retype, fit, fixCorner, tiedOf, relocate, resize, axisAlign, stdFit, mount};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else {
     root.GDKitchen = api;
