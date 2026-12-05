@@ -75,6 +75,9 @@
         AX.forEach(([a, c], f) => { for (let i = f * 4; i < f * 4 + 4; i++) { const p = uv.getX(i), q = uv.getY(i); if (c === gr) uv.setXY(i, q * d[c] / SHEET[0], p * d[a] / SHEET[1]); else uv.setXY(i, p * d[a] / SHEET[0], q * d[c] / SHEET[1]); } });
         return g;
       };
+      // khối đùn từ đa giác: UV theo mm, vân (chiều 2440 của ảnh) chạy theo cạnh dài của hình (khung đứng ghép chéo / hồi cao: vân dọc)
+      const uvFit = (g, P) => { const e = i => Math.max(...P.map(p => p[i])) - Math.min(...P.map(p => p[i])), sw = e(1) > e(0), uv = g.attributes.uv;
+        for (let i = 0; i < uv.count; i++) { const p = uv.getX(i), q = uv.getY(i); if (sw) uv.setXY(i, q / SHEET[0], p / SHEET[1]); else uv.setXY(i, p / SHEET[0], q / SHEET[1]); } };
       const draw = () => renderer.render(scene, cam);
       ctl.addEventListener('change', draw);
       function size() {
@@ -102,7 +105,7 @@
             if (b.fh) sh.holes.push(new THREE.Path([[h.a[0], h.y[0]], [h.a[1], h.y[0]], [h.a[1], h.y[1]], [h.a[0], h.y[1]]].map(([a, y]) => new THREE.Vector2(a, y))));
             const g = new THREE.ExtrudeGeometry(sh, {depth: T, bevelEnabled: false, curveSegments: 1});
             if (h.ax === 'x') g.translate(0, 0, b.z[0]); else { g.rotateY(-Math.PI / 2); g.translate(b.x[1], 0, 0); }
-            const uv5 = g.attributes.uv; for (let i = 0; i < uv5.count; i++) uv5.setXY(i, uv5.getX(i) / SHEET[0], uv5.getY(i) / SHEET[1]);
+            uvFit(g, sh.getPoints().map(v => [v.x, v.y]));
             const mesh = new THREE.Mesh(g, own ? texMat(b, b.on) : mat(b.col || b.k, b.on ? 1 : 0)); mesh.userData = {m: b.m, b, own, g: !own};
             group.add(mesh); const e = new THREE.LineSegments(new THREE.EdgesGeometry(g, 20), lineMat); e.userData.g = true; group.add(e); continue; }
           if (b.pl || b.ho || ol) { let g;
@@ -112,7 +115,7 @@
             else { const P = b.pl || [[b.x[0], b.z[0]], [b.x[1], b.z[0]], [b.x[1], b.z[1]], [b.x[0], b.z[1]]], sh = new THREE.Shape(P.map(([x, z]) => new THREE.Vector2(x, z)));
               for (const h of b.ho || []) sh.holes.push(new THREE.Path(h.map(([x, z]) => new THREE.Vector2(x, z))));
               g = new THREE.ExtrudeGeometry(sh, {depth: d[1], bevelEnabled: false, curveSegments: 1}); g.rotateX(Math.PI / 2); g.translate(0, b.y[1], 0); }
-            const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / SHEET[0], uv.getY(i) / SHEET[1]);   // UV mm -> tấm 2440 × 1220
+            uvFit(g, ol || b.pl || [[b.x[0], b.z[0]], [b.x[1], b.z[1]]]);   // UV mm -> tấm 2440 × 1220
             const mesh = new THREE.Mesh(g, own ? texMat(b, b.on) : mat(b.col || b.k, b.on ? 1 : 0)); mesh.userData = {m: b.m, b, own, g: !own};
             group.add(mesh); const e = new THREE.LineSegments(new THREE.EdgesGeometry(g, 20), lineMat); e.userData.g = true; group.add(e); continue; }
           const g = b.cf ? cham(own ? texGeo(d) : new THREE.BoxGeometry(...d), b.cf) : own ? texGeo(d) : geo;
