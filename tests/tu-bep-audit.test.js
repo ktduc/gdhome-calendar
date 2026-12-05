@@ -78,3 +78,32 @@ test('tủ bếp: kéo tay nắm trái đổi rộng thì mép trái dời, mép
   const [l1, r1] = x();
   assert.equal(r1, r0, 'mép phải giữ'); assert.equal(l1, l0 - 50, 'mép trái dời');
 });
+
+// ---- luật vật lí (tu-core.js physics, cau-kien.md mục 7) ----
+const GDC = require('../tu-core');
+const P = (n, x, y, z, k = 'body') => ({n, k, x, y, z});
+test('physics: 2 tấm chồng nhau và tấm cô lập bị báo; khấu ct không tính chồng', () => {
+  const a = P('A', [0, 18], [0, 800], [0, 500]), b = P('B', [10, 28], [100, 118], [0, 500]), c = P('C', [100, 118], [0, 800], [0, 500]);
+  const r = GDC.physics([a, b, c]);
+  assert.ok(r.some(m => /^Chồng: A .* × B /.test(m)), 'A × B chồng');
+  assert.ok(r.some(m => /^Ít liên kết: C .*\(0\)/.test(m)), 'C cô lập');
+  // B cắm vào hồi A qua khấu: không chồng
+  const a2 = {...a, ct: [{a: 'z', r: [0, 500], y: [100, 118]}]}, b2 = P('B', [18, 400], [100, 118], [0, 500]), b3 = P('B3', [0, 400], [100, 118], [0, 500]);
+  assert.deepEqual(GDC.physics([a2, b2]).filter(m => /^Chồng/.test(m)), []);
+  assert.ok(GDC.physics([a2, b3]).filter(m => /^Chồng/.test(m)).length === 0, 'phần chồng nằm trọn trong khấu');
+  assert.ok(GDC.physics([P('Z', [0, 0], [0, 10], [0, 10])]).some(m => /≤ 0/.test(m)), 'tấm kích thước 0');
+});
+test('physics: lỗ xuyên tấm (ho) không tính chồng; cánh (front) không kiểm liên kết', () => {
+  const nóc = {...P('Nóc', [0, 600], [2000, 2018], [0, 300]), ho: [[[200, 20], [300, 20], [300, 120], [200, 120]]]}, hop = P('Hộp', [200, 218], [1000, 2700], [20, 120]);
+  assert.deepEqual(GDC.physics([nóc, hop]).filter(m => /^Chồng/.test(m)), []);
+  assert.deepEqual(GDC.physics([P('Cánh', [0, 400], [0, 800], [500, 518], 'front')]), []);
+});
+// 2 tủ cao kề nhau (kho / tủ lạnh) chỉ 1 hồi giữa, thùng chạm hồi cả 2 bên
+for (const order of [['tl', 'kho'], ['kho', 'tl'], ['kho', 'kho'], ['tl', 'tl'], ['kho', 'tl', 'kho']]) {
+  test('tủ cao kề nhau chỉ 1 hồi giữa, đủ liên kết: ' + order.join(' + '), () => {
+    const s = K.sample(); s.walls[0].lo = [{t: 'nk', w: 600}, ...order.map(t => ({t, w: t === 'tl' ? 960 : 450}))]; s.walls[0].up = [{t: 'tc', w: 600}]; s.walls[0].len = 5000;
+    const st = K.normalize(s), M = K.model(st).filter(b => b.n === 'Hồi' && b.m[1] === 'lo' && b.y[1] - b.y[0] > 1500);
+    for (const a of M) for (const b of M) if (a !== b) assert.ok(a.x[1] !== b.x[0] || a.x[1] - a.x[0] === 0, 'không có 2 hồi cao liền nhau (36)');
+    assert.deepEqual(K.audit(st), []);
+  });
+}

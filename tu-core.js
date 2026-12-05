@@ -330,7 +330,41 @@
     const r = {khe: o.khe === undefined ? d.khe : !!o.khe, lot: o.lot === undefined ? d.lot : !!o.lot, pano: o.pano === undefined ? d.pano : !!o.pano, hs: o.hs === undefined ? d.hs : o.hs | 0};
     return Object.assign({}, METHOD, r, {nep: r.khe ? METHOD.nepGoc.khe : METHOD.nepGoc.tay});
   };
-  const api = {n, clamp, esc, mmList, mmGroups, dim, chainH, chainV, uniq, zoomPan, cadScript, evenW, toggle, ui, method: METHOD, methodOf};
+
+  // ---------- kiểm tra vật lí (cau-kien.md mục 7): boxes {x,y,z:[min,max], k, n, ct} toạ độ thế giới mm ----------
+  // Tấm ván = k body / front / cap / plinth (bỏ app, acc, led, stone, splash, wall, tay nắm).
+  // 1) Chồng: giao thể tích > 1 mm³ (dung sai 0,5) là lỗi, trừ phần nằm trong lỗ ho (xuyên tấm) và khấu ct của tấm (ct = {a: trục, r: [từ, đến], y: [từ, đến]} khoét xuyên bề dày).
+  // 2) Liên kết: mỗi tấm thùng (body / cap / plinth) phải chạm mặt áp mặt (dung sai 0,5, diện tích > 0) >= 2 tấm ván khác (không tính cánh) hoặc đá / thiết bị / tường (tường minh hoạ đầu dãy chỉ làm chỗ tựa).
+  //    Ngoại lệ: cánh (k front) treo bản lề / đợt di động trên chốt có khe theo thiết kế nên chỉ kiểm chồng, không kiểm liên kết; hậu dày <= 10 nằm trong rãnh, chạm hồi / nóc / đáy thì đủ.
+  // 3) Sạch segment: mỗi tấm là 1 khối chữ nhật kích thước > 0.
+  const PH = {panel: new Set(['body', 'front', 'cap', 'plinth']), sup: new Set(['body', 'cap', 'plinth', 'stone', 'app', 'wall'])};
+  const DEC = /lõi|chỉ nổi|huỳnh|kính|pano|khung/i;
+  function physics(boxes) {
+    const out = [], say = s => { if (!out.includes(s)) out.push(s); }, T = .5, A = ['x', 'y', 'z'];
+    const nm = b => (b.n || '?') + (b.m ? ' [t' + (b.m[0] + 1) + ' ' + b.m[1] + ' #' + (b.m[2] + 1) + ']' : '') + ' ' + A.map(a => b[a].map(Math.round).join('–')).join(' × ');
+    const P = boxes.filter(b => PH.panel.has(b.k) && !/^(Tay nắm|Khe móc)/.test(b.n || ''));
+    for (const b of P) if (A.some(a => !(b[a][1] - b[a][0] > 0))) say('Tấm kích thước ≤ 0: ' + nm(b));
+    const ok = P.filter(b => A.every(a => b[a][1] - b[a][0] > 0));
+    const ov = (a, b, ax) => Math.min(a[ax][1], b[ax][1]) - Math.max(a[ax][0], b[ax][0]);
+    for (let i = 0; i < ok.length; i++) for (let j = i + 1; j < ok.length; j++) {
+      const a = ok[i], b = ok[j], d = A.map(ax => ov(a, b, ax));
+      if (d.some(v => v <= T)) continue;
+      if (a.k === 'front' && b.k === 'front' && String(a.m) === String(b.m) && (DEC.test(a.n) || DEC.test(b.n))) continue;   // cánh nhiều lớp (khung + lõi + chỉ nổi / huỳnh / kính) xếp lớp theo thiết kế
+      const R = {}; A.forEach((ax, k) => R[ax] = [Math.max(a[ax][0], b[ax][0]), Math.min(a[ax][1], b[ax][1])]);
+      let v = d[0] * d[1] * d[2];
+      for (const o of [a, b]) for (const c of o.ct || []) { const t = {...R, [c.a]: [Math.max(R[c.a][0], c.r[0]), Math.min(R[c.a][1], c.r[1])], y: [Math.max(R.y[0], c.y[0]), Math.min(R.y[1], c.y[1])]}; const w = A.map(ax => t[ax][1] - t[ax][0]); if (w.every(x => x > 0)) v -= w[0] * w[1] * w[2]; }
+      for (const o of [a, b]) for (const h of o.ho || []) { const xs = h.map(p => p[0]), zs = h.map(p => p[1]), w = [Math.min(R.x[1], Math.max(...xs)) - Math.max(R.x[0], Math.min(...xs)), Math.min(R.z[1], Math.max(...zs)) - Math.max(R.z[0], Math.min(...zs))]; if (w[0] > 0 && w[1] > 0) v -= w[0] * w[1] * d[1]; }   // lỗ xuyên tấm (ho: đa giác x, z)
+      if (v > 1) say('Chồng: ' + nm(a) + ' × ' + nm(b));
+    }
+    const cont = (a, b) => { if (A.every(x => ov(a, b, x) > T)) return true;   // cài khớp trong khấu (đã kiểm ở Chồng): tính là chạm
+      for (const ax of A) { const o = A.filter(x => x !== ax); if (o.every(x => ov(a, b, x) > T) && (Math.abs(a[ax][1] - b[ax][0]) <= T || Math.abs(b[ax][1] - a[ax][0]) <= T)) return true; } return false; };
+    const S = boxes.filter(b => PH.sup.has(b.k) && !/^(Tay nắm|Khe móc)/.test(b.n || ''));
+    for (const a of ok) { if (a.k === 'front') continue;
+      const n = S.filter(b => b !== a && cont(a, b)).length;
+      if (n < 2) say('Ít liên kết: ' + nm(a) + ' (' + n + ')'); }
+    return out;
+  }
+  const api = {physics, n, clamp, esc, mmList, mmGroups, dim, chainH, chainV, uniq, zoomPan, cadScript, evenW, toggle, ui, method: METHOD, methodOf};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GDCabinet = api;
 })(typeof window !== 'undefined' ? window : globalThis);
