@@ -832,3 +832,17 @@ test('cánh huỳnh: 5 kiểu (pano, vát, chỉ nổi, đôi, kính) sinh khố
   assert.equal(K.normalize({...K.sample(), opt: {pano: false, hs: 3}}).opt.hs, 0, 'không bật huỳnh: về 0');
   for (const hs of [0, 1, 2, 3, 4]) assert.match(K.drawSvg(K.normalize({...K.sample(), opt: {pano: true, hs}}), null, true), /<svg/);
 });
+
+test('thống kê chi tiết: đá, ốp, gạch, LED, tay nắm / núm khớp khối 3D; kiểu lắp chậu lưu qua link', () => {
+  const st = K.normalize(K.sample()); st.bs = {...st.bs, k: 2, tw: 300, th: 200, m: 2};
+  const M = K.model(st), S = K.stats(st, M), Q = K.qty(st, M);
+  assert.equal(S.stone, Q.ctArea); assert.equal(S.tiles, Q.tiles); assert.equal(S.clad, Q.bsArea);
+  const hd = M.filter(b => /^Tay nắm/.test(b.n)), led = M.filter(b => b.k === 'led');
+  assert.ok(S.handles + S.knobs === hd.length && hd.length > 0 && S.knobs > 0 && S.handles > 0);
+  assert.equal(S.ledN, led.length); assert.equal(S.ledLen, led.reduce((a, b) => a + b.u[1] - b.u[0], 0)); assert.ok(S.ledN > 0);
+  assert.match(K.statsHtml(st), /Núm[^]*Tay nắm|Tay nắm[^]*Núm/);
+  const sk = st.walls[0].lo.find(x => x.t === 'chau'); sk.mt = 2;
+  const st2 = K.decode(K.encode(st)); assert.equal(st2.walls[0].lo.find(x => x.t === 'chau').mt, 2);
+  const svg = K.drawSvg(st, null, true); assert.match(svg, /chậu lắp bán âm/); assert.match(svg, /khoét \d+ × \d+ · cách đầu tấm/);
+  delete sk.mt; assert.match(K.drawSvg(st, null, true), /chậu lắp âm \(mặc định\)/);
+});
