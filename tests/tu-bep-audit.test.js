@@ -182,3 +182,16 @@ test('Đảo có khoang bo góc: đá đảo bo theo cung, không va chạm (R&D
     assert.deepEqual(K.audit(s).filter(x => /t4/.test(x)), []);
   }
 });
+
+test('Đảo 2 mặt: tủ mặt sau quay lưng vào sống đảo, đá 2 dãy gặp nhau ở sống, giữ qua link (R&D 06/12)', () => {
+  const st = K.normalize({...K.sampleU(), island: true}); st.walls[4].lo = [{t: 'canh', w: 600}, {t: 'nk', w: 600}, {t: 'canh', w: 600}];
+  const s = K.normalize(st), M = K.model(s), f = M.filter(b => b.w === 3 && b.n === 'Đá'), r = M.filter(b => b.w === 4 && b.n === 'Đá');
+  assert.ok(K.act(s).includes(4) && f.length && r.length, 'có dãy mặt sau + đá');
+  assert.equal(Math.max(...f.map(b => b.z[1])), Math.min(...r.map(b => b.z[0])), 'đá 2 dãy gặp nhau ở sống đảo (không đua 300)');
+  assert.ok(M.filter(b => b.w === 4 && b.k === 'front').every(b => b.z[0] > f[0].z[1]), 'cánh mặt sau quay ra phía ngược lại');
+  assert.deepEqual(K.audit(s), []);
+  assert.deepEqual(K.decode(K.encode(s)).walls[4].lo.map(x => x.t), ['canh', 'nk', 'canh'], 'giữ qua link');
+  assert.ok(!/NaN|undefined/.test(K.drawSvg(s, null, true)) && K.drawSvg(s, null, true).includes('MẶT ĐỨNG ĐẢO – MẶT SAU'));
+  const one = K.normalize({...K.sampleU(), island: true});
+  assert.ok(!K.act(one).includes(4) && K.model(one).some(b => b.w === 3 && b.n === 'Đá' && b.v[0] === -300), 'đảo 1 mặt: giữ đua 300 phía ghế');
+});
