@@ -195,3 +195,17 @@ test('Đảo 2 mặt: tủ mặt sau quay lưng vào sống đảo, đá 2 dãy 
   const one = K.normalize({...K.sampleU(), island: true});
   assert.ok(!K.act(one).includes(4) && K.model(one).some(b => b.w === 3 && b.n === 'Đá' && b.v[0] === -300), 'đảo 1 mặt: giữ đua 300 phía ghế');
 });
+
+test('Bản lề: phía ngược tay nắm, số cái theo cao cánh, loại theo phủ / lọt, có trong thống kê + 2D (R&D 06/12)', () => {
+  const st = K.normalize(K.sampleL()), M = K.model(st), H = M.filter(b => b.n === 'Bản lề');
+  for (const s of M.syms.filter(s => s.kind === 'swing')) {
+    const hs = H.filter(b => b.w === s.w && String(b.m) === String(s.m) && b.y[0] >= s.y[0] && b.y[1] <= s.y[1] && b.u[0] >= s.u[0] && b.u[1] <= s.u[1]), hz = s.y[1] - s.y[0];
+    if (!hs.length) continue;
+    assert.equal(hs.length, hz <= 900 ? 2 : hz <= 1600 ? 3 : hz <= 2100 ? 4 : 5, 'số bản lề theo cao cánh');
+    assert.ok(hs.every(b => s.side === 'l' ? b.u[1] > s.u[1] - 50 : b.u[0] < s.u[0] + 50), 'bản lề phía ngược tay nắm');
+  }
+  assert.ok(H.length > 10 && K.stats(st, M).hinges['thẳng'] === H.length);
+  assert.ok(K.stats(K.normalize({...K.sampleL(), opt: {lot: true}})).hinges['cong lớn'] > 0, 'lọt: bản lề cong lớn');
+  assert.match(K.statsHtml(st), /Bản lề giảm chấn thẳng/);
+  assert.ok(K.drawSvg(st, null, true).includes('class="kb-hinge"'));
+});

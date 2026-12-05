@@ -174,14 +174,14 @@
   // thống kê chi tiết từ khối 3D: đá, ốp từng tường, số gạch, LED (dài / số đoạn), tay nắm (thanh) và núm (tròn ≤ 25 mm)
   function stats(st, M = model(st)) {
     const Q = qty(st, M), hd = M.filter(b => /^Tay nắm/.test(b.n)), kn = hd.filter(b => b.u[1] - b.u[0] <= 25 && b.y[1] - b.y[0] <= 25), led = M.filter(b => b.k === 'led');
-    const S = {stone: Q.ctArea, walls: Q.bs.map(c => ({wi: c.wi, area: c.area, tiles: c.n})), clad: Q.bsArea, tiles: Q.tiles, apron: M.filter(b => b.n === 'Kẹp lợi' && !b.pl).reduce((a, b) => a + Math.max(b.u[1] - b.u[0], b.v[1] - b.v[0]), 0), ledN: led.length, ledLen: led.reduce((a, b) => a + (b.u[1] - b.u[0]), 0), handles: hd.filter(b => b.hk !== 'cup').length - kn.length, knobs: kn.length, cups: hd.filter(b => b.hk === 'cup').length};
+    const S = {stone: Q.ctArea, walls: Q.bs.map(c => ({wi: c.wi, area: c.area, tiles: c.n})), clad: Q.bsArea, tiles: Q.tiles, apron: M.filter(b => b.n === 'Kẹp lợi' && !b.pl).reduce((a, b) => a + Math.max(b.u[1] - b.u[0], b.v[1] - b.v[0]), 0), ledN: led.length, ledLen: led.reduce((a, b) => a + (b.u[1] - b.u[0]), 0), handles: hd.filter(b => b.hk !== 'cup').length - kn.length, knobs: kn.length, cups: hd.filter(b => b.hk === 'cup').length, hinges: M.filter(b => b.n === 'Bản lề').reduce((a, b) => (a[b.hl] = (a[b.hl] || 0) + 1, a), {})};
     S.apronA = S.apron * H.da; S.stoneAll = S.stone + S.apronA;   // kẹp lợi: dài × cao nhìn 40, mm²
     return S;
   }
   // các dòng bảng thống kê (dùng chung cho cửa sổ in và bảng trong bản vẽ); đá = tấm chưa khoét + kẹp lợi (dài × 40), m²
   const statRows = (st, S = stats(st)) => [['Đá mặt bếp (tấm chưa khoét)', m2(S.stone) + ' m²'], ['Kẹp lợi (' + (Math.round(S.apron / 10) / 100) + ' m × 40)', m2(S.apronA) + ' m²'], ['Tổng đá (mặt + kẹp lợi)', m2(S.stoneAll) + ' m²', 1]]
     .concat(S.walls.map(w => ['Ốp ' + WN(w.wi), m2(w.area) + ' m²' + (w.tiles ? ' · ' + w.tiles + ' viên' : '')]), st.bs?.k ? [['Ốp tường – tổng', m2(S.clad) + ' m²', 1], ...(S.tiles ? [['Gạch ốp – tổng', S.tiles + ' viên (tính cả cắt)']] : [])] : [],
-      [['LED', S.ledN + ' đoạn · ' + (Math.round(S.ledLen / 10) / 100) + ' m'], ['Tay nắm (thanh)', S.handles + ' cái'], ['Núm', S.knobs + ' cái'], ...(S.cups ? [['Tay nắm sò', S.cups + ' cái']] : [])]);
+      [['LED', S.ledN + ' đoạn · ' + (Math.round(S.ledLen / 10) / 100) + ' m'], ['Tay nắm (thanh)', S.handles + ' cái'], ['Núm', S.knobs + ' cái'], ...(S.cups ? [['Tay nắm sò', S.cups + ' cái']] : []), ...Object.entries(S.hinges || {}).map(([k, v]) => ['Bản lề giảm chấn ' + k, v + ' cái'])]);
   const statsHtml = (st, S = stats(st)) => '<table class="kb-stat"><thead><tr><th>Hạng mục</th><th>Số lượng</th></tr></thead><tbody>' +
     statRows(st, S).map(r => '<tr' + (r[2] ? ' class="kb-tot"' : '') + '><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>').join('') + '</tbody></table>';
 
@@ -1200,6 +1200,10 @@
           else if (cf.length) { B(p0, p1, CB + CF, FV, q0, q1, 'front', nm); const n0 = out.length; B(p0, p1, CB, CB + CF, q0, q1, 'front', nm); if (out.length > n0) out.at(-1).cf = cf.map(([ax, end]) => cfw(ax, end)); }
           else B(p0, p1, CB, FV, q0, q1, 'front', nm);
           syms.push({w: CW, m: mm, u: [p0, p1], y: [q0, q1], v: FV, kind: bar ? (up ? 'lift' : 'pull') : 'swing', side});
+          // bản lề (cánh mở): phía ngược tay nắm, cốc Ø35 tâm cách mép cánh 22.5; cách đầu / đuôi cánh 100, giữa chia đều. Số cái theo cao cánh: ≤900: 2, ≤1600: 3, ≤2100: 4, hơn: 5
+          // loại: lọt hồi = cong lớn, phủ trên hồi chung 2 cánh = cong nhỏ, còn lại thẳng (phủ hết hồi)
+          if (!bar && /^Cánh/.test(nm) && !isApp) { const hz = q1 - q0, nH = hz <= 900 ? 2 : hz <= 1600 ? 3 : hz <= 2100 ? 4 : 5, ux = side === 'l' ? p1 - 22.5 : p0 + 22.5, ty = O.lot ? 'cong lớn' : (side === 'l' ? s.sh : s.shL) ? 'cong nhỏ' : 'thẳng';
+            for (let i = 0; i < nH; i++) { const hy0 = q0 + 100 + (hz - 200) * i / (nH - 1), n2 = out.length; B(ux - 17.5, ux + 17.5, CB - 12, CB, hy0 - 17.5, hy0 + 17.5, 'acc', 'Bản lề'); if (out.length > n2) out.at(-1).hl = ty; } }
           if (O.khe || nh) return;   // khe móc / cánh liên kết (không tay nắm) (cánh nâng cũng không vát, không tay nắm)
           // núm / tay nắm cách mép cánh = nửa bề rộng khung huỳnh (cánh phẳng 60) như 2D
           const n1 = out.length, off = pp ? pp / 2 : 60, hy = e === 'b' || e === 'n' ? q0 + off : e === 'v' ? z0 + 800 : q1 - off, hx = bar ? (p0 + p1) / 2 : side === 'l' ? p0 + off : p1 - off, hw = bar ? Math.min(90, (p1 - p0) / 4) : 10;
@@ -1358,7 +1362,7 @@
   const PCLS0 = b => b.pvc ? 'kb-pvc' : b.bo ? 'kb-door' + (b.m ? ' kb-r-' + b.m[1] : '') : FACEC.test(b.n) ? 'kb-door' + (b.m ? ' kb-r-' + b.m[1] : '') : b.glass ? 'kb-gl' : b.k === 'front' ? (/lõi pano/.test(b.n) ? 'kb-door kb-pano' : 'kb-door') + (b.m ? ' kb-r-' + b.m[1] : '') : /^(Chân|Nẹp chặn khe móc)$/.test(b.n) ? 'kb-plinth' + (b.m ? ' kb-r-' + b.m[1] : '') : b.n === 'Khe móc' ? 'kb-khe' : b.n === 'Ván che góc' ? 'kb-blind' : ({body: 'kb-panel', acc: 'kb-acc', app: 'kb-app', stone: 'kb-top', plinth: 'kb-plinth', cap: 'kb-cap', splash: 'kb-splash', led: 'kb-led'}[b.k] || 'kb-panel') + (b.k === 'body' && b.m ? ' kb-r-' + b.m[1] : '');
   function proj(M, pick, Y, bare) {
     const box = b => [Math.min(...b.u), b.y[0], Math.max(...b.u), b.y[1]], keep = [], cover = [];
-    for (const b of M.filter(b => pick(b) && b.k !== 'wall' && !(bare && (b.k === 'front' || b.bo && /^(Lợi gỗ|Nẹp góc)$/.test(b.n) || /^Tay nắm|^Khe móc$/.test(b.n)))).sort((p, q) => q.v[1] - p.v[1])) {
+    for (const b of M.filter(b => pick(b) && b.k !== 'wall' && b.n !== 'Bản lề' && !(bare && (b.k === 'front' || b.bo && /^(Lợi gỗ|Nẹp góc)$/.test(b.n) || /^Tay nắm|^Khe móc$/.test(b.n)))).sort((p, q) => q.v[1] - p.v[1])) {
       const r = box(b);
       if (!b.cr && cover.some(q => q[0] <= r[0] + .5 && q[1] <= r[1] + .5 && q[2] >= r[2] - .5 && q[3] >= r[3] - .5)) continue;
       keep.push(b); if (b.k !== 'acc' && !/^Tay nắm/.test(b.n)) cover.push(r);
@@ -1368,6 +1372,7 @@
       if (b.fh) { const h = b.fh, R = (x0, x1, t, u) => 'M' + n(x0) + ' ' + n(Y(u)) + 'L' + n(x1) + ' ' + n(Y(u)) + 'L' + n(x1) + ' ' + n(Y(t)) + 'L' + n(x0) + ' ' + n(Y(t)) + 'Z'; return '<path fill-rule="evenodd" d="' + R(a, c, y1, y0) + R(h.u[0], h.u[1], h.y[1], h.y[0]) + '" class="' + PCLS(b) + '"/>'; }   // pano phẳng: viền ngoài + lòng lõm, không đường mối
       if (b.fp) return '<path d="M' + b.fp.u.map(p => n(p[0]) + ' ' + n(Y(p[1]))).join('L') + 'Z" class="' + PCLS(b) + '"/>';   // mảnh khung đa giác (ghép chéo 45°: hình thang) vẽ từ chính đa giác của khối
       return '<rect x="' + n(a) + '" y="' + n(Y(y1)) + '" width="' + n(c - a) + '" height="' + n(y1 - y0) + '" class="' + PCLS(b) + '"/>'; });
+    for (const b of M.filter(b => pick(b) && b.n === 'Bản lề')) o.push('<circle cx="' + n((b.u[0] + b.u[1]) / 2) + '" cy="' + n(Y((b.y[0] + b.y[1]) / 2)) + '" r="17.5" class="kb-hinge"><title>Bản lề ' + b.hl + '</title></circle>');
     if (!bare) for (const s of (M.syms || []).filter(pick)) {
       const [a, c] = s.u, [y0, y1] = s.y, P = pts => '<path class="kb-sym" d="' + pts.map(([k, x, y]) => k + n(x) + ' ' + n(Y(y))).join('') + '"/>';
       if (s.kind === 'swing') { const h = s.side === 'l' ? a : c, g = s.side === 'l' ? c : a; o.push(P([['M', h, y0], ['L', g, (y0 + y1) / 2], ['L', h, y1]])); }
@@ -1562,6 +1567,10 @@
       '<label class="kb-aisle">Lối đi <input type="number" data-aisle step="50" min="800" max="3000"></label>' +
       '<label class="kb-isx" title="Lối đi đầu trái đảo (từ mặt tủ tường 2 / đầu tường 1). Để trống = đảo ở giữa">Đầu đảo trái <input type="number" data-ix step="50" min="0" max="9000" placeholder="giữa"> <button type="button" class="btn btn-outline btn-sm" data-ixmid title="Cân giữa: đặt đảo ở giữa, 2 lối đi 2 đầu bằng nhau">⇔ Giữa</button></label>' +
       '<label>Trần <input type="number" data-ceil step="50" min="2200" max="4500"></label>' +
+      '</details><details class="kb-grp" open><summary>Cánh · tay nắm · bản lề</summary>' +
+      '<label class="kb-hs" title="Kiểu cánh huỳnh (dùng khi chọn Huỳnh pano)">Kiểu huỳnh <select data-hs>' + [5, 7, 6, 0, 1, 2, 3, 4].map(i => '<option value="' + i + '">' + HS[i] + '</option>').join('') + '</select></label>' +
+      '<label class="kb-tn" title="Kiểu tay nắm: tự động (núm cánh mở, thanh ngăn kéo) hoặc sò cho tất cả">Tay nắm <select data-tn><option value="0">Núm / thanh</option><option value="1">Sò</option></select></label>' +
+      '<label class="kb-gap" title="Khe hở giữa các cánh: mặc định 0 (mô hình), 2 / 3 mm khi xuất sản xuất">Khe hở cánh <select data-gap><option value="0">0 mm</option><option value="2">2 mm</option><option value="3">3 mm</option></select></label>' +
       '</details><details class="kb-grp"><summary>Ốp tường · mạch ghép (mm)</summary>' +
       '<label>Ốp tường <select data-bs>' + BSK.map((t, i) => '<option value="' + i + '">' + t + '</option>').join('') + '</select></label>' +
       '<label class="kb-bsc" title="Màu kính / gạch ốp (3D + mặt đứng khi Hiện vật liệu)">màu <input type="color" data-bsc></label>' +
@@ -1575,9 +1584,6 @@
       '<button type="button" class="btn btn-outline btn-sm kb-det" data-act="detail" title="Bật: vẽ hồi gỗ, khe tủ lạnh, mặt cắt góc, cao độ, đường gióng · Tắt: vẽ gọn">Chi tiết</button>' +
       OPTS.map(([k, a, b]) => '<div class="kb-seg" role="group" aria-label="' + a + ' / ' + b + '"><button type="button" data-opt="' + k + '" data-v="0">' + a + '</button><button type="button" data-opt="' + k + '" data-v="1">' + b + '</button></div>').join('') +
       '</details><details class="kb-grp" open><summary>Vật liệu</summary>' +
-      '<label class="kb-hs" title="Kiểu cánh huỳnh (dùng khi chọn Huỳnh pano)">Kiểu huỳnh <select data-hs>' + [5, 7, 6, 0, 1, 2, 3, 4].map(i => '<option value="' + i + '">' + HS[i] + '</option>').join('') + '</select></label>' +
-      '<label class="kb-tn" title="Kiểu tay nắm: tự động (núm cánh mở, thanh ngăn kéo) hoặc sò cho tất cả">Tay nắm <select data-tn><option value="0">Núm / thanh</option><option value="1">Sò</option></select></label>' +
-      '<label class="kb-gap" title="Khe hở giữa các cánh: mặc định 0 (mô hình), 2 / 3 mm khi xuất sản xuất">Khe cánh <select data-gap><option value="0">0 mm</option><option value="2">2 mm</option><option value="3">3 mm</option></select></label>' +
       '<div class="kb-mats" role="group" aria-label="Vật liệu tủ">' + MATS.map(([k, l]) => '<button type="button" class="kb-mat" data-mat="' + k + '" title="' + (k === 'st' ? 'Chọn đá mặt bếp (ốp tường đá dùng chung) từ Dữ liệu dùng chung (tấm 1200 × 2400)' : 'Chọn mã gỗ ' + l.toLowerCase() + ' từ Dữ liệu dùng chung (map 1220 × 2440)') + ' · chuột phải: bỏ"><i></i><span>' + l + '</span><b></b></button>').join('') + '</div></details>',
       state: () => st, full: () => drawSvg(st, null, true, vl()), onDelete: () => { if (sel) delSel(); },
       load: x => { st = normalize(x); sel = null; commit(); },
