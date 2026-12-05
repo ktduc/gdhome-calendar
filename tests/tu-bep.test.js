@@ -773,3 +773,26 @@ test('R&D 05/12 (8): bảng thiết bị dán hàng loạt lưu trong phương �
   assert.deepEqual(s.eqt.map(x => [x.k, x.c]), [['bep', 'BHI-730'], ['mrb', 'SMV']]);
   assert.deepEqual(K.parseEq('Kích thước sản phẩm: ' + s.eqt[0].p + '\nKích thước khoét đá: ' + s.eqt[0].u, 'hob'), [780, 450, 700, 400]);
 });
+
+test('05/12 (9): thùng tủ chậu PVC, đá góc khít + đổi mạch, đảo kẹp lợi 4 mép, tường đầu 600/700, nẹp tủ lạnh 80, trên tủ lạnh 50, rãnh LED đáy tủ trên góc', () => {
+  const L = K.normalize(K.sampleL()), M = K.model(L), sink = M.filter(b => b.m && b.m[1] === 'lo' && L.walls[b.m[0]].lo[b.m[2]].t === 'chau' && b.k === 'body');
+  assert.ok(sink.length && sink.every(b => b.pvc), 'thùng tủ chậu đánh dấu PVC');
+  assert.ok(!M.filter(b => b.k === 'body' && b.m && L.walls[b.m[0]].lo[b.m[2]]?.t === 'nk' && b.m[1] === 'lo').some(b => b.pvc), 'tủ khác không PVC');
+  // đá góc: 2 tấm chạm đúng 1 đường (không hở / chồng); đổi mạch thì ô góc sang dãy kia
+  const edge = st => { const S = K.model(st).filter(b => b.k === 'stone' && b.n === 'Đá'); return [Math.max(...S.filter(b => b.w === 0).map(b => b.z[1])), Math.min(...S.filter(b => b.w === 1).map(b => b.z[0]))]; };
+  const e0 = edge(L); assert.equal(e0[0], e0[1]);
+  const S1 = K.normalize({...L, cw: [1, 0]}); assert.deepEqual(S1.cw, [1, 0]); assert.deepEqual(K.decode(K.encode(S1)).cw, [1, 0]);
+  const A = K.model(S1).filter(b => b.k === 'stone' && b.n === 'Đá'), w0 = A.filter(b => b.w === 0), w1 = A.filter(b => b.w === 1);
+  assert.equal(Math.min(...w0.map(b => b.x[0])), 600, 'dãy 1 bắt đầu sau ô góc'); assert.equal(Math.min(...w1.map(b => b.z[0])), 0, 'dãy 2 chạy tới góc');
+  // đảo: kẹp lợi 2 đầu
+  const I = K.normalize({...K.sample(), island: true}), KL = K.model(I).filter(b => b.w === 3 && b.n === 'Kẹp lợi');
+  assert.ok(KL.length >= 4, 'đảo kẹp lợi 4 mép');
+  // tường đầu dãy 600 / 700 + nẹp giáp tường tủ lạnh 80
+  const E = K.normalize({...K.sample(), ends: [3, 0, 0]}), ME = K.model(E), ew = ME.filter(b => b.n === 'Tường đầu dãy');
+  assert.ok(ew.length && ew.every(b => b.v[1] === 700), 'tủ lạnh sâu > 600: tường đầu 700');
+  const fl = ME.find(b => b.n === 'Nẹp giáp tường'); assert.ok(fl && Math.abs(fl.x[1] - fl.x[0]) === 80);
+  // trên tủ lạnh chỉ hở 50
+  const MI = K.model(K.normalize(K.sample())), fr = MI.find(b => b.n === 'Tủ lạnh'), top = MI.filter(b => b.n === 'Đợt trên tủ lạnh'); assert.ok(top.every(b => Math.abs(b.y[0] - fr.y[1]) === 50));
+  // đáy tủ trên góc có rãnh LED ngang
+  assert.ok(M.some(b => b.n === 'Đáy' && b.m[1] === 'up' && L.walls[b.m[0]].up[b.m[2]].t === 'tcg' && b.v[0] === 171 && b.u[1] - b.u[0] === 21), 'rãnh LED tường kia cắt đáy tủ trên góc');
+});

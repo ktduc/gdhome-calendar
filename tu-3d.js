@@ -5,7 +5,7 @@
   let lib = null;
   const load = () => lib || (lib = Promise.all([import(CDN + '/+esm'), import(CDN + '/examples/jsm/controls/OrbitControls.js/+esm')])
     .then(([THREE, oc]) => ({THREE, OrbitControls: oc.OrbitControls})));
-  const COLOR = {wall: 0xdcd6cd, body: 0xeee5d6, front: 0xf8f3eb, stone: 0x5b5048, plinth: 0x3d3530, app: 0xb9bdc3, cap: 0xe6ddd0, acc: 0x9aa6b2, splash: 0xd5dfe2, led: 0xffe680};
+  const COLOR = {wall: 0xdcd6cd, body: 0xeee5d6, front: 0xf8f3eb, stone: 0x5b5048, plinth: 0x3d3530, app: 0xb9bdc3, cap: 0xe6ddd0, acc: 0x9aa6b2, splash: 0xd5dfe2, led: 0xffe680, pvc: 0xbcd6e6};
 
   // tấm chữ nhật A × Y trừ các ô khấu chạm mép (cuts [{r, y}]) -> 1 đường bao (lưới toạ độ: cạnh giữa ô đặc và ô rỗng / ngoài, ô đặc bên trái)
   function outline(A, Y, cuts) {
