@@ -38,7 +38,7 @@
 .kb-drawcard { position: relative; }
 .kb-vw { margin-left: 10px; vertical-align: middle; }
 .kb-vw button { padding: 2px 10px; }
-.kb-3d { height: 62vh; min-height: 360px; border-radius: 8px; overflow: hidden; background: #f6f3ee; }
+.kb-3d { position: relative; height: 62vh; min-height: 360px; border-radius: 8px; overflow: hidden; background: #f6f3ee; }
 .kb-3d canvas { display: block; cursor: grab; }
 .kb.is-fit .kb-3d { flex: 1; height: auto; min-height: 0; }
 @media print { .kb-vw { display: none; } }
@@ -277,3 +277,6 @@ body.kb-page main { box-sizing: border-box; max-width: 2400px; margin: 0 auto; p
 .kb-eqt th, .kb-eqt td { padding: 4px 6px; border-bottom: 1px solid #ece7df; text-align: left; vertical-align: middle; }
 .kb-eqt th { color: #8a7f72; font-weight: 500; }
 @media print { .kb-eqdlg { display: none !important; } }
+
+.kb-3dbar button { font: 12px/1 system-ui, sans-serif; padding: 5px 8px; border: 1px solid #c9bfb0; border-radius: 5px; background: rgba(255,255,255,.88); color: #4a4036; cursor: pointer; }
+.kb-3dbar button:hover, .kb-3dbar button.is-on { border-color: var(--gd-primary, #7d2025); color: var(--gd-primary, #7d2025); }

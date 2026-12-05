@@ -35,14 +35,17 @@
       el.appendChild(renderer.domElement);
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(0xf6f3ee);
-      const cam = new THREE.PerspectiveCamera(35, 1, 50, 200000);
+      const pcam = new THREE.PerspectiveCamera(35, 1, 50, 200000), ocam = new THREE.OrthographicCamera(-1, 1, 1, -1, 50, 200000);
+      let cam = pcam, ortho = false, oh = 1500, lastV = 'iso';   // oh: nửa chiều cao khung nhìn ortho (mm) ở zoom 1
+      try { ortho = localStorage.getItem('gd-3d-ortho') === '1'; } catch { /* chỉ phiên này */ }
+      if (ortho) cam = ocam;
       scene.add(new THREE.HemisphereLight(0xffffff, 0xb8ab98, 2.2));
       const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(4000, 9000, 7000); scene.add(sun);
       const ctl = new OrbitControls(cam, renderer.domElement);
       ctl.enableDamping = false; ctl.screenSpacePanning = true;
       const group = new THREE.Group(); scene.add(group);
       const geo = new THREE.BoxGeometry(1, 1, 1), edgeGeo = new THREE.EdgesGeometry(geo), lineMat = new THREE.LineBasicMaterial({color: 0x4a4036});
-      const mats = {}, mat = (k, on) => mats[k + on] || (mats[k + on] = new THREE.MeshLambertMaterial({color: on ? 0xe8b4a8 : COLOR[k] || 0xdddddd, transparent: k === 'wall', opacity: k === 'wall' ? .55 : 1}));
+      const mats = {}, mat = (k, on) => mats[k + on] || (mats[k + on] = new THREE.MeshLambertMaterial({color: on ? 0xe8b4a8 : COLOR[k] || 0xdddddd, transparent: k === 'wall' || k === 'acc', opacity: k === 'wall' ? .55 : k === 'acc' ? .5 : 1, depthWrite: k !== 'acc'}));   // phụ kiện trong ruột tủ: mờ 50%
       // vật liệu chọn: ảnh map (nạp xong thì dựng lại) hoặc màu. Ảnh map nằm ngang = tấm thật 2440 × 1220: UV mỗi mặt tính theo mm,
       // chiều dài ảnh chạy theo cạnh dài nhất của tấm (vân dọc tấm), nên 1 ảnh phủ đúng 2440 × 1220 mm trên mọi tấm
       const tx = {}, SHEET = [2440, 1220];
@@ -77,7 +80,7 @@
       function size() {
         const w = el.clientWidth || 600, h = el.clientHeight || 400;
         renderer.setSize(w, h, false); renderer.domElement.style.width = '100%'; renderer.domElement.style.height = '100%';
-        cam.aspect = w / h; cam.updateProjectionMatrix(); draw();
+        pcam.aspect = w / h; pcam.updateProjectionMatrix(); ocam.left = -oh * w / h; ocam.right = oh * w / h; ocam.top = oh; ocam.bottom = -oh; ocam.updateProjectionMatrix(); draw();
       }
       function build() {
         // vật liệu riêng từng khối (có map) dựng mới mỗi lần: giải phóng bản cũ
@@ -116,15 +119,39 @@
         }
       }
       // nhìn từ trong phòng, chếch trên – phải về phía tường 1
-      function fit() {
+      const DIR = {iso: [.35, .6, 1], front: [0, 0, 1], top: [0, 1, .001], left: [-1, 0, 0], right: [1, 0, 0], axo: [1, .8, 1]};
+      function fit(v) {
         if (!boxes.length) return;
+        if (typeof v === 'string') lastV = v;
         const lo = [0, 1, 2].map(i => Math.min(...boxes.map(b => [b.x, b.y, b.z][i][0]))), hi = [0, 1, 2].map(i => Math.max(...boxes.map(b => [b.x, b.y, b.z][i][1])));
         const c = lo.map((v, i) => (v + hi[i]) / 2), L = Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2], 2500);
-        const dist = L * .5 / Math.tan(cam.fov * Math.PI / 360) * 1.25 * Math.max(1, 1.3 / cam.aspect), d = new THREE.Vector3(.35, .6, 1).normalize();
+        const dist = L * .5 / Math.tan(pcam.fov * Math.PI / 360) * 1.25 * Math.max(1, 1.3 / pcam.aspect), d = new THREE.Vector3(...DIR[lastV]).normalize();
+        oh = L * .62 * Math.max(1, 1.3 / pcam.aspect); ocam.zoom = 1;
         ctl.target.set(c[0], c[1] * .7, c[2]);
         cam.position.set(c[0] + d.x * dist, c[1] * .7 + d.y * dist, c[2] + d.z * dist);
-        ctl.update(); draw();
+        size(); ctl.update(); draw();
       }
+      function setOrtho(on) {
+        if (on === ortho) return;
+        ortho = on; cam = on ? ocam : pcam; ctl.object = cam;
+        try { localStorage.setItem('gd-3d-ortho', on ? '1' : '0'); } catch { /* chỉ phiên này */ }
+        bar.querySelector('[data-pj]').classList.toggle('is-on', on); fit(lastV);
+      }
+      // thanh nút nổi góc trên phải khung 3D (không đụng góc dưới trái R&D / dưới phải Todo)
+      const bar = document.createElement('div');
+      bar.className = 'kb-3dbar';
+      bar.style.cssText = 'position:absolute;top:6px;right:6px;display:flex;flex-wrap:wrap;gap:3px;justify-content:flex-end;max-width:calc(100% - 12px);z-index:2';
+      bar.innerHTML = [['iso', 'Phối cảnh'], ['front', 'Trước'], ['top', 'Trên'], ['left', 'Trái'], ['right', 'Phải'], ['axo', 'Trục đo']].map(([k, t]) => '<button type="button" data-pv="' + k + '">' + t + '</button>').join('') +
+        '<button type="button" data-pj title="Chiếu song song (không méo xa gần) / phối cảnh">Ortho</button>';
+      bar.querySelector('[data-pj]').classList.toggle('is-on', ortho);
+      bar.addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b) return;
+        if (b.dataset.pj !== undefined) setOrtho(!ortho);
+        else { if (b.dataset.pv === 'axo') setOrtho(true); fit(b.dataset.pv); }
+      });
+      bar.addEventListener('pointerdown', e => e.stopPropagation());
+      bar.addEventListener('pointerup', e => e.stopPropagation());
+      el.appendChild(bar);
       const hitAt = e => {
         const r = renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster();
         ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), cam);
