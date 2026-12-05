@@ -109,3 +109,17 @@ for (const order of [['tl', 'kho'], ['kho', 'tl'], ['kho', 'kho'], ['tl', 'tl'],
     assert.deepEqual(K.audit(st), []);
   });
 }
+
+// đá / kẹp lợi cũng soát chồng với gỗ (cau-kien.md mục 8): đá nằm trên thùng là chạm, kẹp lợi đè hồi là lỗi
+test('physics: đá / kẹp lợi chồng gỗ là lỗi, nằm trên / ngoài là hợp lệ', () => {
+  const C = require('../tu-core'), hoi = {x: [0, 18], y: [100, 830], z: [0, 582], k: 'body', n: 'Hồi'};
+  assert.deepEqual(C.physics([hoi, {x: [0, 600], y: [830, 850], z: [0, 600], k: 'stone', n: 'Đá'}]).filter(s => /^Chồng đá/.test(s)), []);
+  assert.deepEqual(C.physics([hoi, {x: [0, 600], y: [810, 830], z: [582, 600], k: 'stone', n: 'Kẹp lợi'}]).filter(s => /^Chồng đá/.test(s)), []);
+  assert.equal(C.physics([hoi, {x: [0, 600], y: [810, 830], z: [580, 600], k: 'stone', n: 'Kẹp lợi'}]).filter(s => /^Chồng đá/.test(s)).length, 1);
+});
+test('đảo + lọt: kẹp lợi không trùng cạnh gỗ, đá đảo đua ra ngoài hồi đầu đảo', () => {
+  const st = mk(K.sampleL, s => { s.island = true; s.opt.lot = true; }), M = K.model(st), I = M.filter(b => b.w === 3);
+  assert.deepEqual(K.audit(st).filter(s => /đá/i.test(s)), []);
+  const hx = I.filter(b => /^Hồi$/.test(b.n)), da = I.filter(b => b.n === 'Đá');
+  assert.ok(Math.min(...da.map(b => b.x[0])) <= Math.min(...hx.map(b => b.x[0])) - 19 && Math.max(...da.map(b => b.x[1])) >= Math.max(...hx.map(b => b.x[1])) + 19);
+});

@@ -339,6 +339,14 @@
   // 3) Sạch segment: mỗi tấm là 1 khối chữ nhật kích thước > 0.
   const PH = {panel: new Set(['body', 'front', 'cap', 'plinth']), sup: new Set(['body', 'cap', 'plinth', 'stone', 'app', 'wall'])};
   const DEC = /lõi|chỉ nổi|huỳnh|kính|pano|khung/i;
+  // giao 2 đa giác lồi (Sutherland–Hodgman), trả diện tích: mảnh khung ghép chéo (fp) so theo hình thật, không theo hộp bao
+  const clipArea = (A, B) => { let P = A; const ar = Q => Math.abs(Q.reduce((s, p, i) => s + p[0] * Q[(i + 1) % Q.length][1] - Q[(i + 1) % Q.length][0] * p[1], 0)) / 2;
+    const cw = B.reduce((s, p, i) => s + p[0] * B[(i + 1) % B.length][1] - B[(i + 1) % B.length][0] * p[1], 0) > 0 ? 1 : -1;
+    for (let i = 0; i < B.length && P.length; i++) { const p = B[i], q = B[(i + 1) % B.length], side = r => cw * ((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])), N = [];
+      P.forEach((r, j) => { const t = P[(j + P.length - 1) % P.length], sr = side(r), st = side(t); if (sr >= 0) { if (st < 0) N.push(X(t, r, st, sr)); N.push(r); } else if (st >= 0) N.push(X(t, r, st, sr)); });
+      P = N; }
+    return P.length > 2 ? ar(P) : 0;
+    function X(a, b, sa, sb) { const k = sa / (sa - sb); return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; } };
   function physics(boxes) {
     const out = [], say = s => { if (!out.includes(s)) out.push(s); }, T = .5, A = ['x', 'y', 'z'];
     const nm = b => (b.n || '?') + (b.m ? ' [t' + (b.m[0] + 1) + ' ' + b.m[1] + ' #' + (b.m[2] + 1) + ']' : '') + ' ' + A.map(a => b[a].map(Math.round).join('–')).join(' × ');
@@ -352,9 +360,18 @@
       if (a.k === 'front' && b.k === 'front' && String(a.m) === String(b.m) && (DEC.test(a.n) || DEC.test(b.n))) continue;   // cánh nhiều lớp (khung + lõi + chỉ nổi / huỳnh / kính) xếp lớp theo thiết kế
       const R = {}; A.forEach((ax, k) => R[ax] = [Math.max(a[ax][0], b[ax][0]), Math.min(a[ax][1], b[ax][1])]);
       let v = d[0] * d[1] * d[2];
+      if (a.fp && b.fp && a.fp.ax === b.fp.ax) v = clipArea(a.fp.w, b.fp.w) * d[a.fp.ax === 'x' ? 2 : 0];   // khung ghép chéo: chỉ tính phần đa giác giao nhau
       for (const o of [a, b]) for (const c of o.ct || []) { const t = {...R, [c.a]: [Math.max(R[c.a][0], c.r[0]), Math.min(R[c.a][1], c.r[1])], y: [Math.max(R.y[0], c.y[0]), Math.min(R.y[1], c.y[1])]}; const w = A.map(ax => t[ax][1] - t[ax][0]); if (w.every(x => x > 0)) v -= w[0] * w[1] * w[2]; }
       for (const o of [a, b]) for (const h of o.ho || []) { const xs = h.map(p => p[0]), zs = h.map(p => p[1]), w = [Math.min(R.x[1], Math.max(...xs)) - Math.max(R.x[0], Math.min(...xs)), Math.min(R.z[1], Math.max(...zs)) - Math.max(R.z[0], Math.min(...zs))]; if (w[0] > 0 && w[1] > 0) v -= w[0] * w[1] * d[1]; }   // lỗ xuyên tấm (ho: đa giác x, z)
       if (v > 1) say('Chồng: ' + nm(a) + ' × ' + nm(b));
+    }
+    // đá / kẹp lợi (stone) cũng không được chồng tấm gỗ: đá nằm trên thùng (tiếp xúc, dung sai 0,5) hoặc kẹp lợi nằm ngoài mặt cánh / hồi. pl = đa giác mặt bằng (bo góc), ho = lỗ khoét
+    for (const s of boxes.filter(b => b.k === 'stone')) for (const p of ok) {
+      const d = A.map(ax => ov(s, p, ax)); if (d.some(v => v <= T)) continue;
+      let v = d[0] * d[1] * d[2];
+      if (s.pl) v = clipArea(s.pl, [[p.x[0], p.z[0]], [p.x[1], p.z[0]], [p.x[1], p.z[1]], [p.x[0], p.z[1]]]) * d[1];
+      for (const h of s.ho || []) { const xs = h.map(q => q[0]), zs = h.map(q => q[1]), w = [Math.min(p.x[1], Math.max(...xs)) - Math.max(p.x[0], Math.min(...xs)), Math.min(p.z[1], Math.max(...zs)) - Math.max(p.z[0], Math.min(...zs))]; if (w[0] > 0 && w[1] > 0) v -= w[0] * w[1] * d[1]; }
+      if (v > 1) say('Chồng đá: ' + nm(s) + ' × ' + nm(p));
     }
     const cont = (a, b) => { if (A.every(x => ov(a, b, x) > T)) return true;   // cài khớp trong khấu (đã kiểm ở Chồng): tính là chạm
       for (const ax of A) { const o = A.filter(x => x !== ax); if (o.every(x => ov(a, b, x) > T) && (Math.abs(a[ax][1] - b[ax][0]) <= T || Math.abs(b[ax][1] - a[ax][0]) <= T)) return true; } return false; };
