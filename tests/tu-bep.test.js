@@ -683,3 +683,20 @@ test('R&D 05/12 (2): mặt đá liền khối – mạch ghép ≤ 2400, mạch 
   if (hi >= 0) { const h = M.filter(b => b.m && b.m[1] === 'up' && b.m[2] === hi), y0 = Math.min(...h.filter(b => /Đáy/.test(b.n)).map(b => b.y[0]));
     assert.ok(h.filter(b => /^Hồi/.test(b.n)).every(b => b.y[0] >= y0 - .5), 'hồi tủ hút mùi không thò xuống dưới đáy'); }
 });
+
+test('R&D 05/12 (3): thống kê đá / ốp + số viên gạch, vật liệu đá cho mặt đá + ốp đá, màu kính / gạch', () => {
+  const st = K.normalize(K.sample()), Q = K.qty(st), M = K.model(st);
+  const da = M.filter(b => b.n === 'Đá').reduce((a, b) => a + (b.u[1] - b.u[0]) * (b.v[1] - b.v[0]), 0);
+  assert.equal(Q.ctArea, da, 'diện tích đá = tổng khối đá 3D (đã trừ lỗ khoét)');
+  assert.ok(Q.ctArea < Q.ct[0].pcs[0] * 600, 'trừ lỗ khoét chậu / bếp');
+  st.bs = {...st.bs, k: 2, tw: 300, th: 200, m: 2};
+  const Q2 = K.qty(st), V = K.lv(st);
+  assert.equal(Q2.tiles, 3 * Math.ceil(2250 / 302), '3 hàng × số cột (tính cả viên cắt)');
+  assert.match(K.summary(st), /Ốp gạch 300 × 200 dày 10: [\d.]+ m² · \d+ viên/);
+  assert.match(K.drawSvg(st, null, true), /data-layer="qty"[^]*BẢNG THỐNG KÊ ĐÁ – ỐP TƯỜNG/);
+  assert.ok(V.upB > V.mat);
+  // mã đá chọn: mặt đá + ốp đá cùng vật liệu; kính / gạch theo màu; lưu qua link
+  st.bs.c = '#123456';
+  assert.equal(K.decode(K.encode(st)).bs.c, '#123456');
+  assert.equal(K.normalize({...st, mat: {st: {n: 'Đá trắng', a: '', h: '#eeeeee'}}}).mat.st.n, 'Đá trắng');
+});
