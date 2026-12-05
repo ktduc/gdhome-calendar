@@ -719,7 +719,7 @@ test('R&D 05/12 (4): hồi tủ dưới sát đáy đá, hồi tủ cao giáp đ
   const lo = M.filter(b => b.n === 'Hồi' && b.m && b.m[1] === 'lo' && b.y[1] < 1000);
   assert.ok(lo.length && lo.every(b => b.y[1] === V.mat - 20), 'hồi tủ dưới cao tới đáy đá');
   const ki = u.walls[1].lo.findIndex(x => x.t === 'kho'), kh = M.filter(b => b.n === 'Hồi' && b.m && b.m[0] === 1 && b.m[1] === 'lo' && b.m[2] === ki);
-  assert.deepEqual(kh.map(b => b.v[1]).sort((a, b) => a - b), [564, 600], 'hồi tủ kho giáp tủ dưới có đá sâu 600 = mép đá');
+  assert.deepEqual(kh.map(b => b.v[1]).sort((a, b) => a - b), [564, 564], 'hồi tủ kho dừng sau cánh, cánh phủ hồi (không lòi trước cánh)');
 });
 
 test('R&D 05/12 (5): khoang bo góc đầu dãy, đá bo theo, khe móc tủ trên, LED trên mặt đứng', () => {
@@ -854,4 +854,32 @@ test('thiết bị: đọc kết quả AI dạng dòng | (dùng chung với serv
   assert.equal(K.normEqt(L).length, 2);
   const p = K.eqPrompt(['A1', 'B2']); assert.match(p, /"A1", "B2"/); assert.match(p, /LOẠI \| MÃ \| HÃNG \| TÊN/); assert.match(p, /mrb/);
   assert.equal(require('../tu-bep').parseEqLines, K.parseEqLines);
+});
+
+test('góp ý 05/12: cánh phủ hồi tủ cao, nẹp giáp tường mỏng, mặt máy rửa bát = cánh, 1 tay nắm giá bát nâng, lợi gỗ tủ trên, tay nắm 2D = 3D', () => {
+  const H = (M, f) => M.filter(f);
+  // 1. hồi tủ cao không lòi trước cánh
+  const M1 = K.model(K.normalize(K.sampleU()));
+  for (const h of H(M1, b => b.n === 'Hồi' && b.m && b.m[1] === 'lo' && b.y[1] > 1500)) {
+    const d = M1.filter(b => b.k === 'front' && b.m && b.m.join() === h.m.join());
+    assert.ok(d.length && d.every(b => b.v[0] >= h.v[1]), 'cánh nằm trước hồi');
+  }
+  // 2. nẹp giáp tường: 1 tấm mỏng phẳng mặt cánh + 1 thân hồi đẩy ra
+  const ME = K.model(K.normalize({...K.sample(), ends: [3, 0, 0]})), np = ME.find(b => b.n === 'Nẹp giáp tường');
+  assert.ok(np && np.v[1] - np.v[0] === 18 && np.v[1] === ME.find(b => b.k === 'front' && b.n === 'Cánh').v[1], 'nẹp mỏng, phẳng mặt cánh');
+  assert.ok(ME.some(b => b.n === 'Hồi' && b.m && b.hoi === undefined && b.x[1] - b.x[0] === 18 && b.x[1] === np.x[1]), 'hồi đẩy ra 1 thân');
+  // 3. mặt máy rửa bát có khe hở như cánh + tay nắm
+  const sb = K.normalize(K.sample()), li = sb.walls[0].lo.findIndex(x => x.t === 'mrbb');
+  if (li >= 0) { const Mb = K.model(sb), mm = Mb.filter(b => b.n === 'Mặt máy'); assert.ok(mm.length && Mb.some(b => b.n === 'Tay nắm' && b.m[2] === mm[0].m[2])); }
+  // 4. giá bát nâng 2 tầng: 1 tay nắm
+  const s4 = K.normalize(K.sample()); s4.walls[0].up.push({t: 'sayn', w: 800});
+  const i4 = s4.walls[0].up.length - 1, M4 = K.model(s4).filter(b => b.m && b.m[0] === 0 && b.m[1] === 'up' && b.m[2] === i4);
+  if (M4.some(b => b.n === 'Cánh nâng')) assert.equal(M4.filter(b => b.n === 'Tay nắm').length, 1, 'chỉ 1 tay nắm');
+  // 5. tủ trên: lợi gỗ trước hồi + cánh lọt ở đầu đó
+  const M5 = K.model(K.normalize(K.sample())), lip = M5.filter(b => b.n === 'Lợi gỗ');
+  assert.ok(lip.length && lip.every(b => b.v[1] - b.v[0] === 18), 'có lợi gỗ nhô 18 trước hồi tủ trên');
+  const pair = M5.filter(b => b.n === 'Cánh' && b.m && b.m[1] === 'up').length; assert.ok(pair > 0);
+  // 6. tay nắm: 2D theo khối 3D (núm vuông -> rect, không circle)
+  const knob = K.model(K.normalize(K.sample())).filter(b => b.hk === 'knob');
+  assert.ok(knob.every(b => !b.rd));
 });
