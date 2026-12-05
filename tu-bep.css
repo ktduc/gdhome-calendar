@@ -176,7 +176,8 @@ body.kb-page main { box-sizing: border-box; max-width: 2400px; margin: 0 auto; p
 /* mặt bằng nhìn mặt đá: nét chia khoang mờ, viền mặt đá liền; tên tường trên dải tường */
 .kb-box.kb-pdiv { stroke: #c9bfb1; stroke-width: 4; stroke-dasharray: 24 16; }
 .kb-ctop { fill: none; stroke: #5a4e41; stroke-width: 10; pointer-events: none; }
-.kb-ctj { stroke: #5a4e41; stroke-width: 8; pointer-events: none; }   /* mạch đá trên mặt bằng */
+.kb-ctj { stroke: #5a4e41; stroke-width: 8; pointer-events: none; }
+.kb-bsjp .kb-bsj-hit { cursor: inherit; }   /* mạch đá trên mặt bằng */
 .kb-hole { fill: #fff; stroke: #5a4e41; stroke-width: 4; }   /* lỗ khoét đá */
 .kb-wname { fill: #fff; font: 500 80px Roboto, sans-serif; dominant-baseline: middle; pointer-events: none; }
 .kb-table tr.kb-w2 td { background: #eef5ee; }

@@ -874,6 +874,7 @@
     // khoang bo góc trên mặt bằng: cung bán kính = rộng, mặt trước ở F
     const rpl = (f, s, F, cls) => { const sg = s.i === 0 && s.x === 0 ? -1 : 1, cu = sg > 0 ? s.x : s.x + s.w; return path(f, regP(cu, F - s.w, s.w, sg), cls); };
     const ln = (f, u1, v1, u2, v2, cls) => { const [a, b] = at(f, u1, v1), [c, d] = at(f, u2, v2); return '<line x1="' + n(a) + '" y1="' + n(b) + '" x2="' + n(c) + '" y2="' + n(d) + '" class="' + cls + '"/>'; };
+    const ctHandle = (f, wi, i, j, v1, v2) => '<g class="kb-bsjh kb-bsjp" data-jk="ct" data-jw="' + wi + '" data-ji="' + i + '" data-ax="' + f.a[0] + ',' + f.a[1] + '" style="cursor:' + (f.a[0] ? 'ew-resize' : 'ns-resize') + '"><title>Mạch mặt đá ' + j + ' – kéo để chỉnh (bắt mép tủ)</title>' + ln(f, j, v1, j, v2, 'kb-bsj-hit') + ln(f, j, v1, j, v2, 'kb-bsj-l kb-ctj') + '</g>';
     const dimU = (f, u1, u2, v, lv) => { const [x1, y1] = at(f, u1, v), [x2, y2] = at(f, u2, v), [lx, ly] = at(f, u1, lv); return f.a[0] ? dim(x1, y1, x2, y2, 'h', ly) : dim(x1, y1, x2, y2, 'v', lx); };
     o.push('<rect x="' + n(pb[0]) + '" y="' + n(pb[1]) + '" width="' + n(pb[2] - pb[0]) + '" height="' + n(pb[3] - pb[1]) + '" class="kb-floorp"/>');
     o.push('<text x="' + n((pb[0] + pb[2]) / 2) + '" y="' + n(pb[3] + 120) + '" class="kb-dim kb-ttl" style="font-size:90px">MẶT BẰNG ' + SHAPES[st.shape].toUpperCase() + (st.island ? ' + ĐẢO' : '') + '</text>');
@@ -910,7 +911,7 @@
       spans(w.lo).forEach(s => { if (TYPES[s.t].g !== 'lo') return flush(); if (run && run[1] === s.x) run[1] = s.x + s.w; else { flush(); run = [s.x, s.x + s.w]; } });
       flush();
       // mạch ghép mặt đá (cùng vị trí với 3D / thống kê)
-      for (const r of ctRuns(st, wi)) for (const j of ctJoints(st, wi, r)) o.push(ln(f, j, isl ? -300 : 0, j, D.lo, 'kb-ctj'));
+      { let ji = 0; for (const r of ctRuns(st, wi)) for (const j of ctJoints(st, wi, r)) o.push(ctHandle(f, wi, ji++, j, isl ? -300 : 0, D.lo)); }   // kéo được như mạch ốp
       spans(w.up).forEach(s => { if (TYPES[s.t].g !== 'gap') o.push(BO(s.t) ? rpl(f, s, D.up, 'kb-up-plan') : box(f, s.x, s.w, 0, D.up, 'kb-up-plan')); });
       // kích thước sau lưng dãy (ngoài phòng): chuỗi rộng tủ dưới, ngoài cùng tổng dài
       const vb = isl ? -350 : 0;
@@ -1400,6 +1401,10 @@ if (!s.shL && !skL) hoi(x, eL, lipL);
     const da = M.filter(b => b.n === 'Đá'), z0 = Math.min(...da.map(b => b.z[0]));
     o.push(...da.map(b => b.pl ? '<path d="M' + b.pl.map(p => n(p[0]) + ' ' + n(y + p[1] - z0)).join('L') + 'Z" class="kb-stone kb-top"/>' : R(b.x[0], y + b.z[0] - z0, b.x[1] - b.x[0], b.z[1] - b.z[0], 'kb-stone kb-top')), ...da.flatMap(b => (b.ho || []).map(h => '<path d="M' + h.map(p => n(p[0]) + ' ' + n(y + p[1] - z0)).join('L') + 'Z" class="kb-hole"/>')));   // lỗ khoét chậu / bếp
     for (const c of Q.ct) { const f = frame(st, c.wi), dep = c.wi === 3 ? 150 : 300, P = u => [f.o[0] + u * f.a[0] + dep * f.d[0], f.o[1] + u * f.a[1] + dep * f.d[1]];
+      { const Q2 = (u, v) => [f.o[0] + u * f.a[0] + v * f.d[0], f.o[1] + u * f.a[1] + v * f.d[1]], P2 = (u, v, k) => Q2(u, v)[k]; let ji = 0, hh = '';   // mạch kéo được ngay trên bản vẽ thống kê (cùng toạ độ mặt bằng, dời theo y)
+        for (const r of ctRuns(st, c.wi)) for (const j of ctJoints(st, c.wi, r)) { const v1 = c.wi === 3 ? -300 : 0, L = '<line x1="' + n(P2(j, v1, 0)) + '" y1="' + n(P2(j, v1, 1)) + '" x2="' + n(P2(j, D.lo, 0)) + '" y2="' + n(P2(j, D.lo, 1)) + '" class="';
+          hh += '<g class="kb-bsjh kb-bsjp" data-jk="ct" data-jw="' + c.wi + '" data-ji="' + ji++ + '" data-ax="' + f.a[0] + ',' + f.a[1] + '" style="cursor:' + (f.a[0] ? 'ew-resize' : 'ns-resize') + '"><title>Mạch mặt đá ' + j + ' – kéo để chỉnh</title>' + L + 'kb-bsj-hit"/>' + L + 'kb-bsj-l kb-ctj"/></g>'; }
+        if (hh) o.push('<g data-jl="plan" transform="translate(0 ' + n(y - z0) + ')">' + hh + '</g>'); }
       for (const r of ctRuns(st, c.wi)) { const e = [r[0], ...ctJoints(st, c.wi, r), r[1]]; e.slice(1).forEach((x, k) => { const [px, pz] = P((x + e[k]) / 2); o.push(T(px, y + pz - z0, (x - e[k]) + '', 'kb-t kb-qw', 70)); }); } }
     // thống kê ngay dưới từng tấm đá: diện tích sau khoét + kích thước, vị trí lỗ khoét (chậu: ghi kiểu lắp, mặc định âm)
     let ex2 = 0;
@@ -1772,7 +1777,7 @@ if (!s.shL && !skL) hoi(x, eL, lipL);
       const svg = layer.ownerSVGElement, pt = svg.createSVGPoint();
       pt.x = e.clientX; pt.y = e.clientY;
       const p = pt.matrixTransform(layer.getScreenCTM().inverse());
-      if (layer.dataset.layer.startsWith('elev')) return {wi: +layer.dataset.wall, along: p.x, h: st.ceil - p.y, p};
+      if ((layer.dataset.layer || '').startsWith('elev')) return {wi: +layer.dataset.wall, along: p.x, h: st.ceil - p.y, p};
       // mặt bằng: dãy gần điểm nhất (out = 0 là nằm trong dải dãy đó)
       let best = null;
       for (const wi of act(st).filter(i => wiHint == null || i === wiHint)) {
@@ -1836,7 +1841,7 @@ if (!s.shL && !skL) hoi(x, eL, lipL);
       if (!h) return;
       e.stopPropagation(); e.preventDefault();
       const wi = +h.dataset.jw, k = h.dataset.jk;
-      jd = {wi, k, i: +h.dataset.ji, h, layer: h.closest('[data-layer]'), list: allJ(st, wi, k)};
+      jd = {wi, k, i: +h.dataset.ji, h, layer: h.closest('[data-jl],[data-layer]'), list: allJ(st, wi, k), org: allJ(st, wi, k)[+h.dataset.ji]};
     }, true);
     addEventListener('pointermove', e => {
       if (!jd) return;
@@ -1844,7 +1849,8 @@ if (!s.shL && !skL) hoi(x, eL, lipL);
       const edges = ['lo', 'up'].flatMap(k => spans(st.walls[wi][k]).flatMap(s => [s.x, s.x + s.w])), sn = edges.reduce((b, x) => Math.abs(x - u) < Math.abs(b - u) ? x : b, Infinity);
       const lo = Math.max(r[0], list[i - 1] ?? -Infinity) + 50, hi = Math.min(r[1], list[i + 1] ?? Infinity) - 50;
       list[i] = Math.round(Math.min(hi, Math.max(lo, Math.abs(sn - u) <= 100 ? sn : u)));
-      jd.h.querySelectorAll('line').forEach(l => { l.setAttribute('x1', list[i]); l.setAttribute('x2', list[i]); });
+      if (jd.h.dataset.ax) { const [ax, ay] = jd.h.dataset.ax.split(',').map(Number), dd = list[i] - jd.org; jd.h.setAttribute('transform', 'translate(' + dd * ax + ' ' + dd * ay + ')'); }
+      else jd.h.querySelectorAll('line').forEach(l => { l.setAttribute('x1', list[i]); l.setAttribute('x2', list[i]); });
       jd.moved = true;
     });
     addEventListener('pointercancel', () => { jd = null; render(); });

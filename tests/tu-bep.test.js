@@ -934,3 +934,11 @@ test('GDCabinet.method giữ đúng luật sản xuất đã chốt', () => {
   assert.equal(require('../tu-core').methodOf({opt: {khe: true}}).nep, 20);
   assert.equal(require('../tu-core').methodOf({opt: {}}).nep, 40);
 });
+
+test('R&D 05/12 (A): mạch mặt đá kéo được cả trên mặt bằng, mặt đứng và bản thống kê (data-jk="ct")', () => {
+  const s3 = K.normalize(K.sample()); s3.walls[0].len = 5200; s3.walls[0].lo.push({t: 'nk', w: 600}, {t: 'nk', w: 600}); const t3 = K.normalize(s3);
+  const svg = K.drawSvg(t3, null, true), cnt = (re, s) => (s.match(re) || []).length;
+  assert.ok(cnt(/data-jk="ct"/g, svg) >= 3, 'có tay kéo mạch đá ở mặt đứng + mặt bằng + thống kê');
+  assert.ok(/data-jk="ct"[^>]*data-ax="/.test(svg), 'mặt bằng có tay kéo theo trục dãy');
+  assert.match(svg, /data-jl="plan"/, 'bản thống kê có lớp tay kéo mạch');
+});
