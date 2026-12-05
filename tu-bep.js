@@ -60,6 +60,9 @@
     lc: {g: 'tall', name: 'Tủ lò nướng + vi sóng', s: 'Lò + VS', w: 600, ws: [600], f: 'ovens'},
     // tủ kho đồ khô: khoang cao tối thiểu 1760 – tủ cao chân 100 tới tủ trên (trần ≥ 2200) luôn đủ
     kho: {g: 'tall', name: 'Tủ kho đồ khô (phụ kiện)', s: 'Đồ khô', w: 450, ws: MID, f: 'tallc'},
+    // khoang bo góc đầu dãy: ván uốn cong bán kính = rộng khoang (18-250), chỉ đặt ở 2 đầu dãy; mặt đá chạy bo theo
+    bo: {g: 'lo', name: 'Khoang bo góc đầu dãy (R = rộng)', s: 'Bo', w: 250, ws: [18, 50, 100, 150, 200, 250], f: 'bo'},
+    bot: {g: 'up', name: 'Tủ trên bo góc đầu dãy (R = rộng)', s: 'Bo', w: 250, ws: [18, 50, 100, 150, 200, 250], f: 'bo'},
     trong: {g: 'gap', name: 'Khoảng trống', s: 'Trống', w: 300, ws: [100, 150, 200, 300, 500], f: ''},
   };
   const GROUPS = [['lo', 'Tủ dưới'], ['up', 'Tủ trên'], ['tall', 'Tủ cao'], ['gap', 'Khác']];
@@ -146,7 +149,7 @@
   // thống kê vật liệu (trích từ khối 3D): đá mặt bếp theo tường (diện tích sau khoét, các tấm giữa mạch), ốp tường diện tích + số viên gạch
   const m2 = a => Math.round(a / 1e4) / 100;
   function qty(st, M = model(st)) {
-    const A = act(st), V = lv(st), b = st.bs, ar = (L, f) => L.reduce((a, x) => a + (x[f][1] - x[f][0]) * (x.u[1] - x.u[0]), 0);
+    const A = act(st), V = lv(st), b = st.bs, ar = (L, f) => L.reduce((a, x) => a + (x.pl && f === 'v' ? areaP(x.pl) : (x[f][1] - x[f][0]) * (x.u[1] - x.u[0])), 0);
     const ct = A.map(wi => ({wi, area: ar(M.filter(x => x.w === wi && x.n === 'Đá'), 'v'), pcs: ctRuns(st, wi).flatMap(r => { const e = [r[0], ...ctJoints(st, wi, r), r[1]]; return e.slice(1).map((x, i) => x - e[i]); })}));
     const bs = b?.k ? A.filter(wi => wi < 3).map(wi => ({wi, area: ar(M.filter(x => x.w === wi && x.k === 'splash'), 'y'), n: b.k === 2 ? bsRuns(st, wi).reduce((a, r) => a + tileRows(b) * Math.ceil((r[1] - r[0]) / (b.tw + b.m)), 0) : 0, h: V.upB - V.mat})) : [];
     return {ct, bs, ctArea: ct.reduce((a, x) => a + x.area, 0), bsArea: bs.reduce((a, x) => a + x.area, 0), tiles: bs.reduce((a, x) => a + x.n, 0)};
@@ -176,7 +179,7 @@
   function normalize(raw) {
     const src = raw && typeof raw === 'object' ? raw : {};
     const row = (list, r) => (Array.isArray(list) ? list : []).slice(0, 40)
-      .filter(x => TYPES[x?.t] && ROW_OK[r].includes(TYPES[x.t].g)).map(x => Object.assign(x.t === 'tl' ? {t: x.t, w: clamp(x.w, 500, 3000), h: clamp(x.h || H.fridge, 1200, 2300), d: clamp(x.d || H.fdepth, 400, 1000)} : {t: x.t, w: clamp(x.w, x.t === 'trong' ? 10 : 100, 3000)}, x.sh ? {sh: 1} : {}, x.fix ? {fix: 1} : {}, hasEq(x) && Array.isArray(x.k) && x.k.length ? {k: x.k.slice(0, 4).map(v => clamp(v, 20, 1500))} : {}));
+      .filter(x => TYPES[x?.t] && ROW_OK[r].includes(TYPES[x.t].g)).map(x => Object.assign(x.t === 'tl' ? {t: x.t, w: clamp(x.w, 500, 3000), h: clamp(x.h || H.fridge, 1200, 2300), d: clamp(x.d || H.fdepth, 400, 1000)} : {t: x.t, w: clamp(x.w, x.t === 'trong' ? 10 : BO(x.t) ? 18 : 100, BO(x.t) ? 250 : 3000)}, x.sh ? {sh: 1} : {}, x.fix ? {fix: 1} : {}, hasEq(x) && Array.isArray(x.k) && x.k.length ? {k: x.k.slice(0, 4).map(v => clamp(v, 20, 1500))} : {}));
     const walls = [0, 1, 2, 3].map(i => {
       const w = (Array.isArray(src.walls) && src.walls[i]) || {};
       return {len: clamp(w.len || [3200, 2400, 2400, 1800][i], 600, 9000), lo: row(w.lo, 'lo'), up: i === 3 ? [] : row(w.up, 'up')};
@@ -235,10 +238,17 @@
   const endWalls = (st, wi) => wi > 2 ? [] : [[1, !cs(st, wi) && !vS(st, wi), -TW], [2, !ce(st, wi) && !cE(st, wi), st.walls[wi].len]].filter(([b, free]) => free && st.ends?.[wi] & b).map(e => e[2]);
   const endsOut = (st, wi, s) => [s.x === 0 && !cs(st, wi) && !vS(st, wi), Math.abs(s.x + s.w - st.walls[wi].len) < 1 && !cE(st, wi) && !ce(st, wi)];
   const sum = row => row.reduce((a, x) => a + x.w, 0);
+  const BO = t => TYPES[t]?.f === 'bo';
+  // cung 1/4 tâm (cu, cv) bán kính r: từ phía trước (v + r) quay sang đầu dãy (u + sg·r); rev: ngược lại
+  const arcP = (cu, cv, r, sg, rev) => { const p = Array.from({length: 13}, (_, k) => { const t = k / 12 * Math.PI / 2; return [cu + sg * r * Math.sin(t), cv + r * Math.cos(t)]; }); return rev ? p.reverse() : p; };
+  // vành cung r0..r1 (r0 ≈ 0: 1/4 đĩa); vùng trong bo (tường → đầu dãy → cung → mặt trước) bán kính r, cạnh đầu dãy ở cu + sg·r
+  const ringP = (cu, cv, r0, r1, sg) => r0 > .5 ? [...arcP(cu, cv, r1, sg), ...arcP(cu, cv, r0, sg, true)] : [[cu, cv], ...arcP(cu, cv, r1, sg)];
+  const areaP = P => Math.abs(P.reduce((a, p, i) => { const q = P[(i + 1) % P.length]; return a + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
+  const regP = (cu, cv, r, sg) => [[cu, 0], [cu + sg * r, 0], ...arcP(cu, cv, r, sg, true)];
   // shL: hồi trái dùng chung với tủ bên trái (tủ trước có sh)
   function spans(row) { let x = 0; return row.map((it, i) => { const s = {...it, i, x, shL: !!row[i - 1]?.sh}; x += it.w; return s; }); }
   // gộp hồi: 2 khối liền nhau cùng nhóm, có thùng (không máy âm / khoảng trống / hút mùi hở) dùng chung 1 hồi 18 ở giữa (mỗi bên ăn 9)
-  const canShare = (a, b) => !!(a && b) && TYPES[a.t].g === TYPES[b.t].g && TYPES[a.t].g !== 'gap' && ![a, b].some(x => ['app', 'hood', 'shelf'].includes(TYPES[x.t].f));
+  const canShare = (a, b) => !!(a && b) && TYPES[a.t].g === TYPES[b.t].g && TYPES[a.t].g !== 'gap' && ![a, b].some(x => ['app', 'hood', 'shelf', 'bo'].includes(TYPES[x.t].f));
   // tủ i đổi chỗ / thêm / xoá: bỏ chung hồi với 2 bên (khỏi dính nhầm tủ mới cạnh nó)
   const unshare = (row, i) => { if (row[i]) delete row[i].sh; if (row[i - 1]) delete row[i - 1].sh; };
   const fixShare = st => { st.walls.forEach(w => ['lo', 'up'].forEach(r => w[r].forEach((x, i) => { if (x.sh && !canShare(x, w[r][i + 1])) delete x.sh; }))); return st; };
@@ -249,7 +259,7 @@
   const NOTCH = t => ACC.has(t) || t === 'mrb' || t === 'mrbn' || t === 'goc' || t === 'gock';
   // không tự đổi rộng (FIT, dàn kín, chia đều, gióng, bù tủ bên cạnh): phụ kiện theo nấc, thiết bị đã chốt, tủ anh ghim rộng
   const FIXT = new Set(['mrb', 'mrbn', 'lc', 'hut', 'huta', 'tl']);
-  const locked = x => !!x && (!!x.fix || NOTCH(x.t) || FIXT.has(x.t));
+  const locked = x => !!x && (!!x.fix || NOTCH(x.t) || FIXT.has(x.t) || BO(x.t));
   // rộng nhập tay của tủ theo nấc: về nấc gần nhất (phụ kiện: lòng = nấc - 36, tính cả gộp hồi)
   const snapW = (s, w) => { const ws = TYPES[s.t].ws, near = v => ws.reduce((a, b) => Math.abs(b - v) < Math.abs(a - v) ? b : a); return ACC.has(s.t) ? near(w - lossOf(s) + 36) - 36 + lossOf(s) : near(w); };
   // khoang phụ kiện / máy âm lệch nấc (do chia đều, co dãy, bù tủ bên cạnh…) tự về nấc gần nhất, phần lệch dồn vào chậu / cánh mở / tủ góc / tủ trên cánh mở.
@@ -410,7 +420,15 @@
     });
     return st;
   }
-  const tidy = st => fixShare(snapGaps(hoodAxis(notchFix(fixCorner(st)))));
+  // khoang bo góc chỉ ở 2 đầu dãy: đặt giữa dãy thì dời về đầu gần nhất (đầu là tủ góc / ô góc thì sang đầu kia); R 18-250
+  function boFix(st) {
+    for (const w of st.walls) for (const r of ['lo', 'up']) { const row = w[r];
+      row.forEach(x => { if (BO(x.t)) { x.w = clamp(x.w, 18, 250); delete x.sh; } });
+      for (let i = 1; i < row.length - 1; i++) if (BO(row[i].t)) { const [x] = row.splice(i, 1), L = i < row.length / 2 && !TYPES[row[0].t].corner; if (L) row.unshift(x); else row.push(x); if (L) delete x.sh; else if (row.at(-2)) delete row.at(-2).sh; }
+    }
+    return st;
+  }
+  const tidy = st => fixShare(snapGaps(hoodAxis(notchFix(fixCorner(boFix(st))))));
   // dán kích thước tủ lạnh: "Cao 154.5 cm - Ngang 55.5 cm - Sâu 63.7 cm" hoặc "912 x 654 x 1780 mm" (ngang x sâu x cao, số lớn nhất là cao)
   function parseSize(text) {
     const s = String(text || '').toLowerCase().replace(/(\d),(\d)/g, '$1.$2');
@@ -681,6 +699,10 @@
     if (st.bs?.k) { o.push(proj(M, b => b.w === wi && b.k === 'splash', Y)); for (const r of bsRuns(st, wi)) { o.push(T((r[0] + r[1]) / 2, (V.mat + V.upB) / 2, 'Ốp ' + BSK[st.bs.k].toLowerCase() + ' cao ' + (V.upB - V.mat) + ' · dài ' + (r[1] - r[0]), 55, 'kb-dim')); const J = st.bs.k === 2 ? [] : bsJoints(st, wi, r); if (J.length) o.push(chainH([r[0], ...J, r[1]], Y(V.upB), Y(V.upB - 120))); }
       // mạch ghép đá / kính: kéo trực tiếp trên mặt đứng, bắt điểm mép tủ trên / dưới
       if (st.bs.k !== 2) allJ(st, wi).forEach((u, i) => o.push(jh('bs', wi, i, u, V.mat, V.upB, 'Mạch ốp'))); }
+    // LED (âm đáy tủ trên, dưới đợt ngang): dải sáng vàng nhạt dần xuống – LED đáy tủ trên tới mặt đá, LED đợt 350; các đoạn LED sát nhau gộp 1 dải
+    { const L = M.filter(b => b.w === wi && b.k === 'led').map(b => ({u: [...b.u], y: b.y[0], z: /đáy tủ trên/.test(b.n) ? V.mat : b.y[0] - 350})).sort((p, q) => p.y - q.y || p.u[0] - q.u[0]), G = [];
+      for (const l of L) { const g = G.at(-1); if (g && g.y === l.y && l.u[0] - g.u[1] < 80) g.u[1] = Math.max(g.u[1], l.u[1]); else G.push(l); }
+      G.forEach(g => o.push('<rect x="' + n(g.u[0]) + '" y="' + n(Y(g.y)) + '" width="' + n(g.u[1] - g.u[0]) + '" height="' + n(g.y - g.z) + '" class="kb-ledglow" fill="url(#kb-ledg)"/>')); }
     // mạch mặt đá: kéo trên mặt đứng (vạch qua dày đá xuống mặt tủ)
     allJ(st, wi, 'ct').forEach((u, i) => o.push(jh('ct', wi, i, u, V.mat - 250, V.mat + 40, 'Mạch mặt đá')));
     o.push(T(W / 2, -450, 'MẶT ĐỨNG ' + WN(wi).toUpperCase(), 90, 'kb-dim kb-ttl'));
@@ -738,6 +760,9 @@
     const o = [], A = act(st), pb = planBox(st);
     const box = (f, u, w, v0, v1, cls) => { const [ax, ay] = at(f, u, v0), [bx, by] = at(f, u + w, v1);
       return '<rect x="' + n(Math.min(ax, bx)) + '" y="' + n(Math.min(ay, by)) + '" width="' + n(Math.abs(bx - ax)) + '" height="' + n(Math.abs(by - ay)) + '" class="' + cls + '"/>'; };
+    const path = (f, P, cls) => '<path d="M' + P.map(([u, v]) => at(f, u, v).map(n).join(' ')).join('L') + 'Z" class="' + cls + '"/>';
+    // khoang bo góc trên mặt bằng: cung bán kính = rộng, mặt trước ở F
+    const rpl = (f, s, F, cls) => { const sg = s.i === 0 && s.x === 0 ? -1 : 1, cu = sg > 0 ? s.x : s.x + s.w; return path(f, regP(cu, F - s.w, s.w, sg), cls); };
     const ln = (f, u1, v1, u2, v2, cls) => { const [a, b] = at(f, u1, v1), [c, d] = at(f, u2, v2); return '<line x1="' + n(a) + '" y1="' + n(b) + '" x2="' + n(c) + '" y2="' + n(d) + '" class="' + cls + '"/>'; };
     const dimU = (f, u1, u2, v, lv) => { const [x1, y1] = at(f, u1, v), [x2, y2] = at(f, u2, v), [lx, ly] = at(f, u1, lv); return f.a[0] ? dim(x1, y1, x2, y2, 'h', ly) : dim(x1, y1, x2, y2, 'v', lx); };
     o.push('<rect x="' + n(pb[0]) + '" y="' + n(pb[1]) + '" width="' + n(pb[2] - pb[0]) + '" height="' + n(pb[3] - pb[1]) + '" class="kb-floorp"/>');
@@ -755,7 +780,7 @@
         const t = TYPES[s.t], lo = t.g === 'lo';
         o.push('<g class="kb-m kb-g-' + t.g + (selOf(sel, wi, 'lo', s.i) ? ' is-sel' : '') + (s.x + s.w > limit(st, wi, 'lo') ? ' is-over' : '') + '" data-m data-wall="' + wi + '" data-row="lo" data-i="' + s.i + '"><title>' + t.name + ' ' + s.w + '</title>');
         // mặt bằng nhìn mặt đá: nét chia khoang mờ, viền mặt đá vẽ riêng phía dưới; tủ cao nét đậm + gạch chéo
-        o.push(box(f, s.x, s.w, 0, D.lo, 'kb-box' + (lo || t.g === 'gap' ? ' kb-pdiv' : '')));
+        o.push(BO(s.t) ? rpl(f, s, D.lo - H.panel, 'kb-box kb-pdiv') : box(f, s.x, s.w, 0, D.lo, 'kb-box' + (lo || t.g === 'gap' ? ' kb-pdiv' : '')));
         if (t.g === 'tall' && t.f !== 'fridge') o.push(ln(f, s.x, 0, s.x + s.w, D.lo, 'kb-sym'), ln(f, s.x, D.lo, s.x + s.w, 0, 'kb-sym'));
         if (det && t.f === 'fridge') o.push(box(f, s.x, H.panel, 0, D.lo, 'kb-panel'), box(f, s.x + s.w - H.panel, H.panel, 0, D.lo, 'kb-panel'), box(f, s.x + H.panel + H.fgap, s.w - FPAD, 30, 30 + (s.d || H.fdepth), 'kb-app'));
         if (t.top === 'sink') {
@@ -769,10 +794,11 @@
       });
       // viền mặt đá liền theo từng đoạn tủ dưới (tủ cao / khoảng trống cắt đoạn); đảo đá đua 300 phía ghế ngồi
       let run = null;
-      const flush = () => { if (run) o.push(box(f, run[0], run[1] - run[0], isl ? -300 : 0, D.lo, 'kb-ctop')); run = null; };
+      const flush = () => { if (run) { const ss = spans(w.lo), bl = !isl && ss.find(s => BO(s.t) && s.i === 0 && s.x === run[0]), br = !isl && ss.find(s => BO(s.t) && s.i > 0 && s.i === w.lo.length - 1 && s.x + s.w === run[1]);
+        o.push(bl || br ? path(f, [...(bl ? arcP(bl.x + bl.w, D.lo - H.panel - bl.w, bl.w + H.panel, -1) : [[run[0], D.lo]]), ...(bl ? [[bl.x + bl.w - bl.w - H.panel, 0]] : [[run[0], 0]]), ...(br ? [[br.x + br.w + H.panel, 0], ...arcP(br.x, D.lo - H.panel - br.w, br.w + H.panel, 1, true)] : [[run[1], 0], [run[1], D.lo]])], 'kb-ctop') : box(f, run[0], run[1] - run[0], isl ? -300 : 0, D.lo, 'kb-ctop')); } run = null; };
       spans(w.lo).forEach(s => { if (TYPES[s.t].g !== 'lo') return flush(); if (run && run[1] === s.x) run[1] = s.x + s.w; else { flush(); run = [s.x, s.x + s.w]; } });
       flush();
-      spans(w.up).forEach(s => { if (TYPES[s.t].g !== 'gap') o.push(box(f, s.x, s.w, 0, D.up, 'kb-up-plan')); });
+      spans(w.up).forEach(s => { if (TYPES[s.t].g !== 'gap') o.push(BO(s.t) ? rpl(f, s, D.up, 'kb-up-plan') : box(f, s.x, s.w, 0, D.up, 'kb-up-plan')); });
       // kích thước sau lưng dãy (ngoài phòng): chuỗi rộng tủ dưới, ngoài cùng tổng dài
       const vb = isl ? -350 : 0;
       o.push(uniq([0, ...spans(w.lo).map(s => s.x + s.w), w.len]).slice(1).map((u, i, a) => dimU(f, i ? a[i - 1] : 0, u, vb, vb - 230)).join(''), dimU(f, 0, w.len, vb, vb - 360));
@@ -871,6 +897,9 @@
       // u / v: toạ độ dọc tường / sâu từ tường của dãy CW – để chiếu mặt đứng bỏ cánh thẳng từ mô hình
       out.push({x: [Math.min(ax, bx), Math.max(ax, bx)], y: [y0, y1], z: [Math.min(az, bz), Math.max(az, bz)], k, n: nm, m: mm, w: CW, u: [u0, u1], v: [v0, v1]});
     };
+    // khối đa giác (u, v) dựng đứng y0..y1: pl = đỉnh mặt bằng (x, z) – khối bo góc
+    const poly = (f, P, y0, y1, k, nm, mm) => { if (y1 - y0 <= 0) return; const W = P.map(([u, v]) => at(f, u, v)), xs = W.map(p => p[0]), zs = W.map(p => p[1]), us = P.map(p => p[0]), vs = P.map(p => p[1]);
+      out.push({x: [Math.min(...xs), Math.max(...xs)], y: [y0, y1], z: [Math.min(...zs), Math.max(...zs)], k, n: nm, m: mm, w: CW, u: [Math.min(...us), Math.max(...us)], v: [Math.min(...vs), Math.max(...vs)], pl: W}); };
     let CW = 0;
     act(st).forEach(wi => {
       const w = st.walls[wi], f = frame(st, wi), isl = wi === 3;
@@ -890,6 +919,15 @@
         const CZ = O.lot ? FV : CB;
         let y0 = up ? V.upB : t.f === 'fridge' ? 0 : H.chan, kz = null;
         const y1 = up || tall ? V.top : V.mat - H.da;
+        if (t.f === 'bo') {   // ván cong 18 bán kính R = rộng khoang, hồi kết phẳng phía sau cung, đáy / nóc theo cung; tủ dưới: chân bo lùi 50
+          const R = s.w, sg = s.i === 0 && w[r].length > 1 ? -1 : 1, F = FV, cu = sg > 0 ? x : x1, cv = F - R, ue = cu + sg * R, yt = up ? V.top : V.mat - 20, yb = up ? V.upB : H.chan, P = (pp, a, b, k, nm) => poly(f, pp, a, b, k, nm, mm);
+          P(ringP(cu, cv, Math.max(0, R - K), R, sg), yb, yt, 'front', 'Ván cong bo góc');
+          B(Math.min(ue, ue - sg * Math.min(K, R)), Math.max(ue, ue - sg * Math.min(K, R)), 0, cv, up ? yb : 0, yt, 'body', 'Hồi');
+          if (R > K + 5) { const ri = regP(cu, cv, R - K, sg); P(ri, yb, yb + K, 'body', 'Đáy'); if (up) P(ri, yt - K, yt, 'body', 'Nóc'); }
+          if (up) P(regP(cu, cv, R, sg), V.top, st.ceil, 'cap', 'Trương');
+          else { const rp = R - (F - (CB - 50)); if (rp > K + 5) P(ringP(cu, cv, rp - K, rp, sg), 0, H.chan, 'plinth', 'Chân'); }
+          return;
+        }
         if (t.f === 'shelf') {   // đợt cách đều trong khoảng tủ trên, khoảng 450 / tầng
           const tot = y1 - y0, k = Math.min(4, Math.max(1, Math.round(tot / 450) - 1)), SD = 250, ST = 30;
           for (let i = 1; i <= k; i++) { const z = Math.round(y0 + tot * i / (k + 1)); B(x + 2, x1 - 2, 0, SD, z, z + ST, 'body', 'Đợt ngang'); B(x + 30, x1 - 30, SD - 45, SD - 30, z - 8, z, 'led', 'LED dưới đợt'); }
@@ -959,7 +997,8 @@
         const door = (u0, u1, z0, z1, nm, e, side, bar) => {
           const cf = [];
           let [p0, p1, q0, q1] = [u0 + (u0 - a < 1 ? IN : 0) + G, u1 - (b - u1 < 1 ? IN : 0) - G, z0 + (z0 - y0 < 1 || near(z0) ? IN : 0) + G, z1 - (y1 - z1 < 1 || near(z1) ? IN : 0) - G];
-          if (O.khe && e === 'b' && (near(z0) || z0 === kz) && !nb.some(v => Math.abs(v - z0) < 1)) { q0 += 20; cf.push(['y', 0]); }   // hàng kho trên tủ trên: khe móc dưới
+          if (O.khe && e === 'b' && (near(z0) || z0 === kz) && !nb.some(v => Math.abs(v - z0) < 1)) { q0 += 20; cf.push(['y', 0]); if (up && !onA(z0, kt)) { kt.push(z0); B(xa, xb, CB - K, CB, z0 - 20, z0 + 40, 'plinth', 'Nẹp chặn khe móc'); } }   // hàng kho trên tủ trên: khe móc dưới + nẹp chặn sau khe
+          else if (O.khe && up && e === 'b' && Math.abs(z0 - yd) < 1) cf.push(['y', 0]);   // mép dưới cánh tủ trên vát làm chỗ móc tay
           if (O.khe && e !== 'b' && e !== 'n') {
             if (e === 'v') { if (side === 'l') { p0 += 20; cf.push(['u', 0]); } else { p1 -= 20; cf.push(['u', 1]); } }
             else {
@@ -987,7 +1026,7 @@
         const acc = () => { const aw = ACC.has(s.t) ? accOf(s) : gb - ga - 26, cx = (ga + gb) / 2; return aw > 0 ? {aw, tray: (z0, z1, nm) => B(cx - aw / 2, cx + aw / 2, 40, CB - 20, z0, z1, 'acc', nm + ' ' + aw)} : null; };
         if (up) {
           const tot = y1 - y0, low = tot >= H.upLow + 400 ? Math.max(H.upLow, tot - 600) : tot, mid = y0 + low;
-          if (mid < y1 && t.f !== 'open') { fix.push(mid); B(xa, xb, 0, CZ, mid - K / 2, mid + K / 2, 'body', 'Đợt cố định'); }
+          if (mid < y1 && t.f !== 'open') { fix.push(mid); if (O.khe) kb.push(mid); B(xa, xb, 0, CZ - (O.khe ? K : 0), mid - K / 2, mid + K / 2, 'body', 'Đợt cố định'); }   // khe móc: cánh hàng dưới vát mép trên, đợt lùi chừa chỗ nẹp chặn
           if (s.t === 'say' || s.t === 'sayn') { const g = acc(); if (g) { g.tray(yd + 60, yd + 100, 'Giá bát'); g.tray(yd + 330, yd + 370, 'Giá đĩa'); } }
           else if (t.f === 'hoodin') { B(xa + 10, xb - 10, 30, CB - 30, yd + K, yd + K + 250, 'app', 'Thân hút mùi âm'); duct(yd + K + 250); }
           else if (t.f === 'hood') duct(yd + K);   // khoang trên hút mùi: không đợt
@@ -1027,9 +1066,9 @@
       // mặt đá liền khối theo dãy tủ dưới, chỉ cắt ở mạch ghép (khổ 2400); khoét lỗ chậu / bếp; kẹp lợi 20 dưới mép ngoài, mép trong sát giằng trước
       { const sv = isl ? -300 : 0, CBL = D.lo - 2 * K, sp = spans(w.lo), HL = holesOf(st, wi);
         for (const r of ctRuns(st, wi)) {
-          const e = [r[0], ...ctJoints(st, wi, r), r[1]];
+          const e = [r[0], ...ctJoints(st, wi, r), r[1]], bL = !isl && sp.find(s => BO(s.t) && s.i === 0 && Math.abs(s.x - r[0]) < 1), bR = !isl && sp.find(s => BO(s.t) && s.i === w.lo.length - 1 && s.i > 0 && Math.abs(s.x + s.w - r[1]) < 1);
           for (let i = 1; i < e.length; i++) {
-            const a = e[i - 1] + (i > 1 ? 1 : 0), b = e[i] - (i < e.length - 1 ? 1 : 0), mm = c => { const s0 = sp.find(s => s.x <= c && c < s.x + s.w); return s0 && [wi, 'lo', s0.i]; };
+            const a0 = e[i - 1] + (i > 1 ? 1 : 0), b0 = e[i] - (i < e.length - 1 ? 1 : 0), a = i === 1 && bL ? bL.x + bL.w : a0, b = i === e.length - 1 && bR ? bR.x : b0, mm = c => { const s0 = sp.find(s => s.x <= c && c < s.x + s.w); return s0 && [wi, 'lo', s0.i]; };
             const S = (u0, u1, v0, v1, y0, y1, nm) => box(f, u0, u1, v0, v1, y0, y1, 'stone', nm, mm((u0 + u1) / 2));   // khối gán cho tủ ở giữa khối (chọn / ẩn theo tủ)
             let cur = a;
             for (const [u0, u1, v0, v1] of HL.filter(h => h[0] >= a && h[1] <= b).sort((p, q) => p[0] - q[0])) {
@@ -1038,6 +1077,9 @@
             S(cur, b, sv, D.lo, V.mat - 20, V.mat, 'Đá');
             S(a, b, CBL, D.lo, V.mat - H.da, V.mat - 20, 'Kẹp lợi');
             if (isl) S(a, b, sv, sv + 50, V.mat - H.da, V.mat - 20, 'Kẹp lợi');
+            // đầu dãy bo góc: đá đua 18 chạy theo cung (tâm cung ván cong), kẹp lợi 36 uốn theo
+            for (const [bo, sg, ok] of [[bL, -1, i === 1], [bR, 1, i === e.length - 1]]) if (bo && ok) { const Rs = bo.w + K, cu = sg > 0 ? bo.x : bo.x + bo.w, cv = D.lo - K - bo.w, mo = mm(bo.x + bo.w / 2);
+              poly(f, regP(cu, cv, Rs, sg), V.mat - 20, V.mat, 'stone', 'Đá', mo); poly(f, ringP(cu, cv, Math.max(0, Rs - 2 * K), Rs, sg), V.mat - H.da, V.mat - 20, 'stone', 'Kẹp lợi', mo); }
           }
         } }
     });
@@ -1093,7 +1135,7 @@
   }
   // mặt bằng cắt ngang trích từ 3D tại cao y = cut: tấm bị cắt tô, tấm thấp hơn (từ lo trở lên) nét thấy; toạ độ mặt bằng = (x, z) mô hình
   function hslice(M, cut, lo, keep) {
-    const R = (b, cls) => '<rect x="' + n(b.x[0]) + '" y="' + n(b.z[0]) + '" width="' + n(b.x[1] - b.x[0]) + '" height="' + n(b.z[1] - b.z[0]) + '" class="' + cls + '"/>';
+    const R = (b, cls) => b.pl ? '<path d="M' + b.pl.map(p => n(p[0]) + ' ' + n(p[1])).join('L') + 'Z" class="' + cls + '"/>' : '<rect x="' + n(b.x[0]) + '" y="' + n(b.z[0]) + '" width="' + n(b.x[1] - b.x[0]) + '" height="' + n(b.z[1] - b.z[0]) + '" class="' + cls + '"/>';
     const L = M.filter(keep), seen = L.filter(b => b.k !== 'wall' && b.k !== 'stone' && b.y[1] < cut && b.y[0] >= lo).sort((p, q) => p.y[1] - q.y[1]);
     return seen.map(b => R(b, 'kb-sv')).join('') + L.filter(b => b.y[0] < cut && cut < b.y[1]).map(b => R(b, CCLS(b))).join('');
   }
@@ -1139,7 +1181,7 @@
       y += BH + 450;
     }
     const da = M.filter(b => b.n === 'Đá'), z0 = Math.min(...da.map(b => b.z[0]));
-    o.push(...da.map(b => R(b.x[0], y + b.z[0] - z0, b.x[1] - b.x[0], b.z[1] - b.z[0], 'kb-stone kb-top')));
+    o.push(...da.map(b => b.pl ? '<path d="M' + b.pl.map(p => n(p[0]) + ' ' + n(y + p[1] - z0)).join('L') + 'Z" class="kb-stone kb-top"/>' : R(b.x[0], y + b.z[0] - z0, b.x[1] - b.x[0], b.z[1] - b.z[0], 'kb-stone kb-top')));
     for (const c of Q.ct) { const f = frame(st, c.wi), dep = c.wi === 3 ? 150 : 300, P = u => [f.o[0] + u * f.a[0] + dep * f.d[0], f.o[1] + u * f.a[1] + dep * f.d[1]];
       for (const r of ctRuns(st, c.wi)) { const e = [r[0], ...ctJoints(st, c.wi, r), r[1]]; e.slice(1).forEach((x, k) => { const [px, pz] = P((x + e[k]) / 2); o.push(T(px, y + pz - z0, (x - e[k]) + '', 'kb-t kb-qw', 70)); }); } }
     y += Math.max(...da.map(b => b.z[1])) - z0 + 250;
@@ -1180,6 +1222,7 @@
     // tường cắt giữa 2 mặt đứng gặp nhau ở góc: khỏi hiểu nhầm là 1 hệ tủ liền
     const walls = (side ? [-GW / 2] : []).concat(st.shape === 'U' ? [W[0] + GW / 2] : []).map(c => '<rect x="' + n(c - TW / 2) + '" y="' + n(-E - 150) + '" width="' + TW + '" height="' + n(st.ceil + 300) + '" class="kb-wallp"/>').join('');
     return '<svg viewBox="' + n(x0) + ' ' + n(y0) + ' ' + n(x1 - x0) + ' ' + n(y1 - y0) + '" role="img" aria-label="Mặt bằng, mặt đứng, mặt cắt tủ bếp">' + matDefs(vl) +
+      '<defs><linearGradient id="kb-ledg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9a65e" stop-opacity=".85"/><stop offset=".3" stop-color="#d8bf98" stop-opacity=".5"/><stop offset="1" stop-color="#c5cdd0" stop-opacity="0"/></linearGradient></defs>' +
       '<g data-layer="plan">' + planBody(st, sel, det) + '</g>' +
       (gio.length ? '<path class="kb-gio" d="' + gio.join('') + '"/>' : '') +
       A.map(wi => '<g data-layer="elev" data-wall="' + wi + '" transform="translate(' + ex[wi] + ' ' + -E + ')">' + elevBody(st, wi, sel, det, M) + '</g>' + (det ? '<g data-layer="elevbare" data-wall="' + wi + '" transform="translate(' + ex[wi] + ' ' + (-E - BE) + ')">' + bareElev(st, wi, M, sel) + '</g>' : '')).join('') + walls + secs +
@@ -1297,7 +1340,7 @@
         const it = st.walls[sel.wi][sel.row][sel.i];
         q('.kb-insp').innerHTML = '<b>' + WN(sel.wi) + ' · ' + ROW_NAME[sel.row] + ' #' + (sel.i + 1) + '</b>' +
           '<select data-type aria-label="Loại tủ">' + Object.entries(TYPES).filter(([, t]) => ROW_OK[sel.row].includes(t.g)).map(([k, t]) => '<option value="' + k + '"' + (k === it.t ? ' selected' : '') + '>' + t.name + '</option>').join('') + '</select>' +
-          '<label>Rộng <input type="number" data-w step="50" min="100" max="3000" value="' + it.w + '" list="kb-ws"> mm</label><datalist id="kb-ws">' + TYPES[it.t].ws.map(v => '<option value="' + v + '">').join('') + '</datalist>' +
+          '<label>Rộng <input type="number" data-w step="50" min="' + (BO(it.t) ? 18 : 100) + '" max="' + (BO(it.t) ? 250 : 3000) + '" value="' + it.w + '" list="kb-ws"> mm</label><datalist id="kb-ws">' + TYPES[it.t].ws.map(v => '<option value="' + v + '">').join('') + '</datalist>' +
           (ACC.has(it.t) ? accInfo(spans(st.walls[sel.wi][sel.row])[sel.i]) : '') +
           (it.t === 'trong' ? '' : NOTCH(it.t) || FIXT.has(it.t) ? '<span class="kb-muted" title="Phụ kiện / thiết bị: rộng theo nấc cố định, không tự co giãn">🔒 Nấc cố định ' + TYPES[it.t].ws.join(' / ') + '</span>' : '<label title="Ghim: FIT, dàn kín, chia đều, gióng tủ trên… không tự đổi rộng tủ này"><input type="checkbox" data-pin' + (it.fix ? ' checked' : '') + '> Ghim rộng</label>') +
           (it.t === 'tl' ? '<label>Tủ lạnh rộng <input type="number" data-fw step="10" min="400" max="1500" value="' + (it.w - FPAD) + '"></label><label>cao <input type="number" data-fh step="10" min="1200" max="2300" value="' + it.h + '"></label><label>sâu <input type="number" data-fd step="10" min="400" max="1000" value="' + it.d + '"> mm</label>' +
@@ -1556,7 +1599,7 @@
       if (sel && t.hasAttribute('data-type')) { if (TYPES[t.value].corner) return toCorner(t.value); retype(st.walls[sel.wi][sel.row][sel.i], t.value); return commit(); }
       if (sel && t.hasAttribute('data-w')) {
         const it = st.walls[sel.wi][sel.row][sel.i], sp = spans(st.walls[sel.wi][sel.row])[sel.i];
-        let want = clamp(t.value, 100, 3000);
+        let want = clamp(t.value, BO(it.t) ? 18 : 100, BO(it.t) ? 250 : 3000);
         // phụ kiện / thiết bị theo nấc: bấm mũi tên (±50) nhảy sang nấc kế tiếp theo chiều bấm
         if (NOTCH(it.t) && want !== it.w && Math.abs(want - it.w) <= 50) { const W = TYPES[it.t].ws.map(v => ACC.has(it.t) ? v - 36 + lossOf(sp) : v), nx = want > it.w ? W.find(v => v > it.w) : W.filter(v => v < it.w).at(-1); if (nx != null) want = nx; }
         resize(st, sel.wi, sel.row, sel.i, want); commit();

@@ -74,6 +74,11 @@
         for (const b of boxes.filter(b => !(noDoor && (b.k === 'front' || /^(Tay nắm|Khe móc)$/.test(b.n))))) {
           const d = [b.x[1] - b.x[0], b.y[1] - b.y[0], b.z[1] - b.z[0]], own = !!b.tex;
           // cánh vát mép (khe móc): hình hộp riêng, dời đỉnh mặt sau vào trong
+          // khối đa giác (bo góc): đùn mặt bằng pl (x, z) lên theo y, toạ độ tuyệt đối
+          if (b.pl) { const sh = new THREE.Shape(b.pl.map(([x, z]) => new THREE.Vector2(x, z))), g = new THREE.ExtrudeGeometry(sh, {depth: d[1], bevelEnabled: false, curveSegments: 1});
+            g.rotateX(Math.PI / 2); g.translate(0, b.y[1], 0);
+            const mesh = new THREE.Mesh(g, own ? texMat(b, b.on) : mat(b.col || b.k, b.on ? 1 : 0)); mesh.userData = {m: b.m, b, own, g: !own};
+            group.add(mesh); const e = new THREE.LineSegments(new THREE.EdgesGeometry(g, 20), lineMat); e.userData.g = true; group.add(e); continue; }
           const g = b.cf ? cham(own ? texGeo(d) : new THREE.BoxGeometry(...d), b.cf) : own ? texGeo(d) : geo;
           const mesh = new THREE.Mesh(g, own ? texMat(b, b.on) : mat(b.col || b.k, b.on ? 1 : 0));
           if (!own && !b.cf) mesh.scale.set(...d);

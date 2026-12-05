@@ -708,3 +708,22 @@ test('R&D 05/12 (4): hồi tủ dưới sát đáy đá, hồi tủ cao giáp đ
   const ki = u.walls[1].lo.findIndex(x => x.t === 'kho'), kh = M.filter(b => b.n === 'Hồi' && b.m && b.m[0] === 1 && b.m[1] === 'lo' && b.m[2] === ki);
   assert.deepEqual(kh.map(b => b.v[1]).sort((a, b) => a - b), [564, 600], 'hồi tủ kho giáp tủ dưới có đá sâu 600 = mép đá');
 });
+
+test('R&D 05/12 (5): khoang bo góc đầu dãy, đá bo theo, khe móc tủ trên, LED trên mặt đứng', () => {
+  const st = K.normalize(K.sample()); st.walls[0].lo.splice(3, 0, {t: 'bo', w: 200}); st.walls[0].up.push({t: 'bot', w: 300});
+  const s = K.normalize(st), lo = s.walls[0].lo, up = s.walls[0].up;
+  assert.equal(lo.at(-1).t, 'bo', 'đặt giữa dãy thì dời về đầu dãy');
+  assert.equal(up.at(-1).w, 250, 'R tối đa 250');
+  const M = K.model(s), bi = lo.length - 1, bo = M.filter(b => b.m && b.m[1] === 'lo' && b.m[2] === bi);
+  const vc = bo.find(b => b.n === 'Ván cong bo góc');
+  assert.ok(vc && vc.pl.length > 20 && vc.u[1] - vc.u[0] === 200, 'ván cong R = rộng khoang');
+  const da = M.filter(b => b.n === 'Đá' && b.pl);
+  assert.equal(da.length, 1, 'đá đầu dãy bo theo cung');
+  assert.ok(Math.abs(da[0].u[1] - (lo.reduce((a, x) => a + x.w, 0) + 18)) < 1 && da[0].v[1] === 600, 'đá đua 18 chạy quanh cung');
+  // khe móc tủ trên: cánh hàng dưới vát mép dưới + mép trên, hàng trên vát mép dưới, có nẹp chặn sau khe
+  s.opt.khe = true;
+  const ti = s.walls[0].up.findIndex(x => x.t === 'tc'), T = K.model(s).filter(b => b.m && b.m[1] === 'up' && b.m[2] === ti);
+  const vat = T.filter(b => b.cf), lowR = vat.filter(b => b.cf.length === 2), nep = T.filter(b => b.n === 'Nẹp chặn khe móc');
+  assert.ok(lowR.length >= 1 && vat.length > lowR.length && nep.length === 1, 'tủ trên: vát 2 mép hàng dưới, nẹp chặn 1 thanh');
+  assert.match(K.drawSvg(s, null, true), /class="kb-ledglow" fill="url\(#kb-ledg\)"/);
+});

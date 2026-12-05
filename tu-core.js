@@ -148,7 +148,9 @@
       (o.model ? '<span class="kb-seg kb-vw" role="group" aria-label="Kiểu xem"><button type="button" data-v3="0">2D</button><button type="button" data-v3="1" title="Xem khối 3D: kéo chuột trái xoay, chuột phải kéo, lăn phóng to, bấm tủ để chọn">3D</button></span><button type="button" class="btn btn-outline btn-sm kb-nodoor" data-nodoor hidden title="Ẩn cánh, mặt ngăn kéo, tay nắm để xem ruột tủ trong 3D">Ẩn cánh</button>' : '') +
       '</h3><div class="kb-draw"></div><div class="kb-3d" hidden></div>' +
       '<details class="kb-warnbox"><summary></summary><ul class="kb-warn"></ul></details><button type="button" class="btn btn-primary btn-sm kb-fitbtn" data-act="fit" hidden></button></section></div>' +
-      '<aside class="kb-side"><section class="kb-card"><h3>Bảng công năng<button type="button" class="kb-x" data-side-x title="Ẩn bảng công năng (hiện lại: nút ☰ Bảng trên thanh tiêu đề)" aria-label="Ẩn bảng công năng">✕</button></h3><div class="kb-sum"></div></section></aside></div><div class="kb-menu" role="menu" hidden></div>';
+      '<aside class="kb-side"><section class="kb-card"><h3>Bảng công năng<button type="button" class="kb-x" data-side-x title="Ẩn bảng công năng (hiện lại: nút ☰ Bảng trên thanh tiêu đề)" aria-label="Ẩn bảng công năng">✕</button></h3><div class="kb-sum"></div><footer class="kb-zoom" role="group" aria-label="Cỡ chữ bảng công năng"><button type="button" data-kz="-1" title="Thu nhỏ bảng">A−</button><span></span><button type="button" data-kz="1" title="Phóng to bảng">A+</button></footer></section></aside></div>' +
+      // bảng đang ẩn: nút nổi góc dưới phải (cạnh Việc cần làm) để bật lại, như Todo
+      '<button type="button" class="kb-sidefab" data-side-x title="Hiện lại bảng công năng">☰ Bảng công năng</button><div class="kb-menu" role="menu" hidden></div>';
     const acts = document.createElement('div');
     acts.className = 'kb-acts';
     acts.innerHTML = '<button type="button" class="btn btn-outline btn-sm" data-act="undo" title="Hoàn tác (Ctrl+Z)" disabled>↶</button><button type="button" class="btn btn-outline btn-sm" data-act="redo" title="Làm lại (Ctrl+Y)" disabled>↷</button>' +
@@ -231,6 +233,10 @@
     // ô số cột thiết lập: nhập xong thì thôi giữ con trỏ, để Ctrl+Z / Ctrl+Y về hoàn tác phương án
     rootEl.addEventListener('change', e => { if (e.target.closest('.kb-bar')) e.target.blur?.(); });
     rootEl.addEventListener('click', e => { if (e.target.closest('[data-side-x]')) acts.querySelector('[data-act=side]').click(); });
+    // tỉ lệ chữ bảng công năng 70–200%, nhớ trên máy
+    const KZ = 'gd-kb-zoom', zoomSum = z => { z = Math.round(Math.min(2, Math.max(.7, z)) * 10) / 10; rootEl.querySelector('.kb-sum').style.zoom = z; rootEl.querySelector('.kb-zoom span').textContent = Math.round(z * 100) + '%'; try { localStorage.setItem(KZ, z); } catch { /* chỉ phiên này */ } return z; };
+    let kz = 1; try { kz = +localStorage.getItem(KZ) || 1; } catch { /* mặc định */ } kz = zoomSum(kz);
+    rootEl.addEventListener('click', e => { const b = e.target.closest('[data-kz]'); if (b) kz = zoomSum(kz + .1 * b.dataset.kz); });
     acts.addEventListener('click', e => {
       const act = e.target.closest('button')?.dataset.act, st = o.state();
       if (act === 'undo') return go(-1);
