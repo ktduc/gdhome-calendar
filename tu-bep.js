@@ -782,8 +782,8 @@
     // chọn 1 tủ: mũi tên 2 bên mép tủ – hướng ra ngoài nới rộng, hướng vào trong thu hẹp (phụ kiện nhảy theo nấc)
     const one = sel && !Array.isArray(sel) && sel.wi === wi && st.walls[wi][sel.row]?.[sel.i], s1 = one && TYPES[one.t].g !== 'gap' && spans(st.walls[wi][sel.row])[sel.i];
     if (s1) { const t1 = TYPES[s1.t], [a0, a1] = t1.g === 'tall' ? [t1.f === 'fridge' ? 0 : H.chan, V.top] : sel.row === 'up' ? [V.upB, V.top] : [H.chan, V.mat - H.da], yc = Y((a0 + a1) / 2);
-      const A = (x, d, gl, tt) => '<g class="kb-wa" data-wa="' + d + '"><title>' + tt + '</title><circle cx="' + n(x) + '" cy="' + n(yc) + '" r="55"/><text x="' + n(x) + '" y="' + n(yc) + '">' + gl + '</text></g>';
-      o.push(A(s1.x - 75, 1, '◀', 'Nới rộng'), A(s1.x + 75, -1, '▶', 'Thu hẹp'), A(s1.x + s1.w - 75, -1, '◀', 'Thu hẹp'), A(s1.x + s1.w + 75, 1, '▶', 'Nới rộng')); }
+      const A = (x, d) => '<g class="kb-wa" data-wa="' + d + '" data-x="' + n(x) + '" data-y="' + n(yc) + '" transform="translate(' + n(x) + ' ' + n(yc) + ') scale(2)"><title>Kéo ngang để đổi rộng · bấm nửa ngoài: nới 50, nửa trong: thu 50</title><rect x="' + (d * 24 - 20) + '" y="-13" width="40" height="26" rx="13"/><text x="' + d * 24 + '" y="0">↔</text></g>';
+      o.push(A(s1.x, -1), A(s1.x + s1.w, 1)); }
     return o.join('');
   }
 
@@ -1334,26 +1334,30 @@
     const U = C.ui(rootEl, {
       key: KEY, path: '/tu-bep', client, toast: opts.toast, plan: opts.plan, normalize, decode, encode, summary, palLabel: 'Module tủ bếp', title: 'Mặt bằng + mặt đứng',
       hint: 'Kéo module từ danh sách thả vào hình (hoặc bấm để thêm vào tường đang chọn) · kéo tủ trên hình để đổi chỗ (tủ trên – dưới đi cùng nhau, chữ L kéo được sang tường kia) · chọn nhiều khối liền nhau để gộp',
-      bar: '<div class="kb-seg" role="group" aria-label="Dạng bếp">' + Object.entries({I: 'Chữ I', L: 'Chữ L', U: 'Chữ U', II: 'Song song'}).map(([k, v]) => '<button type="button" data-shape="' + k + '">' + v + '</button>').join('') + '</div>' +
+      bar: '<div class="kb-grp"><h5>Hình dạng bếp</h5><div class="kb-seg" role="group" aria-label="Dạng bếp">' + Object.entries({I: 'Chữ I', L: 'Chữ L', U: 'Chữ U', II: 'Song song'}).map(([k, v]) => '<button type="button" data-shape="' + k + '">' + v + '</button>').join('') + '</div>' +
       '<div class="kb-seg kb-own" data-own="a" role="group" aria-label="Góc tường 1 – tường 2: tường nào giữ tủ góc"><button type="button" data-ov="0" title="Tường 1 giữ tủ góc, tường 2 dừng trước góc">Góc trái: T1</button><button type="button" data-ov="1" title="Tường 2 giữ tủ góc, tường 1 bắt đầu sau góc">T2</button></div>' +
       '<div class="kb-seg kb-own" data-own="b" role="group" aria-label="Góc tường 1 – tường 3: tường nào giữ tủ góc"><button type="button" data-ov="0" title="Tường 1 giữ tủ góc, tường 3 bắt đầu sau góc">Góc phải: T1</button><button type="button" data-ov="2" title="Tường 3 giữ tủ góc, tường 1 dừng trước góc">T3</button></div>' +
       '<button type="button" class="btn btn-outline btn-sm kb-cwb" data-cwt="0" title="Mạch đá ở tủ góc: đổi ô góc 600 × 600 sang đá của dãy kia (mạch dời sang dãy còn lại)">⇄ Mạch đá góc trái</button><button type="button" class="btn btn-outline btn-sm kb-cwb" data-cwt="1" title="Mạch đá ở tủ góc phải: đổi ô góc sang đá của dãy kia">⇄ Mạch đá góc phải</button>' +
       '<button type="button" class="btn btn-outline btn-sm kb-det" data-act="island" title="Thêm / bỏ bàn đảo (tủ dưới, đá đua 300 phía ghế ngồi)">＋ Bàn đảo</button>' +
-      ['Tường 1', 'Tường 2', 'Tường 3', 'Đảo dài'].map((t, i) => '<label data-lw="' + i + '"' + (i === 1 ? ' class="kb-len2"' : '') + '>' + t + ' <input type="number" data-len="' + i + '" step="50" min="600" max="9000"> mm' + (i < 3 ? ' <select data-end="' + i + '" title="Điểm kết thúc 2 đầu tường (nhìn từ trong bếp): là tường hay khoảng trống – đầu ở góc bỏ qua. Dùng để cảnh báo cánh tủ lạnh / tủ mở vướng tường"><option value="0">2 đầu trống</option><option value="1">Trái tường</option><option value="2">Phải tường</option><option value="3">2 đầu tường</option></select>' : '') + '</label>').join('') +
-      '<label class="kb-aisle">Lối đi <input type="number" data-aisle step="50" min="800" max="3000"> mm</label>' +
-      '<label class="kb-isx" title="Lối đi đầu trái đảo (từ mặt tủ tường 2 / đầu tường 1). Để trống = đảo ở giữa">Đầu đảo trái <input type="number" data-ix step="50" min="0" max="9000" placeholder="giữa"> mm <button type="button" class="btn btn-outline btn-sm" data-ixmid title="Cân giữa: đặt đảo ở giữa, 2 lối đi 2 đầu bằng nhau">⇔ Giữa</button></label>' +
-      '<label>Trần <input type="number" data-ceil step="50" min="2200" max="4500"> mm</label>' +
+      '</div><div class="kb-grp"><h5>Kích thước (mm)</h5>' +
+      ['Tường 1', 'Tường 2', 'Tường 3', 'Đảo dài'].map((t, i) => '<label data-lw="' + i + '"' + (i === 1 ? ' class="kb-len2"' : '') + '>' + t + ' <input type="number" data-len="' + i + '" step="50" min="600" max="9000">' + (i < 3 ? ' <select data-end="' + i + '" title="Điểm kết thúc 2 đầu tường (nhìn từ trong bếp): là tường hay khoảng trống – đầu ở góc bỏ qua. Dùng để cảnh báo cánh tủ lạnh / tủ mở vướng tường"><option value="0">2 đầu trống</option><option value="1">Trái tường</option><option value="2">Phải tường</option><option value="3">2 đầu tường</option></select>' : '') + '</label>').join('') +
+      '<label class="kb-aisle">Lối đi <input type="number" data-aisle step="50" min="800" max="3000"></label>' +
+      '<label class="kb-isx" title="Lối đi đầu trái đảo (từ mặt tủ tường 2 / đầu tường 1). Để trống = đảo ở giữa">Đầu đảo trái <input type="number" data-ix step="50" min="0" max="9000" placeholder="giữa"> <button type="button" class="btn btn-outline btn-sm" data-ixmid title="Cân giữa: đặt đảo ở giữa, 2 lối đi 2 đầu bằng nhau">⇔ Giữa</button></label>' +
+      '<label>Trần <input type="number" data-ceil step="50" min="2200" max="4500"></label>' +
+      '</div><div class="kb-grp"><h5>Ốp tường · mạch ghép (mm)</h5>' +
       '<label>Ốp tường <select data-bs>' + BSK.map((t, i) => '<option value="' + i + '">' + t + '</option>').join('') + '</select></label>' +
       '<label class="kb-bsc" title="Màu kính / gạch ốp (3D + mặt đứng khi Hiện vật liệu)">màu <input type="color" data-bsc></label>' +
-      '<label class="kb-bsh" title="Cao ốp = khoảng hở giữa mặt đá và đáy tủ trên">cao <input type="number" data-bsk="h" step="10" min="300" max="1200"> mm</label>' +
+      '<label class="kb-bsh" title="Cao ốp = khoảng hở giữa mặt đá và đáy tủ trên">cao <input type="number" data-bsk="h" step="10" min="300" max="1200"></label>' +
       '<label class="kb-bst" title="Gạch rộng × cao, mạch: số hàng gạch nguyên gần 600 nhất → cao hở giữa tủ dưới và tủ trên">Gạch <input type="number" data-bsk="tw" step="10" min="50" max="1200"> × <input type="number" data-bsk="th" step="10" min="50" max="1200"> mạch <input type="number" data-bsk="m" step="1" min="0" max="10"> <b></b></label>' +
       [0, 1, 2, 3].map(i => '<label class="kb-bsj" data-ctjw="' + i + '" title="Khổ đá 1200 × 2400: mặt đá dài hơn phải ghép mạch. Vị trí mạch (mm từ đầu trái dãy), cách nhau dấu phẩy – để trống = tự chia đều, tránh lỗ khoét. Kéo được trên mặt đứng">Mạch mặt đá ' + WN(i) + ' <input type="text" data-ctj="' + i + '" placeholder="tự chia đều"></label>').join('') +
       [0, 1, 2].map(i => '<label class="kb-bsj" data-bsjw="' + i + '" title="Tấm đá / kính dài tối đa 2440: vị trí mạch ghép (mm từ đầu trái tường), cách nhau dấu phẩy. Để trống = tự chia đều">Mạch ghép ' + WN(i) + ' <input type="text" data-bsj="' + i + '" placeholder="tự chia đều"></label>').join('') +
+      '</div><div class="kb-grp"><h5>Hiển thị · thiết bị</h5>' +
       '<button type="button" class="btn btn-outline btn-sm kb-det" data-act="eqdlg" title="Thông tin thiết bị (chậu, bếp): nhập mã tự tìm, hoặc nhập / dán thông số">🔌 Thiết bị</button>' +
       '<button type="button" class="btn btn-outline btn-sm kb-det" data-act="matv" title="Mặt đứng tô vật liệu đã chọn (map 2440 × 1220, vân theo chiều dài tấm)">Hiện vật liệu</button>' +
       '<button type="button" class="btn btn-outline btn-sm kb-det" data-act="detail" title="Bật: vẽ hồi gỗ, khe tủ lạnh, mặt cắt góc, cao độ, đường gióng · Tắt: vẽ gọn">Chi tiết</button>' +
       OPTS.map(([k, a, b]) => '<div class="kb-seg" role="group" aria-label="' + a + ' / ' + b + '"><button type="button" data-opt="' + k + '" data-v="0">' + a + '</button><button type="button" data-opt="' + k + '" data-v="1">' + b + '</button></div>').join('') +
-      '<div class="kb-mats" role="group" aria-label="Vật liệu tủ">' + MATS.map(([k, l]) => '<button type="button" class="kb-mat" data-mat="' + k + '" title="' + (k === 'st' ? 'Chọn đá mặt bếp (ốp tường đá dùng chung) từ Dữ liệu dùng chung (tấm 1200 × 2400)' : 'Chọn mã gỗ ' + l.toLowerCase() + ' từ Dữ liệu dùng chung (map 1220 × 2440)') + ' · chuột phải: bỏ"><i></i><span>' + l + '</span><b></b></button>').join('') + '</div>',
+      '</div><div class="kb-grp"><h5>Vật liệu</h5>' +
+      '<div class="kb-mats" role="group" aria-label="Vật liệu tủ">' + MATS.map(([k, l]) => '<button type="button" class="kb-mat" data-mat="' + k + '" title="' + (k === 'st' ? 'Chọn đá mặt bếp (ốp tường đá dùng chung) từ Dữ liệu dùng chung (tấm 1200 × 2400)' : 'Chọn mã gỗ ' + l.toLowerCase() + ' từ Dữ liệu dùng chung (map 1220 × 2440)') + ' · chuột phải: bỏ"><i></i><span>' + l + '</span><b></b></button>').join('') + '</div></div>',
       state: () => st, full: () => drawSvg(st, null, true, vl()), onDelete: () => { if (sel) delSel(); },
       load: x => { st = normalize(x); sel = null; commit(); },
       // vật liệu theo hàng (tủ cao theo tủ dưới): thùng / cánh; ván che góc + nẹp nằm mặt cánh nên theo cánh
@@ -1625,6 +1629,27 @@
     }
     // ---------- kéo tủ trên hình để đổi chỗ (mặt bằng và mặt đứng cùng chạy, tủ trên/dưới gắn theo) ----------
     // kéo mạch ghép ốp đá / kính: bắt mép tủ (trên hoặc dưới) trong 100 mm, không vượt mạch kề / đầu dãy
+    // tay nắm ↔ đổi rộng: giữ cỡ trên màn hình bất kể phóng to; kéo ngang = đổi rộng liên tục (nhảy nấc phụ kiện)
+    const fixWa = () => draw.querySelectorAll('.kb-wa').forEach(g => { const m = g.ownerSVGElement?.getScreenCTM(); if (m && m.a > 0) g.setAttribute('transform', 'translate(' + g.dataset.x + ' ' + g.dataset.y + ') scale(' + 1 / m.a + ')'); });
+    new MutationObserver(fixWa).observe(draw, {childList: true, subtree: true, attributes: true, attributeFilter: ['viewBox']});
+    let wd = null;
+    draw.addEventListener('pointerdown', e => {
+      const h = e.button === 0 && sel && e.target.closest('.kb-wa');
+      if (!h) return;
+      e.stopPropagation(); e.preventDefault();
+      wd = {x: e.clientX, k: 1 / h.ownerSVGElement.getScreenCTM().a, side: +h.dataset.wa, w: st.walls[sel.wi][sel.row][sel.i].w, moved: false};
+    }, true);
+    addEventListener('pointermove', e => {
+      if (!wd || !sel) return;
+      if (!wd.moved && Math.abs(e.clientX - wd.x) < 5) return;
+      wd.moved = true;
+      const it = st.walls[sel.wi][sel.row][sel.i];
+      let want = wd.w + wd.side * (e.clientX - wd.x) * wd.k;
+      if (NOTCH(it.t)) { const sp = spans(st.walls[sel.wi][sel.row])[sel.i], Ws = TYPES[it.t].ws.map(v => ACC.has(it.t) ? v - 36 + lossOf(sp) : v); want = Ws.reduce((b, v) => Math.abs(v - want) < Math.abs(b - want) ? v : b, Ws[0]); } else want = Math.round(want / 10) * 10;
+      if (want !== it.w) setW(want);
+    });
+    addEventListener('pointerup', () => { if (!wd) return; const m = wd.moved; wd = null; if (m) { swallowClick = true; setTimeout(() => { swallowClick = false; }, 0); } });
+    addEventListener('pointercancel', () => { wd = null; });
     let jd = null;
     draw.addEventListener('pointerdown', e => {
       const h = e.button === 0 && e.target.closest('[data-jk]');
@@ -1766,7 +1791,7 @@
       if (b?.hasAttribute('data-ixmid')) { st.ix = null; const I = islX(st); say('Đảo ở giữa: lối đi 2 đầu ' + I.l + ' / ' + I.r + ' mm'); return commit(); }
       if (b?.dataset.act === 'fit') { autoFit(st); return commit(); }
       const wa = t.closest('[data-wa]');
-      if (wa && sel) { setW(st.walls[sel.wi][sel.row][sel.i].w + 50 * +wa.dataset.wa); return; }
+      if (wa && sel) { const r = wa.getBoundingClientRect(), grow = (+wa.dataset.wa > 0) === (e.clientX > r.left + r.width / 2); setW(st.walls[sel.wi][sel.row][sel.i].w + (grow ? 50 : -50)); return; }
       const g = t.closest('[data-m]');
       if (g) {
         const s = {wi: +g.dataset.wall, row: g.dataset.row, i: +g.dataset.i};

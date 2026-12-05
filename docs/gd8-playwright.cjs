@@ -6706,6 +6706,15 @@ cases['tu-bep'] = async page => {
   assert.equal(await page.locator('[data-layer=elev]').count(), 1, 'Bếp chữ I: 1 mặt đứng');
   assert.ok(await page.locator('.kb-len2').isHidden(), 'Chữ I: ẩn ô dài tường 2');
   assert.equal(await page.locator('.kb-warn li').count(), 0, 'Mẫu gợi ý hợp lệ');
+  {   // tay nắm ↔ đổi rộng: kéo ngang đổi rộng tủ
+    await page.locator('[data-layer=elev] [data-row=lo][data-i="2"] .kb-box').first().click({force: true});
+    const w0 = +await page.locator('[data-w]').inputValue(), hd = page.locator('[data-layer=elev] .kb-wa[data-wa="1"] rect'), hb = await hd.boundingBox();
+    assert.ok(hb && hb.width > 30 && hb.width < 60, 'Tay nắm ↔ cỡ cố định: ' + JSON.stringify(hb));
+    await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2); await page.mouse.down(); await page.mouse.move(hb.x + hb.width / 2 + 60, hb.y + hb.height / 2, {steps: 6}); await page.mouse.up();
+    assert.notEqual(+await page.locator('[data-w]').inputValue(), w0, 'Kéo tay nắm đổi rộng');
+    for (let i = 0; i < 30 && await page.locator('[data-act=undo]').isEnabled(); i++) await page.locator('[data-act=undo]').click();
+    await page.locator('body').click({position: {x: 3, y: 3}});
+  }
   // gióng thẳng: cùng 1 tủ ở mặt bằng và mặt đứng có cùng toạ độ ngang trên màn hình
   const box = sel => page.locator(sel).boundingBox();
   const [pl, el] = await Promise.all(['[data-layer=plan] [data-row=lo][data-i="2"] .kb-box', '[data-layer=elev] [data-row=lo][data-i="2"] .kb-box'].map(box));

@@ -2,6 +2,10 @@
 .kb { display: grid; gap: 10px; color: #253142; font: 14px/1.45 var(--gd-font, Roboto, sans-serif); }
 .kb-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 0 2px; }
 .kb-bar .kb-seg { flex-wrap: wrap; }
+.kb-bar:has(> .kb-grp) { flex-direction: column; align-items: stretch; gap: 8px; }
+.kb-grp { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 6px 0 8px; border-top: 1px solid #ece7de; }
+.kb-grp:first-child { border-top: 0; padding-top: 0; }
+.kb-grp > h5 { flex: 0 0 100%; margin: 0; color: #8a7f72; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .2px; }
 /* nút thao tác: trên thanh tiêu đề (Tool nhỏ) hoặc đầu cột trái (trang khách) */
 .kb-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .kb-acts[hidden] { display: none; }
@@ -57,7 +61,7 @@
 .kb-pal-tall button { background: #f1ece3; }
 .kb-pal-list small { color: #8a7f72; font-weight: 400; }
 .kb-views { position: sticky; top: 0; display: grid; gap: 10px; min-width: 0; }
-.kb-insp { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-height: 34px; padding: 6px 10px; border-radius: 10px; background: var(--gd-primary-soft, #f6eded); font-size: 13px; }
+.kb-insp { display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; min-height: 92px; gap: 6px 8px; min-height: 34px; padding: 6px 10px; border-radius: 10px; background: var(--gd-primary-soft, #f6eded); font-size: 13px; }
 .kb-muted { color: #8a7f72; }
 .kb-warn { margin: 0; padding: 0 0 0 18px; color: #b42318; font-size: 13px; }
 .kb-warn:empty { display: none; }
@@ -217,14 +221,14 @@ body.kb-page main { box-sizing: border-box; max-width: 2400px; margin: 0 auto; p
 .kb-eq { box-sizing: border-box; height: 30px; width: 110px; padding: 0 8px; border: 1px solid #d8d2c8; border-radius: 8px; font: inherit; font-size: 13px; }
 /* cột trái 260: mọi ô thiết lập nằm gọn trong cột, xuống dòng thay vì bị khuất bên phải */
 .kb-left { overflow-x: hidden; }
-.kb-left .kb-bar { gap: 6px; }
-.kb-left .kb-bar > * { max-width: 100%; box-sizing: border-box; }
-.kb-left .kb-bar > label { flex-wrap: wrap; row-gap: 4px; }
+.kb-left .kb-bar { gap: 2px; }
+.kb-left .kb-bar > *, .kb-left .kb-grp > * { max-width: 100%; box-sizing: border-box; }
+.kb-left .kb-grp > label { flex-wrap: wrap; row-gap: 4px; }
 .kb-left .kb-bar input[type=number], .kb-left .kb-bar input[inputmode=decimal] { width: 74px; }
 .kb-left .kb-bar select { max-width: 150px; }
 .kb-left .kb-seg { max-width: 100%; }
 .kb-left .kb-seg button { padding: 5px 6px; font-size: 12.5px; }
-.kb-left .kb-bar > .btn { white-space: normal; }
+.kb-left .kb-grp > .btn { white-space: normal; }
 .kb-left .kb-bst input[type=number], .kb-left .kb-bst input[inputmode=decimal] { width: 58px; }
 .kb-left .kb-bsj input { width: 100%; }
 .kb-left .kb-bsj { width: 100%; }
@@ -237,10 +241,10 @@ body.kb-page main { box-sizing: border-box; max-width: 2400px; margin: 0 auto; p
 
 @media print { .kb-sidefab, .kb-sidefoot, .kb-zbar, .kb-wa { display: none !important; } }
 /* mũi tên chỉnh rộng 2 bên tủ đang chọn */
-.kb-wa { cursor: pointer; }
-.kb-wa circle { fill: var(--gd-primary, #7a1f2b); opacity: .85; }
-.kb-wa:hover circle { opacity: 1; }
-.kb-wa text { fill: #fff; font-size: 60px; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.kb-wa { cursor: ew-resize; }
+.kb-wa rect { fill: var(--gd-primary, #7a1f2b); opacity: .85; }
+.kb-wa:hover rect { opacity: 1; }
+.kb-wa text { fill: #fff; font-size: 17px; font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
 /* nút "Ẩn ✕" luôn nằm đáy bảng (dính đáy khi cuộn) như cửa sổ Việc cần làm */
 .kb-sidefoot { position: sticky; bottom: -1px; margin: 8px -12px -12px; padding: 6px 12px 8px; border-top: 1px solid #ece7df; background: #fff; text-align: right; }
 .kb-sidehide { height: 26px; padding: 0 10px; border: 1px solid rgba(90, 78, 65, .25); border-radius: 8px; background: rgba(255, 255, 255, .6); color: #5a4e41; font: 600 12px Roboto, system-ui, sans-serif; cursor: pointer; }
