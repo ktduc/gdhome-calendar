@@ -199,6 +199,13 @@
   // bảng thiết bị dán hàng loạt / đọc từ ảnh: {k: loại, c: mã, b: hãng, n: tên, p: KT sản phẩm, u: KT khoét đá}
   const EQK = {bep: 'Bếp', chau: 'Chậu', voi: 'Vòi', hut: 'Hút mùi', lo: 'Lò nướng', vs: 'Vi sóng', mrb: 'Máy rửa bát', tl: 'Tủ lạnh', khac: 'Khác'};
   const normEqt = L => (Array.isArray(L) ? L : []).filter(x => x && EQK[x.k]).slice(0, 60).map(x => ({k: x.k, ...Object.fromEntries(['c', 'b', 'n', 'p', 'u'].map(f => [f, String(x[f] || '').slice(0, f === 'n' ? 120 : 80)]))}));
+  // đọc kết quả AI trả về theo dòng "LOẠI | MÃ | HÃNG | TÊN | KT sản phẩm | KT khoét" (dùng chung server /api/catalogue/equipment-list và ô "Dán kết quả")
+  const parseEqLines = text => { const cell = (v, k) => String(v || '').replace(/[*`]/g, '').trim().slice(0, k);
+    return String(text || '').split(/\r?\n/).map(l => l.replace(/^\s*[-•\d.)]+\s*/, '').split('|')).filter(c => c.length >= 3 && EQK[cell(c[0], 8).toLowerCase()])
+      .map(c => ({k: cell(c[0], 8).toLowerCase(), c: cell(c[1], 60), b: cell(c[2], 60), n: cell(c[3], 120), p: cell(c[4], 80), u: cell(c[5], 80)})).filter(x => x.c || x.n).slice(0, 60); };
+  // prompt để hỏi AI khác (ChatGPT…) khi không dùng khoá Gemini của web
+  const eqPrompt = codes => 'Danh sách mã thiết bị bếp chưa phân loại: ' + codes.map(c => '"' + c + '"').join(', ') + '.\nVới mỗi thiết bị, tra thông số chính hãng và trả lời MỖI THIẾT BỊ 1 DÒNG, đúng dạng, không giải thích, không đánh số:\nLOẠI | MÃ | HÃNG | TÊN | KT sản phẩm rộng x sâu x cao mm | KT khoét đá rộng x sâu mm\n' +
+    'LOẠI chỉ là 1 trong: ' + Object.keys(EQK).map(k => k + ' (' + EQK[k].toLowerCase() + ')').join(', ') + '. Không tìm thấy thì để trống ô, không đoán số.';
   function normalize(raw) {
     const src = raw && typeof raw === 'object' ? raw : {};
     const row = (list, r) => (Array.isArray(list) ? list : []).slice(0, 40)
@@ -1465,7 +1472,7 @@
           : '<p class="kb-muted">Chưa có tủ chậu / tủ bếp nấu trong phương án.</p>') + '</div>';
     }
     // dán hàng loạt mã (không cần phân loại) hoặc ảnh bảng tổng hợp thiết bị -> tra + phân loại thành bảng; bếp / chậu tự gán vào tủ tương ứng
-    let bulkTxt = '', bulkImg = '';
+    let bulkTxt = '', bulkImg = '', pasteTxt = '';
     const TOPK = {bep: 'hob', chau: 'sink'}, eqName = x => [x.b, x.n].filter(Boolean).join(' ').slice(0, 120);
     const eqSpec = x => 'Kích thước sản phẩm: ' + x.p + '\nKích thước khoét đá: ' + x.u;
     function bulkHtml() {
@@ -1473,7 +1480,8 @@
       return '<section class="kb-eqbulk"><h4>Dán hàng loạt / ảnh bảng thiết bị</h4>' +
         '<textarea data-qb rows="2" placeholder="Dán nhiều mã một lúc, không cần phân loại (mỗi dòng hoặc cách nhau dấu phẩy) – vd: BHI-730, HS-8245, LC-90…">' + E(bulkTxt) + '</textarea>' +
         '<div class="kb-eqrow"><div class="kb-eqimg" tabindex="0" data-qimg title="Bấm vào đây rồi Ctrl+V để dán ảnh, hoặc bấm đúp để chọn ảnh">' + (bulkImg ? '<img src="' + bulkImg + '" alt="Ảnh bảng thiết bị"><button type="button" data-qimgx title="Bỏ ảnh">✕</button>' : '🖼 Dán ảnh bảng tổng hợp thiết bị (Ctrl+V) · bấm đúp chọn ảnh') + '</div>' +
-        '<button type="button" class="btn btn-primary btn-sm" data-qgo>🔎 Tra &amp; phân loại</button><span class="kb-eqmsg" data-qbs></span></div>' +
+        '<button type="button" class="btn btn-primary btn-sm" data-qgo>🔎 Tra &amp; phân loại</button><button type="button" class="btn btn-outline btn-sm" data-qcp title="Copy câu hỏi để dán vào ChatGPT / AI khác">📋 Copy prompt</button><span class="kb-eqmsg" data-qbs></span></div>' +
+        '<textarea data-qpaste rows="3" placeholder="Dán kết quả AI khác trả về (mỗi dòng: LOẠI | MÃ | HÃNG | TÊN | KT sản phẩm | KT khoét)">' + E(pasteTxt) + '</textarea><div class="kb-eqrow"><button type="button" class="btn btn-outline btn-sm" data-qpp>⬇ Đọc kết quả dán</button><span class="kb-eqmsg" data-qps></span></div>' +
         (T.length ? '<table class="kb-eqt"><thead><tr><th>Loại</th><th>Mã</th><th>Hãng / tên</th><th>KT sản phẩm</th><th>KT khoét đá</th><th>Gán vào tủ</th><th></th></tr></thead><tbody>' +
           T.map(([x, j]) => { const top = TOPK[x.k], opts = top ? L.filter(o => TYPES[o.it.t].top === top) : [];
             return '<tr data-qt="' + j + '"><td>' + EQK[x.k] + '</td><td><b>' + E(x.c) + '</b></td><td>' + E(eqName(x)) + '</td><td>' + E(x.p) + '</td><td>' + E(x.u) + '</td><td>' +
@@ -1488,7 +1496,27 @@
     }
     dlg.addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])].find(f => /^image\//.test(f.type)); if (!f) return; e.preventDefault(); loadImg(f).catch(() => {}); });
     dlg.addEventListener('dblclick', e => { if (!e.target.closest('[data-qimg]')) return; const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.onchange = () => inp.files[0] && loadImg(inp.files[0]).catch(() => {}); inp.click(); });
-    dlg.addEventListener('input', e => { if (e.target.hasAttribute('data-qb')) bulkTxt = e.target.value; });
+    dlg.addEventListener('input', e => { if (e.target.hasAttribute('data-qb')) bulkTxt = e.target.value; if (e.target.hasAttribute('data-qpaste')) pasteTxt = e.target.value; });
+    // gộp vào bảng (mã trùng thì cập nhật), rồi tự gán bếp / chậu vào tủ cùng loại còn trống mã
+    function applyItems(items) {
+      for (const x of items) { const j = st.eqt.findIndex(y => x.c && y.c === x.c); if (j >= 0) st.eqt[j] = x; else st.eqt.push(x); }
+      let n = 0; const used = new Set();
+      for (const x of items.filter(x => TOPK[x.k])) { const o = eqList().find(o => TYPES[o.it.t].top === TOPK[x.k] && !used.has(o) && (!o.it.mc || o.it.mc === x.c)); if (o) { used.add(o); assignEq(x, o.it); n++; } }
+      st.eqt = normEqt(st.eqt); commit(); return n;
+    }
+    dlg.addEventListener('click', async e => {
+      const cp = e.target.closest('[data-qcp]'), pp = e.target.closest('[data-qpp]'); if (!cp && !pp) return;
+      if (cp) {
+        const codes = [...new Set(bulkTxt.split(/[\n,;\t]+/).map(v => v.trim()).concat(st.eqt.map(x => x.c), eqList().map(o => o.it.mc)).filter(Boolean))].slice(0, 40), msg = dlg.querySelector('[data-qbs]');
+        if (!codes.length) { msg.textContent = 'Dán mã thiết bị vào ô trên trước.'; return; }
+        try { await navigator.clipboard.writeText(eqPrompt(codes)); msg.textContent = 'Đã copy prompt – dán vào ChatGPT, rồi dán kết quả vào ô bên dưới.'; } catch { msg.textContent = 'Không copy được – trình duyệt chặn clipboard.'; }
+        return;
+      }
+      const items = normEqt(parseEqLines(pasteTxt)), msg = dlg.querySelector('[data-qps]');
+      if (!items.length) { msg.textContent = 'Chưa đọc được dòng nào – mỗi dòng cần: LOẠI | MÃ | HÃNG | TÊN | KT sản phẩm | KT khoét (LOẠI: ' + Object.keys(EQK).join(', ') + ').'; return; }
+      const n = applyItems(items); pasteTxt = ''; paintEq();
+      const m2 = dlg.querySelector('[data-qps]'); if (m2) m2.textContent = 'Đã đọc ' + items.length + ' thiết bị' + (n ? ', tự gán ' + n + ' vào tủ chậu / bếp' : '') + ' – kiểm tra lại với catalogue.';
+    });
     dlg.addEventListener('click', async e => {
       if (e.target.closest('[data-qimgx]')) { bulkImg = ''; return paintEq(); }
       const del = e.target.closest('[data-qdel]');
@@ -1500,12 +1528,8 @@
       try {
         const body = {codes, ...(bulkImg ? {image: bulkImg} : {})}, r = root.GDHomeShell?.api ? await root.GDHomeShell.api('/api/catalogue/equipment-list', {method: 'POST', body}) : await (await fetch('/api/catalogue/equipment-list', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)})).json();
         if (!r?.success) { msg.textContent = r?.message || 'Không tra được.'; go.disabled = false; return; }
-        // gộp vào bảng (mã trùng thì cập nhật), rồi tự gán bếp / chậu vào tủ cùng loại còn trống mã
-        const items = normEqt(r.items);
-        for (const x of items) { const j = st.eqt.findIndex(y => x.c && y.c === x.c); if (j >= 0) st.eqt[j] = x; else st.eqt.push(x); }
-        let n = 0; const used = new Set();
-        for (const x of items.filter(x => TOPK[x.k])) { const o = eqList().find(o => TYPES[o.it.t].top === TOPK[x.k] && !used.has(o) && (!o.it.mc || o.it.mc === x.c)); if (o) { used.add(o); assignEq(x, o.it); n++; } }
-        st.eqt = normEqt(st.eqt); bulkTxt = ''; bulkImg = ''; commit(); paintEq();
+        const items = normEqt(r.items), n = applyItems(items);
+        bulkTxt = ''; bulkImg = ''; paintEq();
         const m2 = dlg.querySelector('[data-qbs]'); if (m2) m2.textContent = 'Đã phân loại ' + items.length + ' thiết bị' + (n ? ', tự gán ' + n + ' vào tủ chậu / bếp' : '') + ' – kiểm tra lại với catalogue.';
       } catch (err) { msg.textContent = err.message || 'Lỗi tra cứu'; go.disabled = false; }
     });
@@ -1916,7 +1940,7 @@
     return {get state() { return st; }};
   }
 
-  const api = {HS, DW, dwKinds, TYPES, H, D, FPAD, SHAPES, act, cs, ce, cE, vS, frame, islX, drawSvg, cadScript, dim, chainH, chainV, uniq, zoomPan, lv, parseSize, parseEq, eqOf, stats, statsHtml, snapGaps, sample, sampleL, sampleU, normalize, merge, even, spread, model, placeCorner, autoFit, encode, decode, warnings, summary, qty, limit, indexAt, move, retype, fit, fixCorner, tiedOf, relocate, resize, axisAlign, stdFit, mount};
+  const api = {HS, DW, dwKinds, TYPES, H, D, FPAD, SHAPES, act, cs, ce, cE, vS, frame, islX, drawSvg, cadScript, dim, chainH, chainV, uniq, zoomPan, lv, parseSize, parseEq, parseEqLines, eqPrompt, normEqt, eqOf, stats, statsHtml, snapGaps, sample, sampleL, sampleU, normalize, merge, even, spread, model, placeCorner, autoFit, encode, decode, warnings, summary, qty, limit, indexAt, move, retype, fit, fixCorner, tiedOf, relocate, resize, axisAlign, stdFit, mount};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else {
     root.GDKitchen = api;

@@ -846,3 +846,12 @@ test('thống kê chi tiết: đá, ốp, gạch, LED, tay nắm / núm khớp k
   const svg = K.drawSvg(st, null, true); assert.match(svg, /chậu lắp bán âm/); assert.match(svg, /khoét \d+ × \d+ · cách đầu tấm/);
   delete sk.mt; assert.match(K.drawSvg(st, null, true), /chậu lắp âm \(mặc định\)/);
 });
+
+test('thiết bị: đọc kết quả AI dạng dòng | (dùng chung với server), prompt có đủ loại', () => {
+  const t = '1. bep | BHI-730 | Bosch | Bếp từ | 780 x 450 x 59 mm | 700 x 400 mm\n- **chau** | HS-8245 | Hafele | Chậu | 820 x 450 | 760 x 440\nrác | x\nxx | A | B | C\n';
+  const L = K.parseEqLines(t);
+  assert.deepEqual(L.map(x => [x.k, x.c, x.b, x.u]), [['bep', 'BHI-730', 'Bosch', '700 x 400 mm'], ['chau', 'HS-8245', 'Hafele', '760 x 440']]);
+  assert.equal(K.normEqt(L).length, 2);
+  const p = K.eqPrompt(['A1', 'B2']); assert.match(p, /"A1", "B2"/); assert.match(p, /LOẠI \| MÃ \| HÃNG \| TÊN/); assert.match(p, /mrb/);
+  assert.equal(require('../tu-bep').parseEqLines, K.parseEqLines);
+});

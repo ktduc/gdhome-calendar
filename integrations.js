@@ -1115,9 +1115,7 @@ async function handleIntegrations(req, res, urlPath, ctx) {
       const json = await aiFetch('gemini', GEMINI_BASE + '/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {method: 'POST', headers: {'x-goog-api-key': ai.key, 'Content-Type': 'application/json'},
         body: JSON.stringify({contents: [{role: 'user', parts}], tools: [{google_search: {}}], generationConfig: {temperature: 0}})}, {}, 150000);
       const cand = (json.candidates || [])[0] || {}, text = ((cand.content || {}).parts || []).map(p => p.text || '').join('\n');
-      const KINDS = ['bep', 'chau', 'voi', 'hut', 'lo', 'vs', 'mrb', 'tl', 'khac'], cell = (v, n) => String(v || '').replace(/[*`]/g, '').trim().slice(0, n);
-      const items = text.split(/\r?\n/).map(l => l.replace(/^\s*[-•\d.)]+\s*/, '').split('|')).filter(c => c.length >= 3 && KINDS.includes(cell(c[0], 8).toLowerCase()))
-        .map(c => ({k: cell(c[0], 8).toLowerCase(), c: cell(c[1], 60), b: cell(c[2], 60), n: cell(c[3], 120), p: cell(c[4], 80), u: cell(c[5], 80)})).filter(x => x.c || x.n).slice(0, 60);
+      const items = require('./tu-bep').parseEqLines(text);
       sendJson(res, 200, {success: items.length > 0, items, message: items.length ? '' : 'Không đọc được thiết bị nào.'});
     } catch (error) { sendJson(res, 200, {success: false, message: 'Không tra được: ' + (error.message || 'lỗi AI')}); }
     return true;
