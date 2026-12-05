@@ -168,6 +168,7 @@ body.kb-page main { box-sizing: border-box; max-width: 2400px; margin: 0 auto; p
 /* hình người mờ để thấy tỉ lệ, không bấm / kéo được */
 .kb-human { fill: #3c342b; opacity: .1; pointer-events: none; }
 .kb-knob { fill: #fff; stroke: #5a4e41; stroke-width: 4; }
+.kb-cup { fill: #efe9df; }
 .kb-pano { stroke: #9a8f82; stroke-width: 4; }
 .kb-khe { fill: #5a4e41; opacity: .35; }
 .kb-vat { stroke: #5a4e41; stroke-width: 3; }

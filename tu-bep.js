@@ -186,7 +186,7 @@
     statRows(st, S).map(r => '<tr' + (r[2] ? ' class="kb-tot"' : '') + '><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>').join('') + '</tbody></table>';
 
   // mẫu chữ L: tủ góc ở góc, tủ lạnh sang tường 2; tủ trên tường 1 bắt đầu sau mặt cắt tủ trên tường 2 (350)
-  const OPT0 = () => ({khe: false, lot: false, pano: false, hs: 0, gap: 0});
+  const OPT0 = () => ({khe: false, lot: false, pano: false, hs: 0, gap: 0, tn: 0});
   // tường 3 (chữ U) và đảo dùng khi bật; đảo chỉ có tủ dưới
   const EXTRA = () => [{len: 2400, lo: [m('canh'), m('nk', 600)], up: [m('tc'), m('tc', 600)]}, {len: 1800, lo: [m('nk', 600), m('canh', 600), m('canh', 600)], up: []}];
   const sampleL = () => ({shape: 'L', ceil: H.ceil, opt: OPT0(), bs: BS0(), walls: [
@@ -222,7 +222,7 @@
       const w = (Array.isArray(src.walls) && src.walls[i]) || {};
       return {len: clamp(w.len || [3200, 2400, 2400, 1800][i], 600, 9000), lo: row(w.lo, 'lo'), up: i === 3 ? [] : row(w.up, 'up')};
     });
-    const op = src.opt || {}, opt = {khe: !!op.khe, lot: !!op.lot, pano: !!op.pano, hs: op.pano && HS[op.hs | 0] ? op.hs | 0 : 0, gap: [0, 2, 3].includes(+op.gap) ? +op.gap : 0}, shape = Object.hasOwn(SHAPES, src.shape) ? src.shape : 'I';
+    const op = src.opt || {}, opt = {khe: !!op.khe, lot: !!op.lot, pano: !!op.pano, hs: op.pano && HS[op.hs | 0] ? op.hs | 0 : 0, gap: [0, 2, 3].includes(+op.gap) ? +op.gap : 0, tn: op.tn == 1 ? 1 : 0}, shape = Object.hasOwn(SHAPES, src.shape) ? src.shape : 'I';
     const ow = src.own || {}, own = {a: ow.a === 1 ? 1 : 0, b: ow.b === 0 ? 0 : 2};
     return tidy({shape, ceil: clamp(src.ceil || H.ceil, M0.ceilMin, M0.ceilMax), walls, opt, own, eqt: normEqt(src.eqt), bs: normBs(src.bs), ct: {j: [0, 1, 2, 3].map(i => (Array.isArray(src.ct?.j?.[i]) ? src.ct.j[i] : []).slice(0, 10).map(x => clamp(x, 0, 9000)).sort((p, q) => p - q))}, mat: normMat(src.mat), ends: [0, 1, 2].map(i => (+src.ends?.[i] || 0) & 3), island: !!src.island && shape !== 'II', aisle: clamp(src.aisle || 1200, 800, 3000), cw: [0, 1].map(i => src.cw?.[i] ? 1 : 0), ix: src.ix == null || src.ix === '' ? null : clamp(src.ix, 0, 9000)});
   }
@@ -239,12 +239,12 @@
   const unpack = s => String(s || '').split(',').filter(Boolean).map(z00 => { const [z0, mt] = z00.split('^'), [z, mc, mn] = z0.split('@'), [x, e] = z.split('~'), [t, w, h, d] = x.split('.'); const dec = v => { try { return decodeURIComponent(v || ''); } catch { return ''; } }; return {t: t.replace(/[+!]+$/, ''), w: +w, h: +h || 0, d: +d || 0, sh: /\+!?$/.test(t), fix: t.endsWith('!'), ...(e ? {k: e.split('x').map(Number)} : {}), ...(mc || mn ? {mc: dec(mc), mn: dec(mn)} : {}), ...(+mt ? {mt: +mt} : {})}; });
   function encode(st) {
     const op = st.opt || {};
-    return btoa(JSON.stringify({s: st.shape, c: st.ceil, o: (op.khe ? 1 : 0) | (op.lot ? 2 : 0) | (op.pano ? 4 : 0) | ((op.hs | 0) << 3) | ({0: 0, 2: 1, 3: 2}[op.gap | 0] << 6), i: st.island ? 1 : 0, e: st.ends, a: st.aisle, x: st.ix ?? undefined, h: st.cw?.some(v => v) ? st.cw : undefined, g: (st.own?.a === 1 ? 1 : 0) | (st.own?.b === 0 ? 2 : 0), q: st.ct?.j.some(a => a.length) ? st.ct.j : undefined, b: st.bs && [st.bs.k, st.bs.h, st.bs.tw, st.bs.th, st.bs.m, st.bs.j, st.bs.c || undefined], w: st.walls.map(w => [w.len, pack(w.lo), pack(w.up)])})).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    return btoa(JSON.stringify({s: st.shape, c: st.ceil, o: (op.khe ? 1 : 0) | (op.lot ? 2 : 0) | (op.pano ? 4 : 0) | ((op.hs | 0) << 3) | ({0: 0, 2: 1, 3: 2}[op.gap | 0] << 6) | (op.tn ? 256 : 0), i: st.island ? 1 : 0, e: st.ends, a: st.aisle, x: st.ix ?? undefined, h: st.cw?.some(v => v) ? st.cw : undefined, g: (st.own?.a === 1 ? 1 : 0) | (st.own?.b === 0 ? 2 : 0), q: st.ct?.j.some(a => a.length) ? st.ct.j : undefined, b: st.bs && [st.bs.k, st.bs.h, st.bs.tw, st.bs.th, st.bs.m, st.bs.j, st.bs.c || undefined], w: st.walls.map(w => [w.len, pack(w.lo), pack(w.up)])})).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   }
   function decode(code) {
     try {
       const o = JSON.parse(atob(String(code).replace(/-/g, '+').replace(/_/g, '/')));
-      return normalize({shape: o.s, ceil: o.c, opt: {khe: o.o & 1, lot: o.o & 2, pano: o.o & 4, hs: (o.o >> 3) & 7, gap: [0, 2, 3][(o.o >> 6) & 3] || 0}, island: o.i, ends: o.e, aisle: o.a, ix: o.x, cw: o.h, own: {a: o.g & 1 ? 1 : 0, b: o.g & 2 ? 0 : 2}, ct: {j: o.q}, bs: o.b && {k: o.b[0], h: o.b[1], tw: o.b[2], th: o.b[3], m: o.b[4], j: o.b[5], c: o.b[6]}, walls: (o.w || []).map(w => ({len: w[0], lo: unpack(w[1]), up: unpack(w[2])}))});
+      return normalize({shape: o.s, ceil: o.c, opt: {khe: o.o & 1, lot: o.o & 2, pano: o.o & 4, hs: (o.o >> 3) & 7, gap: [0, 2, 3][(o.o >> 6) & 3] || 0, tn: o.o & 256 ? 1 : 0}, island: o.i, ends: o.e, aisle: o.a, ix: o.x, cw: o.h, own: {a: o.g & 1 ? 1 : 0, b: o.g & 2 ? 0 : 2}, ct: {j: o.q}, bs: o.b && {k: o.b[0], h: o.b[1], tw: o.b[2], th: o.b[3], m: o.b[4], j: o.b[5], c: o.b[6]}, walls: (o.w || []).map(w => ({len: w[0], lo: unpack(w[1]), up: unpack(w[2])}))});
     } catch { return null; }
   }
 
@@ -1197,7 +1197,9 @@
           if (O.khe || nh) return;   // khe móc / cánh liên kết (không tay nắm) (cánh nâng cũng không vát, không tay nắm)
           // núm / tay nắm cách mép cánh = nửa bề rộng khung huỳnh (cánh phẳng 60) như 2D
           const n1 = out.length, off = pp ? pp / 2 : 60, hy = e === 'b' || e === 'n' ? q0 + off : e === 'v' ? z0 + 800 : q1 - off, hx = bar ? (p0 + p1) / 2 : side === 'l' ? p0 + off : p1 - off, hw = bar ? Math.min(90, (p1 - p0) / 4) : 10;
-          B(hx - hw, hx + hw, FV, FV + 25, hy - 8, hy + 8, 'app', 'Tay nắm'); if (out.length > n1) out.at(-1).hk = bar ? 'bar' : 'knob';   // kiểu tay nắm: 2D vẽ theo khối này
+          if (st.opt?.tn) { const cx = Math.max(p0 + 58, Math.min(p1 - 58, bar ? hx : side === 'l' ? p0 + off + 38 : p1 - off - 38));   // tay nắm sò 96 × 40 (chỉnh cỡ sau)
+            B(cx - 48, cx + 48, FV, FV + 25, hy - 20, hy + 20, 'app', 'Tay nắm'); if (out.length > n1) out.at(-1).hk = 'cup'; }
+          else { B(hx - hw, hx + hw, FV, FV + 25, hy - 8, hy + 8, 'app', 'Tay nắm'); if (out.length > n1) out.at(-1).hk = bar ? 'bar' : 'knob'; }   // kiểu tay nắm: 2D vẽ theo khối này
         };
         const edge = (z0, z1) => up || z0 >= 1400 ? 'b' : z1 - z0 > 1000 ? 'v' : 't';
         const cols = (z0, z1, nm, kk, nh) => { const k = kk || (b - a <= H.door ? 1 : Math.ceil((b - a) / 500)), lw = (b - a) / k; for (let i = 0; i < k; i++) door(a + i * lw, a + (i + 1) * lw, z0, z1, nm, edge(z0, z1), k === 1 ? (s.i === lastI ? 'l' : 'r') : i % 2 === 0 ? 'r' : 'l', false, nh); };   // 1 cánh sát góc: bản lề phía góc
@@ -1340,7 +1342,7 @@
       keep.push(b); if (b.k !== 'acc' && !/^Tay nắm/.test(b.n)) cover.push(r);
     }
     const o = keep.reverse().map(b => { const [a, y0, c, y1] = box(b), ym = (y0 + y1) / 2;
-      if (/^Tay nắm/.test(b.n)) { const xm = (a + c) / 2; return b.hk === 'knob' ? (b.rd ? '<circle cx="' + n(xm) + '" cy="' + n(Y(ym)) + '" r="' + n((c - a) / 2) + '" class="kb-knob"/>' : '<rect x="' + n(a) + '" y="' + n(Y(y1)) + '" width="' + n(c - a) + '" height="' + n(y1 - y0) + '" class="kb-knob"/>') : y1 - y0 > c - a ? '<line x1="' + n(xm) + '" y1="' + n(Y(y0)) + '" x2="' + n(xm) + '" y2="' + n(Y(y1)) + '" class="kb-handle"/>' : '<line x1="' + n(a) + '" y1="' + n(Y(ym)) + '" x2="' + n(c) + '" y2="' + n(Y(ym)) + '" class="kb-handle"/>'; }
+      if (/^Tay nắm/.test(b.n)) { const xm = (a + c) / 2; if (b.hk === 'cup') return '<rect x="' + n(a) + '" y="' + n(Y(y1)) + '" width="' + n(c - a) + '" height="' + n(y1 - y0) + '" rx="' + n((y1 - y0) / 2) + '" class="kb-knob kb-cup"/>'; return b.hk === 'knob' ? (b.rd ? '<circle cx="' + n(xm) + '" cy="' + n(Y(ym)) + '" r="' + n((c - a) / 2) + '" class="kb-knob"/>' : '<rect x="' + n(a) + '" y="' + n(Y(y1)) + '" width="' + n(c - a) + '" height="' + n(y1 - y0) + '" class="kb-knob"/>') : y1 - y0 > c - a ? '<line x1="' + n(xm) + '" y1="' + n(Y(y0)) + '" x2="' + n(xm) + '" y2="' + n(Y(y1)) + '" class="kb-handle"/>' : '<line x1="' + n(a) + '" y1="' + n(Y(ym)) + '" x2="' + n(c) + '" y2="' + n(Y(ym)) + '" class="kb-handle"/>'; }
       if (b.fh) { const h = b.fh, R = (x0, x1, t, u) => 'M' + n(x0) + ' ' + n(Y(u)) + 'L' + n(x1) + ' ' + n(Y(u)) + 'L' + n(x1) + ' ' + n(Y(t)) + 'L' + n(x0) + ' ' + n(Y(t)) + 'Z'; return '<path fill-rule="evenodd" d="' + R(a, c, y1, y0) + R(h.u[0], h.u[1], h.y[1], h.y[0]) + '" class="' + PCLS(b) + '"/>'; }   // pano phẳng: viền ngoài + lòng lõm, không đường mối
       if (b.fp) return '<path d="M' + b.fp.u.map(p => n(p[0]) + ' ' + n(Y(p[1]))).join('L') + 'Z" class="' + PCLS(b) + '"/>';   // mảnh khung đa giác (ghép chéo 45°: hình thang) vẽ từ chính đa giác của khối
       return '<rect x="' + n(a) + '" y="' + n(Y(y1)) + '" width="' + n(c - a) + '" height="' + n(y1 - y0) + '" class="' + PCLS(b) + '"/>'; });
@@ -1552,6 +1554,7 @@
       OPTS.map(([k, a, b]) => '<div class="kb-seg" role="group" aria-label="' + a + ' / ' + b + '"><button type="button" data-opt="' + k + '" data-v="0">' + a + '</button><button type="button" data-opt="' + k + '" data-v="1">' + b + '</button></div>').join('') +
       '</div><div class="kb-grp"><h5>Vật liệu</h5>' +
       '<label class="kb-hs" title="Kiểu cánh huỳnh (dùng khi chọn Huỳnh pano)">Kiểu huỳnh <select data-hs>' + [5, 7, 6, 0, 1, 2, 3, 4].map(i => '<option value="' + i + '">' + HS[i] + '</option>').join('') + '</select></label>' +
+      '<label class="kb-tn" title="Kiểu tay nắm: tự động (núm cánh mở, thanh ngăn kéo) hoặc sò cho tất cả">Tay nắm <select data-tn><option value="0">Núm / thanh</option><option value="1">Sò</option></select></label>' +
       '<label class="kb-gap" title="Khe hở giữa các cánh: mặc định 0 (mô hình), 2 / 3 mm khi xuất sản xuất">Khe cánh <select data-gap><option value="0">0 mm</option><option value="2">2 mm</option><option value="3">3 mm</option></select></label>' +
       '<div class="kb-mats" role="group" aria-label="Vật liệu tủ">' + MATS.map(([k, l]) => '<button type="button" class="kb-mat" data-mat="' + k + '" title="' + (k === 'st' ? 'Chọn đá mặt bếp (ốp tường đá dùng chung) từ Dữ liệu dùng chung (tấm 1200 × 2400)' : 'Chọn mã gỗ ' + l.toLowerCase() + ' từ Dữ liệu dùng chung (map 1220 × 2440)') + ' · chuột phải: bỏ"><i></i><span>' + l + '</span><b></b></button>').join('') + '</div></div>',
       state: () => st, full: () => drawSvg(st, null, true, vl()), onDelete: () => { if (sel) delSel(); },
@@ -1749,7 +1752,7 @@
       rootEl.querySelectorAll('[data-cwt]').forEach(b => { b.hidden = b.dataset.cwt === '0' ? !LU(st) : st.shape !== 'U'; b.classList.toggle('is-on', !!st.cw?.[b.dataset.cwt]); });
       rootEl.querySelectorAll('[data-own]').forEach(g => { g.hidden = g.dataset.own === 'a' ? !LU(st) : st.shape !== 'U'; g.querySelectorAll('[data-ov]').forEach(b => b.classList.toggle('is-on', +b.dataset.ov === (g.dataset.own === 'a' ? oa(st) : ob(st)))); });
       q('[data-act=island]').classList.toggle('is-on', !!st.island); q('[data-act=island]').hidden = st.shape === 'II';
-      q('.kb-hs').hidden = !st.opt.pano; q('[data-hs]').value = st.opt.hs | 0; q('[data-gap]').value = st.opt.gap | 0;
+      q('.kb-hs').hidden = !st.opt.pano; q('[data-hs]').value = st.opt.hs | 0; q('[data-gap]').value = st.opt.gap | 0; q('[data-tn]').value = st.opt.tn | 0;
       rootEl.querySelectorAll('[data-opt]').forEach(b => b.classList.toggle('is-on', !!st.opt[b.dataset.opt] === (b.dataset.v === '1')));
       q('.kb-pal').innerHTML = (A.length > 1 ? '<div class="kb-seg kb-cur" role="group" aria-label="Thêm vào tường">' + A.map(i => '<button type="button" data-cur="' + i + '"' + (cur === i ? ' class="is-on"' : '') + '>' + WN(i) + '</button>').join('') + '</div>' : '') +
         GROUPS.map(([g, label]) => '<h4>' + label + '</h4><div class="kb-pal-list kb-pal-' + g + '">' + Object.entries(TYPES).filter(([, t]) => t.g === g)
@@ -2083,6 +2086,7 @@
       }
       if (sel && t.hasAttribute('data-fh')) { st.walls[sel.wi][sel.row][sel.i].h = clamp(t.value, 1200, 2300); return commit(); }
       if (t.hasAttribute('data-gap')) { st.opt.gap = +t.value; return commit(); }
+      if (t.hasAttribute('data-tn')) { st.opt.tn = +t.value; return commit(); }
       if (t.hasAttribute('data-hs')) { st.opt.hs = +t.value; return commit(); }
       if (sel && t.hasAttribute('data-dwm')) { const it = st.walls[sel.wi][sel.row][sel.i]; it.mc = t.value.trim().slice(0, 60); if (!it.mc) delete it.mc; const k = dwKinds(dwText(st, it)); if (!k.includes(it.t)) retype(it, k[0]); return commit(); }
       if (sel && t.hasAttribute('data-type')) { if (TYPES[t.value].corner) return toCorner(t.value); retype(st.walls[sel.wi][sel.row][sel.i], t.value); return commit(); }
@@ -2137,7 +2141,7 @@
       const svg = elevBody(st, wi, null, det, M).replace(/<g class="kb-secg">.*?<\/g>/g, ''), el = [], mk = [], Y = y => C - y;   // bỏ mặt cắt nhỏ ở góc (trích từ khối tường kia)
       const re = /<(rect|path|line|circle)\b([^>]*?)\/?>/g; let m, idx = 0;
       while ((m = re.exec(svg))) { const a = m[2], g = k => (new RegExp('(?:^| )' + k + '="([^"]*)"').exec(a) || [])[1], cls = g('class') || '', i = idx++;
-        if (m[1] === 'rect') { const x = +g('x'), y = +g('y'), w = +g('width'), h = +g('height'); el.push({t: 'rect', cls, x, y, x1: x + w, y1: y + h, i}); if (/kb-knob/.test(cls)) mk.push({s: 'sq', x: x + w / 2, y: y + h / 2}); }
+        if (m[1] === 'rect') { const x = +g('x'), y = +g('y'), w = +g('width'), h = +g('height'); el.push({t: 'rect', cls, x, y, x1: x + w, y1: y + h, i}); if (/kb-knob/.test(cls)) mk.push({s: /kb-cup/.test(cls) ? 'cup' : 'sq', x: x + w / 2, y: y + h / 2}); }
         else if (m[1] === 'circle') mk.push({s: 'rd', x: +g('cx'), y: +g('cy')});
         else if (m[1] === 'line' && /kb-handle/.test(cls)) mk.push({s: 'bar', x: (+g('x1') + +g('x2')) / 2, y: (+g('y1') + +g('y2')) / 2});
         else if (m[1] === 'path') { const p = num(g('d') || ''), xs = p.filter((_, j) => j % 2 === 0), ys = p.filter((_, j) => j % 2); if (p.length > 3 && !/kb-sym/.test(cls)) el.push({t: 'path', cls, x: Math.min(...xs), y: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys), i, pts: xs.map((v, j) => [v, ys[j]])}); } }
@@ -2148,7 +2152,7 @@
         const [y0, y1] = b.y;
         if (/^Tay nắm/.test(b.n) && b.hk) {
           if (!det) { /* mặt đứng gọn vẫn vẽ tay nắm */ }
-          const s = b.hk === 'bar' ? 'bar' : b.rd ? 'rd' : 'sq', cx = (u0 + u1) / 2, cy = Y((y0 + y1) / 2);
+          const s = b.hk === 'bar' ? 'bar' : b.hk === 'cup' ? 'cup' : b.rd ? 'rd' : 'sq', cx = (u0 + u1) / 2, cy = Y((y0 + y1) / 2);
           if (!mk.some(q => q.s === s && Math.abs(q.x - cx) <= E && Math.abs(q.y - cy) <= E)) say('Tay nắm ' + tag(b) + ' (' + b.hk + (b.rd ? ' tròn' : '') + ') không có kí hiệu 2D cùng kiểu');
         } else if (b.fp || b.fh) {   // mảnh đa giác / pano phẳng: hình 2D phải có đúng các đỉnh của khối (trừ khi bị che)
           const P = b.fp ? b.fp.u : [[u0, y0], [u1, y0], [u1, y1], [u0, y1], ...[[b.fh.u[0], b.fh.y[0]], [b.fh.u[1], b.fh.y[0]], [b.fh.u[1], b.fh.y[1]], [b.fh.u[0], b.fh.y[1]]]];

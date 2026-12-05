@@ -141,7 +141,7 @@ test('tủ bếp: khoảng trống tủ trên ≥ 200 nằm trên tủ dưới t
 test('tủ bếp: tuỳ chọn cánh giữ qua link, cảnh báo ngăn kéo ≤ 300', () => {
   const st = K.sample();
   st.opt = {khe: true, lot: false, pano: true};
-  assert.deepEqual(K.decode(K.encode(st)).opt, {khe: true, lot: false, pano: true, hs: 0, gap: 0});
+  assert.deepEqual(K.decode(K.encode(st)).opt, {khe: true, lot: false, pano: true, hs: 0, gap: 0, tn: 0});
   st.opt.gap = 3; assert.equal(K.decode(K.encode(st)).opt.gap, 3);
   assert.equal(K.decode(btoa(JSON.stringify({s: "I", c: 2700, o: 3, w: []}))).opt.gap, 0, "link cũ: khe 0");
   assert.match(K.summary(st), /Cánh: phủ hồi · huỳnh pano · khe móc/);

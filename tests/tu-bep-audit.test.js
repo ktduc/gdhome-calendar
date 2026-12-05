@@ -154,3 +154,14 @@ test('bản vẽ thống kê đá / ốp: dim thật + bảng thống kê trong 
   const x = n => +n, vb = /viewBox="([-\d. ]+)"/.exec(svg)[1].split(' ').map(Number), tb = /<rect x="(-?\d+)" y="-?\d+" width="(\d+)" height="\d+" class="kb-qtb"/.exec(q);
   assert.ok(x(tb[1]) + x(tb[2]) <= vb[0] + vb[2], 'bảng nằm trong khung vẽ');
 });
+
+test('Tay nắm sò: mọi tay nắm là sò 96 × 40, 2D cùng kiểu, link giữ, audit sạch', () => {
+  for (const f of [K.sample, K.sampleL, K.sampleU]) {
+    const st = mk(f, s => { s.opt = {...(s.opt || {}), tn: 1}; }), H = K.model(st).filter(b => /^Tay nắm$/.test(b.n));
+    assert.ok(H.length > 0 && H.every(b => b.hk === 'cup' && Math.round(b.x[1] - b.x[0] || b.z[1] - b.z[0]) > 0));
+    assert.deepEqual(K.audit(st), []);
+    assert.equal(K.decode(K.encode(st)).opt.tn, 1);
+    assert.equal(K.stats(st).cups, H.length);
+  }
+  assert.equal(K.decode(K.encode(mk(K.sample))).opt.tn, 0, 'mặc định núm / thanh');
+});
