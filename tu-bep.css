@@ -208,7 +208,7 @@ body.kb-page main { box-sizing: border-box; max-width: 2400px; margin: 0 auto; p
 /* kích thước (dim) – cũng là nguồn DIMLINEAR khi copy sang AutoCAD */
 .kb-dg { pointer-events: none; }
 .kb-dg line { stroke: #8a7f72; stroke-width: 4; }
-.kb-dg text { fill: #5a4e41; font: 400 55px Roboto, sans-serif; text-anchor: middle; }
+.kb-dg text { fill: #5a4e41; font: 400 50px Roboto, sans-serif; text-anchor: middle; }
 /* mặt cắt cấu tạo: ván cắt đậm, ván nhìn thấy nét mảnh, chú thích dây dẫn */
 .kb-secd { pointer-events: none; }
 .kb-cut { fill: #c8b79e; stroke: #2b241d; stroke-width: 4; }

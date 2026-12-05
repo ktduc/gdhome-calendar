@@ -8,7 +8,8 @@
   const n = v => Math.round(v);
   // kích thước theo toạ độ SVG (y xuống): o 'h' đo theo x, đường kích thước nằm ở y = at; 'v' đo theo y, đường ở x = at.
   // data-d giữ toạ độ để nút Copy AutoCAD dựng DIMLINEAR thật (AutoCAD tự ghi số)
-  function dim(x1, y1, x2, y2, o, at, fs = 55) {
+  const DIM_FS = 50;   // mọi dim cùng 1 cỡ chữ (anh Đức 06/12): tham số cỡ riêng của nơi gọi bỏ qua
+  function dim(x1, y1, x2, y2, o, at) { const fs = DIM_FS;
     const v = Math.round(o === 'h' ? Math.abs(x2 - x1) : Math.abs(y2 - y1)), L = (a, b, c, d) => '<line x1="' + n(a) + '" y1="' + n(b) + '" x2="' + n(c) + '" y2="' + n(d) + '"/>', k = 16;
     if (!v) return '';
     const a = o === 'h'
