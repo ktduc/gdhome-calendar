@@ -209,3 +209,14 @@ test('Bản lề: phía ngược tay nắm, số cái theo cao cánh, loại the
   assert.match(K.statsHtml(st), /Bản lề giảm chấn thẳng/);
   assert.ok(K.drawSvg(st, null, true).includes('class="kb-hinge"'));
 });
+
+test('Chỉnh tay từng tấm: dời mép, ẩn, thêm tấm – áp vào model, giữ qua link, kiểm va chạm (R&D 06/12)', () => {
+  const st = K.normalize(K.sampleL()), b0 = K.model(st).find(b => b.m && b.k === 'front' && b.ek), [wi, r, i] = b0.m, it = st.walls[wi][r][i];
+  it.ed = {[b0.ek]: {y: [0, 50]}, '+1': {n: 'Tấm thêm', k: 'body', u: [100, 300], v: [0, 18], y: [200, 600]}};
+  const s = K.decode(K.encode(K.normalize(st))), M = K.model(s), b1 = M.find(b => String(b.m) === String(b0.m) && b.ek === b0.ek);
+  assert.equal(b1.y[1], b0.y[1] + 50, 'mép trên nâng 50'); assert.ok(b1.ed);
+  assert.ok(M.some(b => b.ek === '+1' && b.u[1] - b.u[0] === 200), 'tấm thêm có trong model, giữ qua link');
+  s.walls[wi][r][i].ed = {[b0.ek]: {x: 1}};
+  assert.ok(!K.model(s).some(b => String(b.m) === String(b0.m) && b.ek === b0.ek), 'ẩn tấm');
+  assert.deepEqual(K.normalize({...K.sampleL(), walls: [{lo: [{t: 'canh', w: 600, ed: {a: {u: [1e9, 'x']}}}]}]}).walls[0].lo[0].ed, undefined, 'bỏ số rác');
+});

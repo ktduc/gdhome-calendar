@@ -192,6 +192,10 @@ body.kb-page main { box-sizing: border-box; max-width: 2400px; margin: 0 auto; p
 .kb-knob { fill: #fff; stroke: #5a4e41; stroke-width: 4; }
 .kb-cup { fill: #efe9df; }
 .kb-hinge { fill: none; stroke: #b0412e; stroke-width: 5; }
+/* ô chỉnh tay 1 tấm (bấm tấm trên 3D) */
+.kb-ped { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; width: 100%; padding: 6px 8px; border: 1px dashed #b0412e; border-radius: 8px; background: #fff; }
+.kb-ped > b { color: #b0412e; }
+.kb-ped input[type=number] { width: 64px; margin-left: 2px; }
 .kb-pano { stroke: #9a8f82; stroke-width: 4; }
 .kb-khe { fill: #5a4e41; opacity: .35; }
 .kb-vat { stroke: #5a4e41; stroke-width: 3; }

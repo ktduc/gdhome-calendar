@@ -189,7 +189,7 @@
       renderer.domElement.addEventListener('pointerup', e => {
         if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4 || e.button !== 0) return;
         const hit = hitAt(e);
-        if (onPick) onPick(hit?.object.userData.m || null, e);   // e: Ctrl / Shift chọn nhiều; null = bấm khoảng trống -> bỏ chọn
+        if (onPick) onPick(hit?.object.userData.m || null, e, hit?.object.userData.b || null);   // e: Ctrl / Shift chọn nhiều; null = bấm khoảng trống -> bỏ chọn
       });
       if (typeof ResizeObserver !== 'undefined') new ResizeObserver(size).observe(el);
       api = {
