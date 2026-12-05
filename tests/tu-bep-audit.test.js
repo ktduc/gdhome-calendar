@@ -30,3 +30,28 @@ test('tủ bếp audit: đá 20 + kẹp lợi 20, không có khối đá đặc 
   assert.ok(M.some(b => b.k === 'stone' && b.n === 'Đá'));
   for (const b of M.filter(b => b.k === 'stone' && !b.pl)) assert.equal(b.y[1] - b.y[0], 20, b.n);
 });
+
+// phủ / lọt: audit phải sạch ở mọi tổ hợp khe × lọt, kể cả gộp hồi (sh)
+for (const [k, f] of [['I', K.sample], ['L', K.sampleL], ['U', K.sampleU]]) for (const khe of [false, true]) for (const lot of [false, true]) for (const sh of [false, true]) {
+  test('tủ bếp audit phủ / lọt: ' + [k, khe ? 'khe' : 'núm', lot ? 'lọt' : 'phủ', sh ? 'gộp hồi' : 'hồi riêng'].join(' · '), () => {
+    const st = mk(f, s => {
+      Object.assign(s.opt, {khe, lot});
+      if (sh) s.walls.forEach(w => ['lo', 'up'].forEach(r => w[r].forEach((x, i, a) => { const o = K.TYPES[x.t], p = a[i + 1] && K.TYPES[a[i + 1].t]; if (p && !o.corner && !p.corner && o.g !== 'gap' && p.g !== 'gap' && !/^mrb|^tl$/.test(x.t)) x.sh = 1; })));
+    });
+    assert.deepEqual(K.audit(st), []);
+  });
+}
+
+test('phủ / lọt: gộp hồi khe cánh – hồi 1.5 (lọt chỉ lùi nửa hồi chung)', () => {
+  const st = mk(K.sample, s => { s.opt.lot = true; s.walls[0].lo.forEach((x, i, a) => { if (i === 1 || i === 2) x.sh = 1; }); });
+  assert.deepEqual(K.audit(st), []);
+});
+
+test('tủ kho 600: đúng 1 cánh mở mỗi tầng (450 cũng 1)', () => {
+  for (const w of [450, 600]) {
+    const st = mk(K.sample, s => { s.walls[0].lo.push({t: 'kho', w}); s.walls[0].len += w; });
+    const i = st.walls[0].lo.findIndex(x => x.t === 'kho' && x.w === w), M = K.model(st).filter(b => b.k === 'front' && b.n === 'Cánh' && b.w === 0 && b.m[1] === 'lo' && b.m[2] === i);
+    assert.equal(M.length, 2, 'kho ' + w + ': 2 tầng × 1 cánh');
+    assert.equal(new Set(M.map(b => b.y[0])).size, 2);
+  }
+});
