@@ -173,3 +173,12 @@ test('Vật lí: báo Lấn x mm và khe x mm', () => {
   const D = {n: 'D', k: 'body', x: [623, 641], y: [0, 700], z: [0, 560]};
   assert.ok(GDC.physics([A, B, C, D]).some(m => /^Ít liên kết: D .*\(0\) · khe 5 mm/.test(m)));
 });
+
+test('Đảo có khoang bo góc: đá đảo bo theo cung, không va chạm (R&D 06/12)', () => {
+  for (const add of ['push', 'unshift']) {
+    const st = K.normalize({...K.sampleU(), island: true}); st.walls[3].lo[add]({t: 'bo', w: 300});
+    const s = K.normalize(st), M = K.model(s), da = M.filter(b => b.w === 3 && b.n === 'Đá');
+    assert.ok(da.some(b => b.pl && b.pl.length > 8), 'đá đảo là đa giác có cung');
+    assert.deepEqual(K.audit(s).filter(x => /t4/.test(x)), []);
+  }
+});
