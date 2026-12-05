@@ -69,8 +69,8 @@
   };
   const GROUPS = [['lo', 'Tủ dưới'], ['up', 'Tủ trên'], ['tall', 'Tủ cao'], ['gap', 'Khác']];
   const ROW_OK = {lo: ['lo', 'tall', 'gap'], up: ['up', 'gap']};
-  // kiểu cánh huỳnh (khi bật Huỳnh pano): 0 pano phẳng · 1 vát · 2 chỉ nổi (shaker mảnh) · 3 đôi (thanh giữa) · 4 kính
-  const HS = ['Pano phẳng', 'Huỳnh vát', 'Chỉ nổi (shaker mảnh)', 'Huỳnh đôi', 'Huỳnh kính'];
+  // kiểu cánh huỳnh (khi bật Huỳnh pano): 0 pano ghép vuông · 1 vát · 2 chỉ nổi (shaker mảnh) · 3 đôi (thanh giữa) · 4 kính · 5 pano phẳng (liền, không mối) · 6 pano ghép chéo (mối 45°)
+  const HS = ['Pano ghép vuông', 'Huỳnh vát', 'Chỉ nổi (shaker mảnh)', 'Huỳnh đôi', 'Huỳnh kính', 'Pano phẳng', 'Pano ghép chéo'];
   const OPTS = [['khe', 'Núm / tay nắm', 'Khe móc'], ['lot', 'Phủ hồi', 'Lọt hồi'], ['pano', 'Cánh phẳng', 'Huỳnh pano']];
   const SHAPES = {I: 'chữ I', L: 'chữ L', U: 'chữ U', II: 'song song 2 vế'};
   const ROW_NAME = {lo: 'Tủ dưới / tủ cao', up: 'Tủ trên'};
@@ -1131,10 +1131,11 @@
           }
           if (KH && onA(z0, kt) && !cf.some(c => c[0] === 'y' && !c[1])) cf.push(['y', 0]);
           if (KH && onA(z1, kb) && !cf.some(c => c[0] === 'y' && c[1])) cf.push(['y', 1]);
-          const hs = O.pano ? O.hs | 0 : 0, pp = O.pano && p1 - p0 > 150 && q1 - q0 > 150 ? Math.min(hs === 2 ? 45 : 70, (p1 - p0) / 5, (q1 - q0) / 5) : 0;
+          const hs = O.pano ? O.hs | 0 : 0, pp = O.pano && hs !== 5 && p1 - p0 > 150 && q1 - q0 > 150 ? Math.min(hs === 2 ? 45 : 70, (p1 - p0) / 5, (q1 - q0) / 5) : 0;
           if (pp) {
             const FB = (a0, a1, b0, b1, d, nx) => B(a0, a1, CB, d, b0, b1, 'front', nx);
-            FB(p0, p1, q0, q0 + pp, FV, nm); FB(p0, p1, q1 - pp, q1, FV, nm); FB(p0, p0 + pp, q0 + pp, q1 - pp, FV, nm); FB(p1 - pp, p1, q0 + pp, q1 - pp, FV, nm);
+            if (hs === 6) { FB(p0, p0 + pp, q0, q1, FV, nm); FB(p1 - pp, p1, q0, q1, FV, nm); FB(p0 + pp, p1 - pp, q0, q0 + pp, FV, nm); FB(p0 + pp, p1 - pp, q1 - pp, q1, FV, nm); out.slice(-4).forEach((x, i) => { x.mt = 'lrbt'[i]; }); }   // ghép chéo: 4 mảnh khối (xấp xỉ), 2D vẽ mối 45° ở 4 góc
+            else { FB(p0, p1, q0, q0 + pp, FV, nm); FB(p0, p1, q1 - pp, q1, FV, nm); FB(p0, p0 + pp, q0 + pp, q1 - pp, FV, nm); FB(p1 - pp, p1, q0 + pp, q1 - pp, FV, nm); }
             const a0 = p0 + pp, a1 = p1 - pp, b0 = q0 + pp, b1 = q1 - pp, core = (c0, c1, d0, d1, glass) => { const n0 = out.length; FB(c0, c1, d0, d1, FV - 6, nm + (glass ? ' – lõi kính' : ' – lõi pano')); if (glass) out.slice(n0).forEach(x => { x.glass = 1; }); };
             if (hs === 1) { const bw = Math.min(25, pp / 2); FB(a0, a1, b1 - bw, b1, FV - 3, nm + ' – vát'); FB(a0, a1, b0, b0 + bw, FV - 3, nm + ' – vát'); FB(a0, a0 + bw, b0 + bw, b1 - bw, FV - 3, nm + ' – vát'); FB(a1 - bw, a1, b0 + bw, b1 - bw, FV - 3, nm + ' – vát'); core(a0 + bw, a1 - bw, b0 + bw, b1 - bw); }
             else if (hs === 2) { const g = 15, w = 8; core(a0, a1, b0, b1); FB(a0 + g, a1 - g, b1 - g - w, b1 - g, FV - 2, nm + ' – chỉ nổi'); FB(a0 + g, a1 - g, b0 + g, b0 + g + w, FV - 2, nm + ' – chỉ nổi'); FB(a0 + g, a0 + g + w, b0 + g + w, b1 - g - w, FV - 2, nm + ' – chỉ nổi'); FB(a1 - g - w, a1 - g, b0 + g + w, b1 - g - w, FV - 2, nm + ' – chỉ nổi'); }
@@ -1261,6 +1262,8 @@
     }
     const o = keep.reverse().map(b => { const [a, y0, c, y1] = box(b), ym = (y0 + y1) / 2;
       if (/^Tay nắm/.test(b.n)) { const xm = (a + c) / 2; return b.hk === 'knob' ? (b.rd ? '<circle cx="' + n(xm) + '" cy="' + n(Y(ym)) + '" r="' + n((c - a) / 2) + '" class="kb-knob"/>' : '<rect x="' + n(a) + '" y="' + n(Y(y1)) + '" width="' + n(c - a) + '" height="' + n(y1 - y0) + '" class="kb-knob"/>') : y1 - y0 > c - a ? '<line x1="' + n(xm) + '" y1="' + n(Y(y0)) + '" x2="' + n(xm) + '" y2="' + n(Y(y1)) + '" class="kb-handle"/>' : '<line x1="' + n(a) + '" y1="' + n(Y(ym)) + '" x2="' + n(c) + '" y2="' + n(Y(ym)) + '" class="kb-handle"/>'; }
+      if (b.mt) { const t = b.mt, P = t === 'l' || t === 'r' ? c - a : y1 - y0, pts = t === 'l' ? [[a, y0], [a, y1], [c, y1 - P], [c, y0 + P]] : t === 'r' ? [[c, y0], [c, y1], [a, y1 - P], [a, y0 + P]] : t === 't' ? [[a - P, y1], [c + P, y1], [c, y0], [a, y0]] : [[a - P, y0], [c + P, y0], [c, y1], [a, y1]];   // mối ghép chéo 45°: mảnh khung vẽ hình thang
+        return '<path d="M' + pts.map(p => n(p[0]) + ' ' + n(Y(p[1]))).join('L') + 'Z" class="' + PCLS(b) + '"/>'; }
       return '<rect x="' + n(a) + '" y="' + n(Y(y1)) + '" width="' + n(c - a) + '" height="' + n(y1 - y0) + '" class="' + PCLS(b) + '"/>'; });
     if (!bare) for (const s of (M.syms || []).filter(pick)) {
       const [a, c] = s.u, [y0, y1] = s.y, P = pts => '<path class="kb-sym" d="' + pts.map(([k, x, y]) => k + n(x) + ' ' + n(Y(y))).join('') + '"/>';
