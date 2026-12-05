@@ -201,3 +201,9 @@ body.kb-page main { box-sizing: border-box; max-width: 2400px; margin: 0 auto; p
 /* mặt đứng bỏ cánh: ô chọn trong suốt phủ từng tủ, chỉ hiện viền khi rê / chọn */
 .kb-box.kb-hitbox, .kb-m.is-over > .kb-hitbox, .kb-g-up > .kb-hitbox, .kb-g-tall > .kb-hitbox { fill: transparent; stroke: none; }
 .kb-m:hover > .kb-hitbox, .kb-m.is-sel > .kb-hitbox { stroke: var(--gd-primary, #7d2025); }
+.kb-splash { fill: #e3eaec; stroke: #6b7c84; stroke-width: 3; pointer-events: none; }   /* ốp tường đá / gạch / kính */
+.kb-bsh[hidden], .kb-bst[hidden], .kb-bsj[hidden] { display: none; }
+.kb-bst input[type=number] { width: 70px; }
+.kb-bsj input { box-sizing: border-box; height: 30px; width: 130px; padding: 0 8px; border: 1px solid #d8d2c8; border-radius: 8px; font: inherit; font-size: 13px; }
+.kb-led { fill: #ffd84d; stroke: #b08d00; stroke-width: 3; }   /* LED dưới đợt ngang */
+.kb-shelf > .kb-box { fill: transparent; stroke: #b9ad9c; stroke-dasharray: 40 30; }

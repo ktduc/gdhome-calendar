@@ -224,7 +224,7 @@ test('tủ bếp: thao tác ngẫu nhiên giữ bất biến', () => {
 
 test('tủ bếp: chữ U, song song, bàn đảo', () => {
   const u = K.normalize(K.sampleU());
-  assert.deepEqual(K.warnings(u), [], 'mẫu chữ U hợp lệ');
+  assert.deepEqual(K.warnings(u).filter(w => !/ốp kính/.test(w)), [], 'mẫu chữ U hợp lệ (ốp kính dài > 2440 chỉ nhắc ghép mạch)');
   assert.deepEqual(K.act(u), [0, 1, 2]);
   assert.equal(u.walls[2].lo[0].t, 'goc', 'tường 3 bắt đầu bằng tủ góc');
   assert.equal(K.limit(u, 0, 'lo'), 3600 - 600, 'tường 1 chữ U: đầu phải bị tủ góc tường 3 che');
@@ -428,7 +428,19 @@ test('hút mùi âm tủ / hở khớp 2D, giằng nhô 20 sát kẹp lợi, tư
   for (const a of g) for (const b of lg) assert.ok(!(a.x[0] < b.x[1] && b.x[0] < a.x[1] && a.z[0] < b.z[1] && b.z[0] < a.z[1] && a.y[0] < b.y[1] && b.y[0] < a.y[1]), 'kẹp lợi không đè giằng');
   st.walls[0].up[3].t = 'hut';
   const m2 = K.model(st), pipe = m2.find(b => b.n === 'Ống hút mùi');
-  assert.ok(pipe.y[1] < V.top && m2.some(b => b.k === 'front' && b.m[1] === 'up' && b.m[2] === 3 && b.y[0] >= pipe.y[1]), 'ống tới đợt cố định, phía trên vẫn có cánh kho');
+  const face2 = m2.find(b => b.n === 'Hút mùi – mặt hút'), day = m2.find(b => b.n === 'Đáy gỗ lắp hút mùi');
+  assert.ok(face2.y[1] - face2.y[0] === 50 && day.y[0] === face2.y[1] && day.y[1] - day.y[0] === 18, 'mặt hút 50, ngay trên là đáy gỗ 18');
+  assert.ok(pipe.y[1] === st.ceil && m2.some(b => b.k === 'front' && b.m[1] === 'up' && b.m[2] === 3 && b.y[0] > day.y[1]), 'ống lên trần, phía trên vẫn có cánh kho');
+  const hop = m2.filter(b => /Hộp gỗ ống hút mùi/.test(b.n));
+  assert.equal(hop.length, 3);
+  assert.ok(hop.every(b => b.y[1] === st.ceil), 'hộp gỗ lên trần');
+  const sides = hop.filter(b => b.n === 'Hộp gỗ ống hút mùi').map(b => b.u[1]).sort((p, q) => p - q);
+  assert.ok(Math.abs(pipe.u[0] - sides[0] - 20) < .01, 'hộp cách ống 20');
+  assert.ok(!m2.some(b => b.n === 'Đợt di động' && b.m[1] === 'up' && b.m[2] === 3), 'khoang trên hút mùi không có đợt');
+  st.walls[0].up[3].t = 'huta';
+  const m3 = K.model(st), than = m3.find(b => b.n === 'Thân hút mùi âm');
+  assert.ok(than.y[0] === V.upB + 50 + 18 && m3.some(b => b.n === 'Ống hút mùi' && b.y[1] === st.ceil), 'hút mùi âm: thân trên đáy, ống lên trần');
+  st.walls[0].up[3].t = 'hut';
   assert.ok(!K.warnings(st).some(w => /tủ lạnh sát tường/.test(w)));
   st.ends = [1, 0, 0];
   assert.ok(K.warnings(st).some(w => /tủ lạnh sát tường đầu trái/.test(w)));
@@ -544,4 +556,40 @@ test('tủ kho đồ khô: khoang phụ kiện lòng ≥ 1760, cánh trên thẳ
   assert.ok(sh.y[0] - (K.H.chan + K.H.panel) >= 1760, 'lòng khoang phụ kiện ≥ 1760');
   const upDoor = i => Math.min(...top(i, 'Cánh').filter(b => b.y[0] > 1500).map(b => b.y[0]));
   assert.equal(upDoor(0), upDoor(1), 'cánh hàng trên cùng mép dưới');
+});
+
+test('ốp tường: đá / gạch / kính, gạch quyết định cao hở, dài > 2440 cảnh báo + mạch ghép chỉnh được', () => {
+  const u = K.normalize(K.sampleU()), V = K.lv(u);
+  assert.equal(u.bs.k, 3);
+  assert.equal(V.upB - V.mat, 600, 'kính mặc định cao 600');
+  const sp = K.model(u).filter(b => b.k === 'splash' && b.w === 0);
+  assert.equal(sp.length, 2, 'tường 1 dài 3600: 2 tấm kính');
+  assert.ok(sp.every(b => b.y[0] === V.mat && b.y[1] === V.upB));
+  assert.ok(K.warnings(u).some(w => /Tường 1: ốp kính dài 3600 > 2440 – ghép mạch tại 1800/.test(w)));
+  u.bs.j[0] = [1000];
+  assert.ok(K.warnings(u).some(w => /còn tấm dài 2600/.test(w)), 'mạch nhập tay vẫn để tấm > 2440 thì báo');
+  u.bs.j[0] = [1200, 2400];
+  assert.ok(!K.warnings(u).some(w => /ốp kính/.test(w) && /Tường 1/.test(w) && /còn tấm/.test(w)));
+  assert.equal(K.model(u).filter(b => b.k === 'splash' && b.w === 0).length, 3);
+  u.bs = {...u.bs, k: 2, tw: 300, th: 200, m: 2};
+  assert.equal(K.lv(u).upB - K.lv(u).mat, 604, 'gạch 200 mạch 2: 3 hàng = 604');
+  assert.ok(!K.warnings(u).some(w => /ốp gạch/.test(w)), 'gạch không giới hạn dài');
+  const d = K.decode(K.encode(u));
+  assert.deepEqual([d.bs.k, d.bs.tw, d.bs.th, d.bs.m, d.bs.j[0]], [2, 300, 200, 2, [1200, 2400]]);
+  u.bs.k = 0;
+  assert.equal(K.lv(u).upB - K.lv(u).mat, 600);
+  assert.ok(!K.model(u).some(b => b.k === 'splash'));
+  assert.equal(K.normalize({}).bs.k, 3, 'link cũ: kính 600');
+});
+
+test('tủ trên đợt ngang: không thùng / trương, dưới mỗi đợt có LED', () => {
+  const st = K.normalize(K.sample());
+  st.walls[0].up[2].t = 'dot';
+  const m = K.model(st).filter(b => b.m && b.m[0] === 0 && b.m[1] === 'up' && b.m[2] === 2), V = K.lv(st);
+  const dots = m.filter(b => b.n === 'Đợt ngang'), leds = m.filter(b => b.n === 'LED dưới đợt');
+  assert.ok(dots.length >= 1 && dots.length === leds.length, 'mỗi đợt 1 LED');
+  assert.ok(leds.every(l => dots.some(d => d.y[0] === l.y[1])), 'LED sát dưới đợt');
+  assert.ok(dots.every(d => d.y[0] > V.upB && d.y[1] < V.top));
+  assert.ok(!m.some(b => /Trương|Hồi|Cánh|Nóc/.test(b.n)), 'không thùng, không cánh');
+  assert.match(K.drawSvg(st, null, true), /kb-led/);
 });

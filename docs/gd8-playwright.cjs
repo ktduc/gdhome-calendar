@@ -6724,6 +6724,14 @@ cases['tu-bep'] = async page => {
   await page.locator('[data-ceil]').fill('3000');
   await page.locator('[data-ceil]').press('Enter');
   assert.equal(await page.locator('[data-layer=elev] .kb-dg text', {hasText: /^3000$/}).count(), 1, 'Dim tổng cao trần');
+  // ốp tường gạch: cỡ gạch + mạch quyết định cao hở giữa tủ dưới và tủ trên; về lại kính 600
+  await page.locator('[data-bs]').selectOption('2');
+  await page.locator('[data-bsk=th]').fill('200');
+  await page.locator('[data-bsk=th]').press('Enter');
+  await page.locator('.kb-bst b', {hasText: 'cao 604 (3 hàng)'}).waitFor();
+  assert.ok(await page.locator('[data-layer=elev] .kb-splash').count() > 10, 'Ốp gạch vẽ từng viên');
+  await page.locator('[data-bs]').selectOption('3');
+  await page.locator('.kb-bsh').waitFor();
   await page.locator('[data-act=detail]').click();
   assert.equal(await page.locator('.kb-draw .kb-panel, .kb-draw .kb-gio, .kb-draw .kb-dimline').count(), 0, 'Tắt chi tiết: vẽ gọn');
   await page.locator('[data-act=detail]').click();
@@ -6739,6 +6747,7 @@ cases['tu-bep'] = async page => {
   assert.match(await page.locator('.kb-insp').innerText(), /#3/, 'Tủ vừa kéo đang chọn');
   // kéo module từ danh sách thả vào mặt đứng (khu tủ trên)
   const nUp = await page.locator('[data-layer=elev] [data-row=up]:not(.kb-g-gap)').count();
+  await page.locator('[data-add=ke]').scrollIntoViewIfNeeded();   // danh sách dài: cuộn tới nút trước khi đo vị trí thả
   const wb = await box('[data-layer=elev] .kb-wall');   // tủ trên kịch trần: thả vào khoảng hở tường, cao 1300 (trên nửa hở -> khu tủ trên)
   await page.locator('[data-add=ke]').dragTo(page.locator('[data-layer=elev] .kb-wall'), {targetPosition: {x: 5, y: wb.height * (3000 - 1300) / 3000}});
   assert.equal(await page.locator('[data-layer=elev] [data-row=up]:not(.kb-g-gap)').count(), nUp + 1, 'Thả module từ danh sách vào hình');
@@ -6780,7 +6789,7 @@ cases['tu-bep'] = async page => {
   await page.locator('[data-shape=L]').click();
   assert.equal(await page.locator('[data-layer=elev]').count(), 2);
   assert.match(await page.locator('.kb-info').innerText(), /Tường 2: dưới 1800\/1800/);
-  assert.equal(await page.locator('.kb-warn li').count(), 0, 'Mẫu chữ L hợp lệ');
+  assert.equal(await page.locator('.kb-warn li').filter({hasNotText: /ốp (kính|đá) dài/}).count(), 0, 'Mẫu chữ L hợp lệ (ốp dài > 2440 chỉ nhắc ghép mạch)');
   assert.match(await page.locator('[data-layer=plan] [data-wall="0"][data-i="0"] title').textContent(), /Tủ góc/);
   const [w1, w2] = await Promise.all(['[data-layer=elev][data-wall="0"] .kb-wall', '[data-layer=elev][data-wall="1"] .kb-wall'].map(box));
   assert.ok(Math.abs(w1.y - w2.y) < 2 && w2.x + w2.width < w1.x && w1.x - w2.x - w2.width < w1.width / 4, 'Mặt đứng tường 2 bên trái mặt đứng tường 1, chừa tường ở giữa: ' + JSON.stringify([w1, w2]));
@@ -6815,7 +6824,7 @@ cases['tu-bep'] = async page => {
   await page.locator('[data-act=reset]').click();
   await page.locator('[data-shape=U]').click();
   assert.equal(await page.locator('[data-layer=elev]').count(), 3, 'Chữ U: 3 mặt đứng');
-  assert.equal(await page.locator('.kb-warn li').count(), 0, 'Mẫu chữ U hợp lệ');
+  assert.equal(await page.locator('.kb-warn li').filter({hasNotText: /ốp (kính|đá) dài/}).count(), 0, 'Mẫu chữ U hợp lệ (ốp dài > 2440 chỉ nhắc ghép mạch)');
   assert.match(await page.locator('[data-layer=plan] [data-wall="2"][data-i="0"] title').textContent(), /Tủ góc/, 'Tường 3 bắt đầu bằng tủ góc');
   assert.equal(await page.locator('.kb-secd').count(), 3, 'Mặt bằng cắt tủ dưới + tủ trên + mặt cắt 1-1');
   const vbw = () => page.evaluate(() => document.querySelector('.kb-draw svg').viewBox.baseVal.width);
