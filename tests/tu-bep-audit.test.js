@@ -229,3 +229,15 @@ test('Tủ lạnh giáp tường: chỉ 1 hồi (không chập 36), thùng kho t
   assert.equal(M.find(b => b.n === 'Trương').u[0], -80); assert.deepEqual(K.audit(st), []);
   assert.deepEqual(H([0, 0, 0])[1].filter(b => b.n === 'Hồi').map(b => b.u), [[0, 18]], 'đứng độc lập: giữ hồi của tủ');
 });
+
+test('Mã tấm cố định theo vị trí + chữ ký kiểu tủ: đổi kiểu tủ thì chỉnh tay tạm tắt, không rơi sang tấm khác (R&D 06/12)', () => {
+  const st = K.normalize(K.sampleL()), i = st.walls[0].lo.findIndex(x => x.t === 'nk'), m = [0, 'lo', i];
+  const D = s => K.model(s).filter(b => String(b.m) === String(m) && b.n === 'Mặt ngăn kéo').sort((p, q) => p.y[0] - q.y[0]);
+  assert.deepEqual(D(st).map(b => b.ek), D(st).map((_, j) => 'Mặt ngăn kéo#' + j), 'thứ tự từ dưới lên');
+  const y0 = D(st)[0].y[1];
+  st.walls[0].lo[i].ed = {'Mặt ngăn kéo#0': {y: [0, 30]}, _s: 'nk'};
+  const s1 = K.decode(K.encode(K.normalize(st)));
+  assert.equal(D(s1)[0].y[1] - y0, 30, 'áp đúng tấm dưới cùng, giữ qua link');
+  s1.walls[0].lo[i].t = 'canh';
+  assert.ok(!K.model(s1).some(b => b.ed), 'đổi kiểu tủ: chỉnh tay tạm tắt');
+});

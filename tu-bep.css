@@ -195,6 +195,7 @@ body.kb-page main { box-sizing: border-box; max-width: 2400px; margin: 0 auto; p
 /* ô chỉnh tay 1 tấm (bấm tấm trên 3D) */
 .kb-ped { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; width: 100%; padding: 6px 8px; border: 1px dashed #b0412e; border-radius: 8px; background: #fff; }
 .kb-ped > b { color: #b0412e; }
+.kb-ped-off { display: block; color: #b0412e; }
 .kb-ped input[type=number] { width: 64px; margin-left: 2px; }
 .kb-pano { stroke: #9a8f82; stroke-width: 4; }
 .kb-khe { fill: #5a4e41; opacity: .35; }
@@ -333,3 +334,6 @@ body.kb-page main { box-sizing: border-box; max-width: 2400px; margin: 0 auto; p
 .kb-eqbulk .cmp-aibar .btn { white-space: nowrap; }
 .kb-eqbulk .cmp-aibar [data-qgo] { background: #eef0f2; color: #475569; border-color: #d0d5db; }
 .kb-snapl { stroke: #1d9a6c; stroke-width: 2; stroke-dasharray: 8 6; vector-effect: non-scaling-stroke; pointer-events: none; }
+
+/* 3D: nhãn số khi kéo mặt tấm */
+.gd3d-tip { position: absolute; z-index: 5; pointer-events: none; padding: 2px 8px; border-radius: 6px; background: #b0412e; color: #fff; font: 600 13px/1.5 system-ui, sans-serif; white-space: nowrap; }

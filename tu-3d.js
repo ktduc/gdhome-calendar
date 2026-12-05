@@ -27,7 +27,7 @@
 
   // el: khung chứa; onPick(m) chọn tủ; nameOf(m) tên tủ cho chế độ R&D. Trả về {update(boxes), fit()}
   // texUrl(tex) -> URL (hoặc Promise) ảnh map vật liệu của khối có b.tex {a, h}; map gỗ thật 1220 × 2440, vân dọc cạnh dài
-  function view(el, onPick, nameOf, texUrl) {
+  function view(el, onPick, nameOf, texUrl, onPush) {
     let api = null, boxes = [], fitted = false, noDoor = false;
     const ready = load().then(({THREE, OrbitControls}) => {
       const renderer = new THREE.WebGLRenderer({antialias: true, preserveDrawingBuffer: true});
@@ -125,7 +125,7 @@
           mesh.position.set((b.x[0] + b.x[1]) / 2, (b.y[0] + b.y[1]) / 2, (b.z[0] + b.z[1]) / 2);
           mesh.userData.m = b.m; mesh.userData.b = b; mesh.userData.own = own;
           group.add(mesh);
-          if (b.k !== 'wall') { const e = new THREE.LineSegments(b.cf ? new THREE.EdgesGeometry(g) : edgeGeo, lineMat); if (b.cf) e.userData.g = true; else e.scale.set(...d); e.position.copy(mesh.position); group.add(e); }
+          if (b.k !== 'wall') { const e = new THREE.LineSegments(b.cf ? new THREE.EdgesGeometry(g) : edgeGeo, lineMat); if (b.cf) e.userData.g = true; else e.scale.set(...d); e.position.copy(mesh.position); group.add(e); mesh.userData.e = e; }
         }
       }
       // nhìn từ trong phòng, chếch trên – phải về phía tường 1
@@ -183,6 +183,26 @@
           hint: 'model() k=' + b.k + ' n=' + b.n + (b.m ? ' m=' + JSON.stringify(b.m) : '')};
       };
       renderer.domElement.addEventListener('pointerleave', () => light(null));
+      // kéo mặt tấm đang chỉnh (b.grip): bắt trước OrbitControls (capture) để không xoay cảnh; kéo theo pháp tuyến mặt bấm, xem trước bằng co giãn khối, 1 mm / nấc (Shift: 10 mm)
+      let pz = null; const tip = document.createElement('div'); tip.className = 'gd3d-tip'; tip.hidden = true; el.appendChild(tip);
+      const ray = e => { const r = renderer.domElement.getBoundingClientRect(), c = new THREE.Raycaster(); c.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), cam); return c.ray; };
+      const along = (e, p0, n) => { const R = ray(e), w = p0.clone().sub(R.origin), b = n.dot(R.direction), q = 1 - b * b; return q < 1e-3 ? null : (b * R.direction.dot(w) - n.dot(w)) / q; };
+      const preview = (o, v) => { for (const m of [o.mesh, o.mesh.userData.e].filter(Boolean)) { const k = ['x', 'y', 'z'][o.ai], i = m === o.mesh ? 0 : 1; m.scale[k] = o.s0[i] * (o.d0 + v) / o.d0; m.position[k] = o.p0[k] + o.sg * v / 2; } draw(); };
+      renderer.domElement.addEventListener('pointerdown', e => {
+        if (!onPush || e.button !== 0) return; const h = hitAt(e); if (!h?.object.userData.b?.grip || !h.face) return;
+        const n = h.face.normal.clone().transformDirection(h.object.matrixWorld), ai = [0, 1, 2].reduce((p, i) => Math.abs(n.getComponent(i)) > Math.abs(n.getComponent(p)) ? i : p, 0), sg = Math.sign(n.getComponent(ai)) || 1;
+        const N = new THREE.Vector3().setComponent(ai, sg), b = h.object.userData.b, d0 = [b.x, b.y, b.z][ai][1] - [b.x, b.y, b.z][ai][0];
+        pz = {mesh: h.object, b, ai, sg, N, hp: h.point.clone(), d0, v: 0, p0: h.object.position.clone(), s0: [h.object.scale.getComponent(ai), h.object.userData.e?.scale.getComponent(ai) ?? 1]};
+        ctl.enabled = false; renderer.domElement.setPointerCapture?.(e.pointerId); e.stopImmediatePropagation();
+      }, true);
+      renderer.domElement.addEventListener('pointermove', e => {
+        if (!pz) { if (onPush && !e.buttons) renderer.domElement.style.cursor = hitAt(e)?.object.userData.b?.grip ? 'move' : ''; return; }
+        const t = along(e, pz.hp, pz.N); if (t == null) return; const st = e.shiftKey ? 10 : 1; pz.v = Math.max(-pz.d0 + 1, Math.round(t / st) * st);
+        preview(pz, pz.v); const r = renderer.domElement.getBoundingClientRect(); tip.hidden = false; tip.textContent = (pz.v > 0 ? '+' : '') + pz.v + ' mm → ' + Math.round(pz.d0 + pz.v);
+        tip.style.left = (e.clientX - r.left + 14) + 'px'; tip.style.top = (e.clientY - r.top + 14) + 'px';
+      });
+      const endPush = () => { if (!pz) return; const o = pz; pz = null; tip.hidden = true; ctl.enabled = true; down = null; if (o.v) onPush(o.b, o.ai, o.sg, o.v); else { preview(o, 0); } };
+      renderer.domElement.addEventListener('pointerup', endPush, true); renderer.domElement.addEventListener('pointercancel', endPush, true);
       // bấm (không kéo) vào khối -> chọn tủ
       let down = null;
       renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
