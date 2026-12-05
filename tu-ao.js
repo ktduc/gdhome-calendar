@@ -5,6 +5,7 @@
 (function (root) {
   const C = root.GDCabinet || (typeof require !== 'undefined' ? require('./tu-core.js') : null);
   const {n, clamp, esc, dim, chainH, chainV, uniq, evenW, toggle} = C;
+  const M = C.method;   // luật sản xuất chung (tu-core.js METHOD)
   const sum = (a, f) => a.reduce((s, x) => s + f(x), 0);
 
   // ---------- cấu hình tủ quần áo ----------
@@ -14,7 +15,7 @@
   // Khoang mẫu: it = danh sách 'mã', 'mã:cao', 'mã*số lần'
   const AO = {
     key: 'gd-tu-ao', path: '/tu-ao', name: 'TỦ QUẦN ÁO', short: 'TỦ ÁO', lua: true,
-    H: {chan: 100, cap: 40, ceil: 2700, top: 500, p: 18, doorMax: 2400, door: 500},
+    H: {chan: M.plinth, cap: M.cap, ceil: M.ceil, top: 500, p: M.panel, doorMax: 2400, door: 500},
     DEP: {mo: 600, lua: 650},
     rest: {step: 350, s: 'Kệ đợt'},
     WS: [400, 450, 500, 550, 600, 650, 700, 750, 800, 900, 1000, 1100, 1200],
@@ -60,7 +61,7 @@
       w: clamp(c?.w, 300, 1500), lo: c?.lo ? clamp(c.lo, 0, 2) : 0,
       it: (Array.isArray(c?.it) ? c.it : []).slice(0, 20).filter(x => Object.hasOwn(ITEMS, x?.t)).map(x => ({t: x.t, h: clamp(x.h, 80, 2400)})),
     }));
-    const ceil = clamp(s.ceil || H.ceil, 2200, 4500);
+    const ceil = clamp(s.ceil || H.ceil, M.ceilMin, M.ceilMax);
     return {len: clamp(s.len || 2400, 600, 9000), ceil, door: cfg.lua && s.door === 'lua' ? 'lua' : 'mo', top: s.top !== false && s.top !== 0, khe: !!s.khe, low: cfg.low && +s.low ? clamp(s.low, 600, ceil - 100) : 0, cols};
   }
   function encode(st) {
@@ -264,8 +265,8 @@
     const R = (x0, y0, x1, y1, cls) => a.push('<rect x="' + n(Math.min(x0, x1)) + '" y="' + n(Y(Math.max(y0, y1))) + '" width="' + n(Math.abs(x1 - x0)) + '" height="' + n(Math.abs(y1 - y0)) + '" class="' + cls + '"/>');
     const Ln = (x1, y1, x2, y2, cls) => a.push('<line x1="' + n(x1) + '" y1="' + n(Y(y1)) + '" x2="' + n(x2) + '" y2="' + n(Y(y2)) + '" class="' + cls + '"/>');
     R(-150, 0, 0, C, 'kb-wallp'); Ln(-150, 0, D + 200, 0, 'kb-floor'); Ln(-150, C, D + 200, C, 'kb-floor');
-    R(CB - 50 - P, 0, CB - 50, H.chan, 'kb-cut'); R(60, 0, 100, H.chan, 'kb-sv');
-    R(0, H.chan, CB, V.body, 'kb-sv'); R(0, H.chan, CB, H.chan + P, 'kb-cut'); R(0, V.body - P, CB, V.body, 'kb-cut'); R(12, H.chan + P, 20, V.body - P, 'kb-cut');
+    R(CB - M.plinthSetback - P, 0, CB - M.plinthSetback, H.chan, 'kb-cut'); R(60, 0, 100, H.chan, 'kb-sv');
+    R(0, H.chan, CB, V.body, 'kb-sv'); R(0, H.chan, CB, H.chan + P, 'kb-cut'); R(0, V.body - P, CB, V.body, 'kb-cut'); R(M.back.inset, H.chan + P, M.back.inset + M.back.t, V.body - P, 'kb-cut');
     const ry = V.body - P - 60;
     if (hang) { a.push('<ellipse cx="' + n(CB / 2) + '" cy="' + n(Y(ry)) + '" rx="15" ry="12" class="kb-cut"/>'); R(0, ry - 1000, CB, ry - 1000 + P, 'kb-cut'); }
     else for (let y = H.chan + P + sp; y < V.body - P - 60; y += sp) R(0, y - P, CB, y, 'kb-cut');
@@ -305,7 +306,7 @@
       key: KEY, path: cfg.path, client, toast: opts.toast, plan: opts.plan, cls: 'wd', normalize, decode, encode, summary, palLabel: 'Khoang và công năng', title: 'Mặt đứng ngoài + trong · mặt bằng · mặt cắt',
       hint: cfg.hint,
       bar: '<label>Dài tường <input type="number" data-len step="50" min="600" max="9000"> mm</label>' +
-      '<label>Trần <input type="number" data-ceil step="50" min="2200" max="4500"> mm</label>' +
+      '<label>Trần <input type="number" data-ceil step="50" min="' + M.ceilMin + '" max="' + M.ceilMax + '"> mm</label>' +
       (cfg.lua ? '<div class="kb-seg" role="group" aria-label="Kiểu cánh"><button type="button" data-door="mo">Cánh mở</button><button type="button" data-door="lua">Cánh lùa</button></div>' : '') +
       (cfg.low ? '<label title="Tủ thấp: nhập cao mặt tủ. Để trống = kịch trần">Cao tủ <input type="number" data-low step="50" min="600" max="2400" placeholder="kịch trần"> mm</label>' : '') +
       '<div class="kb-seg" role="group" aria-label="Tay nắm"><button type="button" data-khe="0">Tay nắm</button><button type="button" data-khe="1">Khe móc</button></div>' +
@@ -440,7 +441,7 @@
     rootEl.addEventListener('change', e => {
       const t = e.target;
       if (t.hasAttribute('data-len')) { st.len = clamp(t.value, 600, 9000); return commit(); }
-      if (t.hasAttribute('data-ceil')) { st.ceil = clamp(t.value, 2200, 4500); return commit(); }
+      if (t.hasAttribute('data-ceil')) { st.ceil = clamp(t.value, M.ceilMin, M.ceilMax); return commit(); }
       if (t.hasAttribute('data-low')) { st = normalize({...st, low: t.value}); return commit(); }
       if (sel && t.hasAttribute('data-w')) { st.cols[sel.c].w = clamp(t.value, 300, 1500); return commit(); }
       if (sel && t.hasAttribute('data-it-h')) { st.cols[sel.c].it[sel.k].h = clamp(t.value, 80, 2400); return commit(); }

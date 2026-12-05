@@ -5,9 +5,10 @@
   // Quy chuẩn (mm): sâu 350 (giày nam cỡ 44 dài ~300 + cánh 18), chân / len 100, trương 40, kho nóc 500, ván 18, cánh ≤ 450.
   // Đợt giày tự chia 180 (giày thấp / dép 150, cao gót 220, boot 400–450). Ghế ngồi: mặt ngồi 420–480 tính từ sàn.
   // Tủ thấp: mặt tủ 900–1100 để chìa khoá / đồ (nhập "Cao tủ"); kịch trần thì cánh thân ≤ 2400, dư làm kho nóc.
+  const M = (root.GDCabinet || require('./tu-core.js')).method;
   const GIAY = {
     key: 'gd-tu-giay', path: '/tu-giay', name: 'TỦ GIÀY', short: 'TỦ GIÀY', low: true,
-    H: {chan: 100, cap: 40, ceil: 2700, top: 500, p: 18, doorMax: 2400, door: 450},
+    H: {chan: M.plinth, cap: M.cap, ceil: M.ceil, top: 500, p: M.panel, doorMax: 2400, door: M.door},
     DEP: {mo: 350},
     rest: {step: 180, s: 'Đợt giày'},
     WS: [300, 350, 400, 450, 500, 600, 700, 800, 900],
