@@ -883,3 +883,13 @@ test('góp ý 05/12: cánh phủ hồi tủ cao, nẹp giáp tường mỏng, m�
   const knob = K.model(K.normalize(K.sample())).filter(b => b.hk === 'knob');
   assert.ok(knob.every(b => !b.rd));
 });
+
+test('đá thật dày 20 + kẹp lợi mặt dựng 20 (ghép mòi), đảo đủ 4 mép, cao mặt không đổi', () => {
+  const st = K.normalize({...K.sample(), island: true}), M = K.model(st), V = K.lv(st);
+  const sl = M.filter(b => b.k === 'stone' && b.n === 'Đá'), ap = M.filter(b => b.k === 'stone' && b.n === 'Kẹp lợi');
+  assert.ok(sl.length && sl.every(b => b.y[1] - b.y[0] === 20 && b.y[1] === V.mat));
+  assert.ok(ap.every(b => b.y[1] - b.y[0] === 20 && b.y[1] === V.mat - 20 && Math.min(b.u[1] - b.u[0], b.v[1] - b.v[0]) <= 20));
+  assert.ok(ap.filter(b => b.w === 3).length >= 4, 'đảo kẹp lợi 4 mép');
+  assert.ok(K.stats(st).apron > 0);
+  assert.match(K.drawSvg(st, null, true), /kb-mitre/);
+});

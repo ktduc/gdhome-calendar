@@ -285,3 +285,4 @@ body.kb-page main { box-sizing: border-box; max-width: 2400px; margin: 0 auto; p
 
 .kb-3dbar button { font: 12px/1 system-ui, sans-serif; padding: 5px 8px; border: 1px solid #c9bfb0; border-radius: 5px; background: rgba(255,255,255,.88); color: #4a4036; cursor: pointer; }
 .kb-3dbar button:hover, .kb-3dbar button.is-on { border-color: var(--gd-primary, #7d2025); color: var(--gd-primary, #7d2025); }
+.kb-mitre { stroke: #2b241d; stroke-width: 4; fill: none; }

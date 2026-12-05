@@ -171,11 +171,11 @@
   // thống kê chi tiết từ khối 3D: đá, ốp từng tường, số gạch, LED (dài / số đoạn), tay nắm (thanh) và núm (tròn ≤ 25 mm)
   function stats(st, M = model(st)) {
     const Q = qty(st, M), hd = M.filter(b => /^Tay nắm/.test(b.n)), kn = hd.filter(b => b.u[1] - b.u[0] <= 25 && b.y[1] - b.y[0] <= 25), led = M.filter(b => b.k === 'led');
-    return {stone: Q.ctArea, walls: Q.bs.map(c => ({wi: c.wi, area: c.area, tiles: c.n})), clad: Q.bsArea, tiles: Q.tiles, ledN: led.length, ledLen: led.reduce((a, b) => a + (b.u[1] - b.u[0]), 0), handles: hd.length - kn.length, knobs: kn.length};
+    return {stone: Q.ctArea, walls: Q.bs.map(c => ({wi: c.wi, area: c.area, tiles: c.n})), clad: Q.bsArea, tiles: Q.tiles, apron: M.filter(b => b.n === 'Kẹp lợi' && !b.pl).reduce((a, b) => a + Math.max(b.u[1] - b.u[0], b.v[1] - b.v[0]), 0), ledN: led.length, ledLen: led.reduce((a, b) => a + (b.u[1] - b.u[0]), 0), handles: hd.length - kn.length, knobs: kn.length};
   }
   const statsHtml = (st, S = stats(st)) => '<table class="kb-stat"><thead><tr><th>Hạng mục</th><th>Số lượng</th></tr></thead><tbody>' +
     [['Đá mặt bếp (sau khoét)', m2(S.stone) + ' m²']].concat(S.walls.map(w => ['Ốp ' + WN(w.wi), m2(w.area) + ' m²' + (w.tiles ? ' · ' + w.tiles + ' viên' : '')]), st.bs?.k ? [['Ốp tường – tổng', m2(S.clad) + ' m²'], ...(S.tiles ? [['Gạch ốp – tổng', S.tiles + ' viên (tính cả viên cắt)']] : [])] : [],
-      [['LED', S.ledN + ' đoạn · ' + (Math.round(S.ledLen / 10) / 100) + ' m'], ['Tay nắm (thanh)', S.handles + ' cái'], ['Núm', S.knobs + ' cái']]).map(r => '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>').join('') + '</tbody></table>';
+      [['Kẹp lợi (mặt dựng 20, ghép mòi)', (Math.round(S.apron / 10) / 100) + ' m dài'], ['LED', S.ledN + ' đoạn · ' + (Math.round(S.ledLen / 10) / 100) + ' m'], ['Tay nắm (thanh)', S.handles + ' cái'], ['Núm', S.knobs + ' cái']]).map(r => '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>').join('') + '</tbody></table>';
 
   // mẫu chữ L: tủ góc ở góc, tủ lạnh sang tường 2; tủ trên tường 1 bắt đầu sau mặt cắt tủ trên tường 2 (350)
   const OPT0 = () => ({khe: false, lot: false, pano: false, hs: 0});
@@ -1190,7 +1190,7 @@
         const c0 = cs(st, wi) || vS(st, wi), c1 = ce(st, wi) || cE(st, wi);
         for (const q of runs) { const a = c0 && q.a < D.up + 100 ? 152 : q.a + K, b = c1 && q.b > w.len - D.up - 100 ? w.len - 152 : q.b - K; box(f, a, b, 152, 169, V0 + 2, V0 + 9, 'led', 'LED âm đáy tủ trên', [wi, 'up', q.i]); } }
       // mặt đá liền khối theo dãy tủ dưới, chỉ cắt ở mạch ghép (khổ 2400); khoét lỗ chậu / bếp; kẹp lợi 20 dưới mép ngoài, mép trong sát giằng trước
-      { const sv = isl ? -300 : 0, CBL = D.lo - 2 * K, sp = spans(w.lo), HL = holesOf(st, wi);
+      { const sv = isl ? -300 : 0, CBL = D.lo - 20, sp = spans(w.lo), HL = holesOf(st, wi);
         for (const r of ctRuns(st, wi)) {
           const e = [r[0], ...ctJoints(st, wi, r), r[1]], bL = !isl && sp.find(s => BO(s.t) && s.i === 0 && Math.abs(s.x - r[0]) < 1), bR = !isl && sp.find(s => BO(s.t) && s.i === w.lo.length - 1 && s.i > 0 && Math.abs(s.x + s.w - r[1]) < 1);
           for (let i = 1; i < e.length; i++) {
@@ -1201,11 +1201,11 @@
             const hs = HL.filter(h => h[0] >= a && h[1] <= b);
             if (out.length > n0 && hs.length) out.at(-1).ho = hs.map(h => { const [u0, u1, v0, v1] = h; return Object.assign([at(f, u0, v0), at(f, u1, v0), at(f, u1, v1), at(f, u0, v1)], {top: h.top, mt: h.mt, uv: h.slice(0, 4)}); });
             S(a, b, CBL, D.lo, V.mat - H.da, V.mat - 20, 'Kẹp lợi');
-            if (isl) { S(a, b, sv, sv + 50, V.mat - H.da, V.mat - 20, 'Kẹp lợi'); if (i === 1) S(a, a + 50, sv + 50, CBL, V.mat - H.da, V.mat - 20, 'Kẹp lợi'); if (i === e.length - 1) S(b - 50, b, sv + 50, CBL, V.mat - H.da, V.mat - 20, 'Kẹp lợi'); }   // đảo: kẹp lợi cả 4 mép
+            if (isl) { S(a, b, sv, sv + 20, V.mat - H.da, V.mat - 20, 'Kẹp lợi'); if (i === 1) S(a, a + 20, sv + 20, CBL, V.mat - H.da, V.mat - 20, 'Kẹp lợi'); if (i === e.length - 1) S(b - 20, b, sv + 20, CBL, V.mat - H.da, V.mat - 20, 'Kẹp lợi'); }   // đảo: kẹp lợi cả 4 mép
             // đầu dãy bo góc: đá đua 18 chạy theo cung (tâm cung ván cong), kẹp lợi 36 uốn theo
             for (const [bo, sg, ok] of [[bL, -1, i === 1], [bR, 1, i === e.length - 1]]) if (bo && ok) { const Rs = bo.w + K, cu = sg > 0 ? bo.x : bo.x + bo.w, cv = D.lo - K - bo.w, mo = mm(bo.x + bo.w / 2);
-              poly(f, regP(cu, cv, Rs, sg), V.mat - 20, V.mat, 'stone', 'Đá', mo); poly(f, ringP(cu, cv, Math.max(0, Rs - 2 * K), Rs, sg), V.mat - H.da, V.mat - 20, 'stone', 'Kẹp lợi', mo);
-              const k0 = cu + sg * (Rs - 2 * K), k1 = cu + sg * Rs; box(f, Math.min(k0, k1), Math.max(k0, k1), 0, cv, V.mat - H.da, V.mat - 20, 'stone', 'Kẹp lợi', mo); }
+              poly(f, regP(cu, cv, Rs, sg), V.mat - 20, V.mat, 'stone', 'Đá', mo); poly(f, ringP(cu, cv, Math.max(0, Rs - 20), Rs, sg), V.mat - H.da, V.mat - 20, 'stone', 'Kẹp lợi', mo);
+              const k0 = cu + sg * (Rs - 20), k1 = cu + sg * Rs; box(f, Math.min(k0, k1), Math.max(k0, k1), 0, cv, V.mat - H.da, V.mat - 20, 'stone', 'Kẹp lợi', mo); }
           }
         } }
     });
@@ -1276,7 +1276,9 @@
       const cy = (b.cf || []).filter(q => q.a === 'y');
       if (cy.length) { const sb = cy.some(q => !q.end) ? b.cf[0].s : 0, stp = cy.some(q => q.end) ? b.cf[0].s : 0; return '<path class="' + cls + '" d="M' + n(c) + ' ' + n(Y(b.y[0])) + 'L' + n(c) + ' ' + n(Y(b.y[1])) + 'L' + n(a) + ' ' + n(Y(b.y[1] - stp)) + 'L' + n(a) + ' ' + n(Y(b.y[0] + sb)) + 'Z"/>'; }
       return '<rect x="' + n(Math.min(a, c)) + '" y="' + n(Y(b.y[1])) + '" width="' + n(Math.abs(c - a)) + '" height="' + n(b.y[1] - b.y[0]) + '" class="' + cls + (cls === 'kb-sv' ? '' : mvc(b, b.y[1] - b.y[0] > Math.abs(c - a))) + '"/>'; };
-    return M.filter(b => b.w === wi && b.m && ms.has(b.m.join()) && !cut.includes(b) && b.k !== 'front' && !/^Tay nắm/.test(b.n)).map(b => R(b, 'kb-sv')).join('') + cut.map(b => R(b, CCLS(b))).join('');
+    const mit = cut.filter(b => b.n === 'Kẹp lợi' && !b.pl).map(b => { const d = cut.find(q => q.n === 'Đá' && q.m && b.m && q.m.join() === b.m.join()); if (!d) return ''; const o = Math.abs(b.v[1] - d.v[1]) < 1 ? b.v[1] : Math.abs(b.v[0] - d.v[0]) < 1 ? b.v[0] : null; if (o === null) return ''; const i = o === b.v[1] ? b.v[0] : b.v[1];   // ghép mòi: đường chéo 45° từ mép ngoài tấm mặt tới mép trong tấm dựng
+      return '<line x1="' + n(x0 + k * o) + '" y1="' + n(Y(b.y[1] + 20)) + '" x2="' + n(x0 + k * i) + '" y2="' + n(Y(b.y[1])) + '" class="kb-mitre"/>'; }).join('');
+    return M.filter(b => b.w === wi && b.m && ms.has(b.m.join()) && !cut.includes(b) && b.k !== 'front' && !/^Tay nắm/.test(b.n)).map(b => R(b, 'kb-sv')).join('') + cut.map(b => R(b, CCLS(b))).join('') + mit;
   }
   // mặt bằng cắt ngang trích từ 3D tại cao y = cut: tấm bị cắt tô, tấm thấp hơn (từ lo trở lên) nét thấy; toạ độ mặt bằng = (x, z) mô hình
   function hslice(M, cut, lo, keep) {
