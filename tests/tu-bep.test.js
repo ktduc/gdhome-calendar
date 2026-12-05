@@ -701,9 +701,10 @@ test('R&D 05/12 (2): mặt đá liền khối – mạch ghép ≤ 2400, mạch 
 
 test('R&D 05/12 (3): thống kê đá / ốp + số viên gạch, vật liệu đá cho mặt đá + ốp đá, màu kính / gạch', () => {
   const st = K.normalize(K.sample()), Q = K.qty(st), M = K.model(st);
-  const da = M.filter(b => b.n === 'Đá').reduce((a, b) => a + (b.u[1] - b.u[0]) * (b.v[1] - b.v[0]) - (b.ho || []).reduce((c, h) => c + Math.abs(h[2][0] - h[0][0]) * Math.abs(h[2][1] - h[0][1]), 0), 0);
-  assert.equal(Q.ctArea, da, 'diện tích đá = tổng khối đá 3D (đã trừ lỗ khoét)');
-  assert.ok(Q.ctArea < Q.ct[0].pcs[0] * 600, 'trừ lỗ khoét chậu / bếp');
+  const da = M.filter(b => b.n === 'Đá').reduce((a, b) => a + (b.u[1] - b.u[0]) * (b.v[1] - b.v[0]), 0);
+  assert.equal(Q.ctArea, da, 'diện tích đá = tổng tấm đá 3D CHƯA khoét (không trừ lỗ chậu / bếp)');
+  assert.ok(M.some(b => b.n === 'Đá' && b.ho?.length), 'có lỗ khoét nhưng không trừ');
+  { const S = K.stats(st, M); assert.equal(S.apronA, S.apron * 40); assert.equal(S.stoneAll, S.stone + S.apron * 40); assert.match(K.statsHtml(st), /Tổng đá/); }
   st.bs = {...st.bs, k: 2, tw: 300, th: 200, m: 2};
   const Q2 = K.qty(st), V = K.lv(st);
   assert.equal(Q2.tiles, 3 * Math.ceil(2250 / 302), '3 hàng × số cột (tính cả viên cắt)');

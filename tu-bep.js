@@ -159,12 +159,12 @@
   // thống kê vật liệu (trích từ khối 3D): đá mặt bếp theo tường (diện tích sau khoét, các tấm giữa mạch), ốp tường diện tích + số viên gạch
   const m2 = a => Math.round(a / 1e4) / 100;
   function qty(st, M = model(st)) {
-    const A = act(st), V = lv(st), b = st.bs, ar = (L, f) => L.reduce((a, x) => a + (x.pl && f === 'v' ? areaP(x.pl) : (x[f][1] - x[f][0]) * (x.u[1] - x.u[0])) - (x.ho || []).reduce((c, h) => c + areaP(h), 0), 0);   // đá trừ lỗ khoét chậu / bếp
+    const A = act(st), V = lv(st), b = st.bs, ar = (L, f) => L.reduce((a, x) => a + (x.pl && f === 'v' ? areaP(x.pl) : (x[f][1] - x[f][0]) * (x.u[1] - x.u[0])), 0);   // đá tính tấm CHƯA khoét (đá bán theo tấm, không trừ lỗ chậu / bếp)
     const ct = A.map(wi => ({wi, area: ar(M.filter(x => x.w === wi && x.n === 'Đá'), 'v'), pcs: ctRuns(st, wi).flatMap(r => { const e = [r[0], ...ctJoints(st, wi, r), r[1]]; return e.slice(1).map((x, i) => x - e[i]); })}));
     const bs = b?.k ? A.filter(wi => wi < 3).map(wi => ({wi, area: ar(M.filter(x => x.w === wi && x.k === 'splash'), 'y'), n: b.k === 2 ? bsRuns(st, wi).reduce((a, r) => a + tileRows(b) * Math.ceil((r[1] - r[0]) / (b.tw + b.m)), 0) : 0, h: V.upB - V.mat})) : [];
     return {ct, bs, ctArea: ct.reduce((a, x) => a + x.area, 0), bsArea: bs.reduce((a, x) => a + x.area, 0), tiles: bs.reduce((a, x) => a + x.n, 0)};
   }
-  const qtyLines = (st, Q = qty(st)) => ['Đá mặt bếp' + (st.mat?.st?.n ? ' ' + st.mat.st.n : '') + ' dày 20: ' + m2(Q.ctArea) + ' m² (sau khoét) · ' + Q.ct.map(c => WN(c.wi) + ' ' + c.pcs.join(' + ')).join(' · ') + ' (tấm 1200 × 2400)']
+  const qtyLines = (st, Q = qty(st)) => ['Đá mặt bếp' + (st.mat?.st?.n ? ' ' + st.mat.st.n : '') + ' dày 20: ' + m2(Q.ctArea) + ' m² (tấm chưa khoét) · ' + Q.ct.map(c => WN(c.wi) + ' ' + c.pcs.join(' + ')).join(' · ') + ' (tấm 1200 × 2400)']
     .concat(st.bs?.k ? ['Ốp ' + BSK[st.bs.k].toLowerCase() + (st.bs.k === 1 ? ' (cùng đá mặt bếp)' : st.bs.k === 2 ? ' ' + st.bs.tw + ' × ' + st.bs.th : '') + ' dày ' + BST[st.bs.k] + ': ' + m2(Q.bsArea) + ' m²' + (st.bs.k === 2 ? ' · ' + Q.tiles + ' viên (tính cả viên cắt)' : '') + ' · ' + Q.bs.map(c => WN(c.wi) + ' ' + m2(c.area) + ' m²' + (c.n ? ' / ' + c.n + ' viên' : '')).join(' · ')] : []);
 
   // kiểu lắp chậu: âm (mặc định) / dương / bán âm – chỉ là ghi chú trên bản vẽ thống kê, hình 3D vẫn vẽ chậu dưới đá
@@ -172,11 +172,16 @@
   // thống kê chi tiết từ khối 3D: đá, ốp từng tường, số gạch, LED (dài / số đoạn), tay nắm (thanh) và núm (tròn ≤ 25 mm)
   function stats(st, M = model(st)) {
     const Q = qty(st, M), hd = M.filter(b => /^Tay nắm/.test(b.n)), kn = hd.filter(b => b.u[1] - b.u[0] <= 25 && b.y[1] - b.y[0] <= 25), led = M.filter(b => b.k === 'led');
-    return {stone: Q.ctArea, walls: Q.bs.map(c => ({wi: c.wi, area: c.area, tiles: c.n})), clad: Q.bsArea, tiles: Q.tiles, apron: M.filter(b => b.n === 'Kẹp lợi' && !b.pl).reduce((a, b) => a + Math.max(b.u[1] - b.u[0], b.v[1] - b.v[0]), 0), ledN: led.length, ledLen: led.reduce((a, b) => a + (b.u[1] - b.u[0]), 0), handles: hd.length - kn.length, knobs: kn.length};
+    const S = {stone: Q.ctArea, walls: Q.bs.map(c => ({wi: c.wi, area: c.area, tiles: c.n})), clad: Q.bsArea, tiles: Q.tiles, apron: M.filter(b => b.n === 'Kẹp lợi' && !b.pl).reduce((a, b) => a + Math.max(b.u[1] - b.u[0], b.v[1] - b.v[0]), 0), ledN: led.length, ledLen: led.reduce((a, b) => a + (b.u[1] - b.u[0]), 0), handles: hd.filter(b => b.hk !== 'cup').length - kn.length, knobs: kn.length, cups: hd.filter(b => b.hk === 'cup').length};
+    S.apronA = S.apron * H.da; S.stoneAll = S.stone + S.apronA;   // kẹp lợi: dài × cao nhìn 40, mm²
+    return S;
   }
+  // các dòng bảng thống kê (dùng chung cho cửa sổ in và bảng trong bản vẽ); đá = tấm chưa khoét + kẹp lợi (dài × 40), m²
+  const statRows = (st, S = stats(st)) => [['Đá mặt bếp (tấm chưa khoét)', m2(S.stone) + ' m²'], ['Kẹp lợi (' + (Math.round(S.apron / 10) / 100) + ' m × 40)', m2(S.apronA) + ' m²'], ['Tổng đá (mặt + kẹp lợi)', m2(S.stoneAll) + ' m²', 1]]
+    .concat(S.walls.map(w => ['Ốp ' + WN(w.wi), m2(w.area) + ' m²' + (w.tiles ? ' · ' + w.tiles + ' viên' : '')]), st.bs?.k ? [['Ốp tường – tổng', m2(S.clad) + ' m²', 1], ...(S.tiles ? [['Gạch ốp – tổng', S.tiles + ' viên (tính cả cắt)']] : [])] : [],
+      [['LED', S.ledN + ' đoạn · ' + (Math.round(S.ledLen / 10) / 100) + ' m'], ['Tay nắm (thanh)', S.handles + ' cái'], ['Núm', S.knobs + ' cái'], ...(S.cups ? [['Tay nắm sò', S.cups + ' cái']] : [])]);
   const statsHtml = (st, S = stats(st)) => '<table class="kb-stat"><thead><tr><th>Hạng mục</th><th>Số lượng</th></tr></thead><tbody>' +
-    [['Đá mặt bếp (sau khoét)', m2(S.stone) + ' m²']].concat(S.walls.map(w => ['Ốp ' + WN(w.wi), m2(w.area) + ' m²' + (w.tiles ? ' · ' + w.tiles + ' viên' : '')]), st.bs?.k ? [['Ốp tường – tổng', m2(S.clad) + ' m²'], ...(S.tiles ? [['Gạch ốp – tổng', S.tiles + ' viên (tính cả viên cắt)']] : [])] : [],
-      [['Kẹp lợi (mặt dựng 20, ghép mòi)', (Math.round(S.apron / 10) / 100) + ' m dài'], ['LED', S.ledN + ' đoạn · ' + (Math.round(S.ledLen / 10) / 100) + ' m'], ['Tay nắm (thanh)', S.handles + ' cái'], ['Núm', S.knobs + ' cái']]).map(r => '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>').join('') + '</tbody></table>';
+    statRows(st, S).map(r => '<tr' + (r[2] ? ' class="kb-tot"' : '') + '><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>').join('') + '</tbody></table>';
 
   // mẫu chữ L: tủ góc ở góc, tủ lạnh sang tường 2; tủ trên tường 1 bắt đầu sau mặt cắt tủ trên tường 2 (350)
   const OPT0 = () => ({khe: false, lot: false, pano: false, hs: 0, gap: 0});
