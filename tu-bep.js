@@ -1304,9 +1304,14 @@
     const client = opts.mode === 'client', DKEY = KEY + '-chi-tiet';
     let det = true, matv = false;
     const murl = {};   // URL ảnh map đã lấy (theo mã ảnh)
+    // ảnh map gốc nặng (vài MB) làm bản vẽ giật khi vẽ lại / zoom -> thu còn 1024 px 1 lần; ảnh chặn CORS thì dùng nguyên ảnh
+    const small = u => new Promise(ok => { const im = new Image(); im.crossOrigin = 'anonymous';
+      im.onload = () => { try { const k = Math.min(1, 1024 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', .8)); } catch { ok(u); } };
+      im.onerror = () => ok(u); im.src = u; });
     // vật liệu cho mặt đứng: ảnh map (lấy URL xong thì vẽ lại) hoặc màu
     const vl = () => matv ? Object.fromEntries(Object.entries(st.mat || {}).map(([k, m]) => {
-      if (m?.a && !(m.a in murl)) { murl[m.a] = null; loadLib().then(() => root.GDHomeAssets.assetUrl(m.a)).then(u => { murl[m.a] = u; render(); }).catch(() => {}); }
+      if (m?.a && !(m.a in murl)) { murl[m.a] = null; loadLib().then(() => root.GDHomeAssets.assetUrl(m.a)).then(small).then(u => { murl[m.a] = u; render(); }).catch(() => {}); }
       return [k, {u: m?.a && murl[m.a], h: m?.h}];
     }).concat(st.bs.k === 1 && st.mat?.st ? [['bs', null]] : st.bs.k > 1 && st.bs.c ? [['bs', {h: st.bs.c}]] : []).map(([k, v]) => k === 'bs' && !v ? [k, {u: st.mat.st.a && murl[st.mat.st.a], h: st.mat.st.h}] : [k, v])) : null;
     try { det = localStorage.getItem(DKEY) !== '0'; } catch { /* mặc định chi tiết */ }
