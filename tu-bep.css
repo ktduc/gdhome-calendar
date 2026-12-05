@@ -101,6 +101,7 @@
 .kb-handle { stroke: #5a4e41; stroke-width: 8; stroke-linecap: round; }
 .kb-app { fill: #d9d4cc; stroke: #5a4e41; stroke-width: 6; }
 .kb-acc { fill: #c9d1d8; stroke: #4d5a66; stroke-width: 5; }   /* phụ kiện inox (giá kéo, giá bát, hộc kéo) */
+.kb-gl { fill: #cfe3ea; stroke: #5a4e41; stroke-width: 5; opacity: .85; }
 .kb-glass { fill: #3d3a36; opacity: .7; }
 .kb-shelf { stroke: #9a8f82; stroke-width: 10; }
 .kb-top { fill: #6f655a; }

@@ -141,7 +141,7 @@ test('tủ bếp: khoảng trống tủ trên ≥ 200 nằm trên tủ dưới t
 test('tủ bếp: tuỳ chọn cánh giữ qua link, cảnh báo ngăn kéo ≤ 300', () => {
   const st = K.sample();
   st.opt = {khe: true, lot: false, pano: true};
-  assert.deepEqual(K.decode(K.encode(st)).opt, {khe: true, lot: false, pano: true});
+  assert.deepEqual(K.decode(K.encode(st)).opt, {khe: true, lot: false, pano: true, hs: 0});
   assert.match(K.summary(st), /Cánh: phủ hồi · huỳnh pano · khe móc/);
   st.walls[0].lo[2].w = 300;
   assert.match(K.warnings(st).join(' | '), /Tủ ngăn kéo rộng 300 – ngăn kéo ≤ 300 rất bé/);
@@ -820,4 +820,15 @@ test('hiện vật liệu: mặt cắt cũng tô vật liệu, mặt cắt tối
   assert.match(on, /class="kb-stone[^"]* kb-mv-st-h"/, 'đá bị cắt gắn khoá vật liệu');
   assert.doesNotMatch(on, /class="[^"]*kb-sv kb-mv/, 'nét thấy không tô');
   assert.doesNotMatch(off, /brightness/, 'tắt Hiện vật liệu: không luật tô');
+});
+
+test('cánh huỳnh: 5 kiểu (pano, vát, chỉ nổi, đôi, kính) sinh khối đúng và giữ qua link', () => {
+  const names = hs => { const st = K.normalize({...K.sample(), opt: {pano: true, hs}}); assert.equal(K.decode(K.encode(st)).opt.hs, hs, 'link giữ kiểu huỳnh'); return K.model(st).filter(b => b.k === 'front').map(b => b.n).join('|'); };
+  assert.equal(K.HS.length, 5);
+  assert.ok(/lõi pano/.test(names(0)) && !/vát|chỉ nổi|kính/.test(names(0)));
+  assert.match(names(1), /– vát/); assert.match(names(2), /– chỉ nổi/);
+  const d = names(3); assert.ok((d.match(/lõi pano/g) || []).length > (names(0).match(/lõi pano/g) || []).length, 'huỳnh đôi nhiều lõi hơn pano');
+  const g = K.model(K.normalize({...K.sample(), opt: {pano: true, hs: 4}})); assert.ok(g.some(b => b.glass && /lõi kính/.test(b.n)), 'lõi kính đánh dấu glass');
+  assert.equal(K.normalize({...K.sample(), opt: {pano: false, hs: 3}}).opt.hs, 0, 'không bật huỳnh: về 0');
+  for (const hs of [0, 1, 2, 3, 4]) assert.match(K.drawSvg(K.normalize({...K.sample(), opt: {pano: true, hs}}), null, true), /<svg/);
 });

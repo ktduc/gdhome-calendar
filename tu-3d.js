@@ -5,7 +5,7 @@
   let lib = null;
   const load = () => lib || (lib = Promise.all([import(CDN + '/+esm'), import(CDN + '/examples/jsm/controls/OrbitControls.js/+esm')])
     .then(([THREE, oc]) => ({THREE, OrbitControls: oc.OrbitControls})));
-  const COLOR = {wall: 0xdcd6cd, body: 0xeee5d6, front: 0xf8f3eb, stone: 0x5b5048, plinth: 0x3d3530, app: 0xb9bdc3, cap: 0xe6ddd0, acc: 0x9aa6b2, splash: 0xd5dfe2, led: 0xffe680, pvc: 0xbcd6e6};
+  const COLOR = {wall: 0xdcd6cd, body: 0xeee5d6, front: 0xf8f3eb, stone: 0x5b5048, plinth: 0x3d3530, app: 0xb9bdc3, cap: 0xe6ddd0, acc: 0x9aa6b2, splash: 0xd5dfe2, led: 0xffe680, pvc: 0xbcd6e6, glass: 0x9fc2cf};
 
   // tấm chữ nhật A × Y trừ các ô khấu chạm mép (cuts [{r, y}]) -> 1 đường bao (lưới toạ độ: cạnh giữa ô đặc và ô rỗng / ngoài, ô đặc bên trái)
   function outline(A, Y, cuts) {
@@ -45,7 +45,7 @@
       ctl.enableDamping = false; ctl.screenSpacePanning = true;
       const group = new THREE.Group(); scene.add(group);
       const geo = new THREE.BoxGeometry(1, 1, 1), edgeGeo = new THREE.EdgesGeometry(geo), lineMat = new THREE.LineBasicMaterial({color: 0x4a4036});
-      const mats = {}, mat = (k, on) => mats[k + on] || (mats[k + on] = new THREE.MeshLambertMaterial({color: on ? 0xe8b4a8 : COLOR[k] || 0xdddddd, transparent: k === 'wall' || k === 'acc', opacity: k === 'wall' ? .55 : k === 'acc' ? .5 : 1, depthWrite: k !== 'acc'}));   // phụ kiện trong ruột tủ: mờ 50%
+      const mats = {}, mat = (k, on) => mats[k + on] || (mats[k + on] = new THREE.MeshLambertMaterial({color: on ? 0xe8b4a8 : COLOR[k] || 0xdddddd, transparent: k === 'wall' || k === 'acc' || k === 'glass', opacity: k === 'wall' ? .55 : k === 'acc' ? .5 : k === 'glass' ? .5 : 1, depthWrite: k !== 'acc'}));   // phụ kiện trong ruột tủ: mờ 50%
       // vật liệu chọn: ảnh map (nạp xong thì dựng lại) hoặc màu. Ảnh map nằm ngang = tấm thật 2440 × 1220: UV mỗi mặt tính theo mm,
       // chiều dài ảnh chạy theo cạnh dài nhất của tấm (vân dọc tấm), nên 1 ảnh phủ đúng 2440 × 1220 mm trên mọi tấm
       const tx = {}, SHEET = [2440, 1220];
