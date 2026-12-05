@@ -47,10 +47,10 @@ test('tủ bếp: kéo đổi chỗ theo điểm thả, đổi loại giữ rộ
 
 const sum = row => row.reduce((a, x) => a + x.w, 0);
 test('tủ bếp: chữ L luôn có tủ góc ở góc, các tủ khác tự co cho vừa', () => {
-  const raw = K.sample(); raw.shape = 'L'; raw.walls[0].len = 3600;   // tủ góc 1000 chen vào, các tủ khác co cho vừa 3600
+  const raw = K.sample(); raw.shape = 'L'; raw.walls[0].len = 3800;   // tủ góc 1050 chen vào, các tủ khác co cho vừa (phụ kiện / tủ lạnh giữ nấc)
   const st = K.normalize(raw);
   assert.equal(st.walls[0].lo[0].t, 'goc');
-  assert.ok(sum(st.walls[0].lo) <= 3600);
+  assert.ok(sum(st.walls[0].lo) <= 3800);
   st.walls[0].lo.push(st.walls[0].lo.shift());
   K.fixCorner(st);
   assert.equal(st.walls[0].lo[0].t, 'goc', 'kéo tủ góc đi vẫn quay về góc');
@@ -66,7 +66,7 @@ test('tủ bếp: kéo tủ dưới thì tủ trên gắn đi theo, kéo sang t�
   assert.equal(mid(st.walls[0].up, 'hut'), mid(st.walls[0].lo, 'bep'), 'hút mùi đi theo bếp, cùng trục');
   assert.deepEqual(K.warnings(st).filter(x => /hút mùi/.test(x)), []);
   const L = K.normalize(K.sampleL()), chau = L.walls[0].lo.find(x => x.t === 'chau');
-  L.walls[1].len = 2900;   // thêm chậu 800: tủ lạnh, đồ khô, ngăn kéo co lại cho vừa 2300
+  L.walls[1].len = 3200;   // thêm chậu: chậu, ngăn kéo co lại cho vừa; tủ lạnh, đồ khô (phụ kiện) giữ nấc
   const i = K.relocate(L, 0, 'lo', L.walls[0].lo.indexOf(chau), 1, 0);
   assert.equal(L.walls[1].lo[i], chau);
   assert.ok(sum(L.walls[1].lo) <= K.limit(L, 1, 'lo'), 'tường 2 tự co cho vừa');
@@ -301,6 +301,7 @@ test('tủ bếp: tủ góc luôn bắt vào góc', () => {
 
 test('tủ bếp: tủ góc cuối dãy sát góc tường, FIT ổn định, dàn kín tường', () => {
   const st = K.normalize(Object.assign(K.sampleL(), {own: {a: 1, b: 2}}));   // tường 2 giữ góc ở cuối dãy
+  st.walls[1].len = 2700; K.fixCorner(st);   // tủ lạnh + đồ khô + góc 1050 cố định: tường đủ chỗ
   K.fixCorner(st); K.snapGaps(st);
   const end = (wi, r) => st.walls[wi][r].reduce((a, x) => a + x.w, 0);
   for (const r of ['lo', 'up']) { assert.ok(K.TYPES[st.walls[1][r].at(-1).t].corner); assert.equal(end(1, r), K.limit(st, 1, r), 'tủ góc ' + r + ' sát góc'); }
@@ -350,6 +351,7 @@ test('tủ bếp: tường bắt đầu sau góc – tủ trên đầu tiên sá
 test('tủ bếp: sửa rộng tay giữ đúng số, thẳng trục giá bát – chậu', () => {
   // tủ cuối dãy trước góc bị che (tự nới khớp mặt cắt): sửa nhỏ đi thì tủ bên cạnh bù, số nhập giữ nguyên
   const st = K.normalize(K.sampleL()), row = st.walls[1].lo, i = row.length - 1, want = row[i].w - 50;
+  row[1].t = 'canh';   // tủ đồ khô là phụ kiện (khoá nấc) – đổi thành tủ cánh để có tủ bù
   K.resize(st, 1, 'lo', i, want);
   assert.equal(K.normalize(JSON.parse(JSON.stringify(st))).walls[1].lo[i].w, want);
   // giá bát lệch trục chậu -> Thẳng trục đưa về cùng tâm, hết cảnh báo
@@ -455,7 +457,7 @@ test('gộp hồi: 1 hồi chung, phụ kiện giữ lòng chuẩn, dư dồn v�
 
 test('gộp hồi: tủ góc nhận dư tới cánh 500; xoá / kéo tủ bỏ chung hồi; gộp khối giữ chung hồi khối cuối', () => {
   const st = K.normalize(K.sampleL()), lo = st.walls[0].lo;   // goc 1050, chau, nk, bep
-  lo[0].w = K.H.corner + 40 + 495; lo[1].t = 'gao'; lo[1].w = 300; lo[1].sh = 1; lo[2].t = 'gv'; lo[2].w = 300; lo[2].sh = 1;
+  lo[0].t = 'gocd'; lo[0].w = K.H.corner + 40 + 495; lo[1].t = 'gao'; lo[1].w = 300; lo[1].sh = 1; lo[2].t = 'gv'; lo[2].w = 300; lo[2].sh = 1;
   const f = K.stdFit(st, 0, 'lo', [1, 2, 3]);
   assert.equal(lo[0].w, K.H.corner + 40 + 500, 'cánh tủ góc nới tới 500 thì dừng'); assert.equal(f.d, 31, 'phần còn lại báo lệch');
   assert.equal(f.v + f.d, 9 + 18 + 9);
@@ -509,4 +511,28 @@ test('review: lò âm ≤ 600 + ván bù, MRB khác 600 cảnh báo, khoảng tr
   st = K.normalize({shape: 'I', walls: [{len: 3000, lo: [{t: 'canh', w: 600}], up: [{t: 'trong', w: 50}, {t: 'say', w: 790}, {t: 'tc', w: 600}]}]});
   assert.equal(st.walls[0].up[1].w, 800);
   assert.ok(K.model(K.normalize(K.sampleL())).filter(b => b.n === 'Chân').every(b => Math.abs(b.u[1] - b.u[0] - Math.max(b.x[1] - b.x[0], b.z[1] - b.z[0])) < 1 || Math.abs(b.u[1] - b.u[0] - Math.min(b.x[1] - b.x[0], b.z[1] - b.z[0])) < 1), 'chân nối góc: u khớp x / z');
+});
+
+test('nấc cố định: lớn 600-900, trung 450/600, nhỏ 250-450, góc liên hoàn 1050; phụ kiện / thiết bị / tủ ghim không tự đổi rộng', () => {
+  const ws = t => K.TYPES[t].ws.join();
+  for (const t of ['xoong', 'bep', 'bepk', 'say', 'sayn']) assert.equal(ws(t), '600,700,800,900', t);
+  assert.equal(ws('kho'), '450,600');
+  for (const t of ['gv', 'dao', 'dn', 'gao', 'rac']) assert.equal(ws(t), '250,300,350,400,450', t);
+  assert.equal(ws('goc'), '1050'); assert.equal(ws('gock'), '1050');
+  // sửa tay rộng phụ kiện -> về nấc gần nhất (lòng = nấc - 36)
+  let st = K.normalize({shape: 'I', walls: [{len: 3000, lo: [{t: 'gv', w: 300}, {t: 'canh', w: 800}, {t: 'mrb', w: 600}], up: []}]});
+  K.resize(st, 0, 'lo', 0, 330); assert.equal(st.walls[0].lo[0].w, 350);
+  // chia đều / dàn kín bỏ qua phụ kiện, thiết bị, tủ ghim
+  st.walls[0].lo[1].fix = 1;
+  K.even(st, 0, 'lo', [0, 1, 2]); assert.deepEqual(st.walls[0].lo.map(x => x.w), [350, 800, 600]);
+  // ghim giữ qua link
+  const back = K.decode(K.encode(st));
+  assert.equal(back.walls[0].lo[1].fix, 1); assert.ok(!back.walls[0].lo[0].fix);
+  // FIT không co phụ kiện / máy rửa bát
+  st = K.normalize({shape: 'I', walls: [{len: 2000, lo: [{t: 'gv', w: 300}, {t: 'canh', w: 900}, {t: 'mrb', w: 600}, {t: 'nk', w: 600}], up: []}]});
+  K.autoFit(st); const lo = st.walls[0].lo;
+  assert.equal(lo.find(x => x.t === 'gv').w, 300); assert.equal(lo.find(x => x.t === 'mrb').w, 600);
+  // tủ kho đồ khô: phụ kiện trong lòng
+  st = K.normalize({shape: 'I', ceil: 2300, walls: [{len: 2000, lo: [{t: 'kho', w: 450}], up: []}]});
+  assert.ok(K.model(st).some(b => b.n.startsWith('Rổ đồ khô')));
 });

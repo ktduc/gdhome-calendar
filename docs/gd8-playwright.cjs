@@ -6805,7 +6805,7 @@ cases['tu-bep'] = async page => {
   assert.match(await t2('up', 1), /Giá bát cố định \(cánh mở\) 800$/, 'Tủ trên đi theo tủ dưới, giá bát giữ 800');
   const [bu, bl] = await Promise.all([['up', 1], ['lo', 0]].map(([r, i]) => box('[data-layer=elev][data-wall="1"] [data-row=' + r + '][data-i="' + i + '"] .kb-box')));
   assert.ok(Math.abs(bu.x + bu.width / 2 - bl.x - bl.width / 2) < 3, 'Giá bát cùng trục chậu: ' + JSON.stringify([bu, bl]));
-  assert.match(await t2('lo', 1), /Tủ lạnh \(kho trên\) 726$/, 'Tủ tường 2 tự co hết cỡ (vẫn thừa -> báo)');
+  assert.match(await t2('lo', 1), /Tủ lạnh \(kho trên\) 876$/, 'Tủ lạnh là thiết bị: giữ rộng, tường thừa thì báo');
   assert.equal(await page.locator('[data-layer=plan] [data-wall="0"][data-row=lo]').count(), 3);
   // chữ U (mẫu khi chưa sửa), bàn đảo, song song; mặt cắt tủ dưới / tủ trên; dim; copy AutoCAD
   await page.locator('[data-act=reset]').click();
