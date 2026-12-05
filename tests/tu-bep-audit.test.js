@@ -130,3 +130,10 @@ test('khe cánh: mặc định 0 (cánh sát nhau), tuỳ chọn 2 / 3 tách đ�
   assert.equal(dg(0), 0); assert.equal(Math.round(dg(3) * 10) / 10, 3);
   assert.equal(require('../tu-core').methodOf({opt: {gap: 3}}).doorGap, 3); assert.equal(require('../tu-core').methodOf({opt: {gap: 7}}).doorGap, 0);
 });
+
+test('kẹp lợi luôn 20 × 20 ở cả phủ lẫn lọt; lọt: đá đua ra 602 để kẹp lợi nằm ngoài mặt gỗ 582', () => {
+  for (const lot of [false, true]) { const st = mk(K.sampleU, s => { s.island = true; s.opt.lot = lot; }), M = K.model(st);
+    for (const b of M.filter(b => b.n === 'Kẹp lợi' && !b.pl)) { assert.equal(b.y[1] - b.y[0], 20); assert.equal(Math.min(b.u[1] - b.u[0], b.v[1] - b.v[0]), 20, 'dày 20 (lot=' + lot + ')'); }
+    if (lot) assert.ok(M.some(b => b.n === 'Kẹp lợi' && b.w === 0 && b.v[0] === 582 && b.v[1] === 602));
+    assert.deepEqual(K.audit(st), []); }
+});

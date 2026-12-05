@@ -1247,7 +1247,7 @@
       // đầu dãy ở góc kéo tới giao với dải LED tường kia (cách tường 150), đầu hở dừng trong hồi kết
       if (!isl) { const V0 = lv(st).upB; for (const q of ledRuns(wi)) box(f, q.a, q.b, LS, LS + M0.led.strip.w, V0 + 2, V0 + 9, 'led', 'LED âm đáy tủ trên', [wi, 'up', q.i]); }
       // mặt đá liền khối theo dãy tủ dưới, chỉ cắt ở mạch ghép (khổ 2400); khoét lỗ chậu / bếp; kẹp lợi 20 dưới mép ngoài, mép trong sát giằng trước
-      { const sv = isl ? -300 : 0, CBL = D.lo - (O.lot ? K : 20), sp = spans(w.lo), HL = holesOf(st, wi);
+      { const sv = isl ? -300 : 0, DL = D.lo + (O.lot ? AP - K : 0), CBL = DL - AP, sp = spans(w.lo), HL = holesOf(st, wi);   // lọt: mặt gỗ dừng ở 582, đá đua ra 602 để kẹp lợi vẫn 20 × 20 nằm ngoài gỗ
         for (const r of ctRuns(st, wi)) {
           const e = [r[0], ...ctJoints(st, wi, r), r[1]], bL = !isl && sp.find(s => BO(s.t) && s.i === 0 && Math.abs(s.x - r[0]) < 1), bR = !isl && sp.find(s => BO(s.t) && s.i === w.lo.length - 1 && s.i > 0 && Math.abs(s.x + s.w - r[1]) < 1);
           for (let i = 1; i < e.length; i++) {
@@ -1255,13 +1255,15 @@
             const a1 = isl && i === 1 ? a - AP : a, b1 = isl && i === e.length - 1 ? b + AP : b;   // đảo: đá đua ra ngoài hồi đầu đảo 20 để kẹp lợi 2 đầu nằm ngoài gỗ (không trùng cạnh hồi)
             const S = (u0, u1, v0, v1, y0, y1, nm) => box(f, u0, u1, v0, v1, y0, y1, 'stone', nm, mm((u0 + u1) / 2));   // khối gán cho tủ ở giữa khối (chọn / ẩn theo tủ)
             // 1 tấm đá liền giữa 2 mạch; lỗ chậu / bếp là lỗ khoét trong tấm (ho: đa giác mặt bằng x, z), không chia đá
-            const n0 = out.length; S(a1, b1, sv, D.lo, V.mat - ST, V.mat, 'Đá');
+            const n0 = out.length; S(a1, b1, sv, DL, V.mat - ST, V.mat, 'Đá');
             const hs = HL.filter(h => h[0] >= a && h[1] <= b);
             if (out.length > n0 && hs.length) out.at(-1).ho = hs.map(h => { const [u0, u1, v0, v1] = h; return Object.assign([at(f, u0, v0), at(f, u1, v0), at(f, u1, v1), at(f, u0, v1)], {top: h.top, mt: h.mt, uv: h.slice(0, 4)}); });
-            S(a1, b1, CBL, D.lo, V.mat - H.da, V.mat - ST, 'Kẹp lợi');
+            // ô góc (liền với tủ dãy vuông góc): mép đá là đường ghép với đá dãy kia, không có kẹp lợi (tránh đè hồi tủ dãy kia)
+            const k0 = i === 1 && r[0] < 1 && (cs(st, wi) || vS(st, wi)) ? D.lo : 0, k1 = i === e.length - 1 && r[1] > w.len - 1 && (cE(st, wi) || ce(st, wi)) ? D.lo : 0;
+            if (a1 + k0 < b1 - k1) S(a1 + k0, b1 - k1, CBL, DL, V.mat - H.da, V.mat - ST, 'Kẹp lợi');
             if (isl) { S(a1, b1, sv, sv + AP, V.mat - H.da, V.mat - ST, 'Kẹp lợi'); if (i === 1) S(a1, a1 + AP, sv + AP, CBL, V.mat - H.da, V.mat - ST, 'Kẹp lợi'); if (i === e.length - 1) S(b1 - AP, b1, sv + AP, CBL, V.mat - H.da, V.mat - ST, 'Kẹp lợi'); }   // đảo: kẹp lợi cả 4 mép
             // đầu dãy bo góc: đá đua 18 chạy theo cung (tâm cung ván cong), kẹp lợi 36 uốn theo
-            for (const [bo, sg, ok] of [[bL, -1, i === 1], [bR, 1, i === e.length - 1]]) if (bo && ok) { const Rs = bo.w + K, cu = sg > 0 ? bo.x : bo.x + bo.w, cv = D.lo - K - bo.w, mo = mm(bo.x + bo.w / 2);
+            for (const [bo, sg, ok] of [[bL, -1, i === 1], [bR, 1, i === e.length - 1]]) if (bo && ok) { const Rs = bo.w + K, cu = sg > 0 ? bo.x : bo.x + bo.w, cv = DL - K - bo.w, mo = mm(bo.x + bo.w / 2);
               poly(f, regP(cu, cv, Rs, sg), V.mat - ST, V.mat, 'stone', 'Đá', mo); poly(f, ringP(cu, cv, Math.max(0, Rs - AP), Rs, sg), V.mat - H.da, V.mat - ST, 'stone', 'Kẹp lợi', mo);
               const k0 = cu + sg * (Rs - AP), k1 = cu + sg * Rs; box(f, Math.min(k0, k1), Math.max(k0, k1), 0, cv, V.mat - H.da, V.mat - ST, 'stone', 'Kẹp lợi', mo); }
           }
