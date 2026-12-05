@@ -1109,12 +1109,14 @@
         // hồi tủ dưới cao tới sát đáy đá (đỡ đá, ngang đỉnh giằng); hồi tủ cao dừng ở mặt sau cánh (cánh phủ hồi)
         const yh = up || tall ? Math.max(y1, st.ceil) : y1 + 20;
         // hồi 1 tấm liền: tủ dưới phủ hồi khấu chỗ giằng trước 18 × 70; tủ trên khoét rãnh LED 21 × 9 xuyên hồi (cách tường 150)
-        const hoi = (u, ex, lp) => { const ya = ex ? 0 : yd, n0 = out.length; /* hút mùi: hồi bắt đầu trên mặt hút, không thò tai */
+        const hoi = (u, ex, lp, yb = 0) => { const ya = ex ? 0 : Math.max(yd, yb), n0 = out.length; /* hút mùi: hồi bắt đầu trên mặt hút, không thò tai */
           B(u, u + K, 0, CZ, ya, yh, 'body', 'Hồi'); const hb = out.length > n0 ? out.at(-1) : null;
           if (!hb) return; hb.hoi = 1; if (lp) B(u, u + K, CB, FV, ya, y1, 'body', 'Lợi gỗ');
           if (kh) notch(f, hb, CB - K, CB, y1 - 50, yh); else if (up && !hd) for (const g of grooves(wi)) if (g[0] <= hb.u[0] + .5 && g[1] >= hb.u[1] - .5 && g[3] > 0 && g[2] < CZ) notch(f, hb, Math.max(g[2], 0), Math.min(g[3], CZ), ya, ya + 9); };
-if (!s.shL && !skL) hoi(x, eL, lipL);
-        if (!skR) hoi(s.sh ? x1 - K / 2 : x1 - K, eR, lipR);
+// tủ lạnh sát tủ thấp: dùng hồi tủ thấp (đoạn dưới mặt đá), chỉ còn đoạn hồi trên giữ kho trên; tủ lạnh một mình phía đó: hồi suốt như cũ
+        const nbLo = d => { const o = spans(w[r]).find(q => !q.p && (d < 0 ? Math.abs(q.x + q.w - x) < 1 : Math.abs(q.x - x1) < 1)); return fr && !!o && TYPES[o.t].g === 'lo'; }, yLo = V.mat - H.da + 20;
+        if (!s.shL && !skL) hoi(x, eL, lipL, nbLo(-1) ? yLo : 0);
+        if (!skR) hoi(s.sh ? x1 - K / 2 : x1 - K, eR, lipR, nbLo(1) ? yLo : 0);
         // đáy tủ trên: khoét rãnh LED âm rộng 21 sâu 9, cách tường 150, chạy suốt dãy tủ trên (tủ hút mùi không có)
         if (up && !hd) { const G = grooves(wi).filter(g => g[1] > xa && g[0] < xb && g[3] > 0 && g[2] < CZ), LD = 9, cut = (a, b, i) => [...new Set([a, b, ...G.flatMap(g => [g[i], g[i + 1]]).filter(x => x > a && x < b)])].sort((p, q) => p - q), us = cut(xa, xb, 0), vs = cut(0, CZ, 2);
           for (let j = 0; j + 1 < vs.length; j++) { let a = xa, gr = null;   // từng hàng v: gộp các ô liền kề cùng kiểu (nguyên 18 / rãnh còn 9)

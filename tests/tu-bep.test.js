@@ -942,3 +942,14 @@ test('R&D 05/12 (A): mạch mặt đá kéo được cả trên mặt bằng, m�
   assert.ok(/data-jk="ct"[^>]*data-ax="/.test(svg), 'mặt bằng có tay kéo theo trục dãy');
   assert.match(svg, /data-jl="plan"/, 'bản thống kê có lớp tay kéo mạch');
 });
+
+test('R&D 05/12 (B): tủ lạnh sát tủ thấp dùng hồi tủ thấp (chỉ còn đoạn hồi trên); đứng riêng thì hồi suốt', () => {
+  const mk = lo => { const s = K.sampleL(); s.walls[1].up = []; s.walls[1].lo = lo; return K.normalize(s); };
+  const hoiTl = (st, i) => K.model(st).filter(b => b.w === 1 && b.m && b.m[1] === 'lo' && b.m[2] === i && b.n === 'Hồi').sort((p, q) => p.u[0] - q.u[0]);
+  const a = mk([{t: 'tl', w: 960, h: 1800, d: 650}, {t: 'chau', w: 600}]), h = hoiTl(a, 0);
+  assert.equal(h.length, 2); assert.equal(h[0].y[0], 0, 'đầu hở: hồi suốt'); assert.equal(h[1].y[0], 830, 'phía tủ thấp: chỉ còn đoạn trên 830');
+  assert.deepEqual(K.audit(a), []);
+  const b = mk([{t: 'canh', w: 600}, {t: 'tl', w: 960, h: 1800, d: 650}]), g = hoiTl(b, 1);
+  assert.equal(g[0].y[0], 830); assert.equal(g[1].y[0], 0); assert.deepEqual(K.audit(b), []);
+  const c = mk([{t: 'tl', w: 960, h: 1800, d: 650}]); assert.ok(hoiTl(c, 0).every(x => x.y[0] === 0));
+});
