@@ -220,3 +220,12 @@ test('Chỉnh tay từng tấm: dời mép, ẩn, thêm tấm – áp vào model
   assert.ok(!K.model(s).some(b => String(b.m) === String(b0.m) && b.ek === b0.ek), 'ẩn tấm');
   assert.deepEqual(K.normalize({...K.sampleL(), walls: [{lo: [{t: 'canh', w: 600, ed: {a: {u: [1e9, 'x']}}}]}]}).walls[0].lo[0].ed, undefined, 'bỏ số rác');
 });
+
+test('Tủ lạnh giáp tường: chỉ 1 hồi (không chập 36), thùng kho trên chạm hồi đó, trương phủ nẹp giáp tường; đứng độc lập giữ hồi (R&D 06/12)', () => {
+  const H = e => { const s = K.sampleL(); s.ends = e; const st = K.normalize(s); return [st, K.model(st).filter(b => b.m && b.m[0] === 1 && b.m[2] === 0)]; };
+  const [st, M] = H([0, 3, 0]), hoi = M.filter(b => b.n === 'Hồi');
+  assert.equal(hoi.length, 1); assert.deepEqual(hoi[0].u, [-18, 0]);
+  assert.equal(Math.min(...M.filter(b => b.n === 'Nóc' || b.n === 'Đợt trên tủ lạnh').map(b => b.u[0])), 0, 'thùng kho trên chạm hồi');
+  assert.equal(M.find(b => b.n === 'Trương').u[0], -80); assert.deepEqual(K.audit(st), []);
+  assert.deepEqual(H([0, 0, 0])[1].filter(b => b.n === 'Hồi').map(b => b.u), [[0, 18]], 'đứng độc lập: giữ hồi của tủ');
+});

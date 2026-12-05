@@ -1086,7 +1086,7 @@
         // lọt: cánh lùi vào lòng giữa 2 hồi; phía không có hồi riêng (máy rửa bát âm, tủ lạnh dùng hồi tủ kho kề) thì không lùi; gộp hồi lùi nửa hồi chung
         const lL = O.lot && !(t.f === 'app' || t.f === 'fridge' && nbT(-1)) ? (s.shL ? K / 2 : K) : 0, lR = O.lot && !(t.f === 'app' || t.f === 'fridge' && nbT(1)) ? (s.sh ? K / 2 : K) : 0;
         // trương: 1 thanh dựng 18 ở mặt trước (như cánh, cùng màu cánh), hồi 2 bên chạy thẳng lên trần
-        if (up || tall) { const n0 = out.length; B(x + lL, x1 - lR, CB, FV, V.top, st.ceil, 'cap', 'Trương'); out.slice(n0).forEach(b => { b.bo = 1; }); }
+        if (up || tall) { const n0 = out.length; const fW = t.f === 'fridge' ? fwall(st, wi) : [0, 0];   /* tủ lạnh giáp tường: trương phủ cả nẹp giáp tường */ B(x + lL - (fW[0] && x === 0 ? FW : 0), x1 - lR + (fW[1] && Math.abs(x1 - w.len) < 1 ? FW : 0), CB, FV, V.top, st.ceil, 'cap', 'Trương'); out.slice(n0).forEach(b => { b.bo = 1; }); }
         // đầu dãy hở (máy âm không có hồi nên bỏ qua)
         const [eL, eR] = r === 'lo' && t.f !== 'app' ? endsOut(st, wi, s) : [0, 0];
         if (!up && t.f !== 'fridge') { B(x + (eL ? K : 0), x1 - (eR ? K : 0), CB - 50 - K, CB - 50, 0, H.chan, 'plinth', 'Chân'); }
@@ -1113,7 +1113,8 @@
         // thùng. Gộp hồi: tủ bên trái vẽ hồi chung 18 nằm giữa ranh giới, tủ bên phải bỏ hồi trái; lòng thùng xa..xb
         // 1 hồi chung, không chập 2 hồi thành 36: 2 tủ cao kề nhau (kho / tủ lạnh / lò…) chỉ vẽ 1 hồi giữa. Tủ lạnh nhường tủ kho vẽ; cùng loại thì tủ bên phải bỏ hồi trái
         const nbH = d => { const o = spans(w[r]).find(q => !q.p && (d < 0 ? Math.abs(q.x + q.w - x) < 1 : Math.abs(q.x - x1) < 1)); return o && t.g === 'tall' && TYPES[o.t].g === 'tall' && TYPES[o.t].f !== 'app' && ((t.f === 'fridge') === (TYPES[o.t].f === 'fridge') ? d < 0 : t.f === 'fridge'); };
-        const skL = !s.shL && !!(nbH(-1) || t.f === 'fridge' && nbT(-1)), skR = !!(t.f === 'fridge' && !s.sh && nbT(1));   // bỏ hồi phía tủ cao kề: thùng kéo sát tới mép tủ kề để chạm hồi của nó (không hở 18)
+        const fwW = t.f === 'fridge' ? fwall(st, wi) : [0, 0], fwL = !!fwW[0] && x === 0, fwR = !!fwW[1] && Math.abs(x1 - w.len) < 1;   // tủ lạnh giáp tường: đã có hồi đẩy ra phía tường -> bỏ hồi riêng (không chập 36), thùng kho trên chạm hồi đó
+        const skL = !s.shL && !!(nbH(-1) || t.f === 'fridge' && nbT(-1) || fwL), skR = !!(t.f === 'fridge' && !s.sh && (nbT(1) || fwR));   // bỏ hồi phía tủ cao kề: thùng kéo sát tới mép tủ kề để chạm hồi của nó (không hở 18)
         const xa = x + (s.shL ? K / 2 : skL ? 0 : K), xb = x1 - (s.sh ? K / 2 : skR ? 0 : K);
         // hút mùi âm tủ: mặt hút hở 50 dưới đáy, cánh hàng dưới bắt đầu từ yd
         const fr = t.f === 'fridge', hd = t.f === 'hoodin' || t.f === 'hood', yd = hd ? y0 + 50 : y0, bt = fr ? TZ : yd;
