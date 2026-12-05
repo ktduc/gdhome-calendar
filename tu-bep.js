@@ -913,10 +913,17 @@
   }
   // mặt đứng bỏ cánh: chiếu thẳng mô hình 3D lên mặt tường (u, cao), ẩn cánh / tay nắm / khe – ruột tủ (hồi, đợt, phụ kiện, thiết bị) đúng như 3D.
   // Vẽ từ sâu ra nông (v lớn đè lên v nhỏ) như nhìn từ trong phòng.
-  function bareElev(st, wi, M) {
+  function bareElev(st, wi, M, sel) {
     const C = st.ceil, W = st.walls[wi].len, Y = y => C - y, o = [];
     if (wi !== 3) o.push('<rect x="0" y="0" width="' + W + '" height="' + C + '" class="kb-wall"/>');
     o.push(proj(M, b => b.w === wi, Y, true));
+    // ô chọn trong suốt phủ từng tủ (như mặt đứng thường): bấm / kéo / chuột phải chọn được khối
+    for (const r of ['lo', 'up']) spans(st.walls[wi][r]).forEach(s => {
+      const t = TYPES[s.t], up = r === 'up';
+      if (s.p || t.g === 'gap') return;
+      const [y0, y1] = t.g === 'tall' ? [t.f === 'fridge' ? 0 : H.chan, lv(st).top] : up ? [lv(st).upB, lv(st).top] : [H.chan, lv(st).mat - H.da];
+      o.push('<g class="kb-m kb-g-' + t.g + (selOf(sel, wi, r, s.i) ? ' is-sel' : '') + '" data-m data-wall="' + wi + '" data-row="' + r + '" data-i="' + s.i + '"><title>' + t.name + ' ' + s.w + '</title><rect x="' + n(s.x) + '" y="' + n(Y(y1)) + '" width="' + n(s.w) + '" height="' + n(y1 - y0) + '" class="kb-box kb-hitbox"/></g>');
+    });
     o.push('<text x="' + n(W / 2) + '" y="' + n(Y(-250)) + '" class="kb-dim kb-ttl" style="font-size:90px">MẶT ĐỨNG ' + WN(wi).toUpperCase() + ' – BỎ CÁNH (từ 3D)</text>', '<line x1="-100" y1="' + C + '" x2="' + (W + 100) + '" y2="' + C + '" class="kb-floor"/>');
     return o.join('');
   }
@@ -965,7 +972,7 @@
     return '<svg viewBox="' + n(x0) + ' ' + n(y0) + ' ' + n(x1 - x0) + ' ' + n(y1 - y0) + '" role="img" aria-label="Mặt bằng, mặt đứng, mặt cắt tủ bếp">' + matDefs(vl) +
       '<g data-layer="plan">' + planBody(st, sel, det) + '</g>' +
       (gio.length ? '<path class="kb-gio" d="' + gio.join('') + '"/>' : '') +
-      A.map(wi => '<g data-layer="elev" data-wall="' + wi + '" transform="translate(' + ex[wi] + ' ' + -E + ')">' + elevBody(st, wi, sel, det, M) + '</g>' + (det ? '<g data-layer="elevbare" data-wall="' + wi + '" transform="translate(' + ex[wi] + ' ' + (-E - BE) + ')">' + bareElev(st, wi, M) + '</g>' : '')).join('') + walls + secs +
+      A.map(wi => '<g data-layer="elev" data-wall="' + wi + '" transform="translate(' + ex[wi] + ' ' + -E + ')">' + elevBody(st, wi, sel, det, M) + '</g>' + (det ? '<g data-layer="elevbare" data-wall="' + wi + '" transform="translate(' + ex[wi] + ' ' + (-E - BE) + ')">' + bareElev(st, wi, M, sel) + '</g>' : '')).join('') + walls + secs +
       (det ? '<g class="kb-secd kb-cutp" transform="translate(' + n(sx) + ' ' + -E + ')">' + section11(st, M) + '</g>' : '') + '</svg>';
   }
 

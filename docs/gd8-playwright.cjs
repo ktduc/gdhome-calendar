@@ -6716,6 +6716,10 @@ cases['tu-bep'] = async page => {
   assert.match(await page.locator('[data-layer=elev] [data-row=lo][data-i="0"] title').textContent(), /Tủ lạnh \(kho trên\) 926$/);
   assert.match(await page.locator('[data-layer=elev] [data-row=up][data-i="0"] title').textContent(), /Khoảng trống 951$/, 'Khoảng trống trên tủ lạnh nới theo');
   assert.equal(await page.locator('.kb-warn li').count(), 0, 'Tủ trên vẫn gióng thẳng');
+  // mặt đứng bỏ cánh cũng bấm chọn được khối
+  await page.locator('[data-layer=elevbare] [data-row=lo][data-i="2"] .kb-hitbox').click();
+  assert.match(await page.locator('.kb-insp b').first().textContent(), /#3$/, 'Chọn tủ từ mặt đứng bỏ cánh');
+  assert.equal(await page.locator('[data-layer=elev] [data-row=lo][data-i="2"].is-sel').count(), 1, 'Chọn đồng bộ sang mặt đứng thường');
   // trần nhập được, nút Chi tiết bật/tắt
   await page.locator('[data-ceil]').fill('3000');
   await page.locator('[data-ceil]').press('Enter');

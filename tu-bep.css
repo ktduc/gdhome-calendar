@@ -198,3 +198,6 @@ body.kb-page main { box-sizing: border-box; max-width: 2400px; margin: 0 auto; p
 .kb-mat span { color: #8a7f72; }
 .kb-mat b { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kb-mat.is-on { border-color: var(--gd-primary, #7a1f1f); }
+/* mặt đứng bỏ cánh: ô chọn trong suốt phủ từng tủ, chỉ hiện viền khi rê / chọn */
+.kb-box.kb-hitbox, .kb-m.is-over > .kb-hitbox, .kb-g-up > .kb-hitbox, .kb-g-tall > .kb-hitbox { fill: transparent; stroke: none; }
+.kb-m:hover > .kb-hitbox, .kb-m.is-sel > .kb-hitbox { stroke: var(--gd-primary, #7d2025); }
