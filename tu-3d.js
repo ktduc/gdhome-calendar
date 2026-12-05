@@ -98,6 +98,13 @@
           // khối đa giác (bo góc): đùn mặt bằng pl (x, z) lên theo y, toạ độ tuyệt đối
           // khối đa giác / có lỗ khoét (đá: lỗ chậu, bếp) / tấm đứng có khấu (hồi): 1 khối liền, chỉ nét viền thật
           const ol = b.ct && outline(b[b.ct[0].a], b.y, b.ct);
+          if (b.fh) { const h = b.fh, T = h.ax === 'x' ? d[2] : d[0], sh = new THREE.Shape([[b[h.ax][0], b.y[0]], [b[h.ax][1], b.y[0]], [b[h.ax][1], b.y[1]], [b[h.ax][0], b.y[1]]].map(([a, y]) => new THREE.Vector2(a, y)));   // cánh pano phẳng: khung liền có cửa sổ lõm
+            sh.holes.push(new THREE.Path([[h.a[0], h.y[0]], [h.a[1], h.y[0]], [h.a[1], h.y[1]], [h.a[0], h.y[1]]].map(([a, y]) => new THREE.Vector2(a, y))));
+            const g = new THREE.ExtrudeGeometry(sh, {depth: T, bevelEnabled: false, curveSegments: 1});
+            if (h.ax === 'x') g.translate(0, 0, b.z[0]); else { g.rotateY(-Math.PI / 2); g.translate(b.x[1], 0, 0); }
+            const uv5 = g.attributes.uv; for (let i = 0; i < uv5.count; i++) uv5.setXY(i, uv5.getX(i) / SHEET[0], uv5.getY(i) / SHEET[1]);
+            const mesh = new THREE.Mesh(g, own ? texMat(b, b.on) : mat(b.col || b.k, b.on ? 1 : 0)); mesh.userData = {m: b.m, b, own, g: !own};
+            group.add(mesh); const e = new THREE.LineSegments(new THREE.EdgesGeometry(g, 20), lineMat); e.userData.g = true; group.add(e); continue; }
           if (b.pl || b.ho || ol) { let g;
             if (ol) { const ta = b.ct[0].a, T = ta === 'x' ? d[2] : d[0];
               g = new THREE.ExtrudeGeometry(new THREE.Shape(ol.map(([a, y]) => new THREE.Vector2(a, y))), {depth: T, bevelEnabled: false, curveSegments: 1});

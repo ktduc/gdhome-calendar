@@ -16,7 +16,9 @@ const CASES = {
   'khe móc + lọt hồi': () => mk(K.sample, s => { s.opt.khe = true; s.opt.lot = true; }),
 };
 for (const [k, f] of [['I', K.sample], ['L', K.sampleL], ['U', K.sampleU]]) CASES['khe móc ' + k] = () => mk(f, s => { s.opt.khe = true; });
-for (let hs = 0; hs <= 6; hs++) CASES['huỳnh ' + hs] = () => mk(K.sampleU, s => { s.opt.pano = true; s.opt.hs = hs; });
+for (let hs = 0; hs <= 7; hs++) CASES['huỳnh ' + hs] = () => mk(K.sampleU, s => { s.opt.pano = true; s.opt.hs = hs; });
+// phủ + núm: hồi phải được cánh phủ kín ở mọi kiểu cánh, kể cả giá bát nâng (lift2) và cánh nâng (lift); lợi gỗ chỉ ở đầu dãy
+for (let hs = -1; hs <= 7; hs++) for (const t of ['sayn', 'nang']) CASES['phủ hồi ' + t + (hs < 0 ? ' phẳng' : ' huỳnh ' + hs)] = () => mk(K.sampleU, s => { Object.assign(s.opt, hs < 0 ? {} : {pano: true, hs}); swap(s, 0, 'up', 'say', t); });
 for (const t of ['mrb', 'mrbn', 'mrbb', 'mrbd']) CASES['máy rửa bát ' + t] = () => mk(K.sampleU, s => { swap(s, 0, 'lo', 'mrb', t); });
 
 for (const [name, make] of Object.entries(CASES)) {

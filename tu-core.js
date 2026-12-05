@@ -321,7 +321,7 @@
     fridge: {h: 1800, depth: 650, gap: 45, air: 50},
     led: {groove: {from: 150, w: 21, d: 9}, strip: {from: 152, w: 17}},   // rãnh LED đáy tủ trên 21 × 9 cách mép trước 150
     wallStub: {depth: 600, deep: 700}, wallThick: 140, fillWall: 80,      // tường đầu dãy minh hoạ; nẹp giáp tường 80
-    hs: ['Pano ghép vuông', 'Huỳnh vát', 'Chỉ nổi (shaker mảnh)', 'Huỳnh đôi', 'Huỳnh kính', 'Pano phẳng', 'Pano ghép chéo'],
+    hs: ['Pano ghép vuông', 'Huỳnh vát', 'Chỉ nổi (shaker mảnh)', 'Huỳnh đôi', 'Huỳnh kính', 'Pano phẳng', 'Pano ghép chéo', 'Cánh phẳng'],
     opt: {khe: false, lot: false, pano: false, hs: 0},
   });
   // luật hiệu lực của 1 phương án: mặc định + ghi đè từ st.opt (định dạng st / link không đổi)

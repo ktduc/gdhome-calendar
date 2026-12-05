@@ -824,7 +824,7 @@ test('hiện vật liệu: mặt cắt cũng tô vật liệu, mặt cắt tối
 
 test('cánh huỳnh: 5 kiểu (pano, vát, chỉ nổi, đôi, kính) sinh khối đúng và giữ qua link', () => {
   const names = hs => { const st = K.normalize({...K.sample(), opt: {pano: true, hs}}); assert.equal(K.decode(K.encode(st)).opt.hs, hs, 'link giữ kiểu huỳnh'); return K.model(st).filter(b => b.k === 'front').map(b => b.n).join('|'); };
-  assert.equal(K.HS.length, 7); assert.deepEqual(K.HS.slice(5), ['Pano phẳng', 'Pano ghép chéo']); assert.equal(K.HS[0], 'Pano ghép vuông');
+  assert.equal(K.HS.length, 8); assert.deepEqual(K.HS.slice(5), ['Pano phẳng', 'Pano ghép chéo', 'Cánh phẳng']); assert.equal(K.HS[0], 'Pano ghép vuông');
   assert.ok(/lõi pano/.test(names(0)) && !/vát|chỉ nổi|kính/.test(names(0)));
   assert.match(names(1), /– vát/); assert.match(names(2), /– chỉ nổi/);
   const d = names(3); assert.ok((d.match(/lõi pano/g) || []).length > (names(0).match(/lõi pano/g) || []).length, 'huỳnh đôi nhiều lõi hơn pano');
@@ -832,10 +832,10 @@ test('cánh huỳnh: 5 kiểu (pano, vát, chỉ nổi, đôi, kính) sinh khố
   assert.equal(K.normalize({...K.sample(), opt: {pano: false, hs: 3}}).opt.hs, 0, 'không bật huỳnh: về 0');
   // pano phẳng (5): liền 1 tấm, không khung; ghép chéo (6): 4 mảnh có mối 45° (2D vẽ hình thang)
   const fr = hs => K.model(K.normalize({...K.sample(), opt: {pano: true, hs}})).filter(b => b.k === 'front' && !/Tay nắm/.test(b.n));
-  assert.ok(!fr(5).some(b => /lõi pano|mt/.test(b.n) || b.mt), 'pano phẳng không mối'); assert.ok(!fr(0).some(b => b.mt), 'ghép vuông không mối chéo'); assert.ok(fr(6).some(b => b.mt === 'l') && fr(6).some(b => b.mt === 't'), 'ghép chéo có mảnh mối chéo');
+  assert.ok(fr(5).some(b => b.fh) && fr(5).some(b => /lõi pano/.test(b.n)) && !fr(5).some(b => b.mt) && fr(5).filter(b => !/lõi/.test(b.n)).every(b => b.fh), 'pano phẳng: 1 khung liền + lõi lõm, không mối'); assert.ok(!fr(7).some(b => /lõi pano|mt/.test(b.n) || b.mt || b.fh), 'cánh phẳng trơn'); assert.equal(K.decode(K.encode(K.normalize({...K.sample(), opt: {pano: true, hs: 7}}))).opt.hs, 7); assert.ok(!fr(0).some(b => b.mt), 'ghép vuông không mối chéo'); assert.ok(fr(6).some(b => b.mt === 'l') && fr(6).some(b => b.mt === 't'), 'ghép chéo có mảnh mối chéo');
   const dr = hs => K.drawSvg(K.normalize({...K.sample(), opt: {pano: true, hs}}), null, true), diag = x => (x.match(/<path d="M[^"]*L[^"]*L[^"]*L[^"]*Z"/g) || []).length;
   assert.ok(diag(dr(6)) > diag(dr(0)) && diag(dr(6)) > diag(dr(5)), '2D ghép chéo có mối chéo ở góc');
-  for (const hs of [0, 1, 2, 3, 4, 5, 6]) assert.match(K.drawSvg(K.normalize({...K.sample(), opt: {pano: true, hs}}), null, true), /<svg/);
+  for (const hs of [0, 1, 2, 3, 4, 5, 6, 7]) assert.match(K.drawSvg(K.normalize({...K.sample(), opt: {pano: true, hs}}), null, true), /<svg/);
 });
 
 test('thống kê chi tiết: đá, ốp, gạch, LED, tay nắm / núm khớp khối 3D; kiểu lắp chậu lưu qua link', () => {
