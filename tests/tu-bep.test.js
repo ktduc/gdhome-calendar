@@ -924,3 +924,13 @@ test('LED đáy tủ trên: rãnh / khấu đúng đường LED – chỗ LED đ
     }
   }
 });
+
+test('GDCabinet.method giữ đúng luật sản xuất đã chốt', () => {
+  const M = require('../tu-core').method, K = require('../tu-bep');
+  assert.equal(M.stone, 20); assert.equal(M.apron, 20);
+  assert.deepEqual(M.back, {t: 8, inset: 12});
+  assert.equal(M.plinth, 100); assert.equal(M.counter, 850); assert.equal(M.gap, 600);
+  assert.equal(K.H.da, 40); assert.ok(Object.isFrozen(M) && Object.isFrozen(M.back));
+  assert.equal(require('../tu-core').methodOf({opt: {khe: true}}).nep, 20);
+  assert.equal(require('../tu-core').methodOf({opt: {}}).nep, 40);
+});

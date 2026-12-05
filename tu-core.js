@@ -303,7 +303,34 @@
     return gs.map(g => { const u = (units.filter(([p]) => p >= g.a && p <= g.b + 3).pop() || units.filter(([p]) => p < g.a).pop() || [0, 'mm'])[1]; return g.v.map(v => Math.round(v * {mm: 1, cm: 10, m: 1000}[u])); });
   }
   const mmList = text => mmGroups(text).flat();
-  const api = {n, clamp, esc, mmList, mmGroups, dim, chainH, chainV, uniq, zoomPan, cadScript, evenW, toggle, ui};
+  // PHƯƠNG PHÁP SẢN XUẤT (lớp 2 trong cau-kien.md): luật ghép chung cho mọi loại tủ, mặc định đóng băng.
+  // Từng phương án ghi đè qua st.opt (khe, lot, pano, hs) – xem methodOf(st). Đơn vị mm.
+  const fz = o => Object.freeze(Object.values(o).forEach(v => v && typeof v === 'object' && fz(v)) || o);
+  const METHOD = fz({
+    panel: 18,                                  // dày ván thùng / hồi / đáy / đợt
+    back: {t: 8, inset: 12},                    // hậu dày 8, lùi 12 từ mép sau
+    plinth: 100, plinthSetback: 50,             // chân cao 100, lùi 50 sau mặt cánh
+    counter: 850, counterMrb: {tao: 860, giu: 890, ban: 860},   // mặt bếp; máy rửa bát tháo nắp / giữ nắp / bán âm
+    stone: 20, apron: 20,                       // đá 20 + kẹp lợi 20 (nhìn dày 40)
+    gap: 600,                                   // hở tủ dưới -> tủ trên
+    depth: {lo: 600, up: 350},
+    corner: 582,                                // phần khuất tủ góc dưới = 600 - cánh 18
+    nepGoc: {khe: 20, tay: 40},                 // nẹp góc: khe móc / tay nắm, núm
+    ceil: 2700, ceilMin: 2200, ceilMax: 4500, cap: 40,
+    upLow: 650, door: 450,                      // hàng cánh trên thấp nhất; cánh tối đa / cánh
+    fridge: {h: 1800, depth: 650, gap: 45, air: 50},
+    led: {groove: {from: 150, w: 21, d: 9}, strip: {from: 152, w: 17}},   // rãnh LED đáy tủ trên 21 × 9 cách mép trước 150
+    wallStub: {depth: 600, deep: 700}, wallThick: 140, fillWall: 80,      // tường đầu dãy minh hoạ; nẹp giáp tường 80
+    hs: ['Pano ghép vuông', 'Huỳnh vát', 'Chỉ nổi (shaker mảnh)', 'Huỳnh đôi', 'Huỳnh kính', 'Pano phẳng', 'Pano ghép chéo'],
+    opt: {khe: false, lot: false, pano: false, hs: 0},
+  });
+  // luật hiệu lực của 1 phương án: mặc định + ghi đè từ st.opt (định dạng st / link không đổi)
+  const methodOf = st => {
+    const o = (st && st.opt) || {}, d = METHOD.opt;
+    const r = {khe: o.khe === undefined ? d.khe : !!o.khe, lot: o.lot === undefined ? d.lot : !!o.lot, pano: o.pano === undefined ? d.pano : !!o.pano, hs: o.hs === undefined ? d.hs : o.hs | 0};
+    return Object.assign({}, METHOD, r, {nep: r.khe ? METHOD.nepGoc.khe : METHOD.nepGoc.tay});
+  };
+  const api = {n, clamp, esc, mmList, mmGroups, dim, chainH, chainV, uniq, zoomPan, cadScript, evenW, toggle, ui, method: METHOD, methodOf};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GDCabinet = api;
 })(typeof window !== 'undefined' ? window : globalThis);
