@@ -626,12 +626,16 @@
   // đổi rộng 1 tủ: các tủ trên gắn tủ dưới đổi / dời theo
   // sửa rộng tay: số nhập phải giữ nguyên. Hàng đang kín (hoặc tủ trên) thì phần chênh bù vào tủ / khoảng trống bên cạnh (phải trước),
   // để bước tự căn (tủ cạnh góc hút phần lẻ, tủ trên gióng theo tủ dưới) không trả số về như cũ. Tủ trên sửa tay thôi gióng theo tủ dưới.
-  function resize(st, wi, r, i, w) {
+  // tủ bù khi đổi rộng: tủ gần nhất không khoá, phải trước (left: trái trước – kéo tay nắm trái thì mép trái dời, mép phải đứng yên)
+  function nbOf(st, wi, r, i, d, left) {
+    const row = st.walls[wi][r], full = sum(row) === limit(st, wi, r);
+    const ok = x => x && !x.p && !TYPES[x.t].corner && !TYPES[x.t].axis && !locked(x) && x.w - d >= (x.t === 'trong' ? 0 : 200), pre = left ? 1 : 0;
+    return d && (full || r === 'up') ? row.map((x, k) => [x, k === i ? 0 : Math.abs(k - i) + ((k > i) === !pre ? 0 : .5)]).filter(([x, k]) => k && ok(x)).sort((a, b) => a[1] - b[1])[0]?.[0] : null;
+  }
+  function resize(st, wi, r, i, w, left) {
     const row = st.walls[wi][r], it = row[i];
     if (NOTCH(it.t)) w = snapW(spans(row)[i], w);
-    const d = w - it.w, full = sum(row) === limit(st, wi, r);
-    const ok = x => x && !x.p && !TYPES[x.t].corner && !TYPES[x.t].axis && !locked(x) && x.w - d >= (x.t === 'trong' ? 0 : 200);
-    const nb = d && (full || r === 'up') ? row.map((x, k) => [x, k === i ? 0 : Math.abs(k - i) + (k > i ? 0 : .5)]).filter(([x, k]) => k && ok(x)).sort((a, b) => a[1] - b[1])[0]?.[0] : null;   // bù vào tủ gần nhất không khoá (phải trước)
+    const d = w - it.w, nb = nbOf(st, wi, r, i, d, left);
     const pairs = pairsAll(st).filter(p => r !== 'up' || (p[1] !== it && p[1] !== nb));
     it.w = w;
     if (nb) { nb.w -= d; if (!nb.w) row.splice(row.indexOf(nb), 1); }
@@ -1629,11 +1633,13 @@
     }
     rootEl.addEventListener('contextmenu', e => { const b = e.target.closest('[data-mat]'); if (!b) return; e.preventDefault(); e.stopPropagation(); delete st.mat[b.dataset.mat]; commit(); }, true);
     // đặt rộng tủ đang chọn (ô Rộng, mũi tên trên hình): phụ kiện / thiết bị ±50 nhảy sang nấc kế tiếp theo chiều bấm
-    function setW(v) {
+    function setW(v, left) {
       const it = st.walls[sel.wi][sel.row][sel.i], sp = spans(st.walls[sel.wi][sel.row])[sel.i];
       let want = clamp(v, BO(it.t) ? 18 : 100, BO(it.t) ? 250 : 3000);
       if (NOTCH(it.t) && want !== it.w && Math.abs(want - it.w) <= 50) { const W = TYPES[it.t].ws.map(v => ACC.has(it.t) ? v - 36 + lossOf(sp) : v), nx = want > it.w ? W.find(v => v > it.w) : W.filter(v => v < it.w).at(-1); if (nx != null) want = nx; }
-      resize(st, sel.wi, sel.row, sel.i, want); commit();
+      resize(st, sel.wi, sel.row, sel.i, want, left);
+      const k = st.walls[sel.wi][sel.row].indexOf(it); if (k >= 0) sel.i = k;   // tủ bù bên trái bị xoá thì chỉ số lùi
+      commit();
       return [it, want];
     }
     function render() {
@@ -1774,7 +1780,7 @@
       const h = e.button === 0 && sel && e.target.closest('.kb-wa');
       if (!h) return;
       e.stopPropagation(); e.preventDefault();
-      wd = {x: e.clientX, k: 1 / h.ownerSVGElement.getScreenCTM().a, side: +h.dataset.wa, w: st.walls[sel.wi][sel.row][sel.i].w, moved: false};
+      wd = {x: e.clientX, k: 1 / h.ownerSVGElement.getScreenCTM().a, side: +h.dataset.wa, w: st.walls[sel.wi][sel.row][sel.i].w, r0: spans(st.walls[sel.wi][sel.row])[sel.i].x + st.walls[sel.wi][sel.row][sel.i].w, moved: false};
     }, true);
     addEventListener('pointermove', e => {
       if (!wd || !sel) return;
@@ -1783,12 +1789,15 @@
       const it = st.walls[sel.wi][sel.row][sel.i];
       let want = wd.w + wd.side * (e.clientX - wd.x) * wd.k;
       if (NOTCH(it.t)) { const sp = spans(st.walls[sel.wi][sel.row])[sel.i], Ws = TYPES[it.t].ws.map(v => ACC.has(it.t) ? v - 36 + lossOf(sp) : v); want = Ws.reduce((b, v) => Math.abs(v - want) < Math.abs(b - want) ? v : b, Ws[0]); } else want = Math.round(want / 10) * 10;
-      // hít mép phải tủ vào điểm gần (≤ 8 px màn hình); phụ kiện chỉ chọn trong các nấc cho phép
-      const x0 = spans(st.walls[sel.wi][sel.row])[sel.i].x, pts = snapPts(st, sel.wi, sel.row, sel.i, tiedOf(st, sel.wi, sel.row, sel.i)), tol = snapTol(draw.querySelector('[data-layer]')), raw = wd.w + wd.side * (e.clientX - wd.x) * wd.k;
+      // hít mép đang kéo vào điểm gần (≤ 8 px màn hình): tay nắm phải = mép phải, tay nắm trái = mép trái (mép phải đứng yên, tủ trái bù) nếu có tủ bù bên trái; phụ kiện chỉ chọn trong các nấc cho phép
+      const sp0 = spans(st.walls[sel.wi][sel.row])[sel.i], pts = snapPts(st, sel.wi, sel.row, sel.i, tiedOf(st, sel.wi, sel.row, sel.i)), tol = snapTol(draw.querySelector('[data-layer]')), raw = wd.w + wd.side * (e.clientX - wd.x) * wd.k;
+      const nbL = wd.side < 0 && nbOf(st, sel.wi, sel.row, sel.i, want - it.w, true), left = !!nbL && st.walls[sel.wi][sel.row].indexOf(nbL) < sel.i;
+      // vị trí mép đang kéo ứng với rộng v: trái = r0 - v, phải = x + v
+      const E = v => left ? wd.r0 - v : sp0.x + v;
       let at = null;
-      if (NOTCH(it.t)) { const sp = spans(st.walls[sel.wi][sel.row])[sel.i], Ws = TYPES[it.t].ws.map(v => ACC.has(it.t) ? v - 36 + lossOf(sp) : v), h = Ws.filter(v => Math.abs(v - raw) <= tol).map(v => [v, pts.edges.find(q => Math.abs(x0 + v - q) <= .5)]).find(z => z[1] != null); if (h) { want = h[0]; at = h[1]; } }
-      else { const p = snapPick({l: x0 + want, r: x0 + want}, {edges: pts.edges, axes: []}, tol); if (p) { want = Math.round(want + p.d); at = p.at; } }
-      if (want !== it.w) setW(want);
+      if (NOTCH(it.t)) { const Ws = TYPES[it.t].ws.map(v => ACC.has(it.t) ? v - 36 + lossOf(sp0) : v), h = Ws.filter(v => Math.abs(v - raw) <= tol).map(v => [v, pts.edges.find(q => Math.abs(E(v) - q) <= .5)]).find(z => z[1] != null); if (h) { want = h[0]; at = h[1]; } }
+      else { const p = snapPick({l: E(want), r: E(want)}, {edges: pts.edges, axes: []}, tol); if (p) { want = Math.round(want + (left ? -p.d : p.d)); at = p.at; } }
+      if (want !== it.w) setW(want, left);
       snapOn(sel.wi, at);
     });
     addEventListener('pointerup', () => { if (!wd) return; snapOff(); const m = wd.moved; wd = null; if (m) { swallowClick = true; setTimeout(() => { swallowClick = false; }, 0); } });

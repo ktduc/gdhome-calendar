@@ -70,3 +70,11 @@ test('hít điểm khi kéo: mép tủ kề / hàng kia / đầu tường, tâm 
   assert.equal(K.snapPick({l: 100, r: 700}, {edges: [120], axes: []}, 8), null);
   assert.deepEqual(K.snapPick({l: 100, r: 700}, {edges: [], axes: [405]}, 8), {d: 5, at: 405});
 });
+test('tủ bếp: kéo tay nắm trái đổi rộng thì mép trái dời, mép phải đứng yên (tủ trái bù)', () => {
+  const st = mk(K.sample), w = st.walls[0], i = w.lo.findIndex(x => x.t === 'nk'), x = r => { let a = 0; for (let k = 0; k < i; k++) a += w.lo[k].w; return [a, a + w.lo[i].w]; };
+  w.lo[0].w += K.limit(st, 0, 'lo') - w.lo.reduce((t, c) => t + c.w, 0);   // hàng đầy mới có tủ bù
+  const [l0, r0] = x();
+  K.resize(st, 0, 'lo', i, w.lo[i].w + 50, true);
+  const [l1, r1] = x();
+  assert.equal(r1, r0, 'mép phải giữ'); assert.equal(l1, l0 - 50, 'mép trái dời');
+});
