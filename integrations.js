@@ -342,6 +342,9 @@ async function aiFetch(provider, url, init, opts = {}, ms) {
     throw aiError('network', e && e.message);
   }
   if (!res.ok) {
+    // model đã ngừng ("… no longer available … use models/X") -> gọi lại 1 lần bằng model Google gợi ý
+    const moved = provider === 'gemini' && !opts.moved && /no longer available[\s\S]*?models\/([\w.-]+)/.exec(json?.error?.message || '');
+    if (moved && /\/models\/[^/:]+:/.test(url)) return aiFetch(provider, url.replace(/\/models\/[^/:]+:/, '/models/' + encodeURIComponent(moved[1].replace(/\.$/, '')) + ':'), init, {...opts, moved: 1}, ms);
     const error = aiHttpError(provider,res.status,json);
     const details = Array.isArray(json?.error?.details) ? json.error.details : [];
     const delay = details.find(detail => /RetryInfo$/.test(detail?.['@type'] || ''))?.retryDelay;
@@ -393,8 +396,10 @@ function pickModel(provider, ids) {
     const b = best(/^gpt-(\d+(?:\.\d+)?)$/) || best(/^gpt-(\d+(?:\.\d+)?)o?$/);
     return b ? b.id : 'gpt-4o';
   }
-  const b = best(/^gemini-(\d+(?:\.\d+)?)-flash$/);
-  return b ? b.id : 'gemini-2.5-flash';
+  // bản mới nhất; cùng bản thì flash trước flash-lite (Google đã ngừng 2.5 cho khoá mới)
+  const b = best(/^gemini-(\d+(?:\.\d+)?)-flash$/), l = best(/^gemini-(\d+(?:\.\d+)?)-flash-lite$/);
+  const pick = b && l ? (verNum(l.m[1]) > verNum(b.m[1]) ? l : b) : b || l;
+  return pick ? pick.id : 'gemini-3.5-flash-lite';
 }
 
 async function resolveModel(ai) {
@@ -569,7 +574,7 @@ async function fallbackModels(ai, first) {
     const flash = ids.filter(id => /^gemini-\d+(\.\d+)?-flash(-lite)?$/.test(id))
       .sort((a, b) => verNum(b.match(/(\d+(?:\.\d+)?)/)[1]) - verNum(a.match(/(\d+(?:\.\d+)?)/)[1]) || (a.includes('lite') ? 1 : -1));
     flash.forEach(id => { if (!list.includes(id)) list.push(id); });
-    if (!ids.length) ['gemini-2.5-flash', 'gemini-2.5-flash-lite'].forEach(id => { if (!list.includes(id)) list.push(id); });
+    if (!ids.length) ['gemini-3.5-flash-lite'].forEach(id => { if (!list.includes(id)) list.push(id); });
   } else if (ai.provider === 'openai') {
     ['gpt-4.1', 'gpt-4o'].forEach(id => { if (ids.includes(id) && !list.includes(id)) list.push(id); });
   } else {
@@ -794,7 +799,7 @@ function resolveImageSearch(cfg) {
   return {provider,key,cx:cfg.googleSearchCx,configured:!!key && (provider !== 'google' || !!cfg.googleSearchCx)};
 }
 
-const catalogueModels = ['gemini-2.5-flash','gemini-2.5-flash-lite'];
+const catalogueModels = ['gemini-3.5-flash','gemini-3.5-flash-lite'];
 function settingsView(cfg,dataKey) {
   const image = resolveImageSearch(cfg);
   const nc = resolveNotion(cfg);
@@ -1231,7 +1236,7 @@ module.exports = { compareBoard,
   setSecret,
   encrypt,
   decrypt,
-  pickModel,
+  pickModel, aiFetch,
   resolveAi,
   loadUserCfg,
   notionCustomers,

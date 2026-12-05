@@ -1346,7 +1346,7 @@
       texUrl: tex => tex.a ? loadLib().then(() => root.GDHomeAssets.assetUrl(tex.a)) : null,
       name3: ([wi, row, i]) => { const x = st.walls[wi]?.[row]?.[i]; return WN(wi) + ' · ' + ROW_NAME[row] + ' #' + (i + 1) + (x ? ' (' + TYPES[x.t].name + ' ' + x.w + ')' : ''); },
       // 3D: Ctrl / Shift + bấm chọn nhiều tủ cùng tường (như 2D) để gộp hồi, chia đều, xoá…
-      pick: ([wi, row, i], e) => { const s = {wi, row, i};
+      pick: (m, e) => { if (!m) { if (sel || msel.length) { sel = null; msel = []; render(); } return; } const [wi, row, i] = m, s = {wi, row, i};
         if ((e?.ctrlKey || e?.metaKey || e?.shiftKey) && sel && sel.wi === wi) { const list = C.toggle(msel.length ? msel : [sel], s, (a, b) => a.i === b.i && a.row === b.row); msel = list.length > 1 ? list : []; sel = list.at(-1) || null; }
         else { sel = s; msel = []; }
         cur = wi; render(); },
@@ -1752,7 +1752,16 @@
         cur = s.wi; return render();
       }
       const layer = t.closest('[data-layer^=elev]');
-      if (layer && cur !== +layer.dataset.wall) { cur = +layer.dataset.wall; render(); }
+      if (layer && cur !== +layer.dataset.wall) cur = +layer.dataset.wall;
+      // bấm vùng trắng của bản vẽ -> bỏ chọn
+      if (draw.contains(t) && !b && !t.closest('input, select, textarea, a, label') && (sel || msel.length)) { sel = null; msel = []; }
+      else if (!layer) return;
+      render();
+    });
+    // Esc -> bỏ chọn (không cướp Esc của ô nhập / hộp thoại đang mở)
+    addEventListener('keydown', e => {
+      if (e.key !== 'Escape' || !rootEl.offsetParent || !(sel || msel.length) || !dlg.hidden || e.target.closest?.('input, select, textarea, [contenteditable]')) return;
+      sel = null; msel = []; render();
     });
     rootEl.addEventListener('change', e => {
       const t = e.target;

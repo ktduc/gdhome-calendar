@@ -176,7 +176,7 @@
     // xem 3D (o.model() trả danh sách khối, o.pick(m) chọn tủ khi bấm trong 3D); nhớ kiểu xem trên máy này
     const V3 = 'gd-kb-3d', box3 = q('.kb-3d');
     let v3 = null, on3 = false;
-    const show3 = () => { if (!on3 || !o.model) return; if (!v3) v3 = root.GD3D.view(box3, (m, e) => o.pick(m, e), o.name3, o.texUrl); v3.update(o.model()).catch(() => say('Không tải được thư viện 3D – kiểm tra mạng')); };
+    const show3 = () => { if (!on3 || !o.model) return; if (!v3) v3 = root.GD3D.view(box3, (m, e) => o.pick?.(m, e), o.name3, o.texUrl); v3.update(o.model()).catch(() => say('Không tải được thư viện 3D – kiểm tra mạng')); };
     function set3(v) {
       on3 = !!(v && o.model && root.GD3D);
       draw.hidden = on3; box3.hidden = !on3; if (q('[data-nodoor]')) q('[data-nodoor]').hidden = !on3;
