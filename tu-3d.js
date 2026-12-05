@@ -45,6 +45,10 @@
       };
       // hộp kích thước thật d [x, y, z] mm, UV theo mm / tấm 2440 × 1220. Thứ tự mặt BoxGeometry: ±x (trục z, y), ±y (x, z), ±z (x, y)
       const AX = [[2, 1], [2, 1], [0, 2], [0, 2], [0, 1], [0, 1]];
+      // vát: đỉnh nằm ở mặt sau (trục bw, phía bs) và ở đầu sg của trục w dời vào s
+      const cham = (g, cf) => { const p = g.attributes.position.array, A = {x: 0, y: 1, z: 2};
+        for (let i = 0; i < p.length; i += 3) for (const c of cf) if (p[i + A[c.bw]] * c.bs > 0 && p[i + A[c.w]] * c.sg > 0) p[i + A[c.w]] -= c.sg * c.s;
+        g.attributes.position.needsUpdate = true; g.computeVertexNormals(); return g; };
       const texGeo = d => {
         const g = new THREE.BoxGeometry(d[0], d[1], d[2]), uv = g.attributes.uv, gr = d.indexOf(Math.max(...d));
         AX.forEach(([a, c], f) => { for (let i = f * 4; i < f * 4 + 4; i++) { const p = uv.getX(i), q = uv.getY(i); if (c === gr) uv.setXY(i, q * d[c] / SHEET[0], p * d[a] / SHEET[1]); else uv.setXY(i, p * d[a] / SHEET[0], q * d[c] / SHEET[1]); } });
@@ -59,7 +63,7 @@
       }
       function build() {
         // vật liệu riêng từng khối (có map) dựng mới mỗi lần: giải phóng bản cũ
-        group.children.forEach(o => { if (o.userData.own) { (o.userData.mat || o.material).dispose(); o.geometry.dispose(); } });
+        group.children.forEach(o => { if (o.userData.own) { (o.userData.mat || o.material).dispose(); o.geometry.dispose(); } else if (o.userData.g) o.geometry.dispose(); });
         group.clear(); lit = null;
         // sàn: phủ dưới toàn bộ khối
         if (boxes.length) {
@@ -69,12 +73,15 @@
         }
         for (const b of boxes.filter(b => !(noDoor && (b.k === 'front' || /^(Tay nắm|Khe móc)$/.test(b.n))))) {
           const d = [b.x[1] - b.x[0], b.y[1] - b.y[0], b.z[1] - b.z[0]], own = !!b.tex;
-          const mesh = new THREE.Mesh(own ? texGeo(d) : geo, own ? texMat(b, b.on) : mat(b.col || b.k, b.on ? 1 : 0));
-          if (!own) mesh.scale.set(...d);
+          // cánh vát mép (khe móc): hình hộp riêng, dời đỉnh mặt sau vào trong
+          const g = b.cf ? cham(own ? texGeo(d) : new THREE.BoxGeometry(...d), b.cf) : own ? texGeo(d) : geo;
+          const mesh = new THREE.Mesh(g, own ? texMat(b, b.on) : mat(b.col || b.k, b.on ? 1 : 0));
+          if (!own && !b.cf) mesh.scale.set(...d);
+          mesh.userData.g = !!b.cf && !own;
           mesh.position.set((b.x[0] + b.x[1]) / 2, (b.y[0] + b.y[1]) / 2, (b.z[0] + b.z[1]) / 2);
           mesh.userData.m = b.m; mesh.userData.b = b; mesh.userData.own = own;
           group.add(mesh);
-          if (b.k !== 'wall') { const e = new THREE.LineSegments(edgeGeo, lineMat); e.scale.set(...d); e.position.copy(mesh.position); group.add(e); }
+          if (b.k !== 'wall') { const e = new THREE.LineSegments(b.cf ? new THREE.EdgesGeometry(g) : edgeGeo, lineMat); if (b.cf) e.userData.g = true; else e.scale.set(...d); e.position.copy(mesh.position); group.add(e); }
         }
       }
       // nhìn từ trong phòng, chếch trên – phải về phía tường 1
