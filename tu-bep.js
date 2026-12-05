@@ -795,12 +795,14 @@
         const hid = up && t.g === 'gap' && (talls.some(a => s.x < a.x + a.w && a.x < s.x + s.w) || (cs(st, wi) && s.i === 0) || (cE(st, wi) && s.i === w.up.length - 1));
         o.push('<g class="kb-m kb-g-' + t.g + (t.f === 'shelf' ? ' kb-shelf' : '') + (hid ? ' is-hid' : '') + (selOf(sel, wi, r, s.i) ? ' is-sel' : '') + (s.x + s.w > lim ? ' is-over' : '') + '" data-m data-wall="' + wi + '" data-row="' + r + '" data-i="' + s.i + '"><title>' + t.name + ' ' + s.w + '</title>');
         // mặt tủ chiếu thẳng từ mô hình 3D (cánh, tay nắm, khe, hồi lộ, thiết bị, đá, chân, trương) + kí hiệu mở cánh
-        o.push(R(s.x, y0, s.w, y1 - y0, 'kb-box'), proj(M, b => b.w === wi && b.m?.[1] === r && b.m[2] === s.i && (det || (b.k !== 'body' && b.k !== 'acc') || FACE.test(b.n)), Y));   // tắt chi tiết: chỉ mặt ngoài
+        o.push(R(s.x, y0, s.w, y1 - y0, 'kb-box'), proj(M, b => b.w === wi && b.k !== 'stone' && b.m?.[1] === r && b.m[2] === s.i && (det || (b.k !== 'body' && b.k !== 'acc') || FACE.test(b.n)), Y));   // tắt chi tiết: chỉ mặt ngoài
         if (det && fridge) { const fw = s.w - FPAD, fh = s.h || H.fridge, fx = s.x + H.panel + H.fgap; o.push(T(fx + fw / 2, fh * .3, fw + '×' + fh, Math.min(60, fw / 6), 'kb-dim'), T(s.x + H.panel + H.fgap / 2, fh * .15, H.fgap, 40, 'kb-dim')); }
         if (t.g !== 'gap' || !up) o.push(T(s.x + s.w / 2, up ? y0 - 90 : fridge ? (s.h || H.fridge) - 250 : t.g === 'tall' ? V.top - 160 : V.mat + 90, t.s, Math.min(80, s.w / 4)));
         o.push('</g>');
       });
     }
+    // mặt đá + kẹp lợi chạy liền qua nhiều tủ: vẽ 1 lần sau mọi tủ để giằng / hồi tủ bên cạnh không đè lên (khối đá gán cho tủ giữa)
+    o.push(proj(M, b => b.w === wi && b.k === 'stone', Y));
     // kích thước rộng từng tủ: tủ dưới dưới sàn, tủ trên trên trần, tổng dài tường ngoài cùng
     o.push(chainH(uniq([0, ...spans(w.lo).map(s => s.x + s.w)]), Y(0), Y(-150)));
     if (w.up.length) o.push(chainH(uniq([0, ...spans(w.up).map(s => s.x + s.w)]), Y(C), Y(C + 150)));
@@ -1963,7 +1965,52 @@
     return {get state() { return st; }};
   }
 
-  const api = {HS, DW, dwKinds, TYPES, H, D, FPAD, SHAPES, act, cs, ce, cE, vS, frame, islX, drawSvg, cadScript, dim, chainH, chainV, uniq, zoomPan, lv, parseSize, parseEq, parseEqLines, eqPrompt, normEqt, eqOf, stats, statsHtml, snapGaps, sample, sampleL, sampleU, normalize, merge, even, spread, model, placeCorner, autoFit, encode, decode, warnings, summary, qty, limit, indexAt, move, retype, fit, fixCorner, tiedOf, relocate, resize, axisAlign, stdFit, mount};
+  // Tự soát 2D – 3D: trả danh sách sai lệch giữa khối 3D (model) và mặt đứng trích ra (rỗng = khớp).
+  // Kiểm: dày đá 20 + kẹp lợi 20 · không khối mặt nào nhô ra trước mặt cánh của hàng · tay nắm 3D có kí hiệu 2D cùng kiểu ·
+  // cánh / mặt ngăn kéo / đá có hình 2D cùng x, rộng, cao (±1) · hình 2D không sinh từ khối nào · đá vẽ sau cùng (không bị tủ bên cạnh đè)
+  function audit(st) {
+    const out = [], M = model(st), C = st.ceil, E = 1;
+    const say = s => { if (!out.includes(s)) out.push(s); };
+    const tag = b => (b.n || '?') + (b.m ? ' [t' + (b.m[0] + 1) + ' ' + b.m[1] + ' #' + (b.m[2] + 1) + ']' : '');
+    // đá 20 + kẹp lợi 20 (không có khối đá đặc 40)
+    for (const b of M) if (b.k === 'stone' && !b.pl) { const h = b.y[1] - b.y[0]; if (b.n === 'Đá' ? h !== 20 : b.n === 'Kẹp lợi' ? h !== 20 && !(b.u[1] - b.u[0] <= 20 || b.v[1] - b.v[0] <= 20) : h >= 40) say('Đá: ' + tag(b) + ' dày ' + h + ' (phải 20 + kẹp lợi 20)'); }
+    // mặt phẳng cánh của hàng = cánh nhô nhất; nẹp / ván che / mặt khác không nhô hơn
+    const face = {};
+    for (const b of M) if (b.k === 'front' && b.m && !b.glass) { const k = b.w + b.m[1]; face[k] = Math.max(face[k] ?? 0, b.v[1]); }
+    for (const b of M) { const k = b.w + (b.m?.[1] || ''); if (b.m && face[k] !== undefined && (b.k === 'front' || FACE.test(b.n)) && b.n !== 'Đợt ngang' && b.v[1] > face[k] + .5) say('Nhô trước mặt cánh: ' + tag(b) + ' v=' + b.v[1] + ' > ' + face[k]); }
+    const num = s => (s.match(/-?[\d.]+/g) || []).map(Number);
+    for (const det of [true, false]) for (const wi of act(st)) {
+      const svg = elevBody(st, wi, null, det, M).replace(/<g class="kb-secg">.*?<\/g>/g, ''), el = [], mk = [], Y = y => C - y;   // bỏ mặt cắt nhỏ ở góc (trích từ khối tường kia)
+      const re = /<(rect|path|line|circle)\b([^>]*?)\/?>/g; let m, idx = 0;
+      while ((m = re.exec(svg))) { const a = m[2], g = k => (new RegExp('(?:^| )' + k + '="([^"]*)"').exec(a) || [])[1], cls = g('class') || '', i = idx++;
+        if (m[1] === 'rect') { const x = +g('x'), y = +g('y'), w = +g('width'), h = +g('height'); el.push({t: 'rect', cls, x, y, x1: x + w, y1: y + h, i}); if (/kb-knob/.test(cls)) mk.push({s: 'sq', x: x + w / 2, y: y + h / 2}); }
+        else if (m[1] === 'circle') mk.push({s: 'rd', x: +g('cx'), y: +g('cy')});
+        else if (m[1] === 'line' && /kb-handle/.test(cls)) mk.push({s: 'bar', x: (+g('x1') + +g('x2')) / 2, y: (+g('y1') + +g('y2')) / 2});
+        else if (m[1] === 'path') { const p = num(g('d') || ''), xs = p.filter((_, j) => j % 2 === 0), ys = p.filter((_, j) => j % 2); if (p.length > 3 && !/kb-sym/.test(cls)) el.push({t: 'path', cls, x: Math.min(...xs), y: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys), i}); } }
+      const same = (e, x0, y0, x1, y1) => Math.abs(e.x - x0) <= E && Math.abs(e.x1 - x1) <= E && Math.abs(e.y - Y(y1)) <= E && Math.abs(e.y1 - Y(y0)) <= E;
+      const W = M.filter(b => b.w === wi && b.k !== 'wall');
+      for (const b of W) {
+        let [u0, u1] = [Math.min(...b.u), Math.max(...b.u)];
+        const [y0, y1] = b.y;
+        if (b.mt === 't' || b.mt === 'b') { u0 -= y1 - y0; u1 += y1 - y0; }   // mối ghép chéo 45°: mảnh ngang vẽ hình thang, rộng thêm mỗi bên bằng bề dày khung
+        if (/^Tay nắm/.test(b.n) && b.hk) {
+          if (!det) { /* mặt đứng gọn vẫn vẽ tay nắm */ }
+          const s = b.hk === 'bar' ? 'bar' : b.rd ? 'rd' : 'sq', cx = (u0 + u1) / 2, cy = Y((y0 + y1) / 2);
+          if (!mk.some(q => q.s === s && Math.abs(q.x - cx) <= E && Math.abs(q.y - cy) <= E)) say('Tay nắm ' + tag(b) + ' (' + b.hk + (b.rd ? ' tròn' : '') + ') không có kí hiệu 2D cùng kiểu');
+        } else if ((b.k === 'front' && b.m && !b.glass && !/lõi/.test(b.n) || b.k === 'stone' && !b.pl) && !el.some(e => same(e, u0, y0, u1, y1))) {
+          const hid = W.some(q => q !== b && q.v[1] > b.v[1] && q.k !== 'acc' && !/^Tay nắm/.test(q.n) && Math.min(...q.u) <= u0 + .5 && Math.max(...q.u) >= u1 - .5 && q.y[0] <= y0 + .5 && q.y[1] >= y1 - .5);
+          if (!hid) say('Không thấy trên mặt đứng ' + (det ? '(chi tiết)' : '(gọn)') + ': ' + tag(b) + ' ' + Math.round(u0) + '–' + Math.round(u1) + ' × ' + y0 + '–' + y1);
+        }
+      }
+      // hình 2D không sinh từ khối: bỏ nền tường, khung tủ / vùng chọn, ô góc (chế độ gọn), dải LED
+      for (const e of el) if (e.t === 'rect' && !/kb-wall|kb-box|kb-hitbox|kb-ledglow|kb-blind(?!.*kb-door)/.test(e.cls) && !W.some(b => same(e, Math.min(...b.u), b.y[0], Math.max(...b.u), b.y[1]))) say('Hình 2D không sinh từ khối 3D ' + (det ? '(chi tiết)' : '(gọn)') + ': tường ' + (wi + 1) + ' ' + e.cls + ' x ' + Math.round(e.x) + '–' + Math.round(e.x1) + ' y ' + Math.round(e.y) + '–' + Math.round(e.y1));
+      // đá vẽ sau mọi tấm / hồi tủ chồng lên nó
+      for (const s of el.filter(e => e.t === 'rect' && /kb-top/.test(e.cls))) for (const e of el) if (e.i > s.i && e.t === 'rect' && !/kb-top|kb-box|kb-hitbox|kb-wall|kb-door|kb-ledglow|kb-blind/.test(e.cls) && e.x < s.x1 - 1 && e.x1 > s.x + 1 && e.y < s.y1 - 1 && e.y1 > s.y + 1) say('Tấm bị vẽ đè lên đá (mặt đứng): ' + e.cls + ' x ' + Math.round(e.x) + '–' + Math.round(e.x1) + ' y ' + Math.round(e.y) + '–' + Math.round(e.y1));
+    }
+    return out;
+  }
+
+  const api = {HS, DW, dwKinds, TYPES, H, D, FPAD, SHAPES, act, cs, ce, cE, vS, frame, islX, drawSvg, cadScript, dim, chainH, chainV, uniq, zoomPan, lv, parseSize, parseEq, parseEqLines, eqPrompt, normEqt, eqOf, stats, statsHtml, snapGaps, sample, sampleL, sampleU, audit, normalize, merge, even, spread, model, placeCorner, autoFit, encode, decode, warnings, summary, qty, limit, indexAt, move, retype, fit, fixCorner, tiedOf, relocate, resize, axisAlign, stdFit, mount};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else {
     root.GDKitchen = api;
