@@ -857,7 +857,7 @@ test('thiết bị: đọc kết quả AI dạng dòng | (dùng chung với serv
   const L = K.parseEqLines(t);
   assert.deepEqual(L.map(x => [x.k, x.c, x.b, x.u]), [['bep', 'BHI-730', 'Bosch', '700 x 400 mm'], ['chau', 'HS-8245', 'Hafele', '760 x 440']]);
   assert.equal(K.normEqt(L).length, 2);
-  const p = K.eqPrompt(['A1', 'B2']); assert.match(p, /"A1", "B2"/); assert.match(p, /LOẠI \| MÃ \| HÃNG \| TÊN/); assert.match(p, /mrb/);
+  const p = K.eqPrompt(['A1', 'B2']); assert.match(p, /"A1", "B2"/); assert.match(p, /LOẠI \| MÃ \| HÃNG \| TÊN/); assert.match(p, /mrb/); assert.match(K.eqPrompt(['A1'], 'ghi chú X'), /Thông tin thêm từ người dùng: ghi chú X/); assert.ok(!/Thông tin thêm/.test(p));
   assert.equal(require('../tu-bep').parseEqLines, K.parseEqLines);
 });
 

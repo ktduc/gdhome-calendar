@@ -1101,6 +1101,7 @@ async function handleIntegrations(req, res, urlPath, ctx) {
   if (urlPath === '/api/catalogue/equipment-list' && req.method === 'POST') {
     const body = await readJsonBody(req);
     const codes = (Array.isArray(body?.codes) ? body.codes : []).map(c => String(c || '').trim().slice(0, 60)).filter(Boolean).slice(0, 40);
+    const notes = String(body?.notes || '').trim().slice(0, 2000);
     const img = typeof body?.image === 'string' ? /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(body.image) : null;
     if (body?.image && (!img || img[2].length > 8e6)) throw httpError(400, 'Ảnh không hợp lệ hoặc quá lớn (tối đa ~6MB).');
     if (!codes.length && !img) throw httpError(400, 'Dán mã thiết bị hoặc ảnh bảng thiết bị.');
@@ -1109,7 +1110,7 @@ async function handleIntegrations(req, res, urlPath, ctx) {
     const model = ai.model || await resolveModel(ai);
     const prompt = (img ? 'Ảnh là bảng tổng hợp thiết bị bếp. Đọc từng thiết bị trong ảnh (mã, hãng, tên; kích thước nếu ảnh có). ' : 'Danh sách mã thiết bị bếp chưa phân loại: ' + codes.map(c => '"' + c + '"').join(', ') + '. ') +
       'Với mỗi thiết bị, tra thông số chính hãng (nếu ảnh / dữ liệu chưa có) và trả lời MỖI THIẾT BỊ 1 DÒNG, đúng dạng, không giải thích:\nLOẠI | MÃ | HÃNG | TÊN | KT sản phẩm rộng x sâu x cao mm | KT khoét đá rộng x sâu mm\n' +
-      'LOẠI chỉ là 1 trong: bep (bếp từ / gas / hồng ngoại âm), chau (chậu rửa), voi (vòi rửa), hut (máy hút mùi), lo (lò nướng), vs (lò vi sóng), mrb (máy rửa bát), tl (tủ lạnh), khac. Không tìm thấy thì để trống ô, không đoán số.';
+      'LOẠI chỉ là 1 trong: bep (bếp từ / gas / hồng ngoại âm), chau (chậu rửa), voi (vòi rửa), hut (máy hút mùi), lo (lò nướng), vs (lò vi sóng), mrb (máy rửa bát), tl (tủ lạnh), khac. Không tìm thấy thì để trống ô, không đoán số.' + (notes ? '\nThông tin thêm từ người dùng: ' + notes : '');
     try {
       const parts = [{text: prompt}, ...(img ? [{inline_data: {mime_type: img[1], data: img[2]}}] : [])];
       const json = await aiFetch('gemini', GEMINI_BASE + '/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {method: 'POST', headers: {'x-goog-api-key': ai.key, 'Content-Type': 'application/json'},
