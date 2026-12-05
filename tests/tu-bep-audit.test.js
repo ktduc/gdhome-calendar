@@ -55,3 +55,18 @@ test('tủ kho 600: đúng 1 cánh mở mỗi tầng (450 cũng 1)', () => {
     assert.equal(new Set(M.map(b => b.y[0])).size, 2);
   }
 });
+
+test('hít điểm khi kéo: mép tủ kề / hàng kia / đầu tường, tâm tủ dưới cho tủ trên có trục', () => {
+  const st = mk(K.sample), w = st.walls[0], lo = K.TYPES, sp = (r) => { let x = 0; return w[r].map(it => { const s = {x, w: it.w, t: it.t}; x += it.w; return s; }); };
+  const P = K.snapPts(st, 0, 'up', w.up.findIndex(x => x.t === 'hut'), []);
+  assert.ok(P.edges.includes(0) && P.edges.includes(w.len), 'đầu tường');
+  for (const s of sp('lo')) assert.ok(P.edges.includes(s.x) && P.edges.includes(s.x + s.w), 'mép tủ dưới ' + s.x);
+  const bep = sp('lo').find(s => s.t === 'bep');
+  assert.ok(P.axes.includes(bep.x + bep.w / 2), 'trục tủ dưới');
+  // tủ dưới không có trục
+  assert.deepEqual(K.snapPts(st, 0, 'lo', 1, []).axes, []);
+  // chọn điểm: trong ngưỡng thì hít, ngoài thì không; chọn điểm gần nhất
+  assert.deepEqual(K.snapPick({l: 100, r: 700}, {edges: [96, 706, 900], axes: []}, 8), {d: -4, at: 96});
+  assert.equal(K.snapPick({l: 100, r: 700}, {edges: [120], axes: []}, 8), null);
+  assert.deepEqual(K.snapPick({l: 100, r: 700}, {edges: [], axes: [405]}, 8), {d: 5, at: 405});
+});

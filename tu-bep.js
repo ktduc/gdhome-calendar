@@ -561,6 +561,26 @@
     tidy(st);
     return dst[r].indexOf(it);
   }
+  // điểm hít khi kéo tủ / kéo tay nắm đổi rộng (dọc tường wi): mép tủ kề, mép tủ hàng kia (trừ tủ gắn đang dời theo), đầu tường + đường góc;
+  // axes: tâm tủ dưới (tủ trên có trục: hút mùi, giá bát) – chỉ hít bằng tâm
+  function snapPts(st, wi, r, i, skip = []) {
+    const w = st.walls[wi], P = new Set([0, w.len]), axes = [];
+    if (cs(st, wi)) { P.add(D.lo); P.add(D.up); }
+    if (ce(st, wi) || cE(st, wi)) { P.add(w.len - D.lo); P.add(w.len - D.up); }
+    for (const k of ['lo', 'up']) for (const s of spans(w[k])) {
+      if (k === r && s.i === i || k !== r && skip.includes(s.i)) continue;
+      P.add(s.x); P.add(s.x + s.w);
+      if (k === 'lo' && r === 'up' && TYPES[s.t].g === 'lo' && TYPES[w[r][i]?.t]?.axis) axes.push(s.x + s.w / 2);
+    }
+    return {edges: [...P], axes};
+  }
+  // c: {l, r} mép trái / phải đang kéo tới; tol: ngưỡng (mm); trả {d: cần dời, at: vị trí đường dẫn} hoặc null
+  function snapPick(c, pts, tol) {
+    let best = null;
+    const t = (p, ts) => { for (const q of ts) { const d = q - p; if (Math.abs(d) <= tol && (!best || Math.abs(d) < Math.abs(best.d))) best = {d, at: q}; } };
+    t(c.l, pts.edges); t(c.r, pts.edges); t((c.l + c.r) / 2, pts.axes);
+    return best;
+  }
   // gióng thẳng tủ trên với tủ dưới gắn nó: cùng rộng + cùng mép trái; giá bát / hút mùi giữ rộng, cùng tâm.
   // Bù bằng khoảng trống ngay trước tủ trên; không có khoảng trống thì co tủ bên trái (hoặc chính tủ này) nhưng không dưới 200
   // cx: tâm đích cho trước (nút Thẳng trục) – giữ rộng, dời tâm tủ trên về cx
@@ -1743,6 +1763,13 @@
     const fixWa = () => draw.querySelectorAll('.kb-wa').forEach(g => { const m = g.ownerSVGElement?.getScreenCTM(); if (m && m.a > 0) g.setAttribute('transform', 'translate(' + g.dataset.x + ' ' + g.dataset.y + ') scale(' + 1 / m.a + ')'); });
     new MutationObserver(fixWa).observe(draw, {childList: true, subtree: true, attributes: true, attributeFilter: ['viewBox']});
     let wd = null;
+    // đường dẫn tạm khi hít: vạch dọc tại u trên mặt bằng + các mặt đứng của tường wi (dập khi render lại / thả chuột)
+    const SNAP_PX = 8, snapTol = layer => SNAP_PX / (layer.getScreenCTM()?.a || 1);
+    const snapOff = () => draw.querySelectorAll('.kb-snapl').forEach(x => x.remove());
+    const snapOn = (wi, u) => { snapOff(); if (u == null) return; draw.querySelectorAll('[data-layer]').forEach(L => {
+      const el = L.dataset.layer.startsWith('elev'); if (el && +L.dataset.wall !== wi) return; if (!el && L.dataset.layer !== 'plan') return;
+      const f = frame(st, wi), [x0, y0] = el ? [u, 0] : at(f, u, -80), [x1, y1] = el ? [u, st.ceil] : at(f, u, D.lo + 80);
+      L.insertAdjacentHTML('beforeend', '<line class="kb-snapl" x1="' + n(x0) + '" y1="' + n(y0) + '" x2="' + n(x1) + '" y2="' + n(y1) + '"/>'); }); };
     draw.addEventListener('pointerdown', e => {
       const h = e.button === 0 && sel && e.target.closest('.kb-wa');
       if (!h) return;
@@ -1756,10 +1783,16 @@
       const it = st.walls[sel.wi][sel.row][sel.i];
       let want = wd.w + wd.side * (e.clientX - wd.x) * wd.k;
       if (NOTCH(it.t)) { const sp = spans(st.walls[sel.wi][sel.row])[sel.i], Ws = TYPES[it.t].ws.map(v => ACC.has(it.t) ? v - 36 + lossOf(sp) : v); want = Ws.reduce((b, v) => Math.abs(v - want) < Math.abs(b - want) ? v : b, Ws[0]); } else want = Math.round(want / 10) * 10;
+      // hít mép phải tủ vào điểm gần (≤ 8 px màn hình); phụ kiện chỉ chọn trong các nấc cho phép
+      const x0 = spans(st.walls[sel.wi][sel.row])[sel.i].x, pts = snapPts(st, sel.wi, sel.row, sel.i, tiedOf(st, sel.wi, sel.row, sel.i)), tol = snapTol(draw.querySelector('[data-layer]')), raw = wd.w + wd.side * (e.clientX - wd.x) * wd.k;
+      let at = null;
+      if (NOTCH(it.t)) { const sp = spans(st.walls[sel.wi][sel.row])[sel.i], Ws = TYPES[it.t].ws.map(v => ACC.has(it.t) ? v - 36 + lossOf(sp) : v), h = Ws.filter(v => Math.abs(v - raw) <= tol).map(v => [v, pts.edges.find(q => Math.abs(x0 + v - q) <= .5)]).find(z => z[1] != null); if (h) { want = h[0]; at = h[1]; } }
+      else { const p = snapPick({l: x0 + want, r: x0 + want}, {edges: pts.edges, axes: []}, tol); if (p) { want = Math.round(want + p.d); at = p.at; } }
       if (want !== it.w) setW(want);
+      snapOn(sel.wi, at);
     });
-    addEventListener('pointerup', () => { if (!wd) return; const m = wd.moved; wd = null; if (m) { swallowClick = true; setTimeout(() => { swallowClick = false; }, 0); } });
-    addEventListener('pointercancel', () => { wd = null; });
+    addEventListener('pointerup', () => { if (!wd) return; snapOff(); const m = wd.moved; wd = null; if (m) { swallowClick = true; setTimeout(() => { swallowClick = false; }, 0); } });
+    addEventListener('pointercancel', () => { wd = null; snapOff(); });
     let jd = null;
     draw.addEventListener('pointerdown', e => {
       const h = e.button === 0 && e.target.closest('[data-jk]');
@@ -1798,6 +1831,7 @@
       if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
       drag.moved = true;
       drag.d = locate(drag.layer, e, drag.wi).along - drag.start;
+      { const sp = spans(st.walls[drag.wi][drag.row])[drag.i], p = snapPick({l: sp.x + drag.d, r: sp.x + sp.w + drag.d}, snapPts(st, drag.wi, drag.row, drag.i, drag.tied), snapTol(drag.layer)); if (p) drag.d += p.d; snapOn(drag.wi, p?.at); }   // hít mép / trục tủ vào điểm gần ≤ 8 px
       const q = (r, i) => '[data-m][data-wall="' + drag.wi + '"][data-row="' + r + '"][data-i="' + i + '"]';
       draw.querySelectorAll([q(drag.row, drag.i), ...drag.tied.map(i => q(other(drag.row), i))].join(',')).forEach(g => {
         const f = g.closest('[data-layer]').dataset.layer === 'plan' ? frame(st, drag.wi) : {a: [1, 0]};
@@ -1808,7 +1842,7 @@
     addEventListener('pointerup', e => {
       if (!drag) return;
       const d = drag;
-      drag = null;
+      drag = null; snapOff();
       if (!d.moved) return;
       swallowClick = true; setTimeout(() => { swallowClick = false; }, 0);
       const s = spans(st.walls[d.wi][d.row])[d.i], to = act(st).length > 1 ? hit(e) : null;
@@ -2034,7 +2068,7 @@
     return out;
   }
 
-  const api = {HS, DW, dwKinds, TYPES, H, D, FPAD, SHAPES, act, cs, ce, cE, vS, frame, islX, drawSvg, cadScript, dim, chainH, chainV, uniq, zoomPan, lv, parseSize, parseEq, parseEqLines, eqPrompt, normEqt, eqOf, stats, statsHtml, snapGaps, sample, sampleL, sampleU, audit, normalize, merge, even, spread, model, placeCorner, autoFit, encode, decode, warnings, summary, qty, limit, indexAt, move, retype, fit, fixCorner, tiedOf, relocate, resize, axisAlign, stdFit, mount};
+  const api = {HS, DW, dwKinds, TYPES, H, D, FPAD, SHAPES, act, cs, ce, cE, vS, frame, islX, drawSvg, cadScript, dim, chainH, chainV, uniq, zoomPan, snapPts, snapPick, lv, parseSize, parseEq, parseEqLines, eqPrompt, normEqt, eqOf, stats, statsHtml, snapGaps, sample, sampleL, sampleU, audit, normalize, merge, even, spread, model, placeCorner, autoFit, encode, decode, warnings, summary, qty, limit, indexAt, move, retype, fit, fixCorner, tiedOf, relocate, resize, axisAlign, stdFit, mount};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else {
     root.GDKitchen = api;

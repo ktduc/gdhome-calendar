@@ -292,3 +292,4 @@ body.kb-page main { box-sizing: border-box; max-width: 2400px; margin: 0 auto; p
 .kb-eqbulk .cmp-aibar textarea { min-height: 60px; max-height: 40vh; resize: vertical; box-sizing: border-box; padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; font-size: 13px; line-height: 1.4; }
 .kb-eqbulk .cmp-aibar .btn { white-space: nowrap; }
 .kb-eqbulk .cmp-aibar [data-qgo] { background: #eef0f2; color: #475569; border-color: #d0d5db; }
+.kb-snapl { stroke: #1d9a6c; stroke-width: 2; stroke-dasharray: 8 6; vector-effect: non-scaling-stroke; pointer-events: none; }

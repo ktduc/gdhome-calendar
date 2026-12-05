@@ -6712,6 +6712,14 @@ cases['tu-bep'] = async page => {
     assert.ok(hb && hb.width > 30 && hb.width < 60, 'Tay nắm ↔ cỡ cố định: ' + JSON.stringify(hb));
     await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2); await page.mouse.down(); await page.mouse.move(hb.x + hb.width / 2 + 60, hb.y + hb.height / 2, {steps: 6}); await page.mouse.up();
     assert.notEqual(+await page.locator('[data-w]').inputValue(), w0, 'Kéo tay nắm đổi rộng');
+    {   // hít điểm: kéo từng bước nhỏ, phải có lúc hiện vạch dẫn (mép tủ trên / đầu tường) và thả xong thì vạch mất
+      const h2 = await page.locator('[data-layer=elev] .kb-wa[data-wa="1"] rect').boundingBox(); let seen = 0;
+      await page.mouse.move(h2.x + h2.width / 2, h2.y + h2.height / 2); await page.mouse.down();
+      for (let k = 1; k <= 40; k++) { await page.mouse.move(h2.x + h2.width / 2 - 100 + k * 5, h2.y + h2.height / 2); seen += await page.locator('.kb-snapl').count() > 0; }
+      await page.mouse.up();
+      assert.ok(seen > 0, 'Kéo đổi rộng: hít điểm có vạch dẫn');
+      assert.equal(await page.locator('.kb-snapl').count(), 0, 'Thả chuột: vạch dẫn mất');
+    }
     for (let i = 0; i < 30 && await page.locator('[data-act=undo]').isEnabled(); i++) await page.locator('[data-act=undo]').click();
     await page.locator('body').click({position: {x: 3, y: 3}});
   }
@@ -6756,8 +6764,11 @@ cases['tu-bep'] = async page => {
   const nk = await box('[data-layer=plan] [data-row=lo][data-i="2"] .kb-box');
   await page.mouse.move(fr.x + fr.width / 2, fr.y + fr.height / 2);
   await page.mouse.down();
-  await page.mouse.move(nk.x + nk.width * .8, fr.y + fr.height / 2, {steps: 8});
+  let snapSeen = 0;
+  for (let k = 1; k <= 60; k++) { await page.mouse.move(fr.x + fr.width / 2 + (nk.x + nk.width * .8 - fr.x - fr.width / 2) * k / 60, fr.y + fr.height / 2); snapSeen += await page.locator('.kb-snapl').count() > 0; }
+  assert.ok(snapSeen > 0, 'Kéo tủ: hít mép tủ kề / hàng kia có vạch dẫn');
   await page.mouse.up();
+  assert.equal(await page.locator('.kb-snapl').count(), 0, 'Thả tủ: vạch dẫn mất');
   assert.match(await page.locator('[data-layer=elev] [data-row=lo][data-i="2"] title').textContent(), /Tủ lạnh/, 'Kéo trên mặt bằng: mặt đứng đổi theo');
   assert.match(await page.locator('.kb-insp').innerText(), /#3/, 'Tủ vừa kéo đang chọn');
   // kéo module từ danh sách thả vào mặt đứng (khu tủ trên)
