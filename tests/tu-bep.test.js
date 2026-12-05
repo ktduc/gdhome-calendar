@@ -722,7 +722,9 @@ test('R&D 05/12 (4): hồi tủ dưới sát đáy đá, hồi tủ cao giáp đ
   const lo = M.filter(b => b.n === 'Hồi' && b.m && b.m[1] === 'lo' && b.y[1] < 1000);
   assert.ok(lo.length && lo.every(b => b.y[1] === V.mat - 20), 'hồi tủ dưới cao tới đáy đá');
   const ki = u.walls[1].lo.findIndex(x => x.t === 'kho'), kh = M.filter(b => b.n === 'Hồi' && b.m && b.m[0] === 1 && b.m[1] === 'lo' && b.m[2] === ki);
-  assert.deepEqual(kh.map(b => b.v[1]).sort((a, b) => a - b), [564, 564], 'hồi tủ kho dừng sau cánh, cánh phủ hồi (không lòi trước cánh)');
+  assert.deepEqual(kh.map(b => b.v[1]).sort((a, b) => a - b), [564, 600], 'hồi kho: phía tủ thường dừng sau cánh (cánh phủ), phía giáp đá ra bằng mặt đá (R&D 06/12)');
+  const kd = M.filter(b => b.k === 'front' && b.m && b.m[0] === 1 && b.m[1] === 'lo' && b.m[2] === ki), hs = kh.find(b => b.v[1] === 600);
+  assert.ok(kd.length && kd.every(d => d.u[1] <= hs.u[0] + .5 || d.u[0] >= hs.u[1] - .5), 'cánh kho lọt trong hồi giáp đá');
 });
 
 test('R&D 05/12 (5): khoang bo góc đầu dãy, đá bo theo, khe móc tủ trên, LED trên mặt đứng', () => {
@@ -870,7 +872,7 @@ test('góp ý 05/12: cánh phủ hồi tủ cao, nẹp giáp tường mỏng, m�
   const M1 = K.model(K.normalize(K.sampleU()));
   for (const h of H(M1, b => b.n === 'Hồi' && b.m && b.m[1] === 'lo' && b.y[1] > 1500)) {
     const d = M1.filter(b => b.k === 'front' && b.m && b.m.join() === h.m.join());
-    assert.ok(d.length && d.every(b => b.v[0] >= h.v[1]), 'cánh nằm trước hồi');
+    assert.ok(d.length && d.every(b => b.v[0] >= h.v[1] || b.u[1] <= h.u[0] + .5 || b.u[0] >= h.u[1] - .5), 'cánh nằm trước hồi (hồi giáp đá: cánh lọt bên cạnh)');
   }
   // 2. nẹp giáp tường: 1 tấm mỏng phẳng mặt cánh + 1 thân hồi đẩy ra
   const ME = K.model(K.normalize({...K.sample(), ends: [3, 0, 0]})), np = ME.find(b => b.n === 'Nẹp giáp tường');

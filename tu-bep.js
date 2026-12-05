@@ -1070,7 +1070,9 @@
         // tủ lạnh sát tủ cao có thùng (kho…): dùng luôn hồi tủ đó, bỏ hồi tủ lạnh phía ấy cho đỡ chi phí
         const nbT = d => { const o = spans(w[r]).find(q => !q.p && (d < 0 ? Math.abs(q.x + q.w - x) < 1 : Math.abs(q.x - x1) < 1)); return !!o && TYPES[o.t].g === 'tall' && !['fridge', 'app'].includes(TYPES[o.t].f); };
         // lọt: cánh lùi vào lòng giữa 2 hồi; phía không có hồi riêng (máy rửa bát âm, tủ lạnh dùng hồi tủ kho kề) thì không lùi; gộp hồi lùi nửa hồi chung
-        const lL = O.lot && !(t.f === 'app' || t.f === 'fridge' && nbT(-1)) ? (s.shL ? K / 2 : K) : 0, lR = O.lot && !(t.f === 'app' || t.f === 'fridge' && nbT(1)) ? (s.sh ? K / 2 : K) : 0;
+        // tủ cao cạnh tủ dưới (có đá): hồi phía đó ra bằng mặt đá + kẹp lợi (DS), cánh / trương phía đó lọt vào trong hồi
+        const loN = d => { const o = spans(w[r]).find(q => !q.p && (d < 0 ? Math.abs(q.x + q.w - x) < 1 : Math.abs(q.x - x1) < 1)); return !!o && TYPES[o.t].g === 'lo'; }, stL = tall && loN(-1), stR = tall && loN(1), DS = D.lo + (O.lot ? AP - K : 0);
+        const lL = stL ? K : O.lot && !(t.f === 'app' || t.f === 'fridge' && nbT(-1)) ? (s.shL ? K / 2 : K) : 0, lR = stR ? K : O.lot && !(t.f === 'app' || t.f === 'fridge' && nbT(1)) ? (s.sh ? K / 2 : K) : 0;
         // trương: 1 thanh dựng 18 ở mặt trước (như cánh, cùng màu cánh), hồi 2 bên chạy thẳng lên trần
         if (up || tall) { const n0 = out.length; B(x + lL, x1 - lR, CB, FV, V.top, st.ceil, 'cap', 'Trương'); out.slice(n0).forEach(b => { b.bo = 1; }); }
         // đầu dãy hở (máy âm không có hồi nên bỏ qua)
@@ -1116,7 +1118,7 @@
         const yh = up || tall ? Math.max(y1, st.ceil) : y1 + 20;
         // hồi 1 tấm liền: tủ dưới phủ hồi khấu chỗ giằng trước 18 × 70; tủ trên khoét rãnh LED 21 × 9 xuyên hồi (cách tường 150)
         const hoi = (u, ex, lp, yb = 0, cn = 0) => { const ya = ex ? 0 : Math.max(yd, yb), n0 = out.length; /* hút mùi: hồi bắt đầu trên mặt hút, không thò tai */
-          B(u, u + K, 0, CZ, ya, yh, 'body', 'Hồi'); const hb = out.length > n0 ? out.at(-1) : null;
+          B(u, u + K, 0, (u < x + 1 ? stL : stR) ? DS : CZ, ya, yh, 'body', 'Hồi'); const hb = out.length > n0 ? out.at(-1) : null;
           if (!hb) return; hb.hoi = 1; if (lp) { const nw = cn ? NW : K; B(cn && u > x ? u + K - nw : u, cn && u > x ? u + K : u + nw, CB, FV, ya, y1, 'body', cn ? 'Nẹp góc' : 'Lợi gỗ'); out.at(-1).bo = 1; }   // bo: màu + vân như cánh (2D lẫn 3D)
           if (kh) notch(f, hb, CB - K, CB, y1 - 50, yh); else if (up && !hd) for (const g of grooves(wi)) if (g[0] <= hb.u[0] + .5 && g[1] >= hb.u[1] - .5 && g[3] > 0 && g[2] < CZ) notch(f, hb, Math.max(g[2], 0), Math.min(g[3], CZ), ya, ya + 9); };
 // tủ lạnh sát tủ thấp: dùng hồi tủ thấp (đoạn dưới mặt đá), chỉ còn đoạn hồi trên giữ kho trên; tủ lạnh một mình phía đó: hồi suốt như cũ
@@ -2138,7 +2140,7 @@
         const D = g.filter(b => b.k === 'front' && /^(Cánh|Mặt)/.test(b.n) && !/lõi/.test(b.n) && !b.glass); if (!D.length) continue;
         const CB = Math.min(...D.map(b => b.v[0])), FV = Math.max(...D.map(b => b.v[1])), R = row[D[0].w + '|' + D[0].m[1]];
         for (const b of g) if (/^(Hồi|Nóc|Đáy|Giằng trước)$/.test(b.n) && b.k === 'body') {
-          if (!lot && b.v[1] > CB + .5) say('Phủ: ' + tag(b) + ' nhô trước mặt sau cánh (v=' + b.v[1] + ' > ' + CB + ')');
+          if (!lot && b.v[1] > CB + .5 && !(b.n === 'Hồi' && !D.some(q => Math.min(q.u[1], b.u[1]) - Math.max(q.u[0], b.u[0]) > .5))) say('Phủ: ' + tag(b) + ' nhô trước mặt sau cánh (v=' + b.v[1] + ' > ' + CB + ')');
           if (lot && b.v[1] < FV - .5 && !g.some(q => q.n === b.n && q.v[1] >= FV - .5 && q.y[0] < b.y[1] + .5 && q.y[1] > b.y[0] - .5)) say('Lọt: ' + tag(b) + ' lùi sau mặt cánh (v=' + b.v[1] + ' < ' + FV + ')'); }
         for (const h of g) if (h.hoi && !lot && h.v[1] <= CB + .5) {   // hồi phủ: bề ngang hồi phải nằm sau cánh / lợi gỗ / ván che / nẹp (chừa khe ≤ 3)
           const cv = R.filter(q => q.m && q.v[0] >= h.v[1] - .5 && q.v[1] > h.v[1] && ov(h, q) >= 50 && (q.k === 'front' && /^(Cánh|Mặt|Ván bù)/.test(q.n) || /^(Lợi gỗ|Ván che góc|Nẹp góc|Nẹp giáp tường)$/.test(q.n))).map(q => [mn(q) - 2, mx(q) + 2]).sort((p, q) => p[0] - q[0]);
