@@ -1372,7 +1372,7 @@
       if (b.fh) { const h = b.fh, R = (x0, x1, t, u) => 'M' + n(x0) + ' ' + n(Y(u)) + 'L' + n(x1) + ' ' + n(Y(u)) + 'L' + n(x1) + ' ' + n(Y(t)) + 'L' + n(x0) + ' ' + n(Y(t)) + 'Z'; return '<path fill-rule="evenodd" d="' + R(a, c, y1, y0) + R(h.u[0], h.u[1], h.y[1], h.y[0]) + '" class="' + PCLS(b) + '"/>'; }   // pano phẳng: viền ngoài + lòng lõm, không đường mối
       if (b.fp) return '<path d="M' + b.fp.u.map(p => n(p[0]) + ' ' + n(Y(p[1]))).join('L') + 'Z" class="' + PCLS(b) + '"/>';   // mảnh khung đa giác (ghép chéo 45°: hình thang) vẽ từ chính đa giác của khối
       return '<rect x="' + n(a) + '" y="' + n(Y(y1)) + '" width="' + n(c - a) + '" height="' + n(y1 - y0) + '" class="' + PCLS(b) + '"/>'; });
-    for (const b of M.filter(b => pick(b) && b.n === 'Bản lề')) o.push('<circle cx="' + n((b.u[0] + b.u[1]) / 2) + '" cy="' + n(Y((b.y[0] + b.y[1]) / 2)) + '" r="17.5" class="kb-hinge"><title>Bản lề ' + b.hl + '</title></circle>');
+    for (const b of M.filter(b => pick(b) && b.n === 'Bản lề')) o.push('<circle cx="' + n((b.u[0] + b.u[1]) / 2) + '" cy="' + n(Y((b.y[0] + b.y[1]) / 2)) + '" r="17.5" class="kb-hinge" data-hl="' + b.hl + '"/>');
     if (!bare) for (const s of (M.syms || []).filter(pick)) {
       const [a, c] = s.u, [y0, y1] = s.y, P = pts => '<path class="kb-sym" d="' + pts.map(([k, x, y]) => k + n(x) + ' ' + n(Y(y))).join('') + '"/>';
       if (s.kind === 'swing') { const h = s.side === 'l' ? a : c, g = s.side === 'l' ? c : a; o.push(P([['M', h, y0], ['L', g, (y0 + y1) / 2], ['L', h, y1]])); }
