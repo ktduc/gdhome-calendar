@@ -159,9 +159,8 @@
       '<button type="button" class="btn btn-primary btn-sm" data-act="share">' + (client ? '✓ Chốt &amp; gửi lại GD HOME' : '🔗 Link<span class="kb-tx"> gửi</span> khách') + '</button>';
     const head = !client && document.querySelector('.app-header .shell-toolbar');
     if (head) head.prepend(acts); else rootEl.querySelector('.kb-left').prepend(acts);
-    // mọi ô số nhận chữ dán từ web ("Rộng 73 cm", "0,6 m"): ô số đổi thành ô chữ ngay khi được vẽ, lúc đổi giá trị lấy số mm đầu tiên
-    const txt = () => rootEl.querySelectorAll('input[type=number]').forEach(t => { t.type = 'text'; t.inputMode = 'decimal'; });
-    txt(); if (typeof MutationObserver !== 'undefined') new MutationObserver(txt).observe(rootEl, {childList: true, subtree: true});
+    // mọi ô số nhận chữ dán từ web ("Rộng 73 cm", "0,6 m"): dán vào ô số thì lấy số mm đầu tiên; ô chữ inputmode=decimal đổi lúc nhập xong
+    rootEl.addEventListener('paste', e => { const t = e.target; if (!t.matches?.('input[type=number]')) return; const v = mmList(e.clipboardData?.getData('text') || '')[0]; if (v == null) return; e.preventDefault(); t.value = v; t.dispatchEvent(new Event('change', {bubbles: true})); }, true);
     rootEl.addEventListener('change', e => { const t = e.target; if (t.matches?.('input[inputmode=decimal]')) { const v = mmList(t.value)[0]; if (v != null) t.value = v; } }, true);
     const q = s => rootEl.querySelector(s), draw = q('.kb-draw'), menu = q('.kb-menu'), zp = zoomPan(draw);
     // xem 3D (o.model() trả danh sách khối, o.pick(m) chọn tủ khi bấm trong 3D); nhớ kiểu xem trên máy này

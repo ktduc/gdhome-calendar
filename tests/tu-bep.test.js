@@ -700,3 +700,11 @@ test('R&D 05/12 (3): thống kê đá / ốp + số viên gạch, vật liệu �
   assert.equal(K.decode(K.encode(st)).bs.c, '#123456');
   assert.equal(K.normalize({...st, mat: {st: {n: 'Đá trắng', a: '', h: '#eeeeee'}}}).mat.st.n, 'Đá trắng');
 });
+
+test('R&D 05/12 (4): hồi tủ dưới sát đáy đá, hồi tủ cao giáp đá ra bằng mép đá', () => {
+  const u = K.normalize(K.sampleU()), M = K.model(u), V = K.lv(u);
+  const lo = M.filter(b => b.n === 'Hồi' && b.m && b.m[1] === 'lo' && b.y[1] < 1000);
+  assert.ok(lo.length && lo.every(b => b.y[1] === V.mat - 20), 'hồi tủ dưới cao tới đáy đá');
+  const ki = u.walls[1].lo.findIndex(x => x.t === 'kho'), kh = M.filter(b => b.n === 'Hồi' && b.m && b.m[0] === 1 && b.m[1] === 'lo' && b.m[2] === ki);
+  assert.deepEqual(kh.map(b => b.v[1]).sort((a, b) => a - b), [564, 600], 'hồi tủ kho giáp tủ dưới có đá sâu 600 = mép đá');
+});
