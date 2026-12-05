@@ -727,3 +727,30 @@ test('R&D 05/12 (5): khoang bo góc đầu dãy, đá bo theo, khe móc tủ tr�
   assert.ok(lowR.length >= 1 && vat.length > lowR.length && nep.length === 1, 'tủ trên: vát 2 mép hàng dưới, nẹp chặn 1 thanh');
   assert.match(K.drawSvg(s, null, true), /class="kb-ledglow" fill="url\(#kb-ledg\)"/);
 });
+
+test('R&D 05/12 (6): đọc thông số bếp nhiều định dạng, mã thiết bị lưu link, LED liền dãy giao góc, khối bo cùng màu cánh + bo trên', () => {
+  const T = [
+    ['Kích thước sản phẩm: 780R x 450S x 59C mm\nKích thước hộc bếp: 700-702R x 400-402S x 59C mm', [780, 450, 700, 400]],
+    ['Kích thước bếp (RxSxC)\t780 x 450 x 59 mm\nKích thước khoét đá (RxS)\t700 x 400 mm', [780, 450, 700, 400]],
+    ['Kích thước - Khối lượng:\nNgang 78 cm - Dọc 45 cm - Cao 5.9 cm - Nặng 10.3 kg\nKích thước lỗ đá:\nNgang 70.2 cm - Dọc 40.2 cm', [780, 450, 702, 402]],
+    ['Chiều rộng sản phẩm (mm): 730\nChiều sâu sản phẩm (mm): 430\nChiều cao sản phẩm (mm): 62\nChiều rộng mặt cắt đá (mm): 700\nChiều sâu mặt cắt đá (mm): 410', [730, 430, 700, 410]],
+    ['Kích thước mặt kính\tR730 x S430 x C82mm\nKích thước khoét đá\tR680 x D380mm', [730, 430, 680, 380]],
+  ];
+  for (const [s, v] of T) assert.deepEqual(K.parseEq(s, 'hob'), v, s.split('\n')[0]);
+  const st = K.normalize(K.sampleL()), bi = st.walls[0].lo.findIndex(x => x.t === 'bep');
+  Object.assign(st.walls[0].lo[bi], {mc: 'BHI-730, x@1', mn: 'Bosch Serie 6'});
+  const d = K.decode(K.encode(st)).walls[0].lo[bi];
+  assert.deepEqual([d.mc, d.mn], ['BHI-730, x@1', 'Bosch Serie 6']);
+  assert.match(K.summary(st), /BHI-730, x@1 Bosch Serie 6 · bếp/);
+  // LED: 1 dải mỗi tường, 2 dải giao nhau ở góc (cách tường 150), hồi tủ trên khoét rãnh
+  const M = K.model(st), led = M.filter(b => b.n === 'LED âm đáy tủ trên');
+  const a = led.find(b => b.w === 0), c = led.find(b => b.w === 1);
+  assert.ok(a.x[0] < c.x[1] && c.z[1] > a.z[0] && a.x[0] >= 150, 'LED 2 tường giao nhau, không đâm vào tường');
+  assert.ok(M.some(b => b.n === 'Hồi' && b.m?.[1] === 'up' && b.v[0] === 150 && b.v[1] === 171), 'hồi tủ trên khoét rãnh LED');
+  // khoang bo: mọi khối đánh dấu bo (cùng vật liệu cánh); chân bo lùi + chân thẳng dọc hông; kẹp lợi phủ hông
+  st.walls[0].lo.push({t: 'bo', w: 250}); st.walls[0].lo[bi].w -= 250;
+  const s2 = K.normalize(st), M2 = K.model(s2), bi2 = s2.walls[0].lo.length - 1, B = M2.filter(b => b.m?.[1] === 'lo' && b.m[2] === bi2 && b.k !== 'stone');
+  assert.ok(B.length >= 5 && B.every(b => b.bo), 'khối bo cùng màu cánh');
+  assert.equal(B.filter(b => b.n === 'Chân').length, 2);
+  assert.ok(M2.filter(b => b.n === 'Kẹp lợi' && !b.pl && b.w === 0).some(b => b.v[0] === 0 && b.v[1] < 600), 'kẹp lợi chạy dọc hông');
+});

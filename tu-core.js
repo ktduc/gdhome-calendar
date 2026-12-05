@@ -23,12 +23,14 @@
 
   // bấm đúp phóng to 3 lần quanh điểm bấm, bấm đúp lần nữa về toàn cảnh; đang phóng to thì giữ chuột giữa để kéo (pan).
   // Dùng chung tủ bếp + tủ áo; trả về hàm gọi lại sau mỗi lần vẽ lại svg
-  function zoomPan(draw) {
+  // onz(k): báo tỉ lệ phóng (1 = vừa khung) cho thanh tỉ lệ dưới bản vẽ
+  function zoomPan(draw, onz) {
     let zoom = null, pan = null;
-    const svg = () => draw.querySelector('svg'), apply = () => { if (zoom && svg()) svg().setAttribute('viewBox', zoom.map(n).join(' ')); };
+    const svg = () => draw.querySelector('svg'), fullW = () => +(svg()?.dataset.vb || '0 0 1').split(/s+/)[2] || 1;
+    const apply = () => { if (zoom && svg()) svg().setAttribute('viewBox', zoom.map(n).join(' ')); onz?.(zoom ? fullW() / zoom[2] : 1); };
     draw.addEventListener('dblclick', e => {
       const s = svg(); if (!s) return;
-      if (zoom) { zoom = null; s.setAttribute('viewBox', s.dataset.vb); return; }
+      if (zoom) { zoom = null; s.setAttribute('viewBox', s.dataset.vb); onz?.(1); return; }
       const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(s.getScreenCTM().inverse()), vb = s.viewBox.baseVal, w = vb.width / 3, h = vb.height / 3;
       s.dataset.vb = s.getAttribute('viewBox'); zoom = [p.x - w / 2, p.y - h / 2, w, h]; apply();
     });
@@ -40,7 +42,12 @@
     addEventListener('mouseup', () => { if (pan) { pan = null; draw.classList.remove('is-pan'); } });
     // vẽ lại: khung hình đổi (đổi dạng bếp, dài tường, hoàn tác…) thì bỏ phóng to cũ
     let full = null;
-    return () => { const s = svg(); if (!s) return; const v = s.getAttribute('viewBox'); if (v !== full) zoom = null; full = s.dataset.vb = v; apply(); };
+    const re = () => { const s = svg(); if (!s) return; const v = s.getAttribute('viewBox'); if (v !== full) zoom = null; full = s.dataset.vb = v; apply(); };
+    // phóng / thu theo hệ số f quanh tâm khung đang xem; f = 0: về vừa khung
+    re.by = f => { const s = svg(); if (!s) return; const vb = s.dataset.vb.split(/s+/).map(Number), v = zoom || vb, w = f ? v[2] / f : vb[2];
+      if (w >= vb[2] - .5) { zoom = null; s.setAttribute('viewBox', s.dataset.vb); onz?.(1); return; }
+      const h = w * vb[3] / vb[2], cx = v[0] + v[2] / 2, cy = v[1] + v[3] / 2; zoom = [cx - w / 2, cy - h / 2, w, h]; apply(); };
+    return re;
   }
 
 
@@ -147,8 +154,9 @@
       '<section class="kb-card kb-drawcard"><h3>' + o.title + '<small class="kb-info"></small>' +
       (o.model ? '<span class="kb-seg kb-vw" role="group" aria-label="Kiểu xem"><button type="button" data-v3="0">2D</button><button type="button" data-v3="1" title="Xem khối 3D: kéo chuột trái xoay, chuột phải kéo, lăn phóng to, bấm tủ để chọn">3D</button></span><button type="button" class="btn btn-outline btn-sm kb-nodoor" data-nodoor hidden title="Ẩn cánh, mặt ngăn kéo, tay nắm để xem ruột tủ trong 3D">Ẩn cánh</button>' : '') +
       '</h3><div class="kb-draw"></div><div class="kb-3d" hidden></div>' +
+      '<div class="kb-zbar" role="group" aria-label="Tỉ lệ xem bản vẽ"><button type="button" data-zb="0.8" title="Thu nhỏ">−</button><span>100%</span><button type="button" data-zb="1.25" title="Phóng to (hoặc bấm đúp vào hình)">+</button><button type="button" data-zb="0" title="Về vừa khung">Vừa khung</button></div>' +
       '<details class="kb-warnbox"><summary></summary><ul class="kb-warn"></ul></details><button type="button" class="btn btn-primary btn-sm kb-fitbtn" data-act="fit" hidden></button></section></div>' +
-      '<aside class="kb-side"><section class="kb-card"><h3>Bảng công năng<button type="button" class="kb-x" data-side-x title="Ẩn bảng công năng (hiện lại: nút ☰ Bảng trên thanh tiêu đề)" aria-label="Ẩn bảng công năng">✕</button></h3><div class="kb-sum"></div><footer class="kb-zoom" role="group" aria-label="Cỡ chữ bảng công năng"><button type="button" data-kz="-1" title="Thu nhỏ bảng">A−</button><span></span><button type="button" data-kz="1" title="Phóng to bảng">A+</button></footer></section></aside></div>' +
+      '<aside class="kb-side"><section class="kb-card"><h3>Bảng công năng<button type="button" class="kb-x" data-side-x title="Ẩn bảng công năng (hiện lại: nút ☰ Bảng trên thanh tiêu đề)" aria-label="Ẩn bảng công năng">✕</button></h3><div class="kb-sum"></div><footer class="kb-sidefoot"><button type="button" class="btn btn-outline btn-sm" data-side-x title="Ẩn bảng công năng (hiện lại: nút ☰ Bảng công năng góc dưới)">▾ Ẩn bảng</button></footer></section></aside></div>' +
       // bảng đang ẩn: nút nổi góc dưới phải (cạnh Việc cần làm) để bật lại, như Todo
       '<button type="button" class="kb-sidefab" data-side-x title="Hiện lại bảng công năng">☰ Bảng công năng</button><div class="kb-menu" role="menu" hidden></div>';
     const acts = document.createElement('div');
@@ -164,7 +172,8 @@
     // mọi ô số nhận chữ dán từ web ("Rộng 73 cm", "0,6 m"): dán vào ô số thì lấy số mm đầu tiên; ô chữ inputmode=decimal đổi lúc nhập xong
     rootEl.addEventListener('paste', e => { const t = e.target; if (!t.matches?.('input[type=number]')) return; const v = mmList(e.clipboardData?.getData('text') || '')[0]; if (v == null) return; e.preventDefault(); t.value = v; t.dispatchEvent(new Event('change', {bubbles: true})); }, true);
     rootEl.addEventListener('change', e => { const t = e.target; if (t.matches?.('input[inputmode=decimal]')) { const v = mmList(t.value)[0]; if (v != null) t.value = v; } }, true);
-    const q = s => rootEl.querySelector(s), draw = q('.kb-draw'), menu = q('.kb-menu'), zp = zoomPan(draw);
+    const q = s => rootEl.querySelector(s), draw = q('.kb-draw'), menu = q('.kb-menu'), zp = zoomPan(draw, k => { q('.kb-zbar span').textContent = Math.round(k * 100) + '%'; });
+    rootEl.addEventListener('click', e => { const b = e.target.closest('[data-zb]'); if (b) zp.by(+b.dataset.zb); });
     // xem 3D (o.model() trả danh sách khối, o.pick(m) chọn tủ khi bấm trong 3D); nhớ kiểu xem trên máy này
     const V3 = 'gd-kb-3d', box3 = q('.kb-3d');
     let v3 = null, on3 = false;
@@ -233,10 +242,6 @@
     // ô số cột thiết lập: nhập xong thì thôi giữ con trỏ, để Ctrl+Z / Ctrl+Y về hoàn tác phương án
     rootEl.addEventListener('change', e => { if (e.target.closest('.kb-bar')) e.target.blur?.(); });
     rootEl.addEventListener('click', e => { if (e.target.closest('[data-side-x]')) acts.querySelector('[data-act=side]').click(); });
-    // tỉ lệ chữ bảng công năng 70–200%, nhớ trên máy
-    const KZ = 'gd-kb-zoom', zoomSum = z => { z = Math.round(Math.min(2, Math.max(.7, z)) * 10) / 10; rootEl.querySelector('.kb-sum').style.zoom = z; rootEl.querySelector('.kb-zoom span').textContent = Math.round(z * 100) + '%'; try { localStorage.setItem(KZ, z); } catch { /* chỉ phiên này */ } return z; };
-    let kz = 1; try { kz = +localStorage.getItem(KZ) || 1; } catch { /* mặc định */ } kz = zoomSum(kz);
-    rootEl.addEventListener('click', e => { const b = e.target.closest('[data-kz]'); if (b) kz = zoomSum(kz + .1 * b.dataset.kz); });
     acts.addEventListener('click', e => {
       const act = e.target.closest('button')?.dataset.act, st = o.state();
       if (act === 'undo') return go(-1);

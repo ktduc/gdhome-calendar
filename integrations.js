@@ -1091,6 +1091,24 @@ async function handleIntegrations(req, res, urlPath, ctx) {
     sendJson(res, 200, { success: true, job: globalJobManager.serialize(job) });
     return true;
   }
+  // thông số thiết bị bếp theo mã (Tool tủ bếp): Gemini tra Google, trả lời theo dòng để trình duyệt tự đọc kích thước
+  if (urlPath === '/api/catalogue/equipment' && req.method === 'POST') {
+    const body = await readJsonBody(req);
+    const code = String(body?.code || '').trim().slice(0, 60), kind = {hob: 'bếp từ / bếp âm', sink: 'chậu rửa âm'}[body?.kind] || 'thiết bị bếp';
+    if (!code) throw httpError(400, 'Nhập mã thiết bị.');
+    const ai = resolveAi(await loadUserCfg(store, dataKey));
+    if (!ai || ai.provider !== 'gemini') { sendJson(res, 200, {success: false, message: 'Tự tìm theo mã cần khoá Gemini (⚙ Kết nối) – nhập tay hoặc dán thông số bên dưới.'}); return true; }
+    const model = ai.model || await resolveModel(ai);
+    const prompt = 'Tìm thông số kỹ thuật chính hãng của ' + kind + ' mã "' + code + '". Chỉ trả lời đúng các dòng sau, không giải thích, không đoán; thiếu thông tin thì bỏ dòng đó:\nHãng: ...\nTên: ...\nKích thước sản phẩm: rộng x sâu x cao mm\nKích thước khoét đá: rộng x sâu mm' + (body.kind === 'sink' ? '\nSâu lòng chậu: ... mm' : '');
+    try {
+      const json = await aiFetch('gemini', GEMINI_BASE + '/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {method: 'POST', headers: {'x-goog-api-key': ai.key, 'Content-Type': 'application/json'},
+        body: JSON.stringify({contents: [{role: 'user', parts: [{text: prompt}]}], tools: [{google_search: {}}], generationConfig: {temperature: 0}})}, {}, 60000);
+      const cand = (json.candidates || [])[0] || {}, text = ((cand.content || {}).parts || []).map(p => p.text || '').join('\n').slice(0, 3000);
+      const sources = ((cand.groundingMetadata || {}).groundingChunks || []).map(c => c.web).filter(w => w && /^https?:\/\//.test(w.uri)).slice(0, 5).map(w => ({uri: w.uri, title: String(w.title || '').slice(0, 80)}));
+      sendJson(res, 200, {success: !!text.trim(), text, sources, message: text.trim() ? '' : 'Không tìm thấy thông số cho mã này.'});
+    } catch (error) { sendJson(res, 200, {success: false, message: 'Không tìm được: ' + (error.message || 'lỗi AI')}); }
+    return true;
+  }
   if (urlPath === '/api/catalogue/web' && req.method === 'POST') {
     const body = await readJsonBody(req);
     const urls = body?.urls;
