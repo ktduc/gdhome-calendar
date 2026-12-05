@@ -176,6 +176,9 @@
     {len: 2400, lo: [m('kho'), m('canh'), m('nk', 500)], up: [m('trong', 450), m('tc'), m('tc', 600)]}, ...EXTRA(),
   ], island: false, aisle: 1200});
   // Dữ liệu từ link/bộ nhớ: chỉ nhận loại tủ đã biết, số đo trong khoảng hợp lý (link ai cũng sửa được)
+  // bảng thiết bị dán hàng loạt / đọc từ ảnh: {k: loại, c: mã, b: hãng, n: tên, p: KT sản phẩm, u: KT khoét đá}
+  const EQK = {bep: 'Bếp', chau: 'Chậu', voi: 'Vòi', hut: 'Hút mùi', lo: 'Lò nướng', vs: 'Vi sóng', mrb: 'Máy rửa bát', tl: 'Tủ lạnh', khac: 'Khác'};
+  const normEqt = L => (Array.isArray(L) ? L : []).filter(x => x && EQK[x.k]).slice(0, 60).map(x => ({k: x.k, ...Object.fromEntries(['c', 'b', 'n', 'p', 'u'].map(f => [f, String(x[f] || '').slice(0, f === 'n' ? 120 : 80)]))}));
   function normalize(raw) {
     const src = raw && typeof raw === 'object' ? raw : {};
     const row = (list, r) => (Array.isArray(list) ? list : []).slice(0, 40)
@@ -186,7 +189,7 @@
     });
     const op = src.opt || {}, opt = {khe: !!op.khe, lot: !!op.lot, pano: !!op.pano}, shape = Object.hasOwn(SHAPES, src.shape) ? src.shape : 'I';
     const ow = src.own || {}, own = {a: ow.a === 1 ? 1 : 0, b: ow.b === 0 ? 0 : 2};
-    return tidy({shape, ceil: clamp(src.ceil || H.ceil, 2200, 4500), walls, opt, own, bs: normBs(src.bs), ct: {j: [0, 1, 2, 3].map(i => (Array.isArray(src.ct?.j?.[i]) ? src.ct.j[i] : []).slice(0, 10).map(x => clamp(x, 0, 9000)).sort((p, q) => p - q))}, mat: normMat(src.mat), ends: [0, 1, 2].map(i => (+src.ends?.[i] || 0) & 3), island: !!src.island && shape !== 'II', aisle: clamp(src.aisle || 1200, 800, 3000), ix: src.ix == null || src.ix === '' ? null : clamp(src.ix, 0, 9000)});
+    return tidy({shape, ceil: clamp(src.ceil || H.ceil, 2200, 4500), walls, opt, own, eqt: normEqt(src.eqt), bs: normBs(src.bs), ct: {j: [0, 1, 2, 3].map(i => (Array.isArray(src.ct?.j?.[i]) ? src.ct.j[i] : []).slice(0, 10).map(x => clamp(x, 0, 9000)).sort((p, q) => p - q))}, mat: normMat(src.mat), ends: [0, 1, 2].map(i => (+src.ends?.[i] || 0) & 3), island: !!src.island && shape !== 'II', aisle: clamp(src.aisle || 1200, 800, 3000), ix: src.ix == null || src.ix === '' ? null : clamp(src.ix, 0, 9000)});
   }
   // vật liệu: thùng / cánh, tủ dưới / tủ trên độc lập (lb lf ub uf) – mã gỗ từ Dữ liệu dùng chung: n tên, a ảnh map (tên asset), h màu
   const MATS = [['lb', 'Thùng dưới'], ['lf', 'Cánh dưới'], ['ub', 'Thùng trên'], ['uf', 'Cánh trên'], ['st', 'Mặt đá']];   // st: đá mặt bếp, ốp tường đá dùng chung
@@ -1371,7 +1374,7 @@
     const eqList = () => act(st).flatMap(wi => spans(st.walls[wi].lo).filter(s => !s.p && hasEq(s)).map(s => ({wi, i: s.i, it: st.walls[wi].lo[s.i]})));
     function paintEq() {
       const L = eqList();
-      dlg.innerHTML = '<div class="kb-eqbox"><header><b>Thông tin thiết bị</b><span>Nhập mã rồi bấm 🔎 để tự tìm thông số (cần khoá Gemini ở ⚙ Kết nối), hoặc nhập tay / dán nguyên đoạn thông số từ web</span><button type="button" data-eqx aria-label="Đóng">×</button></header>' +
+      dlg.innerHTML = '<div class="kb-eqbox"><header><b>Thông tin thiết bị</b><span>Nhập mã rồi bấm 🔎 để tự tìm thông số (cần khoá Gemini ở ⚙ Kết nối), hoặc nhập tay / dán nguyên đoạn thông số từ web</span><button type="button" data-eqx aria-label="Đóng">×</button></header>' + bulkHtml() +
         (L.length ? L.map(({wi, i, it}) => { const k = eqOf(it), hob = TYPES[it.t].top === 'hob', key = wi + '.' + i, F = (j, lab) => '<label>' + lab + ' <input type="number" data-qk="' + j + '" value="' + k[j] + '"></label>';
           return '<section data-q="' + key + '"><h4>' + WN(wi) + ' · ' + TYPES[it.t].name + ' ' + it.w + '</h4>' +
             '<div class="kb-eqrow"><label>Mã <input type="text" data-qm value="' + E(it.mc) + '" placeholder="vd ' + (hob ? 'BHI-730' : 'HS-8245') + '"></label><button type="button" class="btn btn-primary btn-sm" data-qf>🔎 Tìm theo mã</button><label class="kb-eqn">Tên / hãng <input type="text" data-qn value="' + E(it.mn) + '"></label></div>' +
@@ -1379,6 +1382,58 @@
             '<textarea data-qp rows="3" placeholder="Dán thông số từ web, vd:&#10;Kích thước sản phẩm: 780R x 450S x 59C mm&#10;Kích thước khoét đá (RxS) 700 x 400 mm"></textarea><p class="kb-eqmsg" data-qs></p></section>'; }).join('')
           : '<p class="kb-muted">Chưa có tủ chậu / tủ bếp nấu trong phương án.</p>') + '</div>';
     }
+    // dán hàng loạt mã (không cần phân loại) hoặc ảnh bảng tổng hợp thiết bị -> tra + phân loại thành bảng; bếp / chậu tự gán vào tủ tương ứng
+    let bulkTxt = '', bulkImg = '';
+    const TOPK = {bep: 'hob', chau: 'sink'}, eqName = x => [x.b, x.n].filter(Boolean).join(' ').slice(0, 120);
+    const eqSpec = x => 'Kích thước sản phẩm: ' + x.p + '\nKích thước khoét đá: ' + x.u;
+    function bulkHtml() {
+      const L = eqList(), T = (st.eqt || []).map((x, j) => [x, j]).sort((a, b) => Object.keys(EQK).indexOf(a[0].k) - Object.keys(EQK).indexOf(b[0].k));
+      return '<section class="kb-eqbulk"><h4>Dán hàng loạt / ảnh bảng thiết bị</h4>' +
+        '<textarea data-qb rows="2" placeholder="Dán nhiều mã một lúc, không cần phân loại (mỗi dòng hoặc cách nhau dấu phẩy) – vd: BHI-730, HS-8245, LC-90…">' + E(bulkTxt) + '</textarea>' +
+        '<div class="kb-eqrow"><div class="kb-eqimg" tabindex="0" data-qimg title="Bấm vào đây rồi Ctrl+V để dán ảnh, hoặc bấm đúp để chọn ảnh">' + (bulkImg ? '<img src="' + bulkImg + '" alt="Ảnh bảng thiết bị"><button type="button" data-qimgx title="Bỏ ảnh">✕</button>' : '🖼 Dán ảnh bảng tổng hợp thiết bị (Ctrl+V) · bấm đúp chọn ảnh') + '</div>' +
+        '<button type="button" class="btn btn-primary btn-sm" data-qgo>🔎 Tra &amp; phân loại</button><span class="kb-eqmsg" data-qbs></span></div>' +
+        (T.length ? '<table class="kb-eqt"><thead><tr><th>Loại</th><th>Mã</th><th>Hãng / tên</th><th>KT sản phẩm</th><th>KT khoét đá</th><th>Gán vào tủ</th><th></th></tr></thead><tbody>' +
+          T.map(([x, j]) => { const top = TOPK[x.k], opts = top ? L.filter(o => TYPES[o.it.t].top === top) : [];
+            return '<tr data-qt="' + j + '"><td>' + EQK[x.k] + '</td><td><b>' + E(x.c) + '</b></td><td>' + E(eqName(x)) + '</td><td>' + E(x.p) + '</td><td>' + E(x.u) + '</td><td>' +
+              (top ? '<select data-qa><option value="">–</option>' + opts.map(o => '<option value="' + o.wi + '.' + o.i + '"' + (o.it.mc && o.it.mc === x.c ? ' selected' : '') + '>' + WN(o.wi) + ' · ' + TYPES[o.it.t].s + ' ' + o.it.w + '</option>').join('') + '</select>' : '<span class="kb-muted">–</span>') +
+              '</td><td><button type="button" class="kb-x" data-qdel title="Bỏ dòng">✕</button></td></tr>'; }).join('') + '</tbody></table>' : '') + '</section>';
+    }
+    const assignEq = (x, it) => { it.mc = x.c; const nm = eqName(x); if (nm) it.mn = nm; const z = parseEq(eqSpec(x), TYPES[it.t].top); if (z) qSet(it, z); };
+    async function loadImg(f) {
+      const bm = await createImageBitmap(f), k = Math.min(1, 2000 / Math.max(bm.width, bm.height)), c = document.createElement('canvas');
+      c.width = Math.round(bm.width * k); c.height = Math.round(bm.height * k); c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height);
+      bulkImg = c.toDataURL('image/jpeg', .85); paintEq();
+    }
+    dlg.addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])].find(f => /^image\//.test(f.type)); if (!f) return; e.preventDefault(); loadImg(f).catch(() => {}); });
+    dlg.addEventListener('dblclick', e => { if (!e.target.closest('[data-qimg]')) return; const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.onchange = () => inp.files[0] && loadImg(inp.files[0]).catch(() => {}); inp.click(); });
+    dlg.addEventListener('input', e => { if (e.target.hasAttribute('data-qb')) bulkTxt = e.target.value; });
+    dlg.addEventListener('click', async e => {
+      if (e.target.closest('[data-qimgx]')) { bulkImg = ''; return paintEq(); }
+      const del = e.target.closest('[data-qdel]');
+      if (del) { st.eqt.splice(+del.closest('[data-qt]').dataset.qt, 1); commit(); return paintEq(); }
+      const go = e.target.closest('[data-qgo]'); if (!go) return;
+      const codes = [...new Set(bulkTxt.split(/[\n,;\t]+/).map(v => v.trim()).filter(Boolean))].slice(0, 40), msg = dlg.querySelector('[data-qbs]');
+      if (!codes.length && !bulkImg) { msg.textContent = 'Dán mã hoặc ảnh bảng thiết bị trước.'; return; }
+      go.disabled = true; msg.textContent = 'Đang tra ' + (bulkImg ? 'ảnh bảng thiết bị' : codes.length + ' mã') + '… (có thể mất 1 phút)';
+      try {
+        const body = {codes, ...(bulkImg ? {image: bulkImg} : {})}, r = root.GDHomeShell?.api ? await root.GDHomeShell.api('/api/catalogue/equipment-list', {method: 'POST', body}) : await (await fetch('/api/catalogue/equipment-list', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)})).json();
+        if (!r?.success) { msg.textContent = r?.message || 'Không tra được.'; go.disabled = false; return; }
+        // gộp vào bảng (mã trùng thì cập nhật), rồi tự gán bếp / chậu vào tủ cùng loại còn trống mã
+        const items = normEqt(r.items);
+        for (const x of items) { const j = st.eqt.findIndex(y => x.c && y.c === x.c); if (j >= 0) st.eqt[j] = x; else st.eqt.push(x); }
+        let n = 0; const used = new Set();
+        for (const x of items.filter(x => TOPK[x.k])) { const o = eqList().find(o => TYPES[o.it.t].top === TOPK[x.k] && !used.has(o) && (!o.it.mc || o.it.mc === x.c)); if (o) { used.add(o); assignEq(x, o.it); n++; } }
+        st.eqt = normEqt(st.eqt); bulkTxt = ''; bulkImg = ''; commit(); paintEq();
+        const m2 = dlg.querySelector('[data-qbs]'); if (m2) m2.textContent = 'Đã phân loại ' + items.length + ' thiết bị' + (n ? ', tự gán ' + n + ' vào tủ chậu / bếp' : '') + ' – kiểm tra lại với catalogue.';
+      } catch (err) { msg.textContent = err.message || 'Lỗi tra cứu'; go.disabled = false; }
+    });
+    dlg.addEventListener('change', e => {
+      const t = e.target; if (!t.hasAttribute('data-qa')) return;
+      e.stopImmediatePropagation();
+      const x = st.eqt[+t.closest('[data-qt]').dataset.qt], [wi, i] = t.value.split('.').map(Number), it = t.value && st.walls[wi]?.lo[i];
+      if (x && it) { assignEq(x, it); commit(); }
+      paintEq();
+    });
     const qItem = el => { const [wi, i] = el.closest('[data-q]').dataset.q.split('.').map(Number); return st.walls[wi]?.lo[i]; };
     const qSet = (it, z) => { const k = eqOf(it); z.forEach((x, i) => { if (x) k[i] = x; }); it.k = k.map(x => clamp(x, 20, 1500)); };
     const openEq = () => { paintEq(); dlg.hidden = false; };

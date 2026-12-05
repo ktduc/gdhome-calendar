@@ -767,3 +767,9 @@ test('R&D 05/12 (6): đọc thông số bếp nhiều định dạng, mã thiế
   assert.equal(B.filter(b => b.n === 'Chân').length, 2);
   assert.ok(M2.filter(b => b.n === 'Kẹp lợi' && !b.pl && b.w === 0).some(b => b.v[0] === 0 && b.v[1] < 600), 'kẹp lợi chạy dọc hông');
 });
+
+test('R&D 05/12 (8): bảng thiết bị dán hàng loạt lưu trong phương án, bỏ loại lạ', () => {
+  const s = K.normalize({...K.sample(), eqt: [{k: 'bep', c: 'BHI-730', p: '780 x 450 x 59', u: '700 x 400'}, {k: 'xx', c: 'A'}, {k: 'mrb', c: 'SMV', n: 'Máy rửa bát'}]});
+  assert.deepEqual(s.eqt.map(x => [x.k, x.c]), [['bep', 'BHI-730'], ['mrb', 'SMV']]);
+  assert.deepEqual(K.parseEq('Kích thước sản phẩm: ' + s.eqt[0].p + '\nKích thước khoét đá: ' + s.eqt[0].u, 'hob'), [780, 450, 700, 400]);
+});

@@ -266,4 +266,13 @@ body.kb-page main { box-sizing: border-box; max-width: 2400px; margin: 0 auto; p
 .kb-eqrow .kb-eqn input { width: 260px; }
 .kb-eqbox textarea { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid #d8d2c8; border-radius: 8px; font: inherit; resize: vertical; }
 .kb-eqmsg { margin: 4px 0 0; color: #8a7f72; font-size: 12px; }
+/* dán hàng loạt / ảnh bảng thiết bị */
+.kb-eqbulk h4 { margin-bottom: 6px; }
+.kb-eqimg { position: relative; display: flex; align-items: center; justify-content: center; min-width: 260px; min-height: 44px; max-width: 420px; padding: 6px 10px; border: 1px dashed #c9bfb1; border-radius: 8px; color: #8a7f72; font-size: 12px; cursor: pointer; }
+.kb-eqimg:focus { outline: 2px solid var(--gd-primary, #7a1f2b); }
+.kb-eqimg img { max-width: 100%; max-height: 160px; }
+.kb-eqimg button { position: absolute; top: 2px; right: 2px; border: 0; background: #fff; border-radius: 50%; cursor: pointer; }
+.kb-eqt { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: 12.5px; }
+.kb-eqt th, .kb-eqt td { padding: 4px 6px; border-bottom: 1px solid #ece7df; text-align: left; vertical-align: middle; }
+.kb-eqt th { color: #8a7f72; font-weight: 500; }
 @media print { .kb-eqdlg { display: none !important; } }
