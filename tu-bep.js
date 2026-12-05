@@ -1107,7 +1107,7 @@
         // tủ trên dùng tay nắm (không khe móc, không lọt): trước hồi ghép lợi gỗ nhô ra, cánh thành cánh lọt ở đầu đó; đầu giáp góc xử lí bằng ván che / nẹp góc
         const cnd = t.corner && cE(st, wi) && s.i === w[r].length - 1, LIP = up && !O.khe && !O.lot && !hd && t.f !== 'open';
         const adj = d => spans(w[r]).some(q => !q.p && TYPES[q.t].g !== 'gap' && Math.abs(d < 0 ? q.x + q.w - x : q.x - x1) < 1), lipL = LIP && !(t.corner && !cnd) && !adj(-1), lipR = LIP && !(t.corner && cnd) && !adj(1), // lợi gỗ cùng màu cánh (k front); đầu dãy giáp góc L (có dãy tủ trên của tường kia): nẹp góc = tấm cánh rộng NW (40, chừa tay nắm) phủ trước hồi, cánh kề phủ lên đó
-        cornL = lipL && x <= D.up + 1 && nbS(st, wi) >= 0, cornR = lipR && x1 >= w.len - D.up - 1 && nbE(st, wi) >= 0, NW = Math.max(nep(st), K),
+        cornL = lipL && x <= D.up + 1 && nbS(st, wi) >= 0, cornR = lipR && x1 >= w.len - D.up - 1 && nbE(st, wi) >= 0, NW = K,
         INL = lipL ? (cornL ? NW : s.shL ? K / 2 : K) : lL, INR = lipR ? (cornR ? NW : s.sh ? K / 2 : K) : lR;
         if (!isApp) {
         // hồi kết ngoài (đầu dãy hở) chạm sàn; tủ dưới phủ hồi: hồi khấu chỗ giằng trước 18 × 70
@@ -1296,6 +1296,22 @@
       const f = frame(st, q.w), uv = (x, z) => [(x - f.o[0]) * f.a[0] + (z - f.o[1]) * f.a[1], (x - f.o[0]) * f.d[0] + (z - f.o[1]) * f.d[1]], c = [uv(q.x[0], q.z[0]), uv(q.x[1], q.z[1])];
       q.u = [Math.min(c[0][0], c[1][0]), Math.max(c[0][0], c[1][0])]; q.v = [Math.min(c[0][1], c[1][1]), Math.max(c[0][1], c[1][1])];
     }
+    // nẹp góc chữ V: nẹp tủ góc (Q, theo mặt cánh dãy này) + nẹp đầu dãy kia (P, bo) gặp nhau vát 45° ở ô góc S (đang thuộc ván che góc V) – cạnh ngoài liền mạch với vệt cánh
+    for (const P of out.filter(b => b.n === 'Nẹp góc' && b.bo && !b.pl)) for (const Q of out.filter(b => b.n === 'Nẹp góc' && !b.bo && !b.pl && b.m && b.m[1] === P.m?.[1])) {
+      const tq = Q.x[1] - Q.x[0] < Q.z[1] - Q.z[0] ? 'x' : 'z', tp = tq === 'x' ? 'z' : 'x';   // tq: trục mỏng của Q = trục dài của P
+      if (P.w === Q.w || P.y[0] >= Q.y[1] || Q.y[0] >= P.y[1]) continue;
+      const S = {[tp]: P[tp], [tq]: Q[tq]}, pS = Math.abs(P[tq][0] - S[tq][1]) < .5 ? 1 : Math.abs(P[tq][1] - S[tq][0]) < .5 ? 0 : -1, qS = Math.abs(Q[tp][0] - S[tp][1]) < .5 ? 1 : Math.abs(Q[tp][1] - S[tp][0]) < .5 ? 0 : -1;
+      if (pS < 0 || qS < 0) continue;
+      const V = out.find(b => b.n === 'Ván che góc' && String(b.m) === String(Q.m) && b[tq][0] <= S[tq][0] + .5 && b[tq][1] >= S[tq][1] - .5 && b[tp][0] <= S[tp][0] + .5 && b[tp][1] >= S[tp][1] - .5);
+      if (!V) continue;
+      if (Math.abs(V[tp][1] - S[tp][1]) < .5) V[tp][1] = S[tp][0]; else V[tp][0] = S[tp][1];   // ván che nhường ô góc
+      P[tq] = [Math.min(P[tq][0], S[tq][0]), Math.max(P[tq][1], S[tq][1])]; Q[tp] = [Math.min(Q[tp][0], S[tp][0]), Math.max(Q[tp][1], S[tp][1])];
+      const O = {[tp]: S[tp][qS], [tq]: S[tq][pS]};
+      const poly = (b, drop) => [[b.x[0], b.z[0]], [b.x[1], b.z[0]], [b.x[1], b.z[1]], [b.x[0], b.z[1]]].map(c => Math.abs(c[0] - drop.x) < .5 && Math.abs(c[1] - drop.z) < .5 ? [O.x, O.z] : c);
+      P.pl = poly(P, {[tp]: S[tp][qS], [tq]: S[tq][1 - pS]}); Q.pl = poly(Q, {[tp]: S[tp][1 - qS], [tq]: S[tq][pS]});
+      for (const q of [P, Q, V]) { const f = frame(st, q.w), uv = (x, z) => [(x - f.o[0]) * f.a[0] + (z - f.o[1]) * f.a[1], (x - f.o[0]) * f.d[0] + (z - f.o[1]) * f.d[1]], c = [uv(q.x[0], q.z[0]), uv(q.x[1], q.z[1])];
+        q.u = [Math.min(c[0][0], c[1][0]), Math.max(c[0][0], c[1][0])]; q.v = [Math.min(c[0][1], c[1][1]), Math.max(c[0][1], c[1][1])]; }
+    }
     // nẹp chặn khe móc tràn sang 2 bên che mép hồi hở (hồi chung 2 tủ: mỗi bên tới giữa hồi), hồi khấu theo nẹp. Lọt hồi: nẹp nằm trong lòng, giữ nguyên
     if (!(st.opt || {}).lot) {
       const NP = out.filter(b => b.n === 'Nẹp chặn khe móc'), HO = out.filter(b => b.hoi), ov = (p, q) => p.y[0] < q.y[1] && q.y[0] < p.y[1];
@@ -1331,9 +1347,9 @@
   // chiếu khối 3D lên mặt đứng (u dọc tường, cao): khối xa vẽ trước, khối bị 1 khối gần hơn che kín thì bỏ. bare: bỏ cánh / tay nắm / khe.
   // Tay nắm nhỏ -> núm tròn, dài -> thanh; kí hiệu cánh (nét đứt) lấy từ M.syms: mở – từ 2 góc phía tay nắm về giữa cạnh bản lề, kéo – chéo, nâng – từ 2 góc dưới lên giữa cạnh trên
   // tấm gỗ lộ mặt ngoài, theo vật liệu cánh (mặt đứng gọn vẫn vẽ): ván che + nẹp góc, nẹp chèn, đáy / hộp gỗ hút mùi, đợt ngang
-  const FACE = /^(Ván che góc|Nẹp góc|Nẹp chèn|Đợt ngang)$/;
+  const FACE = /^(Ván che góc|Nẹp góc|Nẹp chèn|Đợt ngang)$/, FACEC = /^(Nẹp góc|Nẹp chèn|Đợt ngang)$/;   // FACEC: tô màu cánh (ván che góc màu thùng)
   const PCLS = b => (Math.abs(b.u[1] - b.u[0]) > b.y[1] - b.y[0] ? 'kb-gh ' : '') + PCLS0(b);
-  const PCLS0 = b => b.pvc ? 'kb-pvc' : b.bo ? 'kb-door' + (b.m ? ' kb-r-' + b.m[1] : '') : FACE.test(b.n) ? (b.n === 'Ván che góc' ? 'kb-blind ' : '') + 'kb-door' + (b.m ? ' kb-r-' + b.m[1] : '') : b.glass ? 'kb-gl' : b.k === 'front' ? (/lõi pano/.test(b.n) ? 'kb-door kb-pano' : 'kb-door') + (b.m ? ' kb-r-' + b.m[1] : '') : /^(Chân|Nẹp chặn khe móc)$/.test(b.n) ? 'kb-plinth' + (b.m ? ' kb-r-' + b.m[1] : '') : b.n === 'Khe móc' ? 'kb-khe' : b.n === 'Ván che góc' ? 'kb-blind' : ({body: 'kb-panel', acc: 'kb-acc', app: 'kb-app', stone: 'kb-top', plinth: 'kb-plinth', cap: 'kb-cap', splash: 'kb-splash', led: 'kb-led'}[b.k] || 'kb-panel') + (b.k === 'body' && b.m ? ' kb-r-' + b.m[1] : '');
+  const PCLS0 = b => b.pvc ? 'kb-pvc' : b.bo ? 'kb-door' + (b.m ? ' kb-r-' + b.m[1] : '') : FACEC.test(b.n) ? 'kb-door' + (b.m ? ' kb-r-' + b.m[1] : '') : b.glass ? 'kb-gl' : b.k === 'front' ? (/lõi pano/.test(b.n) ? 'kb-door kb-pano' : 'kb-door') + (b.m ? ' kb-r-' + b.m[1] : '') : /^(Chân|Nẹp chặn khe móc)$/.test(b.n) ? 'kb-plinth' + (b.m ? ' kb-r-' + b.m[1] : '') : b.n === 'Khe móc' ? 'kb-khe' : b.n === 'Ván che góc' ? 'kb-blind' : ({body: 'kb-panel', acc: 'kb-acc', app: 'kb-app', stone: 'kb-top', plinth: 'kb-plinth', cap: 'kb-cap', splash: 'kb-splash', led: 'kb-led'}[b.k] || 'kb-panel') + (b.k === 'body' && b.m ? ' kb-r-' + b.m[1] : '');
   function proj(M, pick, Y, bare) {
     const box = b => [Math.min(...b.u), b.y[0], Math.max(...b.u), b.y[1]], keep = [], cover = [];
     for (const b of M.filter(b => pick(b) && b.k !== 'wall' && !(bare && (b.k === 'front' || b.bo && /^(Lợi gỗ|Nẹp góc)$/.test(b.n) || /^Tay nắm|^Khe móc$/.test(b.n)))).sort((p, q) => q.v[1] - p.v[1])) {
@@ -1360,7 +1376,7 @@
   // vật liệu cho mặt cắt (khi Hiện vật liệu): cùng khoá map như mặt đứng, tấm đứng xoay vân; matDefs có luật tô + tối hơn 1 tông cho mặt bị cắt
   const mvc = (b, tall) => {
     const rw = b.m && b.m[1] === 'up' ? 'u' : 'l', pl = b.k === 'plinth' && /^(Chân|Nẹp chặn khe móc)$/.test(b.n) || !!b.bo;
-    const key = b.pvc ? '' : b.k === 'stone' && b.n === 'Đá' ? 'st' : b.k === 'splash' ? 'bs' : b.m && (b.k === 'front' || pl || FACE.test(b.n)) ? rw + 'f' : b.m && b.k === 'body' ? rw + 'b' : '';
+    const key = b.pvc ? '' : b.k === 'stone' && b.n === 'Đá' ? 'st' : b.k === 'splash' ? 'bs' : b.m && (b.k === 'front' || pl || FACEC.test(b.n)) ? rw + 'f' : b.m && b.k === 'body' ? rw + 'b' : '';
     return key ? ' kb-mv-' + key + (tall && key !== 'st' && key !== 'bs' ? '-v' : '-h') : '';
   };
   function slice(M, wi, uc, x0, k, Y, wall) {
@@ -1565,7 +1581,7 @@
         // chân tủ + nẹp khe móc cùng vật liệu / màu với cánh
         if (b.glass) return on ? {...b, on: 1} : {...b, col: 'glass'};
         if (b.pvc) return on ? {...b, on: 1} : {...b, col: 'pvc'};   // thùng tủ chậu: PVC, màu riêng, không map gỗ thùng
-        const pl = b.k === 'plinth' && /^(Chân|Nẹp chặn khe móc)$/.test(b.n) || !!b.bo, fr = b.k === 'front' || pl || FACE.test(b.n), key = b.m && (b.k === 'body' || b.k === 'front' || pl) ? (b.m[1] === 'up' ? 'u' : 'l') + (fr ? 'f' : 'b') : '', tex = key && st.mat[key];
+        const pl = b.k === 'plinth' && /^(Chân|Nẹp chặn khe móc)$/.test(b.n) || !!b.bo, fr = b.k === 'front' || pl || FACEC.test(b.n), key = b.m && (b.k === 'body' || b.k === 'front' || pl) ? (b.m[1] === 'up' ? 'u' : 'l') + (fr ? 'f' : 'b') : '', tex = key && st.mat[key];
         const tx = tex || bsTex(st, b);
         return on || tx || pl ? Object.assign({}, b, on ? {on: 1} : {}, tx ? {tex: tx} : {}, pl ? {col: 'front'} : {}) : b;
       }),

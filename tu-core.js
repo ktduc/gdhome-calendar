@@ -362,6 +362,7 @@
       const R = {}; A.forEach((ax, k) => R[ax] = [Math.max(a[ax][0], b[ax][0]), Math.min(a[ax][1], b[ax][1])]);
       let v = d[0] * d[1] * d[2];
       if (a.fp && b.fp && a.fp.ax === b.fp.ax) v = clipArea(a.fp.w, b.fp.w) * d[a.fp.ax === 'x' ? 2 : 0];   // khung ghép chéo: chỉ tính phần đa giác giao nhau
+      else if (a.pl || b.pl) { const pg = o => o.pl || [[o.x[0], o.z[0]], [o.x[1], o.z[0]], [o.x[1], o.z[1]], [o.x[0], o.z[1]]]; v = clipArea(pg(a), pg(b)) * d[1]; }   // nẹp vát / ván bo: đa giác mặt bằng
       for (const o of [a, b]) for (const c of o.ct || []) { const t = {...R, [c.a]: [Math.max(R[c.a][0], c.r[0]), Math.min(R[c.a][1], c.r[1])], y: [Math.max(R.y[0], c.y[0]), Math.min(R.y[1], c.y[1])]}; const w = A.map(ax => t[ax][1] - t[ax][0]); if (w.every(x => x > 0)) v -= w[0] * w[1] * w[2]; }
       for (const o of [a, b]) for (const h of o.ho || []) { const xs = h.map(p => p[0]), zs = h.map(p => p[1]), w = [Math.min(R.x[1], Math.max(...xs)) - Math.max(R.x[0], Math.min(...xs)), Math.min(R.z[1], Math.max(...zs)) - Math.max(R.z[0], Math.min(...zs))]; if (w[0] > 0 && w[1] > 0) v -= w[0] * w[1] * d[1]; }   // lỗ xuyên tấm (ho: đa giác x, z)
       if (v > 1) say('Lấn ' + mm(Math.min(...d)) + ' mm: ' + nm(a) + ' × ' + nm(b));
