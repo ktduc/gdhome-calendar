@@ -13,6 +13,20 @@
 .kb-grp[open] > summary::before { transform: rotate(90deg); }
 .kb-grp:not([open]) { padding-bottom: 4px; }
 .kb-setup .kb-grp { gap: 5px 6px; }
+/* mỗi ô 1 dòng: nhãn | số | chọn (đầu tường cùng dòng với dài tường) */
+.kb-setup .kb-grp > label { display: grid; grid-template-columns: 58px 64px minmax(0, 1fr); align-items: center; gap: 4px; width: 100%; font-size: 12.5px; line-height: 1.2; }
+.kb-setup .kb-grp > label > select:first-child, .kb-setup .kb-grp > label > input[type=text]:first-child { grid-column: 2 / -1; }
+.kb-setup .kb-grp > label > select { width: 100%; max-width: none; min-width: 0; padding: 0 4px; }
+.kb-setup .kb-grp > label > input[type=number] { width: 64px; padding: 0 6px; }
+.kb-setup .kb-grp > label.kb-bsj { grid-template-columns: minmax(0, 1fr) 110px; }
+.kb-setup .kb-grp > label.kb-bsj > input { grid-column: 2; width: 100%; }
+.kb-setup .kb-grp > label.kb-bst { display: flex; flex-wrap: wrap; }
+.kb-setup .kb-grp > label.kb-bst > input { width: 56px; }
+.kb-setup .kb-grp > label > .btn { padding: 2px 6px; white-space: nowrap; }
+/* nút chọn: lưới đều cột, nút lệnh 2 cột */
+.kb-setup .kb-grp > .kb-seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; }
+.kb-setup .kb-grp > .kb-seg > button { padding: 3px 4px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kb-setup .kb-grp > .btn { flex: 1 1 calc(50% - 6px); min-width: 0; padding: 4px 6px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kb-setup .kb-grp input[type=number], .kb-setup .kb-grp input[type=text], .kb-setup .kb-grp select { height: 28px; }
 /* nút thao tác: trên thanh tiêu đề (Tool nhỏ) hoặc đầu cột trái (trang khách) */
 .kb-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
