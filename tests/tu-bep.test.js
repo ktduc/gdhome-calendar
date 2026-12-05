@@ -536,3 +536,12 @@ test('nấc cố định: lớn 600-900, trung 450/600, nhỏ 250-450, góc liê
   st = K.normalize({shape: 'I', ceil: 2300, walls: [{len: 2000, lo: [{t: 'kho', w: 450}], up: []}]});
   assert.ok(K.model(st).some(b => b.n.startsWith('Rổ đồ khô')));
 });
+
+test('tủ kho đồ khô: khoang phụ kiện lòng ≥ 1760, cánh trên thẳng hàng cánh kho tủ lạnh', () => {
+  const st = K.normalize(K.sampleL()), M = K.model(st), top = (i, nm) => M.filter(b => b.w === 1 && b.m?.[1] === 'lo' && b.m[2] === i && b.n === nm);
+  const sh = top(1, 'Đợt cố định')[0], fr = top(0, 'Đợt trên tủ lạnh')[0];
+  assert.equal(sh.y[0], fr.y[0], 'đợt chia tủ kho = đợt trên tủ lạnh');
+  assert.ok(sh.y[0] - (K.H.chan + K.H.panel) >= 1760, 'lòng khoang phụ kiện ≥ 1760');
+  const upDoor = i => Math.min(...top(i, 'Cánh').filter(b => b.y[0] > 1500).map(b => b.y[0]));
+  assert.equal(upDoor(0), upDoor(1), 'cánh hàng trên cùng mép dưới');
+});
