@@ -986,8 +986,18 @@
     const poly = (f, P, y0, y1, k, nm, mm) => { if (y1 - y0 <= 0) return; const W = P.map(([u, v]) => at(f, u, v)), xs = W.map(p => p[0]), zs = W.map(p => p[1]), us = P.map(p => p[0]), vs = P.map(p => p[1]);
       out.push({x: [Math.min(...xs), Math.max(...xs)], y: [y0, y1], z: [Math.min(...zs), Math.max(...zs)], k, n: nm, m: mm, w: CW, u: [Math.min(...us), Math.max(...us)], v: [Math.min(...vs), Math.max(...vs)], pl: W}); };
     // khấu tấm đứng mỏng (hồi): ct = [{a: trục ngang trong mặt tấm 'x' | 'z', r, y}] toạ độ thế giới – 3D dựng 1 tấm liền có khấu, không cắt thành nhiều mảnh
-    const notch = (f, b, v0, v1, y0, y1) => { if (!b || y1 <= y0) return; const p = at(f, b.u[0], v0), q = at(f, b.u[0], v1), i = Math.abs(p[0] - q[0]) > .5 ? 0 : 1;
+    const notch = (f, b, v0, v1, y0, y1, al) => { if (!b || y1 <= y0) return; const p = al ? at(f, v0, b.v[0]) : at(f, b.u[0], v0), q = al ? at(f, v1, b.v[0]) : at(f, b.u[0], v1), i = Math.abs(p[0] - q[0]) > .5 ? 0 : 1;
       const c = {a: i ? 'z' : 'x', r: [Math.min(p[i], q[i]), Math.max(p[i], q[i])], y: [y0, y1]}; if (!(b.ct ||= []).some(o => o.a === c.a && o.r[0] === c.r[0] && o.r[1] === c.r[1] && o.y[0] === c.y[0] && o.y[1] === c.y[1])) b.ct.push(c); };
+    // đường LED âm đáy tủ trên = NGUỒN DUY NHẤT: mỗi dải [a, b] (LED) + [ga, gb] (rãnh, nhô 2 ở đầu giáp góc để 2 tường nối liền); rãnh 21 × 9 cách tường 150
+    const LR = {}, ledRuns = wi => LR[wi] ||= (() => { const w = st.walls[wi], runs = []; if (wi === 3) return runs;
+      for (const s of spans(w.up)) { if (s.p || !LEDOK(s.t)) continue; const l = runs.at(-1); if (l && Math.abs(l.b - s.x) < 1) l.b = s.x + s.w; else runs.push({a: s.x, b: s.x + s.w, i: s.i}); }
+      const c0 = cs(st, wi) || vS(st, wi), c1 = ce(st, wi) || cE(st, wi);
+      for (const q of runs) { const k0 = c0 && q.a < D.up + 100, k1 = c1 && q.b > w.len - D.up - 100; q.ga = (q.a = k0 ? 152 : q.a + K) - (k0 ? 2 : 0); q.gb = (q.b = k1 ? w.len - 152 : q.b - K) + (k1 ? 2 : 0); }
+      return runs; })();
+    // rãnh của mọi tường đổi về hệ (u, v) của tường wi: [u0, u1, v0, v1]
+    const grooves = wi => { const f = frame(st, wi), P = (fj, u, v) => { const [x, z] = at(fj, u, v); return [(x - f.o[0]) * f.a[0] + (z - f.o[1]) * f.a[1], (x - f.o[0]) * f.d[0] + (z - f.o[1]) * f.d[1]]; }, G = [];
+      for (const wj of act(st)) for (const q of ledRuns(wj)) { const fj = frame(st, wj), p = P(fj, q.ga, 150), r = P(fj, q.gb, 171); G.push([Math.min(p[0], r[0]), Math.max(p[0], r[0]), Math.min(p[1], r[1]), Math.max(p[1], r[1])]); }
+      return G; };
     let CW = 0;
     act(st).forEach(wi => {
       const w = st.walls[wi], f = frame(st, wi), isl = wi === 3;
@@ -1066,17 +1076,17 @@
         const hoi = (u, ex, lp) => { const ya = ex ? 0 : yd, n0 = out.length; /* hút mùi: hồi bắt đầu trên mặt hút, không thò tai */
           B(u, u + K, 0, CZ, ya, yh, 'body', 'Hồi'); const hb = out.length > n0 ? out.at(-1) : null;
           if (!hb) return; hb.hoi = 1; if (lp) B(u, u + K, CB, FV, ya, y1, 'body', 'Lợi gỗ');
-          if (kh) notch(f, hb, CB - K, CB, y1 - 50, yh); else if (up && !hd && !FL.has(t.f)) notch(f, hb, 150, 171, ya, ya + 9); };
+          if (kh) notch(f, hb, CB - K, CB, y1 - 50, yh); else if (up && !hd) for (const g of grooves(wi)) if (g[0] <= hb.u[0] + .5 && g[1] >= hb.u[1] - .5 && g[3] > 0 && g[2] < CZ) notch(f, hb, Math.max(g[2], 0), Math.min(g[3], CZ), ya, ya + 9); };
         // tủ lạnh sát tủ cao có thùng (kho…): dùng luôn hồi tủ đó, bỏ hồi tủ lạnh phía ấy cho đỡ chi phí
         const nbT = d => { const o = spans(w[r]).find(q => !q.p && (d < 0 ? Math.abs(q.x + q.w - x) < 1 : Math.abs(q.x - x1) < 1)); return !!o && TYPES[o.t].g === 'tall' && !['fridge', 'app'].includes(TYPES[o.t].f); };
         if (!s.shL && !(fr && nbT(-1))) hoi(x, eL, lipL);
         if (!(fr && nbT(1))) hoi(s.sh ? x1 - K / 2 : x1 - K, eR, lipR);
         // đáy tủ trên: khoét rãnh LED âm rộng 21 sâu 9, cách tường 150, chạy suốt dãy tủ trên (tủ hút mùi không có)
-        if (up && !hd) { const L0 = 150, L1 = 171, LD = 9;
-          B(xa, xb, 0, L0, bt, bt + K, 'body', 'Đáy'); B(xa, xb, L0, L1, bt + LD, bt + K, 'body', 'Đáy'); if (t.corner) { const cx = cE(st, wi) && s.i === w[r].length - 1 ? [x1 - 171, x1 - 150] : [x + 150, x + 171];   // tủ trên góc: dải LED tường kia cắt ngang đáy -> khoét rãnh 21 × 9 cùng dải
-            B(xa, cx[0], L1, CZ, bt, bt + K, 'body', 'Đáy'); B(cx[0], cx[1], L1, CZ, bt + LD, bt + K, 'body', 'Đáy'); B(cx[1], xb, L1, CZ, bt, bt + K, 'body', 'Đáy'); }
-          else B(xa, xb, L1, CZ, bt, bt + K, 'body', 'Đáy');
-        }
+        if (up && !hd) { const G = grooves(wi).filter(g => g[1] > xa && g[0] < xb && g[3] > 0 && g[2] < CZ), LD = 9, cut = (a, b, i) => [...new Set([a, b, ...G.flatMap(g => [g[i], g[i + 1]]).filter(x => x > a && x < b)])].sort((p, q) => p - q), us = cut(xa, xb, 0), vs = cut(0, CZ, 2);
+          for (let j = 0; j + 1 < vs.length; j++) { let a = xa, gr = null;   // từng hàng v: gộp các ô liền kề cùng kiểu (nguyên 18 / rãnh còn 9)
+            for (let i = 0; i + 1 < us.length; i++) { const mu = (us[i] + us[i + 1]) / 2, mv = (vs[j] + vs[j + 1]) / 2, g = G.some(q => mu > q[0] && mu < q[1] && mv > q[2] && mv < q[3]);
+              if (gr !== null && g !== gr) { B(a, us[i], vs[j], vs[j + 1], bt + (gr ? LD : 0), bt + K, 'body', 'Đáy'); a = us[i]; } gr = g; }
+            B(a, xb, vs[j], vs[j + 1], bt + (gr ? LD : 0), bt + K, 'body', 'Đáy'); } }
         else B(xa, xb, 0, CZ, bt, bt + K, 'body', fr ? 'Đợt trên tủ lạnh' : hd ? 'Đáy gỗ lắp hút mùi' : 'Đáy');
         if (up || tall) B(xa, xb, 0, CZ, y1 - K, y1, 'body', 'Nóc');
         else { B(kh ? x : xa, kh ? x1 : xb, CB - K, CB, y1 - 50, y1 + 20, 'body', 'Giằng trước'); B(xa, xb, 20, 20 + K, y1 - 50, y1 + 20, 'body', 'Giằng sau'); }   // giằng đứng 70 nhô 20 trên thùng, đỡ sát đáy đá
@@ -1092,9 +1102,11 @@
         let a = x, b = x1;
         if (t.corner) {
           // nẹp góc bằng mặt cánh (không nhô ra trước cánh)
-          const BW = up ? D.up : H.corner, cend = cE(st, wi) && s.i === w[r].length - 1;
+          const BW = up ? D.up : H.corner, cend = cE(st, wi) && s.i === w[r].length - 1, nP = out.length;
           if (cend) { B(x1 - BW, x1, CB, FV, y0, y1, 'body', 'Ván che góc'); B(x1 - BW - nep(st), x1 - BW, CB, FV, y0, y1, 'body', 'Nẹp góc'); b = x1 - BW - nep(st); }
           else { B(x, x + BW, CB, FV, y0, y1, 'body', 'Ván che góc'); B(x + BW, x + BW + nep(st), CB, FV, y0, y1, 'body', 'Nẹp góc'); a = x + BW + nep(st); }
+          // dải LED tường kia xuyên qua ván che góc: khoét thông (khấu theo trục u)
+          if (up && out.length > nP) for (const g of grooves(wi)) if (g[2] <= CB + .5 && g[3] >= FV - .5 && g[0] >= out[nP].u[0] - .5 && g[1] <= out[nP].u[1] + .5) notch(f, out[nP], g[0], g[1], y0, y0 + 9, 1);
         }
         // mặt cánh theo tuỳ chọn như hình 2D: lọt hồi lùi 18 ở mép ngoài khoang; khe móc hụt 20 ở mép tay nắm (lộ rãnh tối), không thì núm / tay nắm;
         // huỳnh pano: khung 18 + lõi mỏng lùi 6. e: mép tay nắm 't' trên · 'b' dưới · 'v' dọc; side 'l' | 'r'; bar: tay nắm thanh giữa cánh
@@ -1185,10 +1197,7 @@
       }); }
       // LED âm đáy tủ trên: 1 dải liền theo dãy tủ trên (xuyên qua các hồi), đứt ở hút mùi / khoảng trống / tủ không thùng;
       // đầu dãy ở góc kéo tới giao với dải LED tường kia (cách tường 150), đầu hở dừng trong hồi kết
-      if (!isl) { const V0 = lv(st).upB, runs = [];
-        for (const s of spans(w.up)) { if (s.p || !LEDOK(s.t)) continue; const l = runs.at(-1); if (l && Math.abs(l.b - s.x) < 1) l.b = s.x + s.w; else runs.push({a: s.x, b: s.x + s.w, i: s.i}); }
-        const c0 = cs(st, wi) || vS(st, wi), c1 = ce(st, wi) || cE(st, wi);
-        for (const q of runs) { const a = c0 && q.a < D.up + 100 ? 152 : q.a + K, b = c1 && q.b > w.len - D.up - 100 ? w.len - 152 : q.b - K; box(f, a, b, 152, 169, V0 + 2, V0 + 9, 'led', 'LED âm đáy tủ trên', [wi, 'up', q.i]); } }
+      if (!isl) { const V0 = lv(st).upB; for (const q of ledRuns(wi)) box(f, q.a, q.b, 152, 169, V0 + 2, V0 + 9, 'led', 'LED âm đáy tủ trên', [wi, 'up', q.i]); }
       // mặt đá liền khối theo dãy tủ dưới, chỉ cắt ở mạch ghép (khổ 2400); khoét lỗ chậu / bếp; kẹp lợi 20 dưới mép ngoài, mép trong sát giằng trước
       { const sv = isl ? -300 : 0, CBL = D.lo - 20, sp = spans(w.lo), HL = holesOf(st, wi);
         for (const r of ctRuns(st, wi)) {

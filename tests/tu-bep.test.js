@@ -893,3 +893,29 @@ test('đá thật dày 20 + kẹp lợi mặt dựng 20 (ghép mòi), đảo đ�
   assert.ok(K.stats(st).apron > 0);
   assert.match(K.drawSvg(st, null, true), /kb-mitre/);
 });
+
+test('LED đáy tủ trên: rãnh / khấu đúng đường LED – chỗ LED đi qua đều khoét thông, ngoài đường LED không có rãnh thừa (L, U, cả 2 góc)', () => {
+  for (const mk of [K.sampleL, K.sampleU]) {
+    const st = mk(), M = K.model(st), V0 = K.lv(st).upB, T = 1;
+    const leds = M.filter(b => b.n === 'LED âm đáy tủ trên');
+    assert.ok(leds.length >= 2);
+    // đường rãnh (thế giới) = LED nở 2 mỗi phía
+    const path = leds.map(l => ({x: [l.x[0] - 2, l.x[1] + 2], z: [l.z[0] - 2, l.z[1] + 2]}));
+    const ov = (a, b) => Math.min(a[1], b[1]) - Math.max(a[0], b[0]);
+    const inPath = (b, tol = 2.5) => path.some(p => b.x[0] >= p.x[0] - tol && b.x[1] <= p.x[1] + tol && b.z[0] >= p.z[0] - tol && b.z[1] <= p.z[1] + tol);
+    const up = M.filter(b => b.k === 'body' && b.m?.[1] === 'up' && b.y[0] <= V0 + 1 && b.y[1] > V0 + 9);
+    for (const b of up) for (const p of path) {
+      const ox = ov(b.x, p.x), oz = ov(b.z, p.z); if (ox <= 3 || oz <= 3) continue;   // chỉ khối thật sự nằm trên đường LED (bỏ chạm mép)
+      if (b.n === 'Đáy') { assert.ok(b.y[0] >= V0 + 9 - T, 'đáy trên đường LED phải còn 9: ' + [b.x, b.z]); continue; }
+      const a = b.x[1] - b.x[0] < b.z[1] - b.z[0] ? 'x' : 'z';   // tấm đứng: khấu theo trục dọc mặt tấm
+      const ax = a === 'x' ? 'z' : 'x', need = [Math.max(b[ax][0], p[ax][0]), Math.min(b[ax][1], p[ax][1])];
+      assert.ok(b.ct?.some(c => c.a === ax && c.r[0] <= need[0] + T && c.r[1] >= need[1] - T && c.y[0] <= V0 + T && c.y[1] >= V0 + 9 - T), b.n + ' cắt ngang đường LED mà không khoét: ' + [b.x, b.z]);
+    }
+    // không khấu thừa: mọi mảnh đáy còn 9 và mọi khấu 9 đều nằm trong đường LED
+    for (const b of M.filter(b => b.n === 'Đáy' && b.m?.[1] === 'up' && Math.abs(b.y[0] - V0 - 9) < 1)) assert.ok(inPath(b), 'rãnh đáy thừa ngoài đường LED: ' + [b.x, b.z]);
+    for (const b of M.filter(b => b.ct)) for (const c of b.ct.filter(c => c.y[1] - c.y[0] === 9 && Math.abs(c.y[0] - V0) < 3)) {
+      const ax = c.a, ot = ax === 'x' ? 'z' : 'x';
+      assert.ok(path.some(p => c.r[0] >= p[ax][0] - 2.5 && c.r[1] <= p[ax][1] + 2.5 && ov(b[ot], p[ot]) > 0), 'khấu thừa ngoài đường LED: ' + b.n + [c.r]);
+    }
+  }
+});
