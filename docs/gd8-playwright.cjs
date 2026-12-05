@@ -6748,6 +6748,7 @@ cases['tu-bep'] = async page => {
   await page.locator('[data-ceil]').press('Enter');
   assert.equal(await page.locator('[data-layer=elev] .kb-dg text', {hasText: /^3000$/}).count(), 1, 'Dim tổng cao trần');
   // ốp tường gạch: cỡ gạch + mạch quyết định cao hở giữa tủ dưới và tủ trên; về lại kính 600
+  await page.locator('summary', {hasText: 'Ốp tường'}).click();   // nhóm Ốp tường thu gọn mặc định
   await page.locator('[data-bs]').selectOption('2');
   await page.locator('[data-bsk=th]').fill('200');
   await page.locator('[data-bsk=th]').press('Enter');

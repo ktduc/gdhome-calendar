@@ -6,6 +6,14 @@
 .kb-grp { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 6px 0 8px; border-top: 1px solid #ece7de; }
 .kb-grp:first-child { border-top: 0; padding-top: 0; }
 .kb-grp > h5 { flex: 0 0 100%; margin: 0; color: #8a7f72; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .2px; }
+/* nhóm Thiết lập thu / mở được: tiêu đề là summary, bấm để gọn */
+.kb-grp > summary { flex: 0 0 100%; list-style: none; margin: 0; color: #8a7f72; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .2px; cursor: pointer; user-select: none; }
+.kb-grp > summary::-webkit-details-marker { display: none; }
+.kb-grp > summary::before { content: "▸"; display: inline-block; width: 12px; transition: transform .15s; }
+.kb-grp[open] > summary::before { transform: rotate(90deg); }
+.kb-grp:not([open]) { padding-bottom: 4px; }
+.kb-setup .kb-grp { gap: 5px 6px; }
+.kb-setup .kb-grp input[type=number], .kb-setup .kb-grp input[type=text], .kb-setup .kb-grp select { height: 28px; }
 /* nút thao tác: trên thanh tiêu đề (Tool nhỏ) hoặc đầu cột trái (trang khách) */
 .kb-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .kb-acts[hidden] { display: none; }
