@@ -7,6 +7,8 @@ description: Tạo / nâng cấp công cụ "công năng tủ" của GD HOME (t�
 
 Trả lời anh Đức bằng tiếng Việt, ngắn gọn. Mỗi lần sửa phải chạy đủ quy trình trong CLAUDE.md:
 `node --test`, Playwright `node docs/gd8-playwright.cjs tu-bep` (hoặc ca của tủ mới) + `tool-nho`, rồi commit, `git pull --rebase`, push.
+**Cấu kiện + luật sản xuất (bắt buộc đọc khi thêm loại tủ):** `../.claude/skills/gdhome-web-ho-so/cau-kien.md` (thư mục WEB - TIEN DO) – 3 lớp cấu kiện / phương pháp sản xuất / mẫu tủ, tủ mới dùng lại cấu kiện và luật, `audit(st)` phải trả [].
+
 
 ## 1. Kiến trúc chung (mẫu là `tu-bep.js`)
 - **Lõi dùng chung `tu-core.js` (`GDCabinet`)**, nạp trước mọi file tủ (thêm vào `STATIC_FILES` + thẻ script trang). Gồm: hàm vẽ `n / clamp / esc / dim / chainH / chainV / uniq`, `cadScript` (Copy AutoCAD), `zoomPan`, `evenW` (chia đều), `toggle` (Ctrl chọn), và `ui(rootEl, o)` dựng khung + thao tác chung: thanh công cụ phải (Mẫu gợi ý / In / Copy AutoCAD / link khách), gợi ý chung, ô sửa, hình + cảnh báo + FIT, bảng công năng, menu chuột phải (`openMenu(html, x, y)`), Esc / Delete, lưu nháp + link (`initial / save`), `show({warn, info, svg, fit})`, `multi(...)` ô sửa khi chọn nhiều.
