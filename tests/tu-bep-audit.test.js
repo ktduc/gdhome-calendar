@@ -137,3 +137,11 @@ test('kẹp lợi luôn 20 × 20 ở cả phủ lẫn lọt; lọt: đá đua ra
     if (lot) assert.ok(M.some(b => b.n === 'Kẹp lợi' && b.w === 0 && b.v[0] === 582 && b.v[1] === 602));
     assert.deepEqual(K.audit(st), []); }
 });
+
+test('đá: cung bo góc liền vào tấm kề (không mảnh vụn), mạch tự chia không tạo tấm < 150', () => {
+  const s = K.sample(); s.walls[0].lo.push({t: 'bo', w: 50}); s.walls[0].lo[s.walls[0].lo.length - 2].w -= 50;
+  const M = K.model(K.normalize(s)), da = M.filter(b => b.n === 'Đá');
+  assert.equal(da.length, 1, '1 tấm đá liền (cung + tấm kề)'); assert.ok(da[0].pl);
+  for (const f of [K.sample, K.sampleL, K.sampleU]) for (const L of [4700, 5000, 5100]) { const st = mk(f, x => { x.walls[0].len = L; });
+    for (const b of K.model(st).filter(b => b.n === 'Đá' && !b.pl)) assert.ok(b.u[1] - b.u[0] >= 150, 'tấm đá ' + (b.u[1] - b.u[0])); }
+});
