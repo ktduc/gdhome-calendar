@@ -155,13 +155,13 @@ test('bản vẽ thống kê đá / ốp: dim thật + bảng thống kê trong 
   assert.ok(x(tb[1]) + x(tb[2]) <= vb[0] + vb[2], 'bảng nằm trong khung vẽ');
 });
 
-test('Tay nắm sò: mọi tay nắm là sò 96 × 40, 2D cùng kiểu, link giữ, audit sạch', () => {
+test('Tay nắm sò: thay tay nắm thanh, chỗ dùng núm vẫn là núm, 2D cùng kiểu, link giữ, audit sạch', () => {
   for (const f of [K.sample, K.sampleL, K.sampleU]) {
     const st = mk(f, s => { s.opt = {...(s.opt || {}), tn: 1}; }), H = K.model(st).filter(b => /^Tay nắm$/.test(b.n));
-    assert.ok(H.length > 0 && H.every(b => b.hk === 'cup' && Math.round(b.x[1] - b.x[0] || b.z[1] - b.z[0]) > 0));
+    assert.ok(H.some(b => b.hk === 'cup') && H.every(b => b.hk === 'cup' || b.hk === 'knob') && !H.some(b => b.hk === 'bar'), 'thanh -> sò, núm giữ');
     assert.deepEqual(K.audit(st), []);
     assert.equal(K.decode(K.encode(st)).opt.tn, 1);
-    assert.equal(K.stats(st).cups, H.length);
+    assert.equal(K.stats(st).cups, H.filter(b => b.hk === 'cup').length);
   }
   assert.equal(K.decode(K.encode(mk(K.sample))).opt.tn, 0, 'mặc định núm / thanh');
 });
@@ -221,12 +221,12 @@ test('Chỉnh tay từng tấm: dời mép, ẩn, thêm tấm – áp vào model
   assert.deepEqual(K.normalize({...K.sampleL(), walls: [{lo: [{t: 'canh', w: 600, ed: {a: {u: [1e9, 'x']}}}]}]}).walls[0].lo[0].ed, undefined, 'bỏ số rác');
 });
 
-test('Tủ lạnh giáp tường: chỉ 1 hồi (không chập 36), thùng kho trên chạm hồi đó, trương phủ nẹp giáp tường; đứng độc lập giữ hồi (R&D 06/12)', () => {
+test('Tủ lạnh giáp tường: chỉ 1 hồi (không chập 36), thùng kho trên chạm hồi đó, nẹp + hồi sát trần; đứng độc lập giữ hồi (R&D 06/12)', () => {
   const H = e => { const s = K.sampleL(); s.ends = e; const st = K.normalize(s); return [st, K.model(st).filter(b => b.m && b.m[0] === 1 && b.m[2] === 0)]; };
   const [st, M] = H([0, 3, 0]), hoi = M.filter(b => b.n === 'Hồi');
   assert.equal(hoi.length, 1); assert.deepEqual(hoi[0].u, [-18, 0]);
   assert.equal(Math.min(...M.filter(b => b.n === 'Nóc' || b.n === 'Đợt trên tủ lạnh').map(b => b.u[0])), 0, 'thùng kho trên chạm hồi');
-  assert.equal(M.find(b => b.n === 'Trương').u[0], -80); assert.deepEqual(K.audit(st), []);
+  assert.ok(M.filter(b => /^(Hồi|Nẹp giáp tường)$/.test(b.n)).every(b => b.y[1] === st.ceil), 'sát trần'); assert.deepEqual(K.audit(st), []);
   assert.deepEqual(H([0, 0, 0])[1].filter(b => b.n === 'Hồi').map(b => b.u), [[0, 18]], 'đứng độc lập: giữ hồi của tủ');
 });
 

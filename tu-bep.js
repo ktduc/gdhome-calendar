@@ -1095,7 +1095,7 @@
         // lọt: cánh lùi vào lòng giữa 2 hồi; phía không có hồi riêng (máy rửa bát âm, tủ lạnh dùng hồi tủ kho kề) thì không lùi; gộp hồi lùi nửa hồi chung
         const lL = O.lot && !(t.f === 'app' || t.f === 'fridge' && nbT(-1)) ? (s.shL ? K / 2 : K) : 0, lR = O.lot && !(t.f === 'app' || t.f === 'fridge' && nbT(1)) ? (s.sh ? K / 2 : K) : 0;
         // trương: 1 thanh dựng 18 ở mặt trước (như cánh, cùng màu cánh), hồi 2 bên chạy thẳng lên trần
-        if (up || tall) { const n0 = out.length; const fW = t.f === 'fridge' ? fwall(st, wi) : [0, 0];   /* tủ lạnh giáp tường: trương phủ cả nẹp giáp tường */ B(x + lL - (fW[0] && x === 0 ? FW : 0), x1 - lR + (fW[1] && Math.abs(x1 - w.len) < 1 ? FW : 0), CB, FV, V.top, st.ceil, 'cap', 'Trương'); out.slice(n0).forEach(b => { b.bo = 1; }); }
+        if (up || tall) { const n0 = out.length; B(x + lL, x1 - lR, CB, FV, V.top, st.ceil, 'cap', 'Trương'); out.slice(n0).forEach(b => { b.bo = 1; }); }
         // đầu dãy hở (máy âm không có hồi nên bỏ qua)
         const [eL, eR] = r === 'lo' && t.f !== 'app' ? endsOut(st, wi, s) : [0, 0];
         if (!up && t.f !== 'fridge') { B(x + (eL ? K : 0), x1 - (eR ? K : 0), CB - 50 - K, CB - 50, 0, H.chan, 'plinth', 'Chân'); }
@@ -1160,7 +1160,7 @@
         if (fr) {   // tủ lạnh + tay nắm (2 cánh khi rộng ≥ 700)
           const fx0 = x + K + H.fgap, fx1 = x1 - K - H.fgap, fh = s.h || H.fridge, fd = 30 + (s.d || H.fdepth), cx = (fx0 + fx1) / 2;
           B(fx0, fx1, 30, fd, 0, fh, 'app', 'Tủ lạnh');
-          [0, 1].forEach(k => { if (fwall(st, wi)[k] && (k ? Math.abs(x1 - w.len) < 1 : x === 0)) { B(k ? x1 : x - K, k ? x1 + K : x, 0, Math.min(CZ, CB), 0, V.top, 'body', 'Hồi'); B(k ? x1 : x - FW, k ? x1 + FW : x, CB, FV, 0, V.top, 'front', 'Nẹp giáp tường'); } });   // hồi đẩy ra 1 thân hồi; nẹp = 1 tấm mỏng phủ ngoài, phẳng mặt cánh
+          [0, 1].forEach(k => { if (fwall(st, wi)[k] && (k ? Math.abs(x1 - w.len) < 1 : x === 0)) { B(k ? x1 : x - K, k ? x1 + K : x, 0, Math.min(CZ, CB), 0, Math.max(V.top, st.ceil), 'body', 'Hồi'); B(k ? x1 : x - FW, k ? x1 + FW : x, CB, FV, 0, Math.max(V.top, st.ceil), 'cap', 'Nẹp giáp tường'); out.at(-1).bo = 1;   /* nẹp + hồi sát trần */ } });   // hồi đẩy ra 1 thân hồi; nẹp = 1 tấm mỏng phủ ngoài, phẳng mặt cánh
           for (const hx of fx1 - fx0 >= 700 ? [cx - 50, cx + 50] : [fx1 - 60]) B(hx - 8, hx + 8, fd, fd + 30, fh * .5, fh * .7, 'app', 'Tay nắm tủ lạnh');
         }
         }
@@ -1225,7 +1225,7 @@
           if (O.khe || nh) return;   // khe móc / cánh liên kết (không tay nắm) (cánh nâng cũng không vát, không tay nắm)
           // núm / tay nắm cách mép cánh = nửa bề rộng khung huỳnh (cánh phẳng 60) như 2D
           const n1 = out.length, off = pp ? pp / 2 : 60, hy = e === 'b' || e === 'n' ? q0 + off : e === 'v' ? z0 + 800 : q1 - off, hx = bar ? (p0 + p1) / 2 : side === 'l' ? p0 + off : p1 - off, hw = bar ? Math.min(90, (p1 - p0) / 4) : 10;
-          if (st.opt?.tn) { const cx = Math.max(p0 + 58, Math.min(p1 - 58, bar ? hx : side === 'l' ? p0 + off + 38 : p1 - off - 38));   // tay nắm sò 96 × 40 (chỉnh cỡ sau)
+          if (st.opt?.tn && bar) { const cx = hx;   // tay nắm sò 96 × 40 chỉ thay tay nắm thanh; chỗ dùng núm vẫn là núm
             B(cx - 48, cx + 48, FV, FV + 25, hy - 20, hy + 20, 'app', 'Tay nắm'); if (out.length > n1) out.at(-1).hk = 'cup'; }
           else { B(hx - hw, hx + hw, FV, FV + 25, hy - 8, hy + 8, 'app', 'Tay nắm'); if (out.length > n1) out.at(-1).hk = bar ? 'bar' : 'knob'; }   // kiểu tay nắm: 2D vẽ theo khối này
         };
@@ -1605,7 +1605,7 @@
       '<label>Trần <input type="number" data-ceil step="50" min="2200" max="4500"></label>' +
       '</details><details class="kb-grp" open><summary>Cánh · tay nắm · bản lề</summary>' +
       '<label class="kb-hs" title="Kiểu cánh huỳnh (dùng khi chọn Huỳnh pano)">Kiểu huỳnh <select data-hs>' + [5, 7, 6, 0, 1, 2, 3, 4].map(i => '<option value="' + i + '">' + HS[i] + '</option>').join('') + '</select></label>' +
-      '<label class="kb-tn" title="Kiểu tay nắm: tự động (núm cánh mở, thanh ngăn kéo) hoặc sò cho tất cả">Tay nắm <select data-tn><option value="0">Núm / thanh</option><option value="1">Sò</option></select></label>' +
+      '<label class="kb-tn" title="Tay nắm thanh (ngăn kéo, cánh kéo) hoặc thay bằng tay nắm sò. Cánh mở dùng núm thì vẫn là núm">Tay nắm <select data-tn><option value="0">Thanh</option><option value="1">Sò</option></select></label>' +
       '<label class="kb-gap" title="Khe hở giữa các cánh: mặc định 0 (mô hình), 2 / 3 mm khi xuất sản xuất">Khe hở cánh <select data-gap><option value="0">0 mm</option><option value="2">2 mm</option><option value="3">3 mm</option></select></label>' +
       '</details><details class="kb-grp"><summary>Ốp tường · mạch ghép (mm)</summary>' +
       '<label>Ốp tường <select data-bs>' + BSK.map((t, i) => '<option value="' + i + '">' + t + '</option>').join('') + '</select></label>' +
