@@ -26,7 +26,7 @@
   // onz(k): báo tỉ lệ phóng (1 = vừa khung) cho thanh tỉ lệ dưới bản vẽ
   function zoomPan(draw, onz) {
     let zoom = null, pan = null;
-    const svg = () => draw.querySelector('svg'), fullW = () => +(svg()?.dataset.vb || '0 0 1').split(/s+/)[2] || 1;
+    const svg = () => draw.querySelector('svg'), fullW = () => +(svg()?.dataset.vb || '0 0 1').split(/\s+/)[2] || 1;
     const apply = () => { if (zoom && svg()) svg().setAttribute('viewBox', zoom.map(n).join(' ')); onz?.(zoom ? fullW() / zoom[2] : 1); };
     draw.addEventListener('dblclick', e => {
       const s = svg(); if (!s) return;
@@ -40,11 +40,10 @@
     });
     addEventListener('mousemove', e => { if (!pan) return; zoom[0] = pan.z[0] - (e.clientX - pan.x) * pan.k; zoom[1] = pan.z[1] - (e.clientY - pan.y) * pan.k; apply(); });
     addEventListener('mouseup', () => { if (pan) { pan = null; draw.classList.remove('is-pan'); } });
-    // vẽ lại: khung hình đổi (đổi dạng bếp, dài tường, hoàn tác…) thì bỏ phóng to cũ
-    let full = null;
-    const re = () => { const s = svg(); if (!s) return; const v = s.getAttribute('viewBox'); if (v !== full) zoom = null; full = s.dataset.vb = v; apply(); };
+    // vẽ lại (đổi kích thước, hoàn tác…): giữ nguyên vùng đang phóng to, không nhảy tỉ lệ xem
+    const re = () => { const s = svg(); if (!s) return; s.dataset.vb = s.getAttribute('viewBox'); apply(); };
     // phóng / thu theo hệ số f quanh tâm khung đang xem; f = 0: về vừa khung
-    re.by = f => { const s = svg(); if (!s) return; const vb = s.dataset.vb.split(/s+/).map(Number), v = zoom || vb, w = f ? v[2] / f : vb[2];
+    re.by = f => { const s = svg(); if (!s) return; const vb = s.dataset.vb.split(/\s+/).map(Number), v = zoom || vb, w = f ? v[2] / f : vb[2];
       if (w >= vb[2] - .5) { zoom = null; s.setAttribute('viewBox', s.dataset.vb); onz?.(1); return; }
       const h = w * vb[3] / vb[2], cx = v[0] + v[2] / 2, cy = v[1] + v[3] / 2; zoom = [cx - w / 2, cy - h / 2, w, h]; apply(); };
     return re;
@@ -65,7 +64,7 @@
       : el.matches('.kb-sym') ? 2 : el.matches('.kb-app, .kb-burner, .kb-sink') ? 7 : el.matches('.kb-lead, .kb-pdiv, .kb-up-plan, .kb-blind, .kb-sv, .kb-pano') ? 1 : 0;
     const A = (k, la, ...v) => items.push({k, la, v});
     for (const el of svg.querySelectorAll('rect, line, circle, polygon, path, text')) {
-      if (el.closest('.kb-human, .kb-gio, .is-hid, .kb-dg, title') || el.matches('.kb-floorp, .kb-dimline, .kb-glass, .kb-leaddot') || (el.matches('.kb-dim') && !el.matches('.kb-ttl'))) continue;
+      if (el.closest('.kb-human, .kb-gio, .is-hid, .kb-dg, .kb-wa, title') || el.matches('.kb-floorp, .kb-dimline, .kb-glass, .kb-leaddot') || (el.matches('.kb-dim') && !el.matches('.kb-ttl'))) continue;
       const m = inv.multiply(el.getScreenCTM()), la = layer(el), g = k => +el.getAttribute(k) || 0;
       if (el.tagName === 'rect') { const x = g('x'), y = g('y'), w = g('width'), h = g('height'); if (w > 0 && h > 0) A('P', la, 1, ...[[x, y], [x + w, y], [x + w, y + h], [x, y + h]].flatMap(([a, b]) => tr(m, a, b))); }
       else if (el.tagName === 'line') A('L', la, ...tr(m, g('x1'), g('y1')), ...tr(m, g('x2'), g('y2')));
@@ -156,7 +155,7 @@
       '</h3><div class="kb-draw"></div><div class="kb-3d" hidden></div>' +
       '<div class="kb-zbar" role="group" aria-label="Tỉ lệ xem bản vẽ"><button type="button" data-zb="0.8" title="Thu nhỏ">−</button><span>100%</span><button type="button" data-zb="1.25" title="Phóng to (hoặc bấm đúp vào hình)">+</button><button type="button" data-zb="0" title="Về vừa khung">Vừa khung</button></div>' +
       '<details class="kb-warnbox"><summary></summary><ul class="kb-warn"></ul></details><button type="button" class="btn btn-primary btn-sm kb-fitbtn" data-act="fit" hidden></button></section></div>' +
-      '<aside class="kb-side"><section class="kb-card"><h3>Bảng công năng<button type="button" class="kb-x" data-side-x title="Ẩn bảng công năng (hiện lại: nút ☰ Bảng trên thanh tiêu đề)" aria-label="Ẩn bảng công năng">✕</button></h3><div class="kb-sum"></div><footer class="kb-sidefoot"><button type="button" class="btn btn-outline btn-sm" data-side-x title="Ẩn bảng công năng (hiện lại: nút ☰ Bảng công năng góc dưới)">▾ Ẩn bảng</button></footer></section></aside></div>' +
+      '<aside class="kb-side"><section class="kb-card"><h3>Bảng công năng<button type="button" class="kb-x" data-side-x title="Ẩn bảng công năng (hiện lại: nút ☰ Bảng trên thanh tiêu đề)" aria-label="Ẩn bảng công năng">✕</button></h3><div class="kb-sum"></div><footer class="kb-sidefoot"><button type="button" class="kb-sidehide" data-side-x title="Ẩn bảng công năng (hiện lại: nút ☰ Bảng công năng góc dưới)" aria-label="Ẩn bảng công năng">Ẩn ✕</button></footer></section></aside></div>' +
       // bảng đang ẩn: nút nổi góc dưới phải (cạnh Việc cần làm) để bật lại, như Todo
       '<button type="button" class="kb-sidefab" data-side-x title="Hiện lại bảng công năng">☰ Bảng công năng</button><div class="kb-menu" role="menu" hidden></div>';
     const acts = document.createElement('div');
@@ -177,7 +176,7 @@
     // xem 3D (o.model() trả danh sách khối, o.pick(m) chọn tủ khi bấm trong 3D); nhớ kiểu xem trên máy này
     const V3 = 'gd-kb-3d', box3 = q('.kb-3d');
     let v3 = null, on3 = false;
-    const show3 = () => { if (!on3 || !o.model) return; if (!v3) v3 = root.GD3D.view(box3, m => o.pick(m), o.name3, o.texUrl); v3.update(o.model()).catch(() => say('Không tải được thư viện 3D – kiểm tra mạng')); };
+    const show3 = () => { if (!on3 || !o.model) return; if (!v3) v3 = root.GD3D.view(box3, (m, e) => o.pick(m, e), o.name3, o.texUrl); v3.update(o.model()).catch(() => say('Không tải được thư viện 3D – kiểm tra mạng')); };
     function set3(v) {
       on3 = !!(v && o.model && root.GD3D);
       draw.hidden = on3; box3.hidden = !on3; if (q('[data-nodoor]')) q('[data-nodoor]').hidden = !on3;

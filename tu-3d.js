@@ -7,6 +7,24 @@
     .then(([THREE, oc]) => ({THREE, OrbitControls: oc.OrbitControls})));
   const COLOR = {wall: 0xdcd6cd, body: 0xeee5d6, front: 0xf8f3eb, stone: 0x5b5048, plinth: 0x3d3530, app: 0xb9bdc3, cap: 0xe6ddd0, acc: 0x9aa6b2, splash: 0xd5dfe2, led: 0xffe680};
 
+  // tấm chữ nhật A × Y trừ các ô khấu chạm mép (cuts [{r, y}]) -> 1 đường bao (lưới toạ độ: cạnh giữa ô đặc và ô rỗng / ngoài, ô đặc bên trái)
+  function outline(A, Y, cuts) {
+    const ax = (lo, hi, k) => [...new Set([lo, hi, ...cuts.flatMap(c => c[k])])].filter(v => v >= lo && v <= hi).sort((p, q) => p - q);
+    const xs = ax(A[0], A[1], 'r'), ys = ax(Y[0], Y[1], 'y');
+    const solid = (i, j) => i >= 0 && j >= 0 && i < xs.length - 1 && j < ys.length - 1 && !cuts.some(c => { const cx = (xs[i] + xs[i + 1]) / 2, cy = (ys[j] + ys[j + 1]) / 2; return cx > c.r[0] && cx < c.r[1] && cy > c.y[0] && cy < c.y[1]; });
+    const nx = new Map(), K = (i, j) => i + ',' + j;
+    for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < ys.length - 1; j++) if (solid(i, j)) {
+      if (!solid(i, j - 1)) nx.set(K(i, j), [i + 1, j]);
+      if (!solid(i + 1, j)) nx.set(K(i + 1, j), [i + 1, j + 1]);
+      if (!solid(i, j + 1)) nx.set(K(i + 1, j + 1), [i, j + 1]);
+      if (!solid(i - 1, j)) nx.set(K(i, j + 1), [i, j]);
+    }
+    const start = nx.keys().next().value; if (!start) return null;
+    const out = []; let k = start;
+    do { const [i, j] = k.split(',').map(Number); out.push([xs[i], ys[j]]); const q = nx.get(k); if (!q) return null; k = K(...q); } while (k !== start && out.length <= nx.size);
+    return out;
+  }
+
   // el: khung chứa; onPick(m) chọn tủ; nameOf(m) tên tủ cho chế độ R&D. Trả về {update(boxes), fit()}
   // texUrl(tex) -> URL (hoặc Promise) ảnh map vật liệu của khối có b.tex {a, h}; map gỗ thật 1220 × 2440, vân dọc cạnh dài
   function view(el, onPick, nameOf, texUrl) {
@@ -75,8 +93,16 @@
           const d = [b.x[1] - b.x[0], b.y[1] - b.y[0], b.z[1] - b.z[0]], own = !!b.tex;
           // cánh vát mép (khe móc): hình hộp riêng, dời đỉnh mặt sau vào trong
           // khối đa giác (bo góc): đùn mặt bằng pl (x, z) lên theo y, toạ độ tuyệt đối
-          if (b.pl) { const sh = new THREE.Shape(b.pl.map(([x, z]) => new THREE.Vector2(x, z))), g = new THREE.ExtrudeGeometry(sh, {depth: d[1], bevelEnabled: false, curveSegments: 1});
-            g.rotateX(Math.PI / 2); g.translate(0, b.y[1], 0);
+          // khối đa giác / có lỗ khoét (đá: lỗ chậu, bếp) / tấm đứng có khấu (hồi): 1 khối liền, chỉ nét viền thật
+          const ol = b.ct && outline(b[b.ct[0].a], b.y, b.ct);
+          if (b.pl || b.ho || ol) { let g;
+            if (ol) { const ta = b.ct[0].a, T = ta === 'x' ? d[2] : d[0];
+              g = new THREE.ExtrudeGeometry(new THREE.Shape(ol.map(([a, y]) => new THREE.Vector2(a, y))), {depth: T, bevelEnabled: false, curveSegments: 1});
+              if (ta === 'x') g.translate(0, 0, b.z[0]); else { g.rotateY(-Math.PI / 2); g.translate(b.x[1], 0, 0); } }
+            else { const P = b.pl || [[b.x[0], b.z[0]], [b.x[1], b.z[0]], [b.x[1], b.z[1]], [b.x[0], b.z[1]]], sh = new THREE.Shape(P.map(([x, z]) => new THREE.Vector2(x, z)));
+              for (const h of b.ho || []) sh.holes.push(new THREE.Path(h.map(([x, z]) => new THREE.Vector2(x, z))));
+              g = new THREE.ExtrudeGeometry(sh, {depth: d[1], bevelEnabled: false, curveSegments: 1}); g.rotateX(Math.PI / 2); g.translate(0, b.y[1], 0); }
+            const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / SHEET[0], uv.getY(i) / SHEET[1]);   // UV mm -> tấm 2440 × 1220
             const mesh = new THREE.Mesh(g, own ? texMat(b, b.on) : mat(b.col || b.k, b.on ? 1 : 0)); mesh.userData = {m: b.m, b, own, g: !own};
             group.add(mesh); const e = new THREE.LineSegments(new THREE.EdgesGeometry(g, 20), lineMat); e.userData.g = true; group.add(e); continue; }
           const g = b.cf ? cham(own ? texGeo(d) : new THREE.BoxGeometry(...d), b.cf) : own ? texGeo(d) : geo;
@@ -126,7 +152,7 @@
       renderer.domElement.addEventListener('pointerup', e => {
         if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4 || e.button !== 0) return;
         const hit = hitAt(e);
-        if (hit?.object.userData.m && onPick) onPick(hit.object.userData.m);
+        if (hit?.object.userData.m && onPick) onPick(hit.object.userData.m, e);   // e: Ctrl / Shift chọn nhiều
       });
       if (typeof ResizeObserver !== 'undefined') new ResizeObserver(size).observe(el);
       api = {
