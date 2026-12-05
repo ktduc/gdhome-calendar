@@ -722,9 +722,11 @@ test('R&D 05/12 (4): hồi tủ dưới sát đáy đá, hồi tủ cao giáp đ
   const lo = M.filter(b => b.n === 'Hồi' && b.m && b.m[1] === 'lo' && b.y[1] < 1000);
   assert.ok(lo.length && lo.every(b => b.y[1] === V.mat - 20), 'hồi tủ dưới cao tới đáy đá');
   const ki = u.walls[1].lo.findIndex(x => x.t === 'kho'), kh = M.filter(b => b.n === 'Hồi' && b.m && b.m[0] === 1 && b.m[1] === 'lo' && b.m[2] === ki);
-  assert.deepEqual(kh.map(b => b.v[1]).sort((a, b) => a - b), [564, 600], 'hồi kho: phía tủ thường dừng sau cánh (cánh phủ), phía giáp đá ra bằng mặt đá (R&D 06/12)');
-  const kd = M.filter(b => b.k === 'front' && b.m && b.m[0] === 1 && b.m[1] === 'lo' && b.m[2] === ki), hs = kh.find(b => b.v[1] === 600);
-  assert.ok(kd.length && kd.every(d => d.u[1] <= hs.u[0] + .5 || d.u[0] >= hs.u[1] - .5), 'cánh kho lọt trong hồi giáp đá');
+  assert.deepEqual(kh.map(b => b.v[1]), [600, 600], 'hồi kho ra bằng mặt đá + kẹp lợi (R&D 06/12)');
+  const kd = M.filter(b => b.k === 'front' && b.m && b.m[0] === 1 && b.m[1] === 'lo' && b.m[2] === ki);
+  assert.ok(kd.length && kd.every(d => d.v[0] === 600), 'tủ cao luôn cánh phủ, cánh chạy trước hồi');
+  const Ml = K.model(K.normalize({...K.sampleU(), opt: {lot: true}}));
+  assert.ok(Ml.filter(b => b.k === 'front' && b.m && b.m[0] === 1 && b.m[2] === ki && b.m[1] === 'lo').every(d => d.v[0] === 602), 'chọn lọt: tủ cao vẫn phủ (mặt đá 602)');
 });
 
 test('R&D 05/12 (5): khoang bo góc đầu dãy, đá bo theo, khe móc tủ trên, LED trên mặt đứng', () => {
