@@ -141,7 +141,9 @@ test('tủ bếp: khoảng trống tủ trên ≥ 200 nằm trên tủ dưới t
 test('tủ bếp: tuỳ chọn cánh giữ qua link, cảnh báo ngăn kéo ≤ 300', () => {
   const st = K.sample();
   st.opt = {khe: true, lot: false, pano: true};
-  assert.deepEqual(K.decode(K.encode(st)).opt, {khe: true, lot: false, pano: true, hs: 0});
+  assert.deepEqual(K.decode(K.encode(st)).opt, {khe: true, lot: false, pano: true, hs: 0, gap: 0});
+  st.opt.gap = 3; assert.equal(K.decode(K.encode(st)).opt.gap, 3);
+  assert.equal(K.decode(btoa(JSON.stringify({s: "I", c: 2700, o: 3, w: []}))).opt.gap, 0, "link cũ: khe 0");
   assert.match(K.summary(st), /Cánh: phủ hồi · huỳnh pano · khe móc/);
   st.walls[0].lo[2].w = 300;
   assert.match(K.warnings(st).join(' | '), /Tủ ngăn kéo rộng 300 – ngăn kéo ≤ 300 rất bé/);
@@ -424,7 +426,7 @@ test('tủ bếp: 3D theo tuỳ chọn – lọt hồi, huỳnh pano, khe móc /
   const L = st => st.walls[0].lo.length - 1, sL = K.normalize(K.sampleL());
   assert.ok(a.some(x => x.n === 'Hồi' && x.m[0] === 0 && x.m[2] === L(sL) && x.y[0] === 0 && x.x[1] === sL.walls[0].len));
   const dot = a.find(x => x.n === 'Đợt trên tủ lạnh'), fm = dot.m;
-  assert.equal(Math.min(...a.filter(x => x.n === 'Cánh' && x.m.join() === fm.join()).map(x => x.y[0])), dot.y[0] + 1.5);
+  assert.equal(Math.min(...a.filter(x => x.n === 'Cánh' && x.m.join() === fm.join()).map(x => x.y[0])), dot.y[0]);
   assert.ok(run({khe: true}).some(x => x.cf && x.cf.some(c => c.a === 'y' && !c.end) && x.m[1] === 'up'), 'hàng kho tủ trên: mép dưới cánh vát');
   const hoi = m => Math.max(...m.filter(x => /^Hồi/.test(x.n) && x.m[0] === 0 && x.m[1] === 'lo' && x.m[2] === 1).map(x => x.z[1]));
   assert.equal(hoi(b) - hoi(a), 18);
@@ -435,7 +437,7 @@ test('hút mùi âm tủ / hở khớp 2D, giằng nhô 20 sát kẹp lợi, tư
   const V = K.lv(st), m = K.model(st), top = V.mat - K.H.da;
   const face = m.find(b => b.n === 'Hút mùi âm – mặt hút');
   assert.ok(face && face.y[0] === V.upB && face.y[1] === V.upB + 50);
-  assert.ok(m.some(b => b.k === 'front' && b.m[1] === 'up' && b.m[2] === 3 && Math.abs(b.y[0] - (V.upB + 51.5)) < 1), 'cánh che phía trên mặt hút');
+  assert.ok(m.some(b => b.k === 'front' && b.m[1] === 'up' && b.m[2] === 3 && Math.abs(b.y[0] - (V.upB + 50)) < 1), 'cánh che phía trên mặt hút');
   const g = m.filter(b => b.n === 'Giằng trước'), lg = m.filter(b => b.n === 'Kẹp lợi');
   assert.ok(g.length && g.every(b => b.y[1] === top + 20 && b.y[0] === top - 50));
   for (const a of g) for (const b of lg) assert.ok(!(a.x[0] < b.x[1] && b.x[0] < a.x[1] && a.z[0] < b.z[1] && b.z[0] < a.z[1] && a.y[0] < b.y[1] && b.y[0] < a.y[1]), 'kẹp lợi không đè giằng');
@@ -610,7 +612,7 @@ test('tủ trên đợt ngang: không thùng / trương, dưới mỗi đợt c�
 test('R&D 05/12: hút mùi có cánh, kho tủ lạnh có đợt, cánh kho ngang tủ lạnh, chân góc chỉ gặp nhau', () => {
   const st = K.normalize(K.sample()), V = K.lv(st), m = K.model(st), hi = st.walls[0].up.findIndex(x => x.t === 'hut');
   const hd = m.filter(b => b.m && b.m[1] === 'up' && b.m[2] === hi);
-  assert.ok(hd.some(b => b.k === 'front' && Math.abs(b.y[0] - (V.upB + 50 + 1.5)) < .01), 'cánh khoang hút mùi bắt đầu ở mép dưới đáy gỗ');
+  assert.ok(hd.some(b => b.k === 'front' && Math.abs(b.y[0] - (V.upB + 50)) < .01), 'cánh khoang hút mùi bắt đầu ở mép dưới đáy gỗ');
   assert.ok(!hd.some(b => b.n === 'Đợt di động'));
   const fr = m.filter(b => b.m && b.m[0] === 0 && b.m[1] === 'lo' && b.m[2] === 0);
   assert.ok(fr.some(b => b.n === 'Đợt di động'), 'kho trên tủ lạnh có đợt');

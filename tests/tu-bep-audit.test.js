@@ -19,6 +19,7 @@ for (const [k, f] of [['I', K.sample], ['L', K.sampleL], ['U', K.sampleU]]) CASE
 for (let hs = 0; hs <= 7; hs++) CASES['huỳnh ' + hs] = () => mk(K.sampleU, s => { s.opt.pano = true; s.opt.hs = hs; });
 // phủ + núm: hồi phải được cánh phủ kín ở mọi kiểu cánh, kể cả giá bát nâng (lift2) và cánh nâng (lift); lợi gỗ chỉ ở đầu dãy
 for (let hs = -1; hs <= 7; hs++) for (const t of ['sayn', 'nang']) CASES['phủ hồi ' + t + (hs < 0 ? ' phẳng' : ' huỳnh ' + hs)] = () => mk(K.sampleU, s => { Object.assign(s.opt, hs < 0 ? {} : {pano: true, hs}); swap(s, 0, 'up', 'say', t); });
+for (const gap of [2, 3]) for (const lot of [false, true]) CASES['khe cánh ' + gap + (lot ? ' lọt' : ' phủ')] = () => mk(K.sampleU, s => { Object.assign(s.opt, {gap, lot}); });
 for (const t of ['mrb', 'mrbn', 'mrbb', 'mrbd']) CASES['máy rửa bát ' + t] = () => mk(K.sampleU, s => { swap(s, 0, 'lo', 'mrb', t); });
 
 for (const [name, make] of Object.entries(CASES)) {
@@ -122,4 +123,10 @@ test('đảo + lọt: kẹp lợi không trùng cạnh gỗ, đá đảo đua ra
   assert.deepEqual(K.audit(st).filter(s => /đá/i.test(s)), []);
   const hx = I.filter(b => /^Hồi$/.test(b.n)), da = I.filter(b => b.n === 'Đá');
   assert.ok(Math.min(...da.map(b => b.x[0])) <= Math.min(...hx.map(b => b.x[0])) - 19 && Math.max(...da.map(b => b.x[1])) >= Math.max(...hx.map(b => b.x[1])) + 19);
+});
+
+test('khe cánh: mặc định 0 (cánh sát nhau), tuỳ chọn 2 / 3 tách đúng', () => {
+  const dg = gap => { const s = mk(K.sample, x => { x.opt.gap = gap; }), D = K.model(s).filter(b => b.k === 'front' && b.n === 'Cánh' && b.m[1] === 'lo' && b.m[0] === 0).sort((p, q) => p.u[0] - q.u[0]); return D[1].u[0] - D[0].u[1]; };
+  assert.equal(dg(0), 0); assert.equal(Math.round(dg(3) * 10) / 10, 3);
+  assert.equal(require('../tu-core').methodOf({opt: {gap: 3}}).doorGap, 3); assert.equal(require('../tu-core').methodOf({opt: {gap: 7}}).doorGap, 0);
 });

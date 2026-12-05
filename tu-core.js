@@ -322,13 +322,14 @@
     led: {groove: {from: 150, w: 21, d: 9}, strip: {from: 152, w: 17}},   // rãnh LED đáy tủ trên 21 × 9 cách mép trước 150
     wallStub: {depth: 600, deep: 700}, wallThick: 140, fillWall: 80,      // tường đầu dãy minh hoạ; nẹp giáp tường 80
     hs: ['Pano ghép vuông', 'Huỳnh vát', 'Chỉ nổi (shaker mảnh)', 'Huỳnh đôi', 'Huỳnh kính', 'Pano phẳng', 'Pano ghép chéo', 'Cánh phẳng'],
-    opt: {khe: false, lot: false, pano: false, hs: 0},
+    doorGap: 0,                                 // khe hở giữa các cánh (mô hình: 0; tuỳ chọn 0 / 2 / 3 khi xuất sản xuất)
+    opt: {khe: false, lot: false, pano: false, hs: 0, gap: 0},
   });
   // luật hiệu lực của 1 phương án: mặc định + ghi đè từ st.opt (định dạng st / link không đổi)
   const methodOf = st => {
     const o = (st && st.opt) || {}, d = METHOD.opt;
-    const r = {khe: o.khe === undefined ? d.khe : !!o.khe, lot: o.lot === undefined ? d.lot : !!o.lot, pano: o.pano === undefined ? d.pano : !!o.pano, hs: o.hs === undefined ? d.hs : o.hs | 0};
-    return Object.assign({}, METHOD, r, {nep: r.khe ? METHOD.nepGoc.khe : METHOD.nepGoc.tay});
+    const r = {khe: o.khe === undefined ? d.khe : !!o.khe, lot: o.lot === undefined ? d.lot : !!o.lot, pano: o.pano === undefined ? d.pano : !!o.pano, hs: o.hs === undefined ? d.hs : o.hs | 0, gap: [0, 2, 3].includes(+o.gap) ? +o.gap : 0};
+    return Object.assign({}, METHOD, r, {doorGap: r.gap}, {nep: r.khe ? METHOD.nepGoc.khe : METHOD.nepGoc.tay});
   };
 
   // ---------- kiểm tra vật lí (cau-kien.md mục 7): boxes {x,y,z:[min,max], k, n, ct} toạ độ thế giới mm ----------
