@@ -241,3 +241,10 @@ test('Mã tấm cố định theo vị trí + chữ ký kiểu tủ: đổi ki�
   s1.walls[0].lo[i].t = 'canh';
   assert.ok(!K.model(s1).some(b => b.ed), 'đổi kiểu tủ: chỉnh tay tạm tắt');
 });
+
+test('Ray ngăn kéo: dài chuẩn bội 50 = sâu thùng ngăn kéo, thống kê theo bộ (R&D 06/12)', () => {
+  const st = K.normalize(K.sampleL()), M = K.model(st), R = M.filter(b => b.n === 'Ray bi');
+  assert.ok(R.length && R.every(b => b.rl % 50 === 0 && Math.round(b.v[1] - b.v[0]) === b.rl), 'ray = sâu thùng, bội 50');
+  const S = K.stats(st); assert.equal(Object.values(S.rails).reduce((a, b) => a + b, 0), R.length / 2);
+  assert.match(K.statsHtml(st), /Ray bi giảm chấn dài \d+/);
+});

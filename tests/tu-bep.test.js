@@ -498,7 +498,7 @@ test('gộp hồi: tủ góc nhận dư tới cánh 500; xoá / kéo tủ bỏ c
 
 test('ruột tủ 3D: phụ kiện theo nấc lọt lòng; mặt đứng bỏ cánh chiếu từ 3D', () => {
   const st = K.normalize({shape: 'I', walls: [{len: 3200, lo: [{t: 'gao', w: 300, sh: 1}, {t: 'gv', w: 300}, {t: 'chau', w: 850}, {t: 'nk', w: 600}], up: [{t: 'say', w: 800}]}]});
-  const m = K.model(st), acc = m.filter(b => b.k === 'acc');
+  const m = K.model(st), acc = m.filter(b => b.k === 'acc' && b.n !== 'Chân tăng');
   const gao = acc.find(b => b.m[2] === 0), gv = acc.filter(b => b.m[2] === 1);
   assert.equal(gao.u[1] - gao.u[0], 264, 'thùng gạo lòng 273 -> phụ kiện nấc 264');
   assert.equal(gv.length, 3, 'gia vị 3 tầng');

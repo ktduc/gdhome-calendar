@@ -61,8 +61,8 @@
       };
       const texMat = (b, on) => {
         const base = b.tex.a && texOf(b.tex.a);
-        if (on || !base) return new THREE.MeshLambertMaterial({color: on ? 0xe8b4a8 : b.tex.h || COLOR[b.col || b.k]});
-        return new THREE.MeshLambertMaterial({map: base});
+        if (on || !base) { const c = new THREE.Color(on ? 0xe8b4a8 : b.tex.h || COLOR[b.col || b.k]); if (b.dark && !on) c.multiplyScalar(.55); return new THREE.MeshLambertMaterial({color: c}); }
+        return new THREE.MeshLambertMaterial({map: base, color: b.dark ? 0x7a7a7a : 0xffffff});   // dark: thùng PVC – cùng vân gỗ, tối hẳn
       };
       // hộp kích thước thật d [x, y, z] mm, UV theo mm / tấm 2440 × 1220. Thứ tự mặt BoxGeometry: ±x (trục z, y), ±y (x, z), ±z (x, y)
       const AX = [[2, 1], [2, 1], [0, 2], [0, 2], [0, 1], [0, 1]];
@@ -180,7 +180,7 @@
         const [t, l, s] = [dx, dy, dz].sort((p, q) => p - q);
         return {selector: '3D › ' + (b.m && nameOf ? nameOf(b.m) : '') + ' › ' + b.n, tag: 'tấm 3D', size: s + ' × ' + l + ' × ' + t + ' mm',
           text: 'x ' + r0(b.x[0]) + '..' + r0(b.x[1]) + ' · cao ' + r0(b.y[0]) + '..' + r0(b.y[1]) + ' · sâu ' + r0(b.z[0]) + '..' + r0(b.z[1]) + ' (mm, gốc góc trái tường 1, sàn)',
-          hint: 'model() k=' + b.k + ' n=' + b.n + (b.m ? ' m=' + JSON.stringify(b.m) : '')};
+          hint: (b.ek && b.m ? 'T' + (b.m[0] + 1) + '-' + (b.m[1] === 'up' ? 'T' : 'D') + (b.m[2] + 1) + '-' + b.ek + ' · ' : '') + 'model() k=' + b.k + ' n=' + b.n + (b.m ? ' m=' + JSON.stringify(b.m) : '')};
       };
       renderer.domElement.addEventListener('pointerleave', () => light(null));
       // kéo mặt tấm đang chỉnh (b.grip): bắt trước OrbitControls (capture) để không xoay cảnh; kéo theo pháp tuyến mặt bấm, xem trước bằng co giãn khối, 1 mm / nấc (Shift: 10 mm)
