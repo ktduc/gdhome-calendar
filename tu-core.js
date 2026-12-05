@@ -276,14 +276,23 @@
     };
   }
 
-  // số mm từ chữ dán từ web: "Rộng 73 cm" -> 730, "0,6 m" -> 600, "730 x 430 mm" -> [730, 430]. Không có đơn vị: số < 300 coi là cm khi cả dãy đều < 300 và có số lẻ
-  function mmList(text) {
-    const s = String(text || '').toLowerCase().replace(/(\d),(\d)/g, '$1.$2'), out = [];
-    for (const mt of s.matchAll(/(\d+(?:\.\d+)?)\s*(mm|cm|m(?![a-zà-ỹ]))?/g)) out.push([+mt[1], mt[2] || '']);
-    const unit = (out.find(o => o[1]) || [0, /\bcm\b/.test(s) ? 'cm' : ''])[1];
-    return out.map(([v, u]) => Math.round(v * ({mm: 1, cm: 10, m: 1000}[u || unit] || 1)));
+  // số mm từ chữ dán từ web, theo nhóm "a x b x c": "Rộng 73 cm" -> [[730]], "0,6 m" -> [[600]], "1.200 mm" / "2,440" -> 1200 / 2440 (dấu nghìn),
+  // "730,430" -> 730 và 430. Đơn vị: chữ ngay sau nhóm, không có thì đơn vị nhắc gần nhất phía trước ("khoét đá (cm): 68 x 38"), không có nữa là mm
+  function mmGroups(text) {
+    const s = String(text || '').toLowerCase()
+      .replace(/(^|[^\d.,])(\d{1,2}(?:[.,]\d{3})+)(?![.,]?\d)/g, (m, a, b) => a + b.replace(/[.,]/g, ''))
+      .replace(/(\d),(\d{3})(?!\d)/g, '$1 , $2').replace(/(\d),(\d)/g, '$1.$2');
+    const units = [...s.matchAll(/(?<![a-zà-ỹ])(mm|cm|m)(?![a-zà-ỹ])/g)].map(m => [m.index, m[1]]), nums = [...s.matchAll(/\d+(?:\.\d+)?/g)], gs = [];
+    let g = null;
+    nums.forEach((mt, i) => {
+      const p = nums[i - 1], join = p && /^\s*(?:mm|cm|m)?\s*[x×*]\s*$/.test(s.slice(p.index + p[0].length, mt.index));
+      if (!join) gs.push(g = {a: mt.index, v: []});
+      g.v.push(+mt[0]); g.b = mt.index + mt[0].length;
+    });
+    return gs.map(g => { const u = (units.filter(([p]) => p >= g.a && p <= g.b + 3).pop() || units.filter(([p]) => p < g.a).pop() || [0, 'mm'])[1]; return g.v.map(v => Math.round(v * {mm: 1, cm: 10, m: 1000}[u])); });
   }
-  const api = {n, clamp, esc, mmList, dim, chainH, chainV, uniq, zoomPan, cadScript, evenW, toggle, ui};
+  const mmList = text => mmGroups(text).flat();
+  const api = {n, clamp, esc, mmList, mmGroups, dim, chainH, chainV, uniq, zoomPan, cadScript, evenW, toggle, ui};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GDCabinet = api;
 })(typeof window !== 'undefined' ? window : globalThis);

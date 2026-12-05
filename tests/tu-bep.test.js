@@ -54,7 +54,7 @@ test('tủ bếp: chữ L luôn có tủ góc ở góc, các tủ khác tự co 
   st.walls[0].lo.push(st.walls[0].lo.shift());
   K.fixCorner(st);
   assert.equal(st.walls[0].lo[0].t, 'goc', 'kéo tủ góc đi vẫn quay về góc');
-  assert.deepEqual(K.warnings(K.sampleL()), [], 'mẫu chữ L hợp lệ');
+  assert.deepEqual(K.warnings(K.sampleL()).filter(w => !/ốp kính/.test(w)), [], 'mẫu chữ L hợp lệ (ốp dài chỉ nhắc ghép mạch)');
 });
 
 test('tủ bếp: kéo tủ dưới thì tủ trên gắn đi theo, kéo sang tường vuông góc tự co kéo', () => {
@@ -395,7 +395,7 @@ test('tủ bếp: mô hình 3D – mỗi tủ đủ tấm, khối không âm, t�
   const door = p.find(b => b.n === 'Cánh');
   assert.equal(c.find(b => b.n === 'Nẹp góc').z[1], door.z[1]);
   const ch = M.filter(b => b.n === 'Chân'), p1 = ch.find(b => b.m[0] === 0 && b.m[2] === 0);
-  assert.ok(ch.some(b => b.m[0] === 1 && b.z[0] <= p1.z[0]), 'chân tường 2 kéo tới chân tường 1');
+  assert.ok(ch.some(b => b.m[0] === 1 && Math.abs(b.z[0] - p1.z[1]) < .01), 'chân tường 2 áp vào mặt chân tường 1 (chỉ gặp nhau)');
   // nẹp chèn 18 lấp khe giữa mặt cánh tủ góc (582) và thùng đầu dãy tường 2 (600)
   const ne = M.find(b => b.n === 'Nẹp chèn');
   assert.deepEqual([ne.z, ne.x], [[582, 600], [532, 582]]);
@@ -565,7 +565,7 @@ test('ốp tường: đá / gạch / kính, gạch quyết định cao hở, dà
   const sp = K.model(u).filter(b => b.k === 'splash' && b.w === 0);
   assert.equal(sp.length, 2, 'tường 1 dài 3600: 2 tấm kính');
   assert.ok(sp.every(b => b.y[0] === V.mat && b.y[1] === V.upB));
-  assert.ok(K.warnings(u).some(w => /Tường 1: ốp kính dài 3600 > 2440 – ghép mạch tại 1800/.test(w)));
+  assert.ok(K.warnings(u).some(w => /Tường 1: ốp kính dài 3592 > 2440 – ghép mạch tại 1804/.test(w)));
   u.bs.j[0] = [1000];
   assert.ok(K.warnings(u).some(w => /còn tấm dài 2600/.test(w)), 'mạch nhập tay vẫn để tấm > 2440 thì báo');
   u.bs.j[0] = [1200, 2400];
@@ -579,7 +579,7 @@ test('ốp tường: đá / gạch / kính, gạch quyết định cao hở, dà
   u.bs.k = 0;
   assert.equal(K.lv(u).upB - K.lv(u).mat, 600);
   assert.ok(!K.model(u).some(b => b.k === 'splash'));
-  assert.equal(K.normalize({}).bs.k, 3, 'link cũ: kính 600');
+  assert.equal(K.normalize({}).bs.k, 0, 'link / phương án cũ: không ốp');
 });
 
 test('tủ trên đợt ngang: không thùng / trương, dưới mỗi đợt có LED', () => {
@@ -618,17 +618,17 @@ test('R&D 05/12: thùng ngăn kéo, thanh chặn khe móc, chậu âm / bếp t�
   assert.ok(nk.some(b => b.n === 'Ray bi' && b.u[1] - b.u[0] === 10), 'ray bi 10');
   assert.ok(nk.some(b => b.n === 'Thanh chặn khe móc'), 'khe móc có thanh chặn');
   assert.ok(th);
-  const ci = st.walls[0].lo.findIndex(x => x.t === 'chau'); st.walls[0].lo[ci].k = [780, 440, 220];
+  const ci = st.walls[0].lo.findIndex(x => x.t === 'chau'); st.walls[0].lo[ci].k = [740, 440, 220];
   const m2 = K.model(st), sk = m2.filter(b => b.m && b.m[1] === 'lo' && b.m[2] === ci), V = K.lv(st);
   assert.equal(sk.filter(b => b.n === 'Đá').length, 4, 'đá khoét lỗ chậu');
   const bowl = sk.find(b => b.n === 'Chậu âm');
-  assert.ok(bowl.y[1] === V.mat - 20 && bowl.y[1] - bowl.y[0] === 220 && bowl.u[1] - bowl.u[0] === 820, 'chậu âm dưới đá, vành 20');
+  assert.ok(bowl.y[1] === V.mat - 20 && bowl.y[1] - bowl.y[0] === 220 && bowl.u[1] - bowl.u[0] === 780, 'chậu âm dưới đá, vành 20');
   const bi = st.walls[0].lo.findIndex(x => x.t === 'bep'), hob = m2.find(b => b.n === 'Bếp từ' && b.m[2] === bi);
   assert.ok(hob && hob.u[1] - hob.u[0] === 730 && hob.y[0] === V.mat, 'bếp từ mặc định 730 trên mặt đá');
-  assert.deepEqual(K.decode(K.encode(st)).walls[0].lo[ci].k, [780, 440, 220]);
+  assert.deepEqual(K.decode(K.encode(st)).walls[0].lo[ci].k, [740, 440, 220]);
   assert.deepEqual(K.parseEq('Kích thước khoét đá: 680 x 380 mm; kích thước sản phẩm 73 x 43 cm', 'hob'), [730, 430, 680, 380]);
   st.walls[0].lo[ci].k = [900, 440, 200];
-  assert.ok(K.warnings(st).some(w => /chậu khoét đá rộng 900 > lòng tủ/.test(w)));
+  assert.ok(K.warnings(st).some(w => /chậu khoét 900 \+ vành chậu = 940 > lòng tủ/.test(w)));
   const C = require('../tu-core');
   assert.deepEqual([C.mmList('Rộng 73 cm')[0], C.mmList('0,6 m')[0], C.mmList('730 x 430 mm')], [730, 600, [730, 430]]);
 });
@@ -638,4 +638,21 @@ test('R&D 05/12: mặt đứng bỏ cánh có mặt cắt góc, trục giá bát
   assert.match(bare.slice(0, bare.indexOf('MẶT ĐỨNG')), /kb-secg/);
   assert.match(svg, /class="kb-axis"/);
   assert.match(svg, /data-bsjh="0" data-bsji="0"/);
+});
+
+test('review 05/12: đổi chậu ↔ bếp bỏ thông số, chậu 800 vành lọt lòng, chân góc không chồng, đọc số dán từ web', () => {
+  const st = K.normalize(K.sample()), ci = st.walls[0].lo.findIndex(x => x.t === 'chau');
+  st.walls[0].lo[ci].k = [700, 420, 210];
+  const old = st.walls[0].lo[ci]; st.walls[0].lo[ci] = {...old, t: 'bep'};
+  assert.equal(K.normalize(st).walls[0].lo[ci].k?.length, 3, 'normalize giữ k (cùng nhóm mặt đá)');
+  st.walls[0].lo[ci] = old;
+  st.walls[0].lo[ci].w = 800;
+  const m = K.model(st), bowl = m.find(b => b.n === 'Chậu âm'), hoi = m.filter(b => b.m && b.m[1] === 'lo' && b.m[2] === ci && /^Hồi/.test(b.n));
+  assert.ok(hoi.every(h => h.u[1] <= bowl.u[0] || h.u[0] >= bowl.u[1]), 'vành chậu không lẹm hồi');
+  const ch = K.model(K.normalize(K.sampleL())).filter(b => b.n === 'Chân');
+  for (const a of ch) for (const b of ch) if (a !== b) assert.ok(!(a.x[0] < b.x[1] - .5 && b.x[0] < a.x[1] - .5 && a.z[0] < b.z[1] - .5 && b.z[0] < a.z[1] - .5), 'chân góc không chồng nhau');
+  const C = require('../tu-core');
+  assert.deepEqual(C.mmGroups('1,200 mm · 2.440 · 730,430 · Khoét đá (cm): 68 x 38'), [[1200], [2440], [730], [430], [680, 380]]);
+  assert.deepEqual(K.parseEq('Kích thước (rộng x sâu x cao): 760 x 440 x 200 mm', 'sink'), [760, 440, 200]);
+  assert.deepEqual(K.parseEq('Bếp từ 2 vùng nấu 73 x 43 cm', 'hob'), [730, 430, 0, 0]);
 });
