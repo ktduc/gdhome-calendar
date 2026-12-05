@@ -254,6 +254,8 @@
     });
     return {
       q, draw, menu, say, openMenu, closeMenu,
+      // 3D: bật xem 3D / căn khung sau lần dựng kế tiếp (cô lập 1 tủ để chỉnh tấm)
+      show3d: () => { if (!on3) set3(true); }, fit3: () => v3?.ready.then(() => v3.fit()),
       // phương án lúc mở: bản vẽ của dự án (o.plan, trang /ban-ve-tu) > link khách > nháp máy này > null (dùng mẫu)
       initial() {
         if (o.plan) return o.plan.data ? o.normalize(o.plan.data) : null;

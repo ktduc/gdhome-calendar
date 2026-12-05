@@ -1591,7 +1591,7 @@
       return [k, {u: m?.a && murl[m.a], h: m?.h}];
     }).concat(st.bs.k === 1 && st.mat?.st ? [['bs', null]] : st.bs.k > 1 && st.bs.c ? [['bs', {h: st.bs.c}]] : []).map(([k, v]) => k === 'bs' && !v ? [k, {u: st.mat.st.a && murl[st.mat.st.a], h: st.mat.st.h}] : [k, v])) : null;
     try { det = localStorage.getItem(DKEY) !== '0'; SHOW_HL = localStorage.getItem(KEY + '-ban-le') !== '0'; } catch { /* mặc định chi tiết */ }
-    let st, sel = null, msel = [], cur = 0, drag = null, swallowClick = false, pan = null;   // pan: khoá tấm đang chỉnh tay (ek) trong tủ sel
+    let st, sel = null, msel = [], cur = 0, drag = null, swallowClick = false, pan = null, iso = false;   // iso: đang cô lập tủ sel để chỉnh từng tấm   // pan: khoá tấm đang chỉnh tay (ek) trong tủ sel
     const U = C.ui(rootEl, {
       key: KEY, path: '/tu-bep', client, toast: opts.toast, plan: opts.plan, normalize, decode, encode, summary, palLabel: 'Module tủ bếp', title: 'Mặt bằng + mặt đứng',
       hint: 'Kéo module từ danh sách thả vào hình (hoặc bấm để thêm vào tường đang chọn) · kéo tủ trên hình để đổi chỗ (tủ trên – dưới đi cùng nhau, chữ L kéo được sang tường kia) · chọn nhiều khối liền nhau để gộp',
@@ -1627,8 +1627,8 @@
       state: () => st, full: () => drawSvg(st, null, true, vl()), onDelete: () => { if (sel) delSel(); },
       load: x => { st = normalize(x); sel = null; commit(); },
       // vật liệu theo hàng (tủ cao theo tủ dưới): thùng / cánh; ván che góc + nẹp nằm mặt cánh nên theo cánh
-      model: () => model(st).filter(b => SHOW_HL || b.n !== 'Bản lề').map(b => {
-        const onM = b.m && b.k !== 'stone' && (msel.length ? msel : sel ? [sel] : []).some(s => b.m[0] === s.wi && b.m[1] === s.row && b.m[2] === s.i), on = pan && !msel.length ? onM && b.ek === pan : onM;
+      model: () => model(st).filter(b => (SHOW_HL || b.n !== 'Bản lề') && (!iso || !sel || b.k !== 'stone' && String(b.m) === String([sel.wi, sel.row, sel.i]))).map(b => {
+        const onM = b.m && b.k !== 'stone' && (msel.length ? msel : sel ? [sel] : []).some(s => b.m[0] === s.wi && b.m[1] === s.row && b.m[2] === s.i), on = iso ? !!pan && onM && b.ek === pan : onM;
         // chân tủ + nẹp khe móc cùng vật liệu / màu với cánh
         if (b.glass) return on ? {...b, on: 1} : {...b, col: 'glass'};
         if (b.pvc) { const tw = b.m && st.mat[(b.m[1] === 'up' ? 'u' : 'l') + 'b']; return on ? {...b, on: 1} : tw ? {...b, tex: tw, dark: 1} : {...b, col: 'pvc'}; }   // thùng tủ chậu PVC: cùng vân gỗ thùng nhưng tối hẳn để phân biệt (sau này ghi chú vật liệu riêng)
@@ -1640,8 +1640,9 @@
       texUrl: tex => tex.a ? loadLib().then(() => root.GDHomeAssets.assetUrl(tex.a)) : null,
       name3: ([wi, row, i]) => { const x = st.walls[wi]?.[row]?.[i]; return WN(wi) + ' · ' + ROW_NAME[row] + ' #' + (i + 1) + (x ? ' (' + TYPES[x.t].name + ' ' + x.w + ')' : ''); },
       // 3D: Ctrl / Shift + bấm chọn nhiều tủ cùng tường (như 2D) để gộp hồi, chia đều, xoá…
-      pick: (m, e, b) => { if (!m) { if (sel || msel.length || pan) { sel = null; msel = []; pan = null; render(); } return; } const [wi, row, i] = m, s = {wi, row, i};
-        pan = b?.ek && !(b.pl || b.fp || b.fh) && b.k !== 'stone' ? b.ek : null;   // tấm đa giác (bo, ghép chéo, pano phẳng) và đá chưa chỉnh tay được
+      pick: (m, e, b) => {
+        if (iso) { const p = m && sel && String(m) === String([sel.wi, sel.row, sel.i]) && b?.ek && !(b.pl || b.fp || b.fh) && b.k !== 'stone' ? b.ek : null; if (p !== pan) { pan = p; render(); } return; }   // đang cô lập: bấm = chọn tấm (đa giác / đá chưa chỉnh tay được)
+        if (!m) { if (sel || msel.length) { sel = null; msel = []; render(); } return; } const [wi, row, i] = m, s = {wi, row, i}; pan = null;
         if ((e?.ctrlKey || e?.metaKey || e?.shiftKey) && sel && sel.wi === wi) { const list = C.toggle(msel.length ? msel : [sel], s, (a, b) => a.i === b.i && a.row === b.row); msel = list.length > 1 ? list : []; sel = list.at(-1) || null; }
         else { sel = s; msel = []; }
         cur = wi; render(); },
@@ -1803,6 +1804,7 @@
       return [it, want];
     }
     function render() {
+      if (!sel || msel.length) { iso = false; pan = null; }   // bỏ chọn / chọn nhiều: thoát cô lập
       const A = act(st);
       st.mat ||= {};
       if (!A.includes(cur) && !(cur === 4 && st.island)) cur = 0;   // tab Đảo – mặt sau chọn được cả khi chưa có tủ
@@ -1874,14 +1876,15 @@
       const n = edN0(it.ed), off = n && it.ed._s && it.ed._s !== edSig(st, it), all = n ? '<button type="button" class="btn btn-outline btn-sm" data-edall title="Bỏ mọi chỉnh tay của tủ này (hiện lại tấm đã ẩn)">↺ Bỏ ' + n + ' chỉnh tay</button>' : '';
       const b = pan && model(st).find(q => q.m && q.m[0] === sel.wi && q.m[1] === sel.row && q.m[2] === sel.i && q.ek === pan);
       const warn = off ? '<span class="kb-ped-off">Chỉnh tay đang tắt vì đã đổi kiểu tủ / phủ-lọt – đổi lại thì hiện lại, hoặc bỏ hẳn:</span>' : '';
-      if (!b) { pan = null; return '<span class="kb-muted kb-ped">✎ Chỉnh tay: mở 3D, bấm vào tấm rồi kéo mặt tấm (hoặc nhập số).' + warn + '</span>' + all; }
+      const isoB = '<button type="button" class="btn btn-sm ' + (iso ? 'btn-primary' : 'btn-outline') + '" data-iso title="' + (iso ? 'Thoát chỉnh tấm, hiện lại cả bếp (Esc)' : 'Cô lập tủ này trong 3D để chọn / kéo từng tấm') + '">' + (iso ? '✓ Xong chỉnh tấm' : '✎ Chỉnh sửa tấm') + '</button>';
+      if (!b) { pan = null; return '<span class="kb-muted kb-ped">' + isoB + (iso ? ' Bấm 1 tấm trong 3D, rồi kéo mặt tấm hoặc nhập số.' : '') + warn + '</span>' + all; }
       const e = pan[0] === '+' ? {} : it.ed?.[pan] || {}, I = (a, j, t) => '<input type="number" step="1" data-ed="' + a + j + '" value="' + ((e[a] || [0, 0])[j]) + '" title="' + t + '">', sz = a => Math.round(b[a][1] - b[a][0]);
       return '<div class="kb-ped"><b>✎ ' + b.n + (pan[0] === '+' ? '' : ' ' + pan.split('#')[1]) + '</b><span class="kb-muted">' + sz('u') + ' × ' + sz('y') + ' × ' + sz('v') + ' (dọc × cao × sâu)</span>' +
         '<label>Dọc tường ' + I('u', 0, 'Mép đầu (trái khi nhìn mặt đứng): + kéo dài ra, − thu vào') + I('u', 1, 'Mép cuối (phải): + kéo dài ra, − thu vào') + '</label>' +
         '<label>Cao ' + I('y', 0, 'Mép dưới: + hạ xuống, − nâng lên') + I('y', 1, 'Mép trên: + nâng lên, − hạ xuống') + '</label>' +
         '<label>Sâu ' + I('v', 0, 'Mép sau (sát tường): + lùi vào tường') + I('v', 1, 'Mép trước: + nhô ra') + '</label>' +
         '<button type="button" class="btn btn-outline btn-sm" data-edx>Ẩn tấm</button><button type="button" class="btn btn-outline btn-sm" data-eda title="Thêm 1 tấm giống tấm này, dời 100 dọc tường – rồi chỉnh tiếp">＋ Thêm tấm</button>' +
-        (pan[0] === '+' ? '<button type="button" class="btn btn-outline btn-sm" data-edr>✕ Xoá tấm thêm</button>' : e.u || e.v || e.y ? '<button type="button" class="btn btn-outline btn-sm" data-edr>↺ Khôi phục tấm</button>' : '') + all + '</div>';
+        isoB + (pan[0] === '+' ? '<button type="button" class="btn btn-outline btn-sm" data-edr>✕ Xoá tấm thêm</button>' : e.u || e.v || e.y ? '<button type="button" class="btn btn-outline btn-sm" data-edr>↺ Khôi phục tấm</button>' : '') + all + '</div>';
     }
     const rowFor = (t, hint) => { const g = TYPES[t].g; return g === 'up' ? 'up' : g === 'gap' ? hint || 'lo' : 'lo'; };
     function insert(t, wi, row, at) {
@@ -2102,6 +2105,7 @@
         else { const q = model(st).find(q => q.m && q.m[0] === sel.wi && q.m[1] === sel.row && q.m[2] === sel.i && q.ek === pan); if (q) { const x0 = spans(st.walls[sel.wi][sel.row])[sel.i].x, k = '+' + (Math.max(0, ...Object.keys(it.ed).filter(k => k[0] === '+').map(k => +k.slice(1))) + 1);
           it.ed[k] = {n: q.n === 'Tấm thêm' || pan[0] === '+' ? q.n : q.n + ' thêm', k: ['body', 'front', 'cap', 'plinth', 'acc'].includes(q.k) ? q.k : 'body', u: [q.u[0] - x0 + 100, q.u[1] - x0 + 100], v: [...q.v], y: [...q.y]}; pan = k; say('Đã thêm tấm – chỉnh vị trí ở ô ✎'); } }
         if (!edN0(it.ed)) delete it.ed; return commit(); }
+      if (sel && b?.hasAttribute('data-iso')) { iso = !iso; pan = null; U.show3d(); render(); U.fit3(); return; }
       if (sel && b?.hasAttribute('data-dup')) { const list = st.walls[sel.wi][sel.row]; const cp = {...list[sel.i]}; delete cp.sh; list.splice(sel.i + 1, 0, cp); delete list[sel.i].sh; sel.i++; return commit(); }
       if (sel && b?.hasAttribute('data-del')) return delSel();
       if (sel && b?.hasAttribute('data-fill')) { const ix = msel.length ? msel.map(x => x.i) : [sel.i]; if (!spread(st, sel.wi, sel.row, ix)) say('Hàng này đã kín đúng chiều dài'); return commit(); }
@@ -2148,6 +2152,7 @@
     // Esc -> bỏ chọn (không cướp Esc của ô nhập / hộp thoại đang mở)
     addEventListener('keydown', e => {
       if (e.key !== 'Escape' || !rootEl.offsetParent || !(sel || msel.length) || !dlg.hidden || e.target.closest?.('input, select, textarea, [contenteditable]')) return;
+      if (iso) { iso = false; pan = null; render(); U.fit3(); return; }   // Esc: thoát chỉnh tấm trước, lần nữa mới bỏ chọn
       sel = null; msel = []; render();
     });
     rootEl.addEventListener('change', e => {
