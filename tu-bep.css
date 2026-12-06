@@ -279,7 +279,8 @@ body.kb-page main { box-sizing: border-box; max-width: 2400px; margin: 0 auto; p
 /* bảng công năng ẩn: nút nổi bật lại (trái nút Việc cần làm); cỡ chữ bảng */
 .kb-sidefab { display: none; position: fixed; right: 210px; bottom: 18px; z-index: 900; padding: 9px 14px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; background: rgba(110,98,84,.82); backdrop-filter: blur(12px); color: #fff; font: 600 13px/1 Roboto, system-ui, sans-serif; box-shadow: 0 6px 20px rgba(60,50,40,.3); cursor: pointer; }
 .kb.kb-noside .kb-sidefab { display: inline-flex; }
-.kb-ledglow { pointer-events: none; }   /* dải sáng LED trên mặt đứng */
+.kb-ledglow { pointer-events: none; }
+.kb-ledln { stroke: #e0b000; stroke-width: 8; pointer-events: none; }   /* vị trí LED (mép dưới đợt) */   /* dải sáng LED trên mặt đứng */
 
 @media print { .kb-sidefab, .kb-sidefoot, .kb-zbar, .kb-wa { display: none !important; } }
 /* mũi tên chỉnh rộng 2 bên tủ đang chọn */

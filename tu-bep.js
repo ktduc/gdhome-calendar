@@ -876,9 +876,9 @@
       // mạch ghép đá / kính: kéo trực tiếp trên mặt đứng, bắt điểm mép tủ trên / dưới
       if (st.bs.k !== 2) allJ(st, wi).forEach((u, i) => o.push(jh('bs', wi, i, u, V.mat, V.upB, 'Mạch ốp'))); }
     // LED (âm đáy tủ trên, dưới đợt ngang): dải sáng vàng nhạt dần xuống – LED đáy tủ trên tới mặt đá, LED đợt 350; các đoạn LED sát nhau gộp 1 dải
-    { const L = M.filter(b => b.w === wi && b.k === 'led').map(b => ({u: [...b.u], y: b.y[0], z: /đáy tủ trên/.test(b.n) ? V.mat : b.y[0] - 350})).sort((p, q) => p.y - q.y || p.u[0] - q.u[0]), G = [];
+    { const L = M.filter(b => b.w === wi && b.k === 'led').map(b => ({u: [...b.u], y: b.y[0], e: /đáy tủ trên/.test(b.n) ? V.upB : b.y[1], z: /đáy tủ trên/.test(b.n) ? V.mat : b.y[0] - 350})).sort((p, q) => p.y - q.y || p.u[0] - q.u[0]), G = [];
       for (const l of L) { const g = G.at(-1); if (g && g.y === l.y && l.u[0] - g.u[1] < 80) g.u[1] = Math.max(g.u[1], l.u[1]); else G.push(l); }
-      G.forEach(g => o.push('<rect x="' + n(g.u[0]) + '" y="' + n(Y(g.y)) + '" width="' + n(g.u[1] - g.u[0]) + '" height="' + n(g.y - g.z) + '" class="kb-ledglow" fill="url(#kb-ledg)"/>')); }
+      G.forEach(g => o.push('<rect x="' + n(g.u[0]) + '" y="' + n(Y(g.y)) + '" width="' + n(g.u[1] - g.u[0]) + '" height="' + n(g.y - g.z) + '" class="kb-ledglow" fill="url(#kb-ledg)"/>', '<line x1="' + n(g.u[0]) + '" y1="' + n(Y(g.e)) + '" x2="' + n(g.u[1]) + '" y2="' + n(Y(g.e)) + '" class="kb-ledln"/>')); }   // kb-ledln: nét LED trùng mép dưới đợt / đáy tủ trên -> CAD PLINE lớp chiếu sáng
     // mạch mặt đá: kéo trên mặt đứng (vạch qua dày đá xuống mặt tủ)
     allJ(st, wi, 'ct').forEach((u, i) => o.push(jh('ct', wi, i, u, V.mat - 250, V.mat + 40, 'Mạch mặt đá')));
     o.push(T(W / 2, -450, 'MẶT ĐỨNG ' + WN(wi).toUpperCase(), 90, 'kb-dim kb-ttl'));
