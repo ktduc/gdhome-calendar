@@ -187,7 +187,9 @@
     const R0 = statRows(st, S), iL = R0.findIndex(r => r[0] === 'LED'), da = M.filter(b => b.n === 'Đá');
     const dr = R0.slice(0, iL).map(r => ({c: [r[0], r[1]], b: r[2]})).concat(da.flatMap(b => (b.ho || []).filter(h => h.uv).map(h => ({c: ['Khoét ' + (h.top === 'hob' ? 'bếp ' : 'chậu ') + n(h.uv[1] - h.uv[0]) + ' × ' + n(h.uv[3] - h.uv[2]), h.top === 'sink' ? MT[h.mt | 0] : '']}))));
     // phụ kiện: dòng thống kê (LED, tay nắm, bản lề, ray, chân) + phụ kiện trong tủ (rổ, giá…) đếm theo tủ
-    const acc = {}; new Set(M.filter(b => b.k === 'acc' && b.m && !/^(Bản lề|Ray bi|Chân tăng)$/.test(b.n)).map(b => b.m.join('|') + '|' + b.n)).forEach(k => { const nm = k.split('|').pop(); acc[nm] = (acc[nm] || 0) + 1; });
+    // giá bát + giá đĩa của 1 tủ = 1 bộ 2 tầng; giá xoong nồi mỗi tầng kéo 1 bộ
+    const accN = b => { const t = b.m[1] === 'up' && st.walls[b.m[0]]?.up[b.m[2]]?.t, w = (b.n.match(/[0-9]+$/) || [''])[0]; return /^Giá (bát|đĩa) /.test(b.n) ? (t === 'sayn' ? 'Giá bát đĩa nâng hạ ' : 'Giá bát đĩa cố định 2 tầng ') + w : b.n; };
+    const acc = {}; new Set(M.filter(b => b.k === 'acc' && b.m && !/^(Bản lề|Ray bi|Chân tăng)$/.test(b.n)).map(b => b.m.join('|') + (/^Giá xoong nồi/.test(b.n) ? '|' + b.y[0] : '') + '|' + accN(b))).forEach(k => { const nm = k.split('|').pop(); acc[nm] = (acc[nm] || 0) + 1; });
     const pr = R0.slice(iL).filter(r => !/^\D+: 0|^0 /.test(r[1]) && !/^0 cái/.test(r[1])).map(r => [r[0], r[1]]).concat(Object.entries(acc).map(([k, v]) => [k, v + ' bộ'])).map(([a, b]) => ({c: [a, b, st.pk?.[a] || ''], pk: a}));
     return [{id: 'da', t: 'THỐNG KÊ ĐÁ · ỐP', h: ['Hạng mục', 'Số lượng'], w: [1750, 1250], r: dr},
       {id: 'pk', t: 'PHỤ KIỆN BẾP', h: ['Phụ kiện', 'Số lượng', 'Mã (bấm để ghi)'], w: [1600, 800, 1100], r: pr},
@@ -1033,6 +1035,13 @@
     });
     // hình cắt từ 3D (tủ trên bỏ đảo, nét thấy chỉ phần tủ trên) + cung mở 90° cánh mở bị mặt cắt đi qua (kí hiệu cánh của 3D)
     const keep = b => low || b.w < 3;
+    // ngăn kéo / giá kéo tủ dưới: vẽ thêm hộc kéo ra (nét khuất), kéo 300 / 200 so le giữa các tủ kéo liền nhau
+    if (low) { const G = new Map(); for (const sy of (M.syms || []).filter(sy => sy.kind === 'pull' && sy.m?.[1] === 'lo')) { const k = sy.m.join(), g = G.get(k); if (g) { g.u = [Math.min(g.u[0], sy.u[0]), Math.max(g.u[1], sy.u[1])]; } else G.set(k, {w: sy.w, i: sy.m[2], u: [...sy.u], v: sy.v}); }
+      let prev = null, pl = 200; for (const g of [...G.values()].sort((p, q) => p.w - q.w || p.u[0] - q.u[0])) {
+        pl = prev && prev.w === g.w && Math.abs(prev.u[1] - g.u[0]) < 30 && pl === 300 ? 200 : 300; prev = g;
+        const f = frame(st, g.w), [a, c] = [Math.min(...g.u), Math.max(...g.u)], v1 = g.v + pl, RL = 450;
+        o.push(path(f, [[a + 28, v1 - RL], [a + 28, v1], [c - 28, v1], [c - 28, v1 - RL], [a + 28, v1 - RL]], 'kb-sym'), path(f, [[a, v1], [c, v1], [c, v1 + K], [a, v1 + K], [a, v1]], 'kb-sym'));
+      } }
     o.splice(2, 0, hslice(M, cut, low ? 0 : V.upB - 1, keep));
     for (const sy of (M.syms || []).filter(sy => sy.kind === 'swing' && sy.y[0] < cut && cut < sy.y[1] && keep(sy))) {
       const f = frame(st, sy.w), hu = sy.side === 'l' ? sy.u[1] : sy.u[0], tip = sy.side === 'l' ? sy.u[0] : sy.u[1], lw = Math.abs(tip - hu), arc = [];
@@ -1301,7 +1310,7 @@
         else if (t.f === 'tallc') { const k1 = s.t === 'kho' ? 1 : 0, z = s.t === 'kho' ? TZ : y0 + 1300; if (s.t === 'kho') B(xa, xb, BK, CZ, z, z + K, 'body', 'Đợt cố định'); if (s.t === 'kho') addFix(z, 0, K); else fix.push(z, z + K); if (O.khe && s.t === 'kho') { nb.push(z); kt.push(z); kb.push(z - 20); B(xa, xb, CB - K, CB, z - 50, z, 'plinth', 'Nẹp chặn khe móc'); cols(y0, z - 20, 'Cánh', k1); } else cols(y0, z, 'Cánh', k1); cols(z, y1, 'Cánh', k1); }
         if (!up) {   // ruột tủ dưới / tủ cao
           const g = acc();
-          if (t.lh) { const hh = (y1 - y0) / 2; for (const z of [y0 + 60, y0 + hh + 40]) B(xa + 20, xb - 20, 40, CB - 20, z, z + 160, 'acc', 'Phụ kiện góc liên hoàn'); }   // liên hoàn: 2 tầng rổ, không đợt
+          if (t.lh) { const hh = (y1 - y0) / 2; for (const z of [y0 + 60, y0 + hh + 40]) B(xa + 20, xb - 20, 40, CB - 20, z, z + 160, 'acc', 'Phụ kiện góc liên hoàn ' + (cnd ? 'mở trái' : 'mở phải')); }   // mở trái / phải = phía cánh nhìn từ ngoài vào (góc khuất ở phía kia)   // liên hoàn: 2 tầng rổ, không đợt
           else if (t.f === 'p1' && g) { const k = {gv: 3, dao: 2, dn: 3, gao: 1, rac: 1}[s.t] || 2, hh = (y1 - y0 - 2 * K) / k; for (let i = 0; i < k; i++) { const z = y0 + K + i * hh; g.tray(z + 20, z + (k === 1 ? hh - 60 : Math.min(140, hh - 40)), nmA); } }
           else if ((t.f === 'd2' || t.f === 'd3') && !ACC.has(s.t)) {
             // thùng ngăn kéo gỗ: hồi 18 cách thùng tủ 10 (ray bi), đầu + hậu 18, đáy 9 lắp hèm cách mép dưới 10, hậu sập trên đáy
@@ -1485,9 +1494,9 @@
   }
   // mặt bằng cắt ngang trích từ 3D tại cao y = cut: tấm bị cắt tô, tấm thấp hơn (từ lo trở lên) nét thấy; toạ độ mặt bằng = (x, z) mô hình
   function hslice(M, cut, lo, keep) {
-    const R = (b, cls) => { const c = cls + (cls === 'kb-sv' ? '' : mvc(b, false)); return b.pl ? '<path d="M' + b.pl.map(p => n(p[0]) + ' ' + n(p[1])).join('L') + 'Z" class="' + c + '"/>' : '<rect x="' + n(b.x[0]) + '" y="' + n(b.z[0]) + '" width="' + n(b.x[1] - b.x[0]) + '" height="' + n(b.z[1] - b.z[0]) + '" class="' + c + '"/>'; };
+    const R = (b, cls) => { const c = cls + (/^kb-sv/.test(cls) ? '' : mvc(b, false)); return b.pl ? '<path d="M' + b.pl.map(p => n(p[0]) + ' ' + n(p[1])).join('L') + 'Z" class="' + c + '"/>' : '<rect x="' + n(b.x[0]) + '" y="' + n(b.z[0]) + '" width="' + n(b.x[1] - b.x[0]) + '" height="' + n(b.z[1] - b.z[0]) + '" class="' + c + '"/>'; };
     const L = M.filter(keep), seen = L.filter(b => b.k !== 'wall' && b.k !== 'stone' && b.y[1] < cut && b.y[0] >= lo).sort((p, q) => p.y[1] - q.y[1]);
-    return seen.map(b => R(b, 'kb-sv')).join('') + L.filter(b => b.y[0] < cut && cut < b.y[1]).map(b => R(b, /ngăn kéo/.test(b.n) ? 'kb-panel' : CCLS(b))).join('');   // ngăn kéo: nét đồ nội thất, không tô cắt
+    return seen.map(b => R(b, b.k === 'plinth' || b.n === 'Chân tăng' ? 'kb-sv kb-leg' : 'kb-sv')).join('')   /* chân, chân tăng thấy dưới mặt cắt: lớp MO 50% */ + L.filter(b => b.y[0] < cut && cut < b.y[1]).map(b => R(b, /ngăn kéo/.test(b.n) ? 'kb-panel' : CCLS(b))).join('');   // ngăn kéo: nét đồ nội thất, không tô cắt
   }
   // mặt đứng bỏ cánh: chiếu thẳng mô hình 3D lên mặt tường (u, cao), ẩn cánh / tay nắm / khe – ruột tủ (hồi, đợt, phụ kiện, thiết bị) đúng như 3D.
   // Vẽ từ sâu ra nông (v lớn đè lên v nhỏ) như nhìn từ trong phòng.
