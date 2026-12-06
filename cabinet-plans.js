@@ -1,5 +1,6 @@
 // Bản vẽ tủ (/ban-ve-tu): mỗi dự án 1 tài liệu {plans:[{id, kind: bep|ao|giay, name, data, updatedAt}], updatedAt}.
-// data = phương án của tu-bep.js / tu-ao.js / tu-giay.js (trình duyệt tự chuẩn hoá khi mở); server chỉ giới hạn cỡ.
+// data = phương án của tu-bep.js / tu-mod.js (trình duyệt tự chuẩn hoá khi mở); server chỉ giới hạn cỡ.
+// ao / giay: tủ áo / tủ giày cũ đã bỏ (06/12/2026) – vẫn nhận để không mất dữ liệu đã lưu.
 const crypto = require('node:crypto');
 
 const KINDS = ['bep', 'ao', 'giay', 'mod'];

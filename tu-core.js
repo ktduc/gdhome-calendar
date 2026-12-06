@@ -1,4 +1,4 @@
-﻿/* Lõi dùng chung các công cụ công năng tủ (tủ bếp tu-bep.js, tủ áo tu-ao.js, sau này tủ giày / tivi / sách…). Nạp trước các file tủ.
+﻿/* Lõi dùng chung các công cụ công năng tủ (tủ bếp tu-bep.js, tủ module tu-mod.js – mọi loại tủ sau này dựng trên tủ module). Nạp trước các file tủ.
    - Vẽ SVG đơn vị mm: dim (giữ toạ độ để ra DIMLINEAR thật), chuỗi dim, làm tròn.
    - Copy AutoCAD: đọc hình đang vẽ ra dòng lệnh AutoLISP.
    - Khung giao diện + thao tác chung (ui): mọi loại tủ dùng cùng cách chọn / Ctrl chọn nhiều / chia đều / Delete / chuột phải /
@@ -86,7 +86,7 @@
     const num = (v, d = 1) => (+v).toFixed(d);
     const str = t => '"' + String(t).replace(/[\\"]/g, c => '\\' + c).replace(/[^\x20-\x7e]/g, c => '\\\\U+' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')) + '"';
     const layer = el => el.matches('text') ? 3 : el.matches('.kb-wall, .kb-wallp') ? 6 : el.matches('.kb-leg') ? 9 : el.matches('.kb-sv') ? 8 : el.closest('.kb-secd') && !el.closest('.kb-cutp') || el.matches('.kb-cut') ? 4
-      : el.matches('.kb-ledln') ? 10 : el.matches('.kb-sym, .kb-up-plan, .kb-blind, .kb-axis') ? 2 : el.matches('.kb-app, .kb-burner, .kb-sink') ? 7 : el.matches('.kb-plinth, .kb-leg') ? 9 : el.matches('.kb-acc, .kb-lead, .kb-pdiv, .kb-pano, .kb-qtb, .kb-qth') ? 1 : 0;
+      : el.matches('.kb-ledln') ? 10 : el.matches('.kb-cutl') ? 5 : el.matches('.kb-sym, .kb-up-plan, .kb-blind, .kb-axis') ? 2 : el.matches('.kb-app, .kb-burner, .kb-sink') ? 7 : el.matches('.kb-plinth, .kb-leg') ? 9 : el.matches('.kb-acc, .kb-lead, .kb-pdiv, .kb-pano, .kb-qtb, .kb-qth') ? 1 : 0;
     // hình của phần tử (toạ độ CAD): danh sách {p: [[x, y]…], c: kín}
     const subs = (el, m) => { const g = k => +el.getAttribute(k) || 0, T = (x, y) => tr(m, x, y);
       if (el.tagName === 'rect') { const x = g('x'), y = g('y'), w = g('width'), h = g('height'); return w > 0 && h > 0 ? [{p: [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(([a, b]) => T(a, b)), c: 1}] : []; }
@@ -467,7 +467,49 @@
       say('Ít liên kết: ' + nm(a) + ' (' + n + ')' + (g <= 100 ? ' · khe ' + mm(g) + ' mm' : '')); }
     return out;
   }
-  const api = {physics, n, clamp, esc, mmList, mmGroups, dim, chainH, chainV, uniq, zoomPan, cadScript, cadClip, evenW, toggle, ui, method: METHOD, methodOf, loadLib, smallImg, normMat1, pickMat, paintMat, matUrl};
+  // ---------- LÕI BẢN VẼ: mọi hình 2D trích từ khối 3D, không tự nội suy ----------
+  // Khối b: x, y, z (mm; y = cao, mặt bằng = (x, z)), pl = đa giác mặt bằng nếu không chữ nhật.
+  // Nhìn đứng (mặt đứng / mặt cắt dọc): cam = {o: [x, z] điểm trên mặt phẳng, a: trục ngang màn hình (đơn vị), d: hướng nhìn (đơn vị)}.
+  //   t = độ sâu theo d tính từ mặt phẳng. cut: t của mặt phẳng cắt (bỏ trống = mặt đứng, thấy hết).
+  //   Khối vượt qua mặt cắt -> {cut: 1} (tô cắt); khối phía sau -> thấy (vẽ xa trước, gần sau, khối bị che kín thì bỏ); khối phía trước bỏ.
+  // Nhìn bằng (mặt bằng / mặt cắt ngang): cắt ngang ở cao y; khối vượt y -> cắt, khối thấp hơn -> thấy (thấp vẽ trước).
+  const outline = b => b.pl || [[b.x[0], b.z[0]], [b.x[1], b.z[0]], [b.x[1], b.z[1]], [b.x[0], b.z[1]]];
+  function viewV(M, cam, o = {}) {
+    const cut = o.cut ?? -Infinity, out = [];
+    for (const b of M) {
+      const P = outline(b).map(([x, z]) => { const dx = x - cam.o[0], dz = z - cam.o[1]; return [dx * cam.a[0] + dz * cam.a[1], dx * cam.d[0] + dz * cam.d[1]]; });
+      const t0 = Math.min(...P.map(p => p[1])), t1 = Math.max(...P.map(p => p[1]));
+      if (t1 <= cut + .01 || o.far != null && t0 > cut + o.far) continue;
+      let us = P.map(p => p[0]), isCut = t0 < cut - .01;
+      // shortcut: đa giác lõm (tấm chữ L) cắt lấy [min, max] giao điểm – đủ cho tấm ván; cần chính xác hơn thì tách đoạn
+      if (isCut) { us = []; P.forEach((p, i) => { const q = P[(i + 1) % P.length]; if ((p[1] - cut) * (q[1] - cut) <= 0 && p[1] !== q[1]) us.push(p[0] + (q[0] - p[0]) * (cut - p[1]) / (q[1] - p[1])); }); if (!us.length) continue; }
+      out.push({b, u: [Math.min(...us), Math.max(...us)], y: b.y, t: [t0, t1], cut: isCut ? 1 : 0});
+    }
+    // vẽ xa trước gần sau; khối thấy bị 1 khối gần hơn (không phải phụ kiện) che kín thì bỏ
+    const seen = out.filter(q => !q.cut).sort((p, q) => p.t[0] - q.t[0]), cover = [], keep = [];
+    for (const q of seen) { if (cover.some(r => r[0] <= q.u[0] + .5 && r[1] >= q.u[1] - .5 && r[2] <= q.y[0] + .5 && r[3] >= q.y[1] - .5)) continue;
+      keep.push(q); if (q.b.k !== 'acc' && q.b.k !== 'app' && q.b.k !== 'led') cover.push([q.u[0], q.u[1], q.y[0], q.y[1]]); }
+    return keep.reverse().concat(out.filter(q => q.cut));
+  }
+  function viewP(M, y = Infinity, lo = -Infinity) {
+    const L = M.filter(b => b.y[0] >= lo || b.y[1] > lo);
+    return L.filter(b => b.y[1] <= y + .01).sort((p, q) => p.y[1] - q.y[1]).map(b => ({b, P: outline(b), cut: 0}))
+      .concat(L.filter(b => b.y[0] < y - .01 && y < b.y[1] - .01).map(b => ({b, P: outline(b), cut: 1})));
+  }
+  // hình SVG của 1 mục: đứng (Y: cao -> toạ độ màn hình) hoặc bằng
+  const shapeV = (q, Y, cls, ex = '') => '<rect x="' + n(q.u[0]) + '" y="' + n(Y(q.y[1])) + '" width="' + n(q.u[1] - q.u[0]) + '" height="' + n(q.y[1] - q.y[0]) + '" class="' + cls + '"' + ex + '/>';
+  const shapeP = (q, cls, ex = '') => '<path d="M' + q.P.map(p => n(p[0]) + ' ' + n(p[1])).join('L') + 'Z" class="' + cls + '"' + ex + '/>';
+  // kí hiệu mặt cắt (nét cắt + chữ + mũi tên hướng nhìn): từ p0 tới p1 (toạ độ màn hình), nhìn về phía vector dv
+  function cutMark(p0, p1, dv, lb, ex = '') {
+    const L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1, tx = (p1[0] - p0[0]) / L, ty = (p1[1] - p0[1]) / L;
+    const end = (p, s) => { const a = [p[0] + s * tx * 60, p[1] + s * ty * 60], b = [a[0] + dv[0] * 200, a[1] + dv[1] * 200];
+      return '<path class="kb-cutl kb-cuta" d="M' + n(p[0]) + ' ' + n(p[1]) + 'L' + n(a[0]) + ' ' + n(a[1]) + 'L' + n(b[0]) + ' ' + n(b[1]) + 'M' + n(b[0] - dv[0] * 60 + dv[1] * 40) + ' ' + n(b[1] - dv[1] * 60 - dv[0] * 40) + 'L' + n(b[0]) + ' ' + n(b[1]) + 'L' + n(b[0] - dv[0] * 60 - dv[1] * 40) + ' ' + n(b[1] - dv[1] * 60 + dv[0] * 40) + '"/>' +
+        '<text x="' + n(p[0] + s * tx * 220 + dv[0] * 100) + '" y="' + n(p[1] + s * ty * 220 + dv[1] * 100 + 35) + '" class="kb-dim kb-cutt" style="font-size:100px">' + lb + '</text>'; };   // chữ ở đầu nét cắt, lệch về phía nhìn
+    const ln = 'x1="' + n(p0[0]) + '" y1="' + n(p0[1]) + '" x2="' + n(p1[0]) + '" y2="' + n(p1[1]) + '"';
+    return '<g class="kb-cutm"' + ex + '><line ' + ln + ' class="kb-cuthit"/><line ' + ln + ' class="kb-cutl"/>' + end(p0, -1) + end(p1, 1) + '</g>';
+  }
+  const view = {outline, viewV, viewP, shapeV, shapeP, cutMark};
+  const api = {physics, n, clamp, esc, mmList, mmGroups, dim, chainH, chainV, uniq, zoomPan, cadScript, cadClip, evenW, toggle, ui, method: METHOD, methodOf, loadLib, smallImg, normMat1, pickMat, paintMat, matUrl, view};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GDCabinet = api;
 })(typeof window !== 'undefined' ? window : globalThis);

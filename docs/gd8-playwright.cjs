@@ -6912,135 +6912,39 @@ cases['tu-bep'] = async page => {
   if (process.env.GD8_SHOTS) await page.screenshot({path:path.join(process.env.GD8_SHOTS,'tu-bep-390.png'),fullPage:true});
 };
 
-cases['tu-giay'] = async page => {
-  // Công năng tủ giày: cùng bộ dựng tủ chia khoang với tủ áo – ô hở chừa cánh, tủ thấp, ghế ngồi, link khách
-  await page.setViewportSize({width:2139,height:1043});
-  await openCabinet(page, 'giay');
-  const R = '#bv-tool ';
-  await page.locator(R + '.kb-draw svg').waitFor();
-  assert.equal(await page.locator(R + '.kb-warn li').count(), 0, 'Mẫu hợp lệ');
-  assert.equal(await page.locator(R + '[data-door]').count(), 0, 'Tủ giày không có cánh lùa');
-  assert.ok(await page.locator(R + '[data-view=out] .wd-niche').count() >= 2, 'Mặt ngoài chừa ô hở (hộc dép + kệ hở)');
-  // thêm khoang ghế ngồi -> FIT -> tủ thấp 1050
-  await page.locator(R + '[data-preset=ghe]').click();
-  await page.locator(R + '.kb-fitbtn').click();
-  assert.ok(await page.locator(R + '[data-view=out] .wd-cushion').count() >= 1, 'Ghế ngồi có đệm');
-  await page.locator(R + '[data-low]').fill('1050'); await page.locator(R + '[data-low]').press('Enter');
-  assert.match(await page.locator(R + '.kb-info').innerText(), /lòng tủ cao 914/, 'Tủ thấp 1050');
-  assert.equal(await page.locator(R + '.kb-cap').count(), 0, 'Tủ thấp không trương lên trần');
-  // Ctrl chọn 2 khoang + chia đều, Delete
-  await page.locator(R + '[data-layer=plan] [data-col="0"]').click();
-  await page.locator(R + '[data-layer=plan] [data-col="1"]').click({modifiers: ['Control']});
-  await page.locator(R + '[data-even]').click();
-  assert.match(await page.locator(R + '.kb-info').innerText(), /Khoang 1800\/1800/);
-  await page.evaluate(() => { navigator.clipboard.writeText = async t => { window.__copied = t; }; });
-  await page.locator('.kb-acts:visible [data-act=share]').click();
-  const link = await page.evaluate(() => window.__copied);
-  assert.match(link, /\/tu-giay#p=[\w-]+$/);
-  await page.goto(link.replace(/^https?:\/\/[^/]+/, ''), {waitUntil:'domcontentloaded'});
-  await page.locator('#sh-root .kb-draw svg').waitFor();
-  assert.equal(await page.locator('#sh-root [data-low]').inputValue(), '1050', 'Khách thấy đúng tủ thấp');
-  await page.evaluate(() => { navigator.clipboard.writeText = async t => { window.__copied = t; }; });
-  await page.locator('#sh-root [data-act=share]').click();
-  assert.match(await page.evaluate(() => window.__copied), /PHƯƠNG ÁN CÔNG NĂNG TỦ GIÀY – dài 1800 · tủ thấp cao 1050[\s\S]*Ghế ngồi[\s\S]*\/tu-giay#p=/);
-  for (const width of [1280,1440,1920,2560,390]) {
-    await page.setViewportSize({width,height:900});
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),width,'Không tràn ngang ở ' + width);
+cases['tu-mod'] = async page => {
+  // Tủ module = lõi chung: mọi bản vẽ trích từ 3D; thêm mặt cắt dọc / ngang bằng cách bấm lên hình -> bản vẽ thêm bên cạnh, kéo nét cắt để dời
+  for (const width of [1280,2560]) {
+    await page.setViewportSize({width,height:1000});
+    await openCabinet(page, 'mod');
+    const R = '#bv-tool ';
+    assert.equal(await page.locator(R + '[data-layer=elev]').count(), 2, 'Mặt đứng 2 tường');
+    assert.equal(await page.locator(R + '[data-layer=sec], ' + R + '[data-layer=secn]').count(), 0, 'Chưa có mặt cắt');
+    // cắt dọc: bấm nút rồi bấm giữa tủ cao trên mặt đứng tường 1
+    await page.locator(R + '[data-act=cutd]').click();
+    const box = await page.locator(R + '[data-layer=elev][data-wall="0"] [data-mod="0,0"]').boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.locator(R + '[data-layer=sec] .kb-cut').first().waitFor();
+    assert.ok(await page.locator(R + '[data-layer=sec] .kb-cut').count() >= 5, 'Mặt cắt dọc có tấm bị cắt');
+    assert.equal(await page.locator(R + '[data-layer=plan] [data-cut="0"]').count(), 1, 'Kí hiệu A-A trên mặt bằng');
+    // cắt ngang: bấm cao ~1000 trên mặt đứng
+    await page.locator(R + '[data-act=cutn]').click();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.6);
+    await page.locator(R + '[data-layer=secn] .kb-cut').first().waitFor();
+    const cuts = await page.evaluate(() => GDBanVeTu.plan()?.data?.cuts);
+    assert.equal(cuts.length, 2); assert.equal(cuts[0].k, 'd'); assert.equal(cuts[1].k, 'n');
+    assert.equal(await page.locator(R + '.kb-cuts .kb-chip').count(), 2, 'Chip A-A, B-B');
+    // kéo nét cắt dọc sang phải 
+    const mk = await page.locator(R + '[data-layer=elev][data-wall="0"] [data-cut="0"] .kb-cuthit').boundingBox(), u0 = cuts[0].u;
+    await page.mouse.move(mk.x + mk.width / 2, mk.y + mk.height / 2); await page.mouse.down();
+    await page.mouse.move(mk.x + mk.width / 2 + 40, mk.y + mk.height / 2, {steps: 4}); await page.mouse.up();
+    assert.ok(await page.evaluate(() => GDBanVeTu.plan()?.data?.cuts?.[0]?.u) > u0, 'Kéo nét cắt dời vị trí');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width, 'Không tràn ngang ' + width);
+    // bỏ mặt cắt bằng chip
+    await page.locator(R + '.kb-cuts [data-cutx="1"]').click();
+    assert.equal(await page.locator(R + '[data-layer=secn]').count(), 0, 'Bỏ mặt cắt ngang');
+    if (process.env.GD8_SHOTS) await page.screenshot({path:path.join(process.env.GD8_SHOTS,'tu-mod-' + width + '.png')});
   }
-};
-cases['tu-ao'] = async page => {
-  // Công năng tủ quần áo: danh mục trong Tool nhỏ – mặt đứng ngoài + trong, mặt bằng, mặt cắt; thêm khoang / công năng, FIT, chuột phải, Delete, link khách
-  await page.setViewportSize({width:2139,height:1043});
-  await openCabinet(page, 'ao');
-  const R = '#bv-tool ';
-  await page.locator(R + '.kb-draw svg').waitFor();
-  assert.equal(await page.locator(R + '[data-layer=elev]').count(), 2, 'Mặt đứng ngoài + trong');
-  assert.equal(await page.locator(R + '.kb-secd').count(), 1, 'Mặt cắt');
-  assert.equal(await page.locator(R + '.kb-warn li').count(), 0, 'Mẫu hợp lệ');
-  assert.ok(await page.locator(R + '.kb-dg').count() > 30, 'Dim đầy đủ');
-  // bấm khoang 2 rồi thêm khoang mẫu: thừa dài -> FIT
-  await page.locator(R + '[data-layer=plan] [data-col="1"]').click();
-  await page.locator(R + '[data-preset=ket]').click();
-  assert.equal(await page.locator(R + '[data-layer=plan] [data-col]').count(), 5);
-  assert.ok(await page.locator(R + '.kb-fitbtn').isVisible(), 'Thừa dài: hiện FIT');
-  await page.locator(R + '.kb-fitbtn').click();
-  assert.ok(await page.locator(R + '.kb-fitbtn').isHidden(), 'FIT xong khớp tường');
-  // khoang treo + ngăn kéo: lộ mặt 2 ngăn kéo dưới, treo kéo sát nóc thành treo dài
-  await page.locator(R + '[data-layer=plan] [data-col="1"]').click();
-  await page.locator(R + '[data-lo="2"]').click();
-  assert.equal(await page.locator(R + '[data-lo="2"].is-on').count(), 1, 'Lộ 2 ngăn kéo');
-  assert.match(await page.locator(R + '[data-view=in] [data-col="1"][data-it="3"] title').textContent(), /Treo dài/, 'Treo trên cùng kéo sát nóc');
-  // Ctrl+Z / Ctrl+Y và nút ↶ ↷ trên thanh tiêu đề; ẩn / hiện bảng công năng
-  const lo = () => page.evaluate(() => GDBanVeTu.plan()?.data?.cols?.[1]?.lo || 0);
-  await page.locator(R + '.kb-info').click();
-  await page.keyboard.press('Control+z');
-  assert.equal(await lo(), 0, 'Ctrl+Z bỏ lộ ngăn kéo');
-  await page.keyboard.press('Control+y');
-  assert.equal(await lo(), 2, 'Ctrl+Y làm lại');
-  await page.locator('.kb-acts:visible [data-act=undo]').click();
-  assert.equal(await lo(), 0, 'Nút ↶');
-  await page.locator('.kb-acts:visible [data-act=redo]').click();
-  assert.equal(await lo(), 2, 'Nút ↷');
-  const side0 = await page.locator(R + '.kb-side').isVisible();
-  await page.locator('.kb-acts:visible [data-act=side]').click();
-  assert.equal(await page.locator(R + '.kb-side').isVisible(), !side0, 'Ẩn / hiện bảng công năng');
-  await page.locator('.kb-acts:visible [data-act=side]').click();
-  assert.equal(await page.locator(R + '.kb-side').isVisible(), side0, 'Bấm lại về như cũ');
-  // bấm đúp phóng to giống tủ bếp
-  const wvb = () => page.evaluate(() => document.querySelector('.wd .kb-draw svg').viewBox.baseVal.width), w0 = await wvb();
-  await page.locator(R + '.kb-draw svg').dblclick({position: {x: 40, y: 40}});
-  assert.ok(Math.abs(await wvb() - w0 / 3) < 1, 'Tủ áo: nháy đúp phóng to');
-  await page.locator(R + '.kb-draw svg').dblclick({position: {x: 40, y: 40}});
-  assert.equal(await wvb(), w0, 'Tủ áo: về toàn bộ');
-  // Ctrl chọn nhiều khoang rồi chia đều: giữ tổng, rộng bằng nhau
-  await page.locator(R + '[data-layer=plan] [data-col="0"]').click();
-  await page.locator(R + '[data-layer=plan] [data-col="2"]').click({modifiers: ['Control']});
-  assert.equal(await page.locator(R + '[data-layer=plan] .is-sel').count(), 2, 'Ctrl chọn 2 khoang');
-  await page.locator(R + '[data-even]').click();
-  const ws = await page.locator(R + '[data-layer=plan] [data-col="0"] title, ' + R + '[data-layer=plan] [data-col="2"] title').allTextContents();
-  assert.equal(new Set(ws.map(s => s.replace(/^Khoang \d+ /, ''))).size, 1, 'Chia đều: ' + ws);
-  assert.ok(await page.locator(R + '.kb-fitbtn').isHidden(), 'Chia đều giữ tổng');
-  assert.match(await page.locator(R + '.kb-info').innerText(), /Khoang 2400\/2400/);
-  // kéo công năng từ danh sách thả vào khoang 1 (mặt đứng trong)
-  await page.evaluate(() => {   // thả HTML5 (dragTo bị vùng công năng che): gần đáy khoang 1
-    const dt = new DataTransfer(); dt.setData('text/x-wd', 'i:nk');
-    const el = document.querySelector('#bv-tool [data-view=in] [data-col="0"][data-it="0"]'), r = el.getBoundingClientRect();
-    el.dispatchEvent(new DragEvent('drop', {bubbles: true, cancelable: true, dataTransfer: dt, clientX: r.x + r.width / 2, clientY: r.bottom - 3}));
-  });
-  assert.match(await page.locator(R + '[data-view=in] [data-col="0"][data-it="0"] title').textContent(), /Ngăn kéo 200/, 'Thả ngăn kéo vào đáy khoang 1');
-  // chuột phải công năng -> đổi cao
-  await page.locator(R + '[data-view=in] [data-col="0"][data-it="0"]').click({button: 'right'});
-  await page.locator('.kb-menu:visible [data-mh="250"]').click();
-  assert.match(await page.locator(R + '[data-view=in] [data-col="0"][data-it="0"] title').textContent(), /Ngăn kéo 250/);
-  await page.locator(R + '[data-view=in] [data-col="0"][data-it="0"]').click();
-  await page.keyboard.press('Delete');
-  assert.match(await page.locator(R + '[data-view=in] [data-col="0"][data-it="0"] title').textContent(), /Treo dài/, 'Delete xoá công năng đang chọn');
-  await page.locator(R + '[data-door=lua]').click();
-  assert.ok(await page.locator(R + '.wd-slide').count() >= 2, 'Cánh lùa');
-  const kb = await page.locator(R + '[data-view=out] [data-col="1"]').first().boundingBox();
-  assert.equal(await page.evaluate(([x, y]) => document.elementFromPoint(x, y).closest('[data-col]')?.dataset.col, [kb.x + kb.width / 2, kb.y + kb.height / 2]), '1', 'Cánh lùa không che: vẫn bấm / kéo được khoang ở mặt đứng ngoài');
-  await page.evaluate(() => { navigator.clipboard.writeText = async t => { window.__cad = t; }; });
-  await page.locator('.kb-acts:visible [data-act=cad]').click();
-  assert.match(await page.evaluate(() => window.__cad), /^\(progn[\s\S]*\(gdh "D" 5 [\s\S]*\(command "_\.UNDO" "_E"\)/, 'Copy AutoCAD');
-  for (const width of [1280,1440,1920,2560,390]) {
-    await page.setViewportSize({width,height:900});
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),width,'Không tràn ngang ở ' + width);
-  }
-  await page.setViewportSize({width:1440,height:900});
-  await page.evaluate(() => { navigator.clipboard.writeText = async t => { window.__copied = t; }; });
-  await page.locator('.kb-acts:visible [data-act=share]').click();
-  const link = await page.evaluate(() => window.__copied);
-  assert.match(link, /\/tu-ao#p=[\w-]+$/);
-  await page.evaluate(() => { try { localStorage.removeItem('gd-tu-ao'); } catch {} });
-  await page.goto(link.replace(/^https?:\/\/[^/]+/, ''), {waitUntil:'domcontentloaded'});
-  await page.locator('#wd-root .kb-draw svg').waitFor();
-  assert.equal(await page.locator('#wd-root [data-door=lua].is-on').count(), 1, 'Khách thấy đúng phương án');
-  assert.equal(await page.locator('#wd-root [data-layer=plan] [data-col]').count(), 5);
-  await page.evaluate(() => { navigator.clipboard.writeText = async t => { window.__copied = t; }; });
-  await page.locator('#wd-root [data-act=share]').click();
-  assert.match(await page.evaluate(() => window.__copied), /PHƯƠNG ÁN CÔNG NĂNG TỦ QUẦN ÁO – dài 2400[\s\S]*cánh lùa[\s\S]*Link phương án: .*\/tu-ao#p=/);
-  await page.setViewportSize({width:390,height:844});
-  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),390,'Trang khách vừa điện thoại');
 };
 
 cases['tool-nho'] = async page => {

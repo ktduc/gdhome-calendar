@@ -38,7 +38,9 @@
     const c = s.corner && typeof s.corner === 'object' ? s.corner : null;
     return {shape: s.shape === 'I' ? 'I' : 'L', ceil: clamp(s.ceil ?? M0.ceil, M0.ceilMin, M0.ceilMax), walls,
       corner: c ? {k: KINDS.includes(c.k) ? c.k : 'cao', a: clamp(c.a ?? 1000, 400, 2000), b: clamp(c.b ?? 1000, 400, 2000), d: clamp(c.d ?? 600, 250, 900), off: (Array.isArray(c.off) ? c.off : []).filter(p => PART[p]), ins: []} : null,
-      mat: {b: C.normMat1(s.mat?.b), f: C.normMat1(s.mat?.f)}, opt: {gap: [0, 2, 3].includes(+s.opt?.gap) ? +s.opt.gap : 0, tn: [0, 1, 2].includes(+s.opt?.tn) ? +s.opt.tn : 0}};
+      mat: {b: C.normMat1(s.mat?.b), f: C.normMat1(s.mat?.f)}, opt: {gap: [0, 2, 3].includes(+s.opt?.gap) ? +s.opt.gap : 0, tn: [0, 1, 2].includes(+s.opt?.tn) ? +s.opt.tn : 0},
+      // mặt cắt: dọc {k: 'd', w tường, u vị trí dọc tường, f hướng nhìn ±1} · ngang (= mặt bằng cắt) {k: 'n', y cao}
+      cuts: (Array.isArray(s.cuts) ? s.cuts : []).slice(0, 8).filter(c => c && (c.k === 'd' || c.k === 'n')).map(c => c.k === 'd' ? {k: 'd', w: c.w === 1 ? 1 : 0, u: clamp(c.u, 0, 12000), f: c.f === -1 ? -1 : 1} : {k: 'n', y: clamp(c.y, 1, 4000)})};
   }
   const encode = st => btoa(unescape(encodeURIComponent(JSON.stringify(st)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const decode = code => { try { return normalize(JSON.parse(decodeURIComponent(escape(atob(String(code).replace(/-/g, '+').replace(/_/g, '/')))))); } catch { return null; } };
@@ -229,25 +231,30 @@
     return w;
   }
 
-  // ---------- 2D: mặt đứng từng tường + mặt bằng, chiếu từ khối 3D ----------
+  // ---------- 2D: mọi bản vẽ trích từ khối 3D qua lõi C.view (mặt đứng = chiếu, mặt cắt dọc = cắt đứng, mặt bằng / mặt cắt ngang = cắt bằng) ----------
+  const V = C.view;
   const CLS = b => b.n === 'Tay nắm' ? 'kb-knob' : b.k === 'front' ? 'kb-door' : b.k === 'cap' ? 'kb-cap' : b.k === 'plinth' ? 'kb-plinth' : 'kb-panel';
   const toUV = (f, x, z) => { const px = x - f.o[0], pz = z - f.o[1]; return [f.a[0] * px + f.a[1] * pz, f.d[0] * px + f.d[1] * pz]; };
   const mKey = m => m ? String(m) : '';
+  const LB = i => String.fromCharCode(65 + i);
+  // module của khoá m ('0,2' | 'c') -> hình học để lấy cao độ
+  const modOf = (st, k) => k === 'c' ? corner(st) && {...corner(st), t: corner(st).k} : st.walls[+k.split(',')[0]]?.mods[+k.split(',')[1]];
+  const levels = (st, ms) => uniq([0, st.ceil, ...ms.filter(m => m && m.t !== 'bo').flatMap(m => { const L = lv(st, m); return [L.y0, L.yb, L.top, ...(L.kho != null ? [L.kho] : [])]; })]);
+  // camera mặt đứng tường wi: đứng trong phòng (cách tường 5 m) nhìn vào tường; trục ngang = dọc tường
+  const camE = (st, wi) => { const f = frame(st, wi); return {o: at(f, 0, 5000), a: f.a, d: [-f.d[0], -f.d[1]]}; };
+  // camera mặt cắt dọc: mặt phẳng vuông góc tường tại u, nhìn theo chiều dọc tường (f = 1 nhìn về phía u tăng); tường luôn ở mép hình
+  const camD = (st, c) => { const f = frame(st, c.w), s = c.f; return {o: at(f, c.u, 0), a: s === 1 ? f.d : [-f.d[0], -f.d[1]], d: [f.a[0] * s, f.a[1] * s]}; };
   function elev(st, wi, M, sel, o2 = {}) {
-    const f = frame(st, wi), W = st.walls[wi].len, Hc = st.ceil, Y = y => Hc - y, o = [];
+    const W = st.walls[wi].len, Hc = st.ceil, Y = y => Hc - y, o = [];
     o.push('<rect x="0" y="0" width="' + W + '" height="' + Hc + '" class="kb-wall"/>');
-    const mine = M.filter(b => b.k !== 'wall').map(b => { const P = b.pl || [[b.x[0], b.z[0]], [b.x[1], b.z[1]], [b.x[0], b.z[1]], [b.x[1], b.z[0]]], uv = P.map(p => toUV(f, p[0], p[1]));
-      return {b, u: [Math.min(...uv.map(p => p[0])), Math.max(...uv.map(p => p[0]))], v: [Math.min(...uv.map(p => p[1])), Math.max(...uv.map(p => p[1]))]}; })
-      .filter(q => q.v[1] > 1 && q.v[0] < 1300 && q.u[1] > -1 && q.u[0] < W + 1 && (q.b.m?.[0] === wi || q.b.m?.[0] === 'c'))
-      .sort((p, q) => p.v[1] - q.v[1]);
+    const items = V.viewV(M.filter(b => b.k !== 'wall' && b.n !== 'Bản lề' && (b.m?.[0] === wi || b.m?.[0] === 'c')), camE(st, wi)).filter(q => q.t[0] < 4999 && q.t[1] > 3700 && q.u[1] > -1 && q.u[0] < W + 1);
     const groups = new Map();
-    for (const q of mine) { const k = mKey(q.b.m); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(q); }
+    for (const q of items) { const k = mKey(q.b.m); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(q); }
     for (const [k, list] of groups) {
-      const isSel = sel && mKey(sel) === k;
-      o.push('<g class="kb-m' + (isSel ? ' is-sel' : '') + '" data-mod="' + k + '">' + list.filter(q => q.b.n !== 'Bản lề').map(({b, u}) => '<rect x="' + n(u[0]) + '" y="' + n(Y(b.y[1])) + '" width="' + n(u[1] - u[0]) + '" height="' + n(b.y[1] - b.y[0]) + '" class="' + CLS(b) + '"/>').join(''));
-      // kí hiệu mở cánh: nét đứt từ 2 góc phía tay nắm về giữa cạnh bản lề
-      if (o2.hl) for (const {b, u} of list.filter(q => q.b.n === 'Bản lề')) o.push('<circle cx="' + n((u[0] + u[1]) / 2) + '" cy="' + n(Y((b.y[0] + b.y[1]) / 2)) + '" r="17.5" class="kb-hinge"/>');
-      for (const {b, u} of list.filter(q => q.b.n === 'Mặt ngăn kéo')) o.push('<path class="kb-sym" d="M' + n(u[0]) + ' ' + n(Y(b.y[0])) + 'L' + n(u[1]) + ' ' + n(Y(b.y[1])) + 'M' + n(u[0]) + ' ' + n(Y(b.y[1])) + 'L' + n(u[1]) + ' ' + n(Y(b.y[0])) + '"/>');   // kéo: chéo
+      o.push('<g class="kb-m' + (sel && mKey(sel) === k ? ' is-sel' : '') + '" data-mod="' + k + '">' + list.map(q => V.shapeV(q, Y, CLS(q.b))).join(''));
+      if (o2.hl) for (const b of M.filter(b => b.n === 'Bản lề' && mKey(b.m) === k)) { const p = toUV(frame(st, wi), (b.x[0] + b.x[1]) / 2, (b.z[0] + b.z[1]) / 2); if (p[0] > 0 && p[0] < W && p[1] < 1300) o.push('<circle cx="' + n(p[0]) + '" cy="' + n(Y((b.y[0] + b.y[1]) / 2)) + '" r="17.5" class="kb-hinge"/>'); }
+      // kí hiệu: ngăn kéo chéo; cánh mở nét đứt từ 2 góc phía tay nắm về giữa cạnh bản lề
+      for (const {b, u} of list.filter(q => q.b.n === 'Mặt ngăn kéo')) o.push('<path class="kb-sym" d="M' + n(u[0]) + ' ' + n(Y(b.y[0])) + 'L' + n(u[1]) + ' ' + n(Y(b.y[1])) + 'M' + n(u[0]) + ' ' + n(Y(b.y[1])) + 'L' + n(u[1]) + ' ' + n(Y(b.y[0])) + '"/>');
       for (const {b, u} of list.filter(q => q.b.n === 'Cánh')) { const h = b.hl === 'r' ? u[1] : u[0], g = b.hl === 'r' ? u[0] : u[1], ym = (b.y[0] + b.y[1]) / 2;
         o.push('<path class="kb-sym" d="M' + n(g) + ' ' + n(Y(b.y[0])) + 'L' + n(h) + ' ' + n(Y(ym)) + 'L' + n(g) + ' ' + n(Y(b.y[1])) + '"/>'); }
       o.push('</g>');
@@ -255,35 +262,56 @@
     // kích thước: rộng từng module (dưới sàn), tổng tường, cao độ mép phải
     const X = xs(st, wi), mods = st.walls[wi].mods, cut = uniq([0, start(st, wi), ...X, ...(X.length ? [X.at(-1) + mods.at(-1).w] : []), W]).filter(v => v >= 0 && v <= W).sort((a, b) => a - b);
     o.push(chainH(cut, Y(0), Y(-150)), dim(0, Y(0), W, Y(0), 'h', Y(-300)));
-    const lvls = uniq([0, Hc, ...mods.filter(m => m.t !== 'bo').flatMap(m => { const L = lv(st, m); return [L.y0, L.yb, L.top, ...(L.kho != null ? [L.kho] : [])]; })]).sort((a, b) => a - b);
-    o.push(chainV(lvls.map(Y), W, W + 150));
-    o.push('<text x="' + n(W / 2) + '" y="' + n(Y(Hc) - 220) + '" class="kb-dim kb-ttl" style="font-size:90px">MẶT ĐỨNG ' + WN(wi).toUpperCase() + (o2.bare ? ' – BỎ CÁNH' : '') + '</text>');
+    o.push(chainV(levels(st, mods).map(Y), W, W + 150));
+    o.push('<text x="' + n(W / 2) + '" y="' + n(Y(Hc) - 420) + '" class="kb-dim kb-ttl" style="font-size:90px">MẶT ĐỨNG ' + WN(wi).toUpperCase() + (o2.bare ? ' – BỎ CÁNH' : '') + '</text>');
+    // kí hiệu mặt cắt: dọc trên tường này (nét đứng), ngang (nét ngang, nhìn xuống)
+    if (!o2.bare) (st.cuts || []).forEach((c, i) => { if (c.k === 'd' && c.w === wi) o.push(V.cutMark([c.u, Y(-120)], [c.u, Y(Hc + 120)], [c.f, 0], LB(i), ' data-cut="' + i + '"'));
+      else if (c.k === 'n') o.push(V.cutMark([-150, Y(c.y)], [W + 150, Y(c.y)], [0, 1], LB(i), ' data-cut="' + i + '"')); });
     return o.join('');
   }
+  const planBody = (st, items, sel, cutCls) => items.map(q => V.shapeP(q, (q.b.k === 'wall' ? 'kb-wallp' : q.cut && cutCls ? 'kb-cut' : cutCls && !q.cut ? 'kb-sv' + (q.b.n === 'Chân' ? ' kb-leg' : '') : CLS(q.b)) + (sel && mKey(q.b.m) === mKey(sel) ? ' is-sel' : ''), q.b.m ? ' data-mod="' + mKey(q.b.m) + '"' : '')).join('');
+  const planDims = (st, title) => { const L0 = st.walls[0].len; return dim(0, -100, L0, -100, 'h', -400) + (st.shape === 'L' ? dim(-100, 0, -100, st.walls[1].len, 'v', -400) : '') +
+    '<text x="' + n(L0 / 2) + '" y="' + n((st.shape === 'L' ? st.walls[1].len : 1200) + 350) + '" class="kb-dim kb-ttl" style="font-size:90px">' + title + '</text>'; };
+  // mặt bằng = nhìn từ trên xuống toàn bộ khối 3D (trừ chân)
   function plan(st, M, sel) {
-    const o = [], P = b => b.pl || [[b.x[0], b.z[0]], [b.x[1], b.z[0]], [b.x[1], b.z[1]], [b.x[0], b.z[1]]];
-    const list = M.filter(b => b.k !== 'plinth').sort((p, q) => p.y[1] - q.y[1]);
-    for (const b of list) o.push('<path d="M' + P(b).map(p => n(p[0]) + ' ' + n(p[1])).join('L') + 'Z" class="' + (b.k === 'wall' ? 'kb-wallp' : CLS(b)) + (sel && mKey(b.m) === mKey(sel) ? ' is-sel' : '') + '"' + (b.m ? ' data-mod="' + mKey(b.m) + '"' : '') + '/>');
-    const L0 = st.walls[0].len;
-    o.push(dim(0, -100, L0, -100, 'h', -400));
-    if (st.shape === 'L') o.push(dim(-100, 0, -100, st.walls[1].len, 'v', -400));
-    o.push('<text x="' + n(L0 / 2) + '" y="' + n((st.shape === 'L' ? st.walls[1].len : 1200) + 350) + '" class="kb-dim kb-ttl" style="font-size:90px">MẶT BẰNG</text>');
+    const o = [planBody(st, V.viewP(M.filter(b => b.k !== 'plinth' && b.n !== 'Bản lề')), sel), planDims(st, 'MẶT BẰNG')];
+    (st.cuts || []).forEach((c, i) => { if (c.k !== 'd') return; const f = frame(st, c.w); o.push(V.cutMark(at(f, c.u, -250), at(f, c.u, 1100), [f.a[0] * c.f, f.a[1] * c.f], LB(i), ' data-cut="' + i + '"')); });
     return o.join('');
+  }
+  // mặt cắt ngang = mặt bằng cắt ở cao c.y: tấm bị cắt tô, tấm thấp hơn nét thấy (chân: lớp MO 50%)
+  const secN = (st, M, c, lb) => '<g class="kb-secd">' + planBody(st, V.viewP(M.filter(b => b.n !== 'Bản lề'), c.y, 0), null, 1) + '</g>' + planDims(st, 'MẶT CẮT ' + lb + '-' + lb + ' (MẶT BẰNG CAO ' + c.y + ')');
+  // mặt cắt dọc: tấm bị cắt tô, phần còn lại của tủ bị cắt nét thấy; trả {svg, x0, x1} để xếp cạnh nhau
+  function secD(st, M, c, lb) {
+    const cam = camD(st, c), Y = y => st.ceil - y, L = M.filter(b => b.n !== 'Bản lề');
+    const ks = new Set(V.viewV(L, cam, {cut: 0}).filter(q => q.cut && q.b.m).map(q => mKey(q.b.m)));
+    const items = V.viewV(L.filter(b => b.k === 'wall' || ks.has(mKey(b.m))), cam, {cut: 0}).filter(q => q.cut || q.b.k !== 'wall');
+    const u = items.flatMap(q => q.u), x0 = Math.min(-100, ...u), x1 = Math.max(100, ...u), face = Math.max(...items.filter(q => q.b.k !== 'wall').flatMap(q => q.u.map(Math.abs)), 0);
+    const R = x1 > -x0 ? x1 : x0;   // mép xa tường (phía tủ)
+    const svg = '<g class="kb-secd">' + items.map(q => V.shapeV(q, Y, q.b.k === 'wall' ? 'kb-wallp' : q.cut ? 'kb-cut' : 'kb-sv')).join('') + '</g>' +
+      (ks.size ? dim(0, Y(0), Math.sign(R) * face, Y(0), 'h', Y(-150)) : '') + chainV(levels(st, [...ks].map(k => modOf(st, k))).map(Y), R, R + Math.sign(R) * 150) +
+      '<line x1="' + n(x0 - 100) + '" y1="' + n(Y(0)) + '" x2="' + n(x1 + 100) + '" y2="' + n(Y(0)) + '" class="kb-floor"/>' +
+      '<text x="' + n((x0 + x1) / 2) + '" y="' + n(Y(st.ceil) - 220) + '" class="kb-dim kb-ttl" style="font-size:90px">MẶT CẮT ' + lb + '-' + lb + '</text>';
+    return {svg, x0: Math.min(x0, R < 0 ? R - 500 : x0), x1: Math.max(x1, R > 0 ? R + 500 : x1)};
   }
   // o: {hl bản lề, det thêm mặt đứng bỏ cánh, vl vật liệu {b, f: {u ảnh, h màu}}}
+  // Bố cục: hàng trên mặt đứng (+ mặt cắt dọc bên phải, cùng cao độ), hàng giữa mặt bằng (+ mặt cắt ngang bên phải), hàng dưới mặt đứng bỏ cánh
   function drawSvg(st, sel, o = {}) {
-    const M = model(st), A = act(st), GAP = 900, Hc = st.ceil, L1 = st.shape === 'L' ? st.walls[1].len : 1200;
+    const M = model(st), A = act(st), GAP = 900, Hc = st.ceil, L1 = st.shape === 'L' ? st.walls[1].len : 1200, L0 = st.walls[0].len;
     const bare = M.filter(b => b.k !== 'front' && b.n !== 'Tay nắm' && b.n !== 'Bản lề'), yB = 400 + L1 + 900 + Hc + 600;
     const ex = []; let x = 0;
     for (const wi of [...A].reverse()) { ex[wi] = x; x += st.walls[wi].len + GAP; }   // tường 2 bên trái, tường 1 bên phải (nhìn từ trong phòng)
     const yE = -(Hc + 900), PX = ex[0];
-    const body = A.map(wi => '<g data-layer="elev" data-wall="' + wi + '" transform="translate(' + ex[wi] + ' ' + yE + ')">' + elev(st, wi, M, sel, {hl: o.hl}) + '</g>').join('') +
+    let body = A.map(wi => '<g data-layer="elev" data-wall="' + wi + '" transform="translate(' + ex[wi] + ' ' + yE + ')">' + elev(st, wi, M, sel, {hl: o.hl}) + '</g>').join('') +
       '<g data-layer="plan" transform="translate(' + PX + ' 400)">' + plan(st, M, sel) + '</g>' +
       (o.det ? A.map(wi => '<g data-layer="elevbare" data-wall="' + wi + '" transform="translate(' + ex[wi] + ' ' + (yB - Hc) + ')">' + elev(st, wi, bare, sel, {bare: 1}) + '</g>').join('') : '');
-    const W = x - GAP, x0 = -700, y0 = yE - 600, w = W + 1600, h = (o.det ? yB + 600 : 400 + L1 + 800) - y0;
-    return '<svg viewBox="' + [x0, y0, w, h].map(n).join(' ') + '" data-vb="' + [x0, y0, w, h].map(n).join(' ') + '" role="img" aria-label="Tủ module: mặt đứng, mặt bằng">' + matDefs(o.vl) + body + '</svg>';
+    let xd = x, xn = Math.max(x, PX + L0 + GAP);
+    (st.cuts || []).forEach((c, i) => {
+      if (c.k === 'd') { if (!A.includes(c.w)) return; const s = secD(st, M, c, LB(i)); body += '<g data-layer="sec" data-cut="' + i + '" transform="translate(' + n(xd - s.x0) + ' ' + yE + ')">' + s.svg + '</g>'; xd += s.x1 - s.x0 + GAP; }
+      else { body += '<g data-layer="secn" data-cut="' + i + '" transform="translate(' + n(xn + 600) + ' 400)">' + secN(st, M, c, LB(i)) + '</g>'; xn += L0 + 600 + GAP; }
+    });
+    const W = Math.max(xd, xn) - GAP, x0 = -700, y0 = yE - 600, w = W + 1600, h = (o.det ? yB + 600 : 400 + L1 + 800) - y0;
+    return '<svg viewBox="' + [x0, y0, w, h].map(n).join(' ') + '" data-vb="' + [x0, y0, w, h].map(n).join(' ') + '" role="img" aria-label="Tủ module: mặt đứng, mặt bằng, mặt cắt">' + matDefs(o.vl) + body + '</svg>';
   }
-
   // vật liệu 2D (Hiện vật liệu): map 2440 × 1220 tô thùng (kb-panel) / cánh + trương (kb-door, kb-cap) ở mặt đứng
   function matDefs(vl) {
     const E = Object.entries(vl || {}).filter(([, v]) => v && (v.u || v.h)); if (!E.length) return '';
@@ -339,6 +367,8 @@
         '<details class="kb-grp" open><summary>Hiển thị</summary><button type="button" class="btn btn-outline btn-sm kb-det" data-act="matv" title="Mặt đứng tô vật liệu đã chọn (map 2440 × 1220)">Hiện vật liệu</button>' +
         '<button type="button" class="btn btn-outline btn-sm kb-det" data-act="detail" title="Bật: thêm mặt đứng bỏ cánh (ruột tủ) · Tắt: vẽ gọn">Chi tiết</button>' +
         '<button type="button" class="btn btn-outline btn-sm kb-det" data-act="hinge" title="Hiện / ẩn bản lề trên mặt đứng và 3D (thống kê vẫn đếm)">Bản lề</button></details>' +
+        '<details class="kb-grp" open><summary>Mặt cắt</summary><button type="button" class="btn btn-outline btn-sm kb-det" data-act="cutd" title="Mặt cắt đứng: bấm vị trí trên mặt đứng / mặt bằng – bản vẽ thêm bên cạnh mặt đứng">＋ Cắt dọc</button>' +
+        '<button type="button" class="btn btn-outline btn-sm kb-det" data-act="cutn" title="Mặt cắt ngang = mặt bằng cắt ở cao đó: bấm cao độ trên mặt đứng – bản vẽ thêm bên cạnh mặt bằng">＋ Cắt ngang</button><span class="kb-cuts"></span></details>' +
         '<details class="kb-grp" open><summary>Vật liệu</summary><div class="kb-mats" role="group" aria-label="Vật liệu tủ">' + [['b', 'Thùng'], ['f', 'Cánh']].map(([k, l]) => '<button type="button" class="kb-mat" data-mat="' + k + '" title="Chọn mã gỗ ' + l.toLowerCase() + ' từ Dữ liệu dùng chung (map 1220 × 2440) · chuột phải: bỏ"><i></i><span>' + l + '</span><b></b></button>').join('') + '</div></details>',
       state: () => st, full: () => drawSvg(st, null, {hl: showHL, det: true, vl: vl()}), onDelete: () => { if (sel || multi.length) del(); },
       load: x => { st = normalize(x); sel = null; commit(); },
@@ -351,7 +381,7 @@
     });
     st = U.initial() || normalize(sample());
     const {q, draw, say} = U;
-    let det = true, matv = false, showHL = true;
+    let det = true, matv = false, showHL = true, pick = null, cdrag = null;   // pick: đang chọn vị trí mặt cắt 'd' | 'n'
     try { det = localStorage.getItem(KEY + '-chi-tiet') !== '0'; showHL = localStorage.getItem(KEY + '-ban-le') !== '0'; } catch { /* mặc định */ }
     const murl = {};   // URL ảnh map đã lấy (theo mã ảnh)
     const vl = () => matv ? Object.fromEntries(['b', 'f'].map(k => { const m = st.mat[k]; if (m?.a && !(m.a in murl)) { murl[m.a] = null; C.matUrl(m).then(u => { murl[m.a] = u; render(); }).catch(() => {}); } return [k, m && {u: m.a && murl[m.a], h: m.h}]; })) : null;
@@ -395,6 +425,8 @@
       q('.kb-insp').innerHTML = insp();
       const wn = warnings(st), used = act(st).map(wi => WN(wi) + ' ' + st.walls[wi].mods.reduce((s, m) => s + m.w, 0) + '/' + (limit(st, wi) - start(st, wi)));
       rootEl.querySelectorAll('[data-act=matv]').forEach(b => b.classList.toggle('is-on', matv)); rootEl.querySelectorAll('[data-act=detail]').forEach(b => b.classList.toggle('is-on', det)); rootEl.querySelectorAll('[data-act=hinge]').forEach(b => b.classList.toggle('is-on', showHL));
+      q('.kb-cuts').innerHTML = st.cuts.map((c, i) => '<button type="button" class="kb-chip" data-cutx="' + i + '" title="Bỏ mặt cắt ' + LB(i) + '-' + LB(i) + ' (kéo nét cắt trên hình để dời, chuột phải: đảo hướng nhìn)">' + LB(i) + '-' + LB(i) + ' ' + (c.k === 'd' ? 'dọc' : 'ngang ' + c.y) + ' ✕</button>').join('');
+      rootEl.querySelectorAll('[data-act=cutd],[data-act=cutn]').forEach(b => b.classList.toggle('is-on', pick === b.dataset.act.slice(3))); draw.classList.toggle('kb-picking', !!pick);
       q('[data-tn]').value = st.opt.tn; q('[data-gap]').value = st.opt.gap;
       rootEl.querySelectorAll('[data-mat]').forEach(b => C.paintMat(b, st.mat[b.dataset.mat]));
       U.show({warn: wn, svg: drawSvg(st, sel, {hl: showHL, det, vl: vl()}), info: used.join(' · ') + ' · trần ' + st.ceil});
@@ -428,7 +460,26 @@
     let drag = null, swallow = false, multi = [];
     const uAt = (layer, e) => new DOMPoint(e.clientX, e.clientY).matrixTransform(layer.getScreenCTM().inverse()).x;
     const idxAt = (wi, u, skip) => { const X = xs(st, wi), l = st.walls[wi].mods; return X.filter((x, i) => i !== skip && x + l[i].w / 2 < u).length; };
+    // kéo nét cắt trên mặt đứng / mặt bằng để dời vị trí cắt (bắt nấc 10)
+    const ptIn = (layer, e) => new DOMPoint(e.clientX, e.clientY).matrixTransform(layer.getScreenCTM().inverse());
+    const cutAt = (k, layer, e) => { const p = ptIn(layer, e), L = layer.dataset.layer;
+      if (k === 'n') return L === 'elev' ? {k: 'n', y: clamp(Math.round((st.ceil - p.y) / 10) * 10, 10, st.ceil - 10)} : null;
+      if (L === 'elev') return {k: 'd', w: +layer.dataset.wall, u: clamp(Math.round(p.x / 10) * 10, 0, st.walls[+layer.dataset.wall].len), f: 1};
+      if (L !== 'plan') return null;
+      const hit = act(st).map(wi => [wi, toUV(frame(st, wi), p.x, p.y)]).filter(([wi, uv]) => uv[0] >= 0 && uv[0] <= st.walls[wi].len && uv[1] > -300 && uv[1] < 1400).sort((a, b) => a[1][1] - b[1][1])[0];
+      return hit ? {k: 'd', w: hit[0], u: Math.round(hit[1][0] / 10) * 10, f: 1} : null; };
     draw.addEventListener('pointerdown', e => {
+      const ct = e.button === 0 && !pick && e.target.closest('[data-layer="elev"] [data-cut], [data-layer="plan"] [data-cut]');
+      if (ct) { e.stopPropagation(); const L = ct.closest('[data-layer]'); cdrag = {i: +ct.dataset.cut, q: '[data-layer="' + L.dataset.layer + '"]' + (L.dataset.wall ? '[data-wall="' + L.dataset.wall + '"]' : ''), moved: false}; }   // vẽ lại thay svg: giữ bộ chọn, không giữ phần tử
+    }, true);
+    addEventListener('pointermove', e => {
+      if (!cdrag) return; const c = st.cuts[cdrag.i], L = draw.querySelector(cdrag.q), p = L && cutAt(c.k, L, e); if (!p || c.k === 'd' && p.w !== c.w) return;
+      cdrag.moved = true; if (c.k === 'd') c.u = p.u; else c.y = p.y; say('Mặt cắt ' + LB(cdrag.i) + '-' + LB(cdrag.i) + (c.k === 'd' ? ' tại ' + c.u : ' cao ' + c.y)); render();
+    });
+    addEventListener('pointerup', () => { if (!cdrag) return; const d = cdrag; cdrag = null; if (d.moved) { swallow = true; setTimeout(() => { swallow = false; }, 0); commit(); } });
+    addEventListener('keydown', e => { if (e.key === 'Escape' && pick) { pick = null; render(); } });
+    draw.addEventListener('pointerdown', e => {
+      if (cdrag) return;
       const g = e.button === 0 && !e.ctrlKey && !e.metaKey && e.target.closest('[data-layer="elev"] [data-mod]'); if (!g || g.dataset.mod[0] === 'c') return;
       const [wi, i] = g.dataset.mod.split(',').map(Number), layer = g.closest('[data-layer]'), u = uAt(layer, e), x1 = xs(st, wi)[i] + st.walls[wi].mods[i].w;
       // bấm sát mép phải tủ (≤ 60 mm): kéo đổi rộng (bắt nấc 10, bắt kín tường khi gần); còn lại: kéo đổi chỗ
@@ -461,6 +512,8 @@
     });
     const WSET = [300, 400, 450, 500, 600, 800, 900, 1000, 1200];
     draw.addEventListener('contextmenu', e => {
+      const ct = e.target.closest('[data-cut]');
+      if (ct) { e.preventDefault(); const i = +ct.dataset.cut; U.openMenu('<div class="kb-menu-h">Mặt cắt ' + LB(i) + '-' + LB(i) + '</div>' + (st.cuts[i].k === 'd' ? '<button type="button" data-cutf="' + i + '">⇄ Đảo hướng nhìn</button>' : '') + '<button type="button" data-cutx="' + i + '">✕ Bỏ mặt cắt</button>', e.clientX, e.clientY); return; }
       const g = e.target.closest('[data-mod]'); if (!g || g.dataset.mod[0] === 'c') return;
       e.preventDefault(); const [wi, i] = g.dataset.mod.split(',').map(Number); sel = [wi, i]; cur = wi; multi = []; render();
       const m = st.walls[wi].mods[i];
@@ -471,7 +524,10 @@
     });
     rootEl.addEventListener('contextmenu', e => { const b = e.target.closest('[data-mat]'); if (!b) return; e.preventDefault(); e.stopPropagation(); st.mat[b.dataset.mat] = null; commit(); }, true);
     U.menu.addEventListener('click', e => {
-      const b = e.target.closest('button'), m = selMod(); if (!b || !m || sel[0] === 'c') return;
+      const b = e.target.closest('button'), m = selMod();
+      if (b?.dataset.cutf != null) { U.closeMenu(); const c = st.cuts[+b.dataset.cutf]; c.f = -c.f; return commit(); }
+      if (b?.dataset.cutx != null) { U.closeMenu(); st.cuts.splice(+b.dataset.cutx, 1); return commit(); }
+      if (!b || !m || sel[0] === 'c') return;
       const l = st.walls[sel[0]].mods; U.closeMenu();
       if (b.dataset.mw) m.w = +b.dataset.mw;
       else if (b.dataset.mt) l[sel[1]] = normMod({...mod(b.dataset.mt), w: m.w, ins: m.ins});
@@ -495,6 +551,12 @@
         multi = base.some(x => x[0] === k[0] && x[1] === k[1]) ? base.filter(x => !(x[0] === k[0] && x[1] === k[1])) : base.filter(x => x[0] === k[0]).concat([k]);
         sel = multi.at(-1) || null; return render();
       }
+      if (pick && draw.contains(t)) { const layer = t.closest('[data-layer]'), c = layer && cutAt(pick, layer, e);
+        if (!c) return say(pick === 'n' ? 'Bấm lên mặt đứng để chọn cao độ cắt ngang (Esc: thôi)' : 'Bấm lên mặt đứng hoặc mặt bằng (trong dãy tủ) để đặt mặt cắt dọc (Esc: thôi)');
+        if (st.cuts.length >= 8) { pick = null; say('Tối đa 8 mặt cắt'); return render(); }
+        st.cuts.push(c); pick = null; say('Đã thêm mặt cắt ' + LB(st.cuts.length - 1) + '-' + LB(st.cuts.length - 1) + ' – kéo nét cắt để dời, chuột phải để đảo hướng / bỏ'); return commit(); }
+      if (b?.dataset.act === 'cutd' || b?.dataset.act === 'cutn') { const k = b.dataset.act.slice(3); pick = pick === k ? null : k; if (pick) say(k === 'd' ? 'Bấm vị trí cắt trên mặt đứng / mặt bằng (Esc: thôi)' : 'Bấm cao độ cắt trên mặt đứng (Esc: thôi)'); return render(); }
+      if (b?.dataset.cutx != null && !U.menu.contains(b)) { st.cuts.splice(+b.dataset.cutx, 1); return commit(); }
       if (gm && draw.contains(gm)) multi = [];
       if (b?.dataset.act === 'matv') { matv = !matv; return render(); }
       if (b?.dataset.act === 'detail') { det = !det; try { localStorage.setItem(KEY + '-chi-tiet', det ? '1' : '0'); } catch { /* bỏ qua */ } return render(); }

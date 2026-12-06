@@ -349,3 +349,12 @@ body.kb-page main { box-sizing: border-box; max-width: 2400px; margin: 0 auto; p
 .kb-qred { fill: #fde3e1; stroke: none; }
 .kb-qredt { fill: #c0392b !important; font-weight: 700; }
 @media print { .kb-qcopy, .kb-qhit { display: none; } }
+/* kí hiệu mặt cắt (lõi C.view.cutMark): nét cắt chấm gạch, mũi tên hướng nhìn, kéo được để dời */
+.kb-cutl { fill: none; stroke: var(--gd-primary, #7d2025); stroke-width: 8; stroke-dasharray: 80 30 12 30; }
+.kb-cuta { stroke-dasharray: none; stroke-width: 10; }
+.kb-cutt { fill: var(--gd-primary, #7d2025); font-weight: 700; text-anchor: middle; }
+.kb-cuthit { fill: none; stroke: rgba(0, 0, 0, 0); stroke-width: 80; cursor: grab; }
+[data-layer="elev"] .kb-cutm { cursor: ew-resize; }
+.kb-picking, .kb-picking * { cursor: crosshair !important; }
+.kb-chip { border: 1px solid var(--gd-primary, #7d2025); color: var(--gd-primary, #7d2025); background: #fff; border-radius: 12px; padding: 1px 8px; font-size: 12px; cursor: pointer; }
+.kb-cuts { display: inline-flex; gap: 4px; flex-wrap: wrap; }
