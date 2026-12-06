@@ -189,6 +189,35 @@
   // danh sách module bên trái, ô sửa, hình vẽ + cảnh báo + FIT, bảng công năng bên phải, menu chuột phải.
   // Tự lo: lưu nháp + link #p=, toast, vừa 1 màn hình, bấm đúp phóng to + chuột giữa pan, Esc / bấm ngoài đóng menu, Delete xoá.
   // o: {key, path, client, toast, cls, bar, hint, title, palLabel, sample, normalize, decode, encode, summary, state(), full(), onDelete(), load(st), reset()}
+  // ---- vật liệu dùng chung cho mọi loại tủ: chọn mã gỗ từ Dữ liệu dùng chung, ảnh map thu nhỏ (blob URL) cho 2D / 3D ----
+  const LIB = ['/material-template.js', '/ai-client.js', '/library-attributes.js', '/catalogue-import-history.js', '/catalogue-pdf.js', '/asset-library.js'];
+  let libP = null;
+  function loadLib() {   // nạp khi cần, trang tủ không nặng thêm lúc mở
+    const W = typeof window !== 'undefined' ? window : {};
+    if (W.GDHomeAssets) return Promise.resolve();
+    if (!libP) {
+      const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/asset-library.css'; document.head.appendChild(l);
+      libP = LIB.reduce((p, src) => p.then(() => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('Không tải được ' + src)); document.head.appendChild(s); })), Promise.resolve())
+        .catch(e => { libP = null; throw e; });
+    }
+    return libP;
+  }
+  // ảnh map gốc nặng -> thu nhỏ 1 lần thành blob URL (chuỗi ngắn trong SVG, trình duyệt giữ ảnh đã giải mã); ảnh chặn CORS thì dùng nguyên ảnh
+  const smallC = {}, smallImg = (u, px = 1024) => smallC[u + '|' + px] ||= new Promise(ok => { const im = new Image(); im.crossOrigin = 'anonymous';
+    im.onload = () => { try { const k = Math.min(1, px / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); c.toBlob(b => ok(b ? URL.createObjectURL(b) : u), 'image/jpeg', .85); } catch { ok(u); } };
+    im.onerror = () => ok(u); im.src = u; });
+  // 1 mã vật liệu {n tên, a mã ảnh, h màu}: chuẩn hoá (dữ liệu từ link khách)
+  const normMat1 = x => x && typeof x === 'object' && (x.n || x.a || x.h) ? {n: String(x.n || '').slice(0, 80), a: /^[\w.-]{1,120}$/.test(x.a || '') ? x.a : '', h: /^#[0-9a-f]{6}$/i.test(x.h || '') ? x.h : ''} : null;
+  // chọn mã gỗ (hoặc đá) -> cb({n, a, h})
+  const pickMat = (btn, title, cb, stone) => loadLib().then(() => (typeof window !== 'undefined' ? window : {}).GDHomeAssets[stone ? 'pickLibrary' : 'pickWood'](btn, {...(stone ? {groupName: 'Đá'} : {}), title, onPick: it => {
+    if (it) cb(normMat1({n: [it.code, it.name].filter(Boolean).join(' ') || it.brand || (stone ? 'Đá' : 'Mã gỗ'), a: it.full || '', h: it.hex || ''}));
+  }}));
+  // ô vật liệu: ảnh / màu + tên
+  const paintMat = (b, m) => { const i = b.querySelector('i'); b.querySelector('b').textContent = m?.n || 'chọn'; b.classList.toggle('is-on', !!m); i.style.background = m?.h || '';
+    if (m?.a) loadLib().then(() => window.GDHomeAssets.assetUrl(m.a)).then(u => { i.style.background = 'center / cover url("' + u + '")'; }).catch(() => {}); };
+  const matUrl = (m, px = 1024) => m?.a ? loadLib().then(() => window.GDHomeAssets.assetUrl(m.a)).then(u => smallImg(u, px)) : Promise.resolve(null);
+
   function ui(rootEl, o) {
     const client = !!o.client;
     rootEl.classList.add('kb', ...(o.cls ? [o.cls] : []));
@@ -438,7 +467,7 @@
       say('Ít liên kết: ' + nm(a) + ' (' + n + ')' + (g <= 100 ? ' · khe ' + mm(g) + ' mm' : '')); }
     return out;
   }
-  const api = {physics, n, clamp, esc, mmList, mmGroups, dim, chainH, chainV, uniq, zoomPan, cadScript, cadClip, evenW, toggle, ui, method: METHOD, methodOf};
+  const api = {physics, n, clamp, esc, mmList, mmGroups, dim, chainH, chainV, uniq, zoomPan, cadScript, cadClip, evenW, toggle, ui, method: METHOD, methodOf, loadLib, smallImg, normMat1, pickMat, paintMat, matUrl};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GDCabinet = api;
 })(typeof window !== 'undefined' ? window : globalThis);

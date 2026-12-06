@@ -1645,10 +1645,7 @@
     const murl = {};   // URL ảnh map đã lấy (theo mã ảnh)
     // ảnh map gốc nặng (vài MB) làm bản vẽ / 3D giật -> thu nhỏ 1 lần (2D 1024 px, 3D 2048 px) thành blob URL: chuỗi ngắn trong SVG
     // (data URL dài bị chép vào mỗi lần vẽ lại, giải mã lại), trình duyệt giữ ảnh đã giải mã; ảnh chặn CORS thì dùng nguyên ảnh
-    const smallC = {}, small = (u, px = 1024) => smallC[u + '|' + px] ||= new Promise(ok => { const im = new Image(); im.crossOrigin = 'anonymous';
-      im.onload = () => { try { const k = Math.min(1, px / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
-        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); c.toBlob(b => ok(b ? URL.createObjectURL(b) : u), 'image/jpeg', .85); } catch { ok(u); } };
-      im.onerror = () => ok(u); im.src = u; });
+    const small = C.smallImg;   // dùng chung tu-core (mọi loại tủ)
     // vật liệu cho mặt đứng: ảnh map (lấy URL xong thì vẽ lại) hoặc màu
     const vl = () => matv ? Object.fromEntries(Object.entries(st.mat || {}).map(([k, m]) => {
       if (m?.a && !(m.a in murl)) { murl[m.a] = null; loadLib().then(() => root.GDHomeAssets.assetUrl(m.a)).then(u => small(u)).then(u => { murl[m.a] = u; render(); }).catch(() => {}); }
@@ -1718,18 +1715,7 @@
     });
     st = U.initial() || sample(); st.bs ||= BS0(); st.ct ||= {j: [[], [], [], []]};
     const {q, draw, menu, say} = U;
-    // Dữ liệu dùng chung (chọn mã gỗ): nạp khi cần, trang tủ bếp không nặng thêm lúc mở
-    const LIB = ['/material-template.js', '/ai-client.js', '/library-attributes.js', '/catalogue-import-history.js', '/catalogue-pdf.js', '/asset-library.js'];
-    let libP = null;
-    function loadLib() {
-      if (root.GDHomeAssets) return Promise.resolve();
-      if (!libP) {
-        const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/asset-library.css'; document.head.appendChild(l);
-        libP = LIB.reduce((p, src) => p.then(() => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('Không tải được ' + src)); document.head.appendChild(s); })), Promise.resolve())
-          .catch(e => { libP = null; throw e; });
-      }
-      return libP;
-    }
+    const loadLib = C.loadLib;   // Dữ liệu dùng chung: nạp khi cần (tu-core, dùng chung mọi loại tủ)
     // ---------- bảng thiết bị (chậu / bếp mặt đá): 1 trang nổi riêng ----------
     const dlg = document.createElement('div');
     dlg.className = 'kb-eqdlg'; dlg.hidden = true; dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-label', 'Thông tin thiết bị');

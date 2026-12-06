@@ -61,7 +61,7 @@ test('ngăn kéo: xếp từ đáy, cánh phía trên, cảnh báo rộng / cao'
   const st = one({t: 'thap', w: 800, ins: [{t: 'nk', at: 2, h: 200}]});
   const fr = parts(st, 'Mặt ngăn kéo'), dr = parts(st, 'Cánh'), L = T.lv(st, st.walls[0].mods[0]);
   assert.equal(fr.length, 2);
-  assert.equal(Math.round(fr[0].y[0]), L.yb + 1);
+  assert.equal(Math.round(fr[0].y[0]), L.yb, "khe hở 0");
   assert.ok(dr.every(d => d.y[0] >= L.yb + 400), 'cánh trên ngăn kéo');
   assert.equal(parts(st, 'Ray bi').length, 4);
   assert.equal(parts(st, 'Đợt trên ngăn kéo').length, 1);
@@ -97,4 +97,18 @@ test('hồi bo góc bằng mặt cánh', () => {
   const st = T.normalize({shape: 'I', ceil: 2700, walls: [{len: 3000, mods: [{t: 'bo', w: 300}, {t: 'treo', w: 1200}]}]});
   const b = T.model(st).find(x => x.n === 'Hồi bo');
   assert.equal(b.z[1] - b.z[0], 350 + 18);
+});
+
+test('cánh: bản lề theo cao, tay nắm, khe hở; thống kê ván + phụ kiện', () => {
+  const st = one({t: 'thap', w: 600}, {opt: {gap: 2, tn: 2}});
+  const dr = parts(st, 'Cánh');
+  assert.equal(dr.length, 1); assert.equal(dr[0].x[1] - dr[0].x[0], 598, 'khe 2: mỗi bên 1');
+  assert.equal(parts(st, 'Bản lề').length, 2); assert.equal(parts(st, 'Tay nắm').length, 1);
+  const tall = one({t: 'cao'});
+  assert.equal(parts(tall, 'Bản lề').length, 2 * 5 + 2 * 2, 'cánh 2080 cao: 5 bản lề, cánh kho: 2');
+  const S = T.stats(tall);
+  assert.ok(S.P.every(p => p.s[0] <= 2400 && p.s[1] <= 1200));
+  assert.ok(S.A.some(a => a[0] === 'Bản lề giảm chấn' && a[1] === '14 cái'));
+  assert.ok(S.m2.b > 0 && S.m2.f > 0);
+  assert.deepEqual(T.decode(T.encode(st)).opt, {gap: 2, tn: 2});
 });
