@@ -428,43 +428,90 @@
       P = N; }
     return P.length > 2 ? ar(P) : 0;
     function X(a, b, sa, sb) { const k = sa / (sa - sb); return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; } };
+  // Va chạm nhanh: quét theo trục x (sort theo x0, chỉ so các khối có x chồng nhau) – n log n thay vì n², kết quả như so từng cặp.
+  function sweep(L, T, fn) {
+    const S = L.slice().sort((a, b) => a.x[0] - b.x[0]);
+    for (let i = 0; i < S.length; i++) { const a = S[i]; for (let j = i + 1; j < S.length && S[j].x[0] <= a.x[1] + T; j++) fn(a, S[j]); }
+  }
   function physics(boxes) {
     const out = [], say = s => { if (!out.includes(s)) out.push(s); }, T = .5, A = ['x', 'y', 'z'];
-    const nm = b => (b.n || '?') + (b.m ? ' [t' + (b.m[0] + 1) + ' ' + b.m[1] + ' #' + (b.m[2] + 1) + ']' : '') + ' ' + A.map(a => b[a].map(Math.round).join('–')).join(' × ');
+    const nm = b => (b.n || '?') + (b.m ? ' [t' + (b.m[0] + 1) + ' ' + b.m[1] + (b.m[2] != null ? ' #' + (b.m[2] + 1) : '') + ']' : '') + ' ' + A.map(a => b[a].map(Math.round).join('–')).join(' × ');
     const P = boxes.filter(b => PH.panel.has(b.k) && !/^(Tay nắm|Khe móc)/.test(b.n || ''));
     for (const b of P) if (A.some(a => !(b[a][1] - b[a][0] > 0))) say('Tấm kích thước ≤ 0: ' + nm(b));
     const ok = P.filter(b => A.every(a => b[a][1] - b[a][0] > 0));
     const ov = (a, b, ax) => Math.min(a[ax][1], b[ax][1]) - Math.max(a[ax][0], b[ax][0]), mm = v => Math.round(v * 10) / 10;
-    for (let i = 0; i < ok.length; i++) for (let j = i + 1; j < ok.length; j++) {
-      const a = ok[i], b = ok[j], d = A.map(ax => ov(a, b, ax));
-      if (d.some(v => v <= T)) continue;
-      if (a.k === 'front' && b.k === 'front' && String(a.m) === String(b.m) && (DEC.test(a.n) || DEC.test(b.n))) continue;   // cánh nhiều lớp (khung + lõi + chỉ nổi / huỳnh / kính) xếp lớp theo thiết kế
-      const R = {}; A.forEach((ax, k) => R[ax] = [Math.max(a[ax][0], b[ax][0]), Math.min(a[ax][1], b[ax][1])]);
+    sweep(ok, 0, (a, b) => {
+      const d = A.map(ax => ov(a, b, ax));
+      if (d.some(v => v <= T)) return;
+      if (a.k === 'front' && b.k === 'front' && String(a.m) === String(b.m) && (DEC.test(a.n) || DEC.test(b.n))) return;   // cánh nhiều lớp (khung + lõi + chỉ nổi / huỳnh / kính) xếp lớp theo thiết kế
+      const R = {}; A.forEach(ax => R[ax] = [Math.max(a[ax][0], b[ax][0]), Math.min(a[ax][1], b[ax][1])]);
       let v = d[0] * d[1] * d[2];
       if (a.fp && b.fp && a.fp.ax === b.fp.ax) v = clipArea(a.fp.w, b.fp.w) * d[a.fp.ax === 'x' ? 2 : 0];   // khung ghép chéo: chỉ tính phần đa giác giao nhau
       else if (a.pl || b.pl) { const pg = o => o.pl || [[o.x[0], o.z[0]], [o.x[1], o.z[0]], [o.x[1], o.z[1]], [o.x[0], o.z[1]]]; v = clipArea(pg(a), pg(b)) * d[1]; }   // nẹp vát / ván bo: đa giác mặt bằng
       for (const o of [a, b]) for (const c of o.ct || []) { const t = {...R, [c.a]: [Math.max(R[c.a][0], c.r[0]), Math.min(R[c.a][1], c.r[1])], y: [Math.max(R.y[0], c.y[0]), Math.min(R.y[1], c.y[1])]}; const w = A.map(ax => t[ax][1] - t[ax][0]); if (w.every(x => x > 0)) v -= w[0] * w[1] * w[2]; }
       for (const o of [a, b]) for (const h of o.ho || []) { const xs = h.map(p => p[0]), zs = h.map(p => p[1]), w = [Math.min(R.x[1], Math.max(...xs)) - Math.max(R.x[0], Math.min(...xs)), Math.min(R.z[1], Math.max(...zs)) - Math.max(R.z[0], Math.min(...zs))]; if (w[0] > 0 && w[1] > 0) v -= w[0] * w[1] * d[1]; }   // lỗ xuyên tấm (ho: đa giác x, z)
       if (v > 1) say('Lấn ' + mm(Math.min(...d)) + ' mm: ' + nm(a) + ' × ' + nm(b));
-    }
+    });
     // đá / kẹp lợi (stone) cũng không được chồng tấm gỗ: đá nằm trên thùng (tiếp xúc, dung sai 0,5) hoặc kẹp lợi nằm ngoài mặt cánh / hồi. pl = đa giác mặt bằng (bo góc), ho = lỗ khoét
-    for (const s of boxes.filter(b => b.k === 'stone')) for (const p of ok) {
-      if (p.pl) continue;   // ván cong bo góc là đa giác: chưa so được theo hình thật (chỉ có hộp bao)
-      const d = A.map(ax => ov(s, p, ax)); if (d.some(v => v <= T)) continue;
+    const ST = boxes.filter(b => b.k === 'stone');
+    if (ST.length) sweep([...ST, ...ok], 0, (a, b) => { const s = a.k === 'stone' ? b.k === 'stone' ? null : a : b.k === 'stone' ? b : null, p = s === a ? b : a; if (!s || p.pl) return;   // ván cong bo góc: chưa so theo hình thật
+      const d = A.map(ax => ov(s, p, ax)); if (d.some(v => v <= T)) return;
       let v = d[0] * d[1] * d[2];
       if (s.pl) v = clipArea(s.pl, [[p.x[0], p.z[0]], [p.x[1], p.z[0]], [p.x[1], p.z[1]], [p.x[0], p.z[1]]]) * d[1];
       for (const h of s.ho || []) { const xs = h.map(q => q[0]), zs = h.map(q => q[1]), w = [Math.min(p.x[1], Math.max(...xs)) - Math.max(p.x[0], Math.min(...xs)), Math.min(p.z[1], Math.max(...zs)) - Math.max(p.z[0], Math.min(...zs))]; if (w[0] > 0 && w[1] > 0) v -= w[0] * w[1] * d[1]; }
-      if (v > 1) say('Lấn đá ' + mm(Math.min(...d)) + ' mm: ' + nm(s) + ' × ' + nm(p));
-    }
+      if (v > 1) say('Lấn đá ' + mm(Math.min(...d)) + ' mm: ' + nm(s) + ' × ' + nm(p)); });
+    // liên kết: mỗi tấm thùng chạm ≥ 2 cấu kiện (đếm bằng quét trục)
     const cont = (a, b) => { if (A.every(x => ov(a, b, x) > T)) return true;   // cài khớp trong khấu (đã kiểm ở Chồng): tính là chạm
       for (const ax of A) { const o = A.filter(x => x !== ax); if (o.every(x => ov(a, b, x) > T) && (Math.abs(a[ax][1] - b[ax][0]) <= T || Math.abs(b[ax][1] - a[ax][0]) <= T)) return true; } return false; };
-    const S = boxes.filter(b => PH.sup.has(b.k) && !/^(Tay nắm|Khe móc)/.test(b.n || ''));
-    for (const a of ok) { if (a.k === 'front') continue;
-      const n = S.filter(b => b !== a && cont(a, b)).length;
-      if (n >= 2) continue;
+    const S = boxes.filter(b => PH.sup.has(b.k) && !/^(Tay nắm|Khe móc)/.test(b.n || '')), need = new Set(ok.filter(a => a.k !== 'front')), cnt = new Map();
+    sweep([...new Set([...S, ...need])], T, (a, b) => { if (!cont(a, b)) return; if (need.has(a) && S.includes(b)) cnt.set(a, (cnt.get(a) || 0) + 1); if (need.has(b) && S.includes(a)) cnt.set(b, (cnt.get(b) || 0) + 1); });
+    for (const a of need) { const n = cnt.get(a) || 0; if (n >= 2) continue;
       // khe gần nhất tới cấu kiện chưa chạm (2 trục giao nhau, trục còn lại hở) – để biết thiếu bao nhiêu mm
       let g = Infinity; for (const b of S) { if (b === a || cont(a, b)) continue; for (const ax of A) { const o = A.filter(x => x !== ax); if (o.every(x => ov(a, b, x) > T)) { const h = -ov(a, b, ax); if (h > 0 && h < g) g = h; } } }
       say('Ít liên kết: ' + nm(a) + ' (' + n + ')' + (g <= 100 ? ' · khe ' + mm(g) + ' mm' : '')); }
+    // tinh gọn: 2 tấm thùng cùng tên, cùng tủ, nằm liền nhau thành 1 hình chữ nhật -> mảnh thừa, phải dựng 1 tấm
+    sweep(ok.filter(b => b.k !== 'front' && !b.pl && !b.fp && !b.ct && !b.ho), T, (a, b) => {
+      if (a.n !== b.n || a.k !== b.k || String(a.m) !== String(b.m)) return;
+      const same = A.filter(ax => Math.abs(a[ax][0] - b[ax][0]) <= T && Math.abs(a[ax][1] - b[ax][1]) <= T);
+      if (same.length === 2) { const ax = A.find(x => !same.includes(x)); if (Math.abs(a[ax][1] - b[ax][0]) <= T || Math.abs(b[ax][1] - a[ax][0]) <= T) say('Mảnh thừa (gộp được 1 tấm): ' + nm(a) + ' + ' + nm(b)); }
+    });
+    for (const m of rules(boxes)) say(m);
+    return out;
+  }
+  // ---------- LUẬT CÁNH CHUNG (mọi loại tủ): mỗi mặt cánh là MỞ (bản lề) hoặc KÉO (ray) ----------
+  // 1) Cánh mở: mỗi bản lề phải bắt vào 1 tấm đứng của thùng (hồi / chia hồi) ngay sau mép cánh.
+  // 2) Cánh kéo: phía sau có thùng ngăn kéo (hồi + đáy ngăn kéo) và 2 ray, mỗi ray áp vào tấm đứng gỗ của thùng; hoặc rổ / giá kéo phụ kiện (ray riêng).
+  // 3) Khe móc: khe hở ở mép tay nắm phải có thanh che (nẹp chặn / nóc / đợt cố định / hồi) ngay sau, không nhìn thấy lòng tủ.
+  // Kí hiệu M.syms do lõi C.doorKit ghi: {kind, ax, box, hinges, gaps, app, nm}.
+  function rules(M) {
+    const out = [], say = s => { if (!out.includes(s)) out.push(s); }, S = M.syms || [];
+    if (!S.length) return out;
+    const ov = (a, b, ax) => Math.min(a[ax][1], b[ax][1]) - Math.max(a[ax][0], b[ax][0]);
+    const tag = s => (s.nm || 'Cánh') + (s.m ? ' [' + [].concat(s.m).map(v => typeof v === 'number' ? v + 1 : v).join(' ') + ']' : '') + ' ' + ['x', 'y', 'z'].map(a => s.box[a].map(Math.round).join('–')).join(' × ');
+    const VB = M.filter(b => (b.k === 'body' || b.k === 'cap') && !/ngăn kéo/i.test(b.n));
+    const stand = (p, ax) => p[ax][1] - p[ax][0] <= 40 && p.y[1] - p.y[0] > 100;   // tấm đứng vuông góc mặt cánh (hồi, chia hồi)
+    const near = (L, b, pad) => L.filter(p => p.x[0] <= b.x[1] + pad && p.x[1] >= b.x[0] - pad && p.z[0] <= b.z[1] + pad && p.z[1] >= b.z[0] - pad && p.y[0] <= b.y[1] && p.y[1] >= b.y[0]);
+    for (const s of S) {
+      if (!s.box) continue; const ax = s.ax, vx = ax === 'x' ? 'z' : 'x', F = s.box;
+      if (s.kind === 'swing' && !s.app) for (const h of s.hinges || []) {
+        if (!near(VB, h, 60).some(p => stand(p, ax) && ov(p, h, 'y') > 0 && ov(p, h, vx) > -30 && ov(p, h, ax) > -50)) { say('Cánh mở không có hồi bắt bản lề: ' + tag(s)); break; }
+      }
+      if (s.kind === 'pull' && !s.app) {
+        const zone = {x: [F.x[0], F.x[1]], y: [F.y[0] - 60, F.y[1] + 60], z: [F.z[0], F.z[1]]}, back = near(M, {...zone, [vx]: [Math.min(F[vx][0], F[vx][1]) - 900, Math.max(F[vx][0], F[vx][1]) + 900]}, 0)
+          .filter(b => b.y[0] >= F.y[0] - 60 && b.y[1] <= F.y[1] + 60 && ov(b, F, ax) > 0 && (s.m == null || String(b.m) === String(s.m)));   // cùng tủ (tủ kề / mặt sau đảo không tính)
+        const rails = back.filter(b => b.n === 'Ray bi'), drw = back.filter(b => /^(Hồi|Đáy|Đầu|Hậu) ngăn kéo/.test(b.n)), tray = back.filter(b => b.k === 'acc' && !/^(Ray bi|Bản lề|Chân tăng)/.test(b.n));
+        if (!drw.length && !tray.length) say('Cánh kéo không có thùng ngăn kéo / rổ kéo phía sau: ' + tag(s));
+        else if (drw.length) {
+          if (rails.length < 2) say('Ngăn kéo thiếu ray 2 bên: ' + tag(s));
+          else for (const r of rails) if (!near(VB, r, 1).some(p => stand(p, ax) && ov(p, r, 'y') > 0 && ov(p, r, vx) > 0 && ov(p, r, ax) > -1)) { say('Ray ngăn kéo không bắt vào hồi gỗ: ' + tag(s)); break; }
+        }
+      }
+      // khe móc: cần tấm che phủ ≥ 85 % dải khe, nằm trong 80 mm sau lưng cánh
+      for (const g of s.gaps || []) { const L = g.t === 'y' ? ax : 'y', need = g[L][1] - g[L][0];
+        const cov = near(M.filter(b => b.k !== 'front' && b.k !== 'acc' && b.k !== 'app' && b.k !== 'wall'), g, 0).filter(b => ov(b, g, vx) > 0 && ov(b, g, g.t === 'y' ? 'y' : ax) > Math.min(15, (g.t === 'y' ? g.y[1] - g.y[0] : g[ax][1] - g[ax][0]) - 2.5))
+          .reduce((t, b) => t + Math.max(0, ov(b, g, L)), 0);
+        if (cov < need * .85) { say('Khe móc không có thanh che phía sau: ' + tag(s)); break; } }
+    }
     return out;
   }
   // ---------- LÕI BẢN VẼ: mọi hình 2D trích từ khối 3D, không tự nội suy ----------
@@ -537,18 +584,28 @@
       if (t === 't' || t === 'b') { const p = atF(f, a0 - Pp, x.v[0]), q = atF(f, c0 + Pp, x.v[1]); x.u = [a0 - Pp, c0 + Pp]; x.x = [Math.min(p[0], q[0]), Math.max(p[0], q[0])]; x.z = [Math.min(p[1], q[1]), Math.max(p[1], q[1])]; }
       x.fp = {ax: ia ? 'z' : 'x', w: pts.map(([u, y]) => [atF(f, u, 0)[ia], y]), u: pts}; };
     // khối cánh mang u / v (hệ tường) để mảnh ghép chéo tính được
-    const B = (u0, u1, v0, v1, y0, y2, k, nm) => { const x = P(u0, u1, v0, v1, y0, y2, k, nm); if (x) { x.u ||= [u0, u1]; x.v ||= [v0, v1]; } return x; };
+    let made = null;   // khối của cánh đang dựng (để kí hiệu mang theo khối cánh + bản lề cho luật cánh)
+    const B = (u0, u1, v0, v1, y0, y2, k, nm) => { const x = P(u0, u1, v0, v1, y0, y2, k, nm); if (x) { x.u ||= [u0, u1]; x.v ||= [v0, v1]; made?.push(x); } return x; };
+    const ax = Math.abs(f.a[0]) > .5 ? 'x' : 'z';   // trục thế giới dọc mặt cánh
+    // vùng (u, v, y) trong hệ tường -> hộp thế giới
+    const W = (u0, u1, v0, v1, y0, y2) => { const p = atF(f, u0, v0), q = atF(f, u1, v1); return {x: [Math.min(p[0], q[0]), Math.max(p[0], q[0])], y: [y0, y2], z: [Math.min(p[1], q[1]), Math.max(p[1], q[1])]}; };
+    let vr = null;   // mép phải của cánh khe móc đứng trước đó (cặp cánh gặp nhau)
     const door = (u0, u1, z0, z1, nm, e, side, bar, nh) => {
-      const cf = [], KH = O.khe && e !== 'n';   // cánh nâng: không khe móc / vát, không tay nắm
+      const cf = [], KH = O.khe && e !== 'n', gaps = [];   // cánh nâng: không khe móc / vát, không tay nắm · gaps: khe móc hở (phải có thanh che phía sau)
+      made = [];
       let [p0, p1, q0, q1] = [u0 + (u0 - a < 1 ? INL : 0) + G, u1 - (b - u1 < 1 ? INR : 0) - G, z0 + (z0 - yd < 1 ? IN : near(z0) ? fi(z0, 1) : 0) + G, z1 - (y1 - z1 < 1 ? IN : near(z1) ? fi(z1, 0) : 0) - G];
-      if (KH && e === 'b' && near(z0) && !nb.some(v => Math.abs(v - z0) < 1)) { q0 += 20; cf.push(['y', 0]); if (up && !onA(z0, kt)) { kt.push(z0); B(xa, xb, CB - K, CB, z0 - 20, z0 + 40, 'plinth', 'Nẹp chặn khe móc'); } }   // hàng kho trên tủ trên: khe móc dưới + nẹp chặn sau khe
+      if (KH && e === 'b' && near(z0) && !nb.some(v => Math.abs(v - z0) < 1)) { q0 += 20; cf.push(['y', 0]); gaps.push(['y', q0 - 20, q0]); if (up && !onA(z0, kt)) { kt.push(z0); if (!c.fixFront) B(xa, xb, CB - K, CB, c.inset ? z0 : z0 - 20, c.inset ? z0 + 60 : z0 + 40, 'plinth', 'Nẹp chặn khe móc'); } }   // fixFront: tấm cố định chạy tới sau lưng cánh – tự che khe · inset: ô cánh đã nằm trong thùng (lọt hồi) – nẹp đứng trên tấm   // hàng kho trên tủ trên: khe móc dưới + nẹp chặn sau khe
       else if (KH && up && e === 'b' && Math.abs(z0 - yd) < 1) cf.push(['y', 0]);   // mép dưới cánh tủ trên vát làm chỗ móc tay
       if (KH && e !== 'b' && e !== 'n') {
-        if (e === 'v') { if (side === 'l') { p0 += 20; cf.push(['u', 0]); } else { p1 -= 20; cf.push(['u', 1]); } }
+        if (e === 'v') { if (side === 'l') { p0 += 20; cf.push(['u', 0]); gaps.push(['u', p0 - 20, p0]);
+            // 2 cánh khe móc gặp nhau (không bản lề ở mép chung -> không hồi / chia sau): 1 nẹp đứng chặn khe giữa đáy – nóc
+            if (vr != null && Math.abs(vr - u0) < 1) { const t = c.inset ? 0 : K, y0 = z0 + (z0 - yd < 1 || near(z0) ? t : 0), y2 = z1 - (y1 - z1 < 1 || near(z1) ? t : 0); B(u0 - 30, u0 + 30, CB - K, CB, y0, y2, 'plinth', 'Nẹp chặn khe móc'); } }
+          else { p1 -= 20; cf.push(['u', 1]); gaps.push(['u', p1, p1 + 20]); vr = u1; } }
         else {
           // nẹp chặn sau khe giữa 2 cánh / ngăn kéo: không nhìn thẳng vào lòng thùng; sát nóc / giằng / đợt cố định thì đã kín
-          if (y1 - q1 > 60 && !near(z1)) B(xa, xb, CB - K, CB, q1 - 10 - 30, q1 - 10 + 30, 'plinth', 'Nẹp chặn khe móc');
-          q1 -= 20; cf.push(['y', 1]); kt.push(z1); }
+          // rail: thùng có giằng trước ở đỉnh (tủ bếp) – khe sát đỉnh đã kín; không có thì nẹp sát dưới tấm trên
+          if (!near(z1) && !onA(z1, kt)) { if (y1 - q1 > 60) B(xa, xb, CB - K, CB, q1 - 10 - 30, q1 - 10 + 30, 'plinth', 'Nẹp chặn khe móc'); else if (!c.rail && !c.isApp && !/^Mặt máy/.test(nm)) B(xa, xb, CB - K, CB, y1 - 40, y1, 'plinth', 'Nẹp chặn khe móc'); }
+          q1 -= 20; cf.push(['y', 1]); kt.push(z1); gaps.push(['y', q1, q1 + 20]); }
       }
       if (KH && onA(z0, kt) && !cf.some(q => q[0] === 'y' && !q[1])) cf.push(['y', 0]);
       if (KH && onA(z1, kb) && !cf.some(q => q[0] === 'y' && q[1])) cf.push(['y', 1]);
@@ -567,11 +624,18 @@
       }
       else if (cf.length) { B(p0, p1, CB + CF, FV, q0, q1, 'front', nm); const x = B(p0, p1, CB, CB + CF, q0, q1, 'front', nm); if (x) x.cf = cf.map(([ax, end]) => cfw(ax, end)); }
       else B(p0, p1, CB, FV, q0, q1, 'front', nm);
-      c.sym?.({u: [p0, p1], y: [q0, q1], kind: bar ? (up ? 'lift' : 'pull') : 'swing', side});
+      const fr = made.filter(x => x.k === 'front'), box = fr.length ? {x: [Math.min(...fr.map(x => x.x[0])), Math.max(...fr.map(x => x.x[1]))], y: [q0, q1], z: [Math.min(...fr.map(x => x.z[0])), Math.max(...fr.map(x => x.z[1]))]} : null;
+      // khe hở nhìn vào lòng tủ: dải 20 ở mép tay nắm, sâu tới 80 sau lưng cánh
+      const appF = !!c.isApp || /^Mặt máy/.test(nm);   // mặt thiết bị (máy rửa bát…): không thùng sau, không luật khe / bản lề
+      const gw = appF ? [] : gaps.map(([t, g0, g1]) => t === 'y' ? W(p0, p1, CB - 80, CB, g0, g1) : W(g0, g1, CB - 80, CB, q0, q1)).map((g, i) => ({...g, t: gaps[i][0]}));
+      const sy = {u: [p0, p1], y: [q0, q1], kind: bar ? (up ? 'lift' : 'pull') : 'swing', side, ax, box, gaps: gw, app: appF, nm};
       // bản lề (cánh mở): phía ngược tay nắm, cốc Ø35 tâm cách mép cánh 22.5; cách đầu / đuôi 100, giữa chia đều. Số cái theo cao cánh: ≤900: 2, ≤1600: 3, ≤2100: 4, hơn: 5
       // loại: lọt hồi = cong lớn, phủ trên hồi chung 2 cánh = cong nhỏ, còn lại thẳng
       if (!bar && /^Cánh/.test(nm) && !c.isApp) { const hz = q1 - q0, nH = hz <= 900 ? 2 : hz <= 1600 ? 3 : hz <= 2100 ? 4 : 5, ux = side === 'l' ? p1 - 22.5 : p0 + 22.5, ty = (c.hingeLot ?? O.lot) ? 'cong lớn' : c.shared?.(side) ? 'cong nhỏ' : 'thẳng';
-        for (let i = 0; i < nH; i++) { const hy0 = q0 + 100 + (hz - 200) * i / (nH - 1), x = B(ux - 17.5, ux + 17.5, CB - 12, CB, hy0 - 17.5, hy0 + 17.5, 'acc', 'Bản lề'); if (x) x.hl = ty; } }
+        sy.hinges = [];
+        for (let i = 0; i < nH; i++) { const hy0 = q0 + 100 + (hz - 200) * i / (nH - 1), x = B(ux - 17.5, ux + 17.5, CB - 12, CB, hy0 - 17.5, hy0 + 17.5, 'acc', 'Bản lề'); if (x) { x.hl = ty; sy.hinges.push(x); } } }
+      c.sym?.(sy);   // sau bản lề: bên nhận có thể chép kí hiệu
+      made = null;
       if (O.khe || nh) return;   // khe móc / cánh liên kết: không tay nắm
       // núm (cánh mở) / tay nắm thanh ngang (ngăn kéo, cánh nâng) cách mép = nửa khung huỳnh (cánh phẳng 60); tay nắm sò 96 × 40 chỉ thay tay nắm thanh
       const off = pp ? pp / 2 : 60, hy = e === 'b' || e === 'n' ? q0 + off : e === 'v' ? z0 + 800 : q1 - off, hx = bar ? (p0 + p1) / 2 : side === 'l' ? p0 + off : p1 - off, hw = bar ? Math.min(90, (p1 - p0) / 4) : 10;
@@ -580,8 +644,50 @@
     };
     return {door, addFix, fix, kt, kb, nb};
   }
+  // ---------- THANH THIẾT LẬP CHUNG (mọi loại tủ) ----------
+  // Mỗi loại tủ chỉ khai báo nhóm + khoá mục: setup.html([[tiêu đề, [khoá…], đóng?]], o). Mục là khoá trong SET (tham số lấy từ o) hoặc chuỗi HTML thô.
+  // Mục mang data-vis; render tính map điều kiện rồi gọi setup.vis(root, V): V[khoá] có mặt và falsy -> ẩn, vắng mặt -> hiện. Sự kiện bắt qua data-* như cũ.
+  const SOPT = [['khe', 'Núm / tay nắm', 'Khe móc'], ['lot', 'Phủ hồi', 'Lọt hồi'], ['pano', 'Cánh phẳng', 'Huỳnh pano']], SBS = ['Không ốp', 'Đá', 'Gạch', 'Kính'];
+  const SMAT = [['lb', 'Thùng dưới'], ['lf', 'Cánh dưới'], ['ub', 'Thùng trên'], ['uf', 'Cánh trên'], ['st', 'Mặt đá']];
+  const BT = (act, txt, title, cls = 'kb-det') => '<button type="button" class="btn btn-outline btn-sm ' + cls + '" data-act="' + act + '" data-vis="' + act + '" title="' + title + '">' + txt + '</button>';
+  const SEL = (attr, opts) => '<select ' + attr + '>' + opts.map(([v, t]) => '<option value="' + v + '">' + t + '</option>').join('') + '</select>';
+  const SET = {
+    shape: o => '<div class="kb-seg kb-fitc" role="group" aria-label="Dạng">' + Object.entries(o.shapes).map(([k, v]) => '<button type="button" data-shape="' + k + '" title="' + v + '">' + (o.shortShape && k !== 'II' ? k : v) + '</button>').join('') + '</div>',
+    // o.own: [[id, [[ov, nhãn, title], [ov, nhãn, title]], aria]]
+    own: o => o.own.map(([id, B, aria], i) => '<div class="kb-seg kb-own" data-own="' + id + '" data-vis="own' + i + '" role="group" aria-label="' + aria + '">' + B.map(([v, t, ti]) => '<button type="button" data-ov="' + v + '" title="' + ti + '">' + t + '</button>').join('') + '</div>').join(''),
+    corner: () => BT('corner', 'Khối góc', 'Khối góc chữ L ở góc tường 1 – tường 2'),
+    cw: () => [0, 1].map(i => '<button type="button" class="btn btn-outline btn-sm kb-cwb" data-cwt="' + i + '" data-vis="cw' + i + '" title="Mạch đá ở tủ góc' + (i ? ' phải' : '') + ': đổi ô góc sang đá của dãy kia (mạch dời sang dãy còn lại)">⇄ Mạch đá góc ' + (i ? 'phải' : 'trái') + '</button>').join(''),
+    island: o => BT('island', o.islandText || '＋ Đảo', o.islandTitle || 'Thêm / bỏ đảo: dãy tủ giữa phòng, mặt đá đua 300 phía ghế ngồi'),
+    len: o => [0, 1, 2, 3].map(i => '<label data-lw="' + i + '" data-vis="lw' + i + '">' + (i === 3 ? 'Đảo dài' : 'Tường ' + (i + 1)) + ' <input type="number" data-len="' + i + '" step="50" min="' + (o.lenMin ?? 300) + '" max="' + (o.lenMax ?? 12000) + '">' +
+      (i < 3 ? ' ' + SEL('data-end="' + i + '" title="2 đầu dãy (nhìn từ trong phòng) là tường hay khoảng trống – đầu ở góc bỏ qua. Có tường: cảnh báo cánh mở vướng"', [[0, 'Hở 2 đầu'], [1, 'Kín trái'], [2, 'Kín phải'], [3, 'Kín 2 đầu']]) : '') + '</label>').join(''),
+    aisle: () => '<label class="kb-aisle" data-vis="aisle" title="Lối đi giữa mặt cánh 2 dãy (song song) / giữa tủ tường 1 và đảo">Lối đi <input type="number" data-aisle step="50" min="800" max="3000"></label>',
+    isx: () => '<label class="kb-isx" data-vis="isx" title="Khoảng từ mặt tủ tường 2 (hoặc đầu tường 1) tới đầu trái đảo. Để trống = đảo ở giữa">Cách trái <input type="number" data-ix step="50" min="0" max="9000" placeholder="giữa"> <button type="button" class="btn btn-outline btn-sm" data-ixmid title="Đặt đảo ở giữa, 2 lối đi 2 đầu bằng nhau">⇔ Giữa</button></label>',
+    ceil: o => '<label>Trần <input type="number" data-ceil step="10" min="' + (o.ceilMin ?? 2200) + '" max="' + (o.ceilMax ?? 4500) + '"></label>',
+    opts: () => SOPT.map(([k, a, b]) => '<div class="kb-seg" role="group" aria-label="' + a + ' / ' + b + '"><button type="button" data-opt="' + k + '" data-v="0">' + a + '</button><button type="button" data-opt="' + k + '" data-v="1">' + b + '</button></div>').join(''),
+    hs: o => '<label class="kb-hs" data-vis="hs" title="Kiểu khung huỳnh (khi chọn Huỳnh pano)">Huỳnh ' + SEL('data-hs', o.hs.map(i => [i, METHOD.hs[i]])) + '</label>',
+    tn: () => '<label class="kb-tn" data-vis="tn" title="Tay nắm ngăn kéo / cánh nâng: thanh hoặc sò. Cánh mở dùng núm (khe móc thì không tay nắm)">Tay nắm ' + SEL('data-tn', [[0, 'Thanh'], [1, 'Sò']]) + '</label>',
+    gap: () => '<label class="kb-gap" title="Khe hở giữa các cánh: 0 (mô hình), 2 / 3 mm khi xuất sản xuất">Khe cánh ' + SEL('data-gap', [[0, '0 mm'], [2, '2 mm'], [3, '3 mm']]) + '</label>',
+    noda: () => '<p class="kb-muted kb-note" data-vis="noda">Chưa có mặt đá – bấm 1 tủ thấp, bật <b>Mặt đá</b> trong thành phần tủ</p>',
+    bs: () => '<label data-vis="bs">Ốp tường ' + SEL('data-bs', SBS.map((t, i) => [i, t])) + '</label>',
+    bsc: () => '<label class="kb-bsc" data-vis="bsc" title="Màu gạch / kính ốp (3D + mặt đứng khi Hiện vật liệu); ốp đá dùng vật liệu Mặt đá">Màu ốp <input type="color" data-bsc></label>',
+    bsh: () => '<label class="kb-bsh" data-vis="bsh" title="Cao ốp tính từ mặt đá, tự dừng dưới đáy tủ trên">Cao ốp <input type="number" data-bsk="h" step="10" min="100" max="1200"></label>',
+    bst: () => '<label class="kb-bst" data-vis="bst" title="Cỡ gạch rộng × cao, mạch – mặt đứng vẽ lưới mạch">Gạch <input type="number" data-bsk="tw" step="10" min="50" max="1200"> × <input type="number" data-bsk="th" step="10" min="50" max="1200"> mạch <input type="number" data-bsk="m" step="1" min="0" max="10"> <b></b></label>',
+    ct: o => [0, 1, 2, 3].slice(0, o.ctN ?? 4).map(i => '<label class="kb-bsj" data-vis="ct' + i + '" data-ctjw="' + i + '" title="Khổ đá 1200 × 2400: mặt đá dài hơn phải ghép mạch. Vị trí mạch (mm từ đầu trái), cách nhau dấu phẩy – trống = tự chia đều">Mạch đá ' + (i === 3 ? 'đảo' : 'tường ' + (i + 1)) + ' <input type="text" data-ctj="' + i + '" placeholder="tự chia đều"></label>').join(''),
+    bj: () => [0, 1, 2].map(i => '<label class="kb-bsj" data-vis="bj' + i + '" data-bsjw="' + i + '" title="Tấm ốp đá / kính dài tối đa 2440: vị trí mạch (mm từ đầu trái tường), cách nhau dấu phẩy – trống = tự chia đều">Mạch ốp tường ' + (i + 1) + ' <input type="text" data-bsj="' + i + '" placeholder="tự chia đều"></label>').join(''),
+    eq: () => BT('eqdlg', '🔌 Thiết bị', 'Thông tin thiết bị (chậu, bếp): nhập mã tự tìm, hoặc nhập / dán thông số'),
+    matv: () => BT('matv', 'Hiện vật liệu', 'Mặt đứng tô vật liệu đã chọn (map 2440 × 1220, vân theo chiều dài tấm)'),
+    detail: o => BT('detail', 'Chi tiết', o.detailTitle || 'Bật: vẽ chi tiết · Tắt: vẽ gọn'),
+    hinge: () => BT('hinge', 'Bản lề', 'Hiện / ẩn bản lề trên mặt đứng và 3D (thống kê vẫn đếm)'),
+    cuts: () => BT('cutd', '＋ Cắt dọc', 'Mặt cắt đứng: bấm vị trí trên mặt đứng / mặt bằng – bản vẽ thêm bên cạnh mặt đứng') + BT('cutn', '＋ Cắt ngang', 'Mặt cắt ngang = mặt bằng cắt ở cao đó: bấm cao độ trên mặt đứng') + '<span class="kb-cuts"></span>',
+    mats: () => '<div class="kb-mats" role="group" aria-label="Vật liệu tủ">' + SMAT.map(([k, l]) => '<button type="button" class="kb-mat" data-mat="' + k + '" data-vis="m' + k + '" title="' + (k === 'st' ? 'Chọn đá mặt (ốp đá dùng chung) từ Dữ liệu dùng chung (tấm 1200 × 2400)' : 'Chọn mã gỗ ' + l.toLowerCase() + ' từ Dữ liệu dùng chung (map 1220 × 2440)' + (k[0] === 'u' ? ' – trống thì theo dưới' : '')) + ' · chuột phải: bỏ"><i></i><span>' + l + '</span><b></b></button>').join('') + '</div>',
+  };
+  const setup = {
+    SET, opts: SOPT, bs: SBS, mats: SMAT,
+    html: (groups, o = {}) => groups.map(([t, keys, shut]) => '<details class="kb-grp"' + (shut ? '' : ' open') + '><summary>' + t + '</summary>' + keys.map(k => SET[k] ? SET[k](o) : k).join('') + '</details>').join(''),
+    vis: (root, V) => root.querySelectorAll('[data-vis]').forEach(el => { const k = el.dataset.vis; el.hidden = k in V && !V[k]; }),
+  };
   const view = {outline, viewV, viewP, shapeV, shapeP, cutMark};
-  const api = {physics, n, clamp, esc, mmList, mmGroups, dim, chainH, chainV, uniq, zoomPan, cadScript, cadClip, evenW, toggle, ui, method: METHOD, methodOf, loadLib, smallImg, normMat1, pickMat, paintMat, matUrl, view, doorKit};
+  const api = {physics, rules, sweep, n, clamp, esc, mmList, mmGroups, dim, chainH, chainV, uniq, zoomPan, cadScript, cadClip, evenW, toggle, ui, method: METHOD, methodOf, loadLib, smallImg, normMat1, pickMat, paintMat, matUrl, view, doorKit, setup};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GDCabinet = api;
 })(typeof window !== 'undefined' ? window : globalThis);

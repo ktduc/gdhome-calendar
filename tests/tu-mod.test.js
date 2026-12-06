@@ -152,3 +152,33 @@ test('cánh: lọt hồi nằm trong lòng, khe móc không tay nắm, huỳnh p
   assert.equal(T.rows(one({t: 'thap', w: 600}, {opt: {pano: 1}}))[0].dr, '1 × 600');
   assert.ok(T.model(one({t: 'treo'})).filter(b => b.k === 'body').every(b => b.up));
 });
+
+test('Luật cánh chung (lõi): cánh mở có hồi bắt bản lề, cánh kéo có thùng + 2 ray bắt hồi, khe móc có thanh che; mọi biến thể sạch', () => {
+  const C = require('../tu-core'), B = require('../tu-bep'), N = o => T.model(T.normalize(o)), S = T.sample();
+  const I = {shape: 'I', walls: [{len: 3000, mods: [{t: 'thap', w: 600, ins: [{t: 'nk', at: 3, h: 250}]}, {t: 'cao', w: 1500}, {t: 'thap', w: 900}]}]};
+  for (const opt of [{}, {khe: 1}, {lot: 1}, {khe: 1, lot: 1}, {pano: 1, hs: 6}, {khe: 1, lot: 1, pano: 1, hs: 2}]) {
+    for (const sh of ['I', 'L', 'U', 'II']) assert.deepEqual(C.physics(N({...S, shape: sh, opt})), [], sh + ' ' + JSON.stringify(opt));
+    assert.deepEqual(C.physics(N({...I, opt})), [], 'ngăn kéo + 3 cánh ' + JSON.stringify(opt));
+    for (const f of [B.sample, B.sampleU]) { const s = f(); assert.deepEqual(C.physics(B.model(B.normalize({...s, opt: {...s.opt, ...opt}}))), [], 'bếp ' + JSON.stringify(opt)); }
+  }
+  // 3 cánh: tủ module tự thêm chia hồi cho cánh giữa; tủ bếp chia số cánh chẵn
+  const M = N(I);
+  assert.equal(M.filter(b => b.n === 'Chia hồi' && String(b.m) === '0,1').length, 2, 'chia hồi tầng dưới + kho');
+  const s = B.sample(); s.walls[0].lo.find(m => m.t === 'chau').w = 1200;
+  assert.equal(B.model(B.normalize(s)).syms.filter(q => q.m && q.m[1] === 'lo' && q.m[2] === 1 && q.kind === 'swing').length, 2);
+  // bỏ hồi / ray / nẹp che -> luật báo
+  const drop = (L, re) => { const X = L.filter(b => !re.test(b.n)); X.syms = L.syms; return C.rules(X); };
+  assert.ok(drop(M, /^(Hồi|Chia hồi)/).some(m => /không có hồi bắt bản lề/.test(m)));
+  assert.ok(drop(M, /^Ray bi$/).some(m => /thiếu ray/.test(m)));
+  assert.ok(drop(M, /ngăn kéo$/).some(m => /không có thùng ngăn kéo/.test(m)));
+  const K = N({...I, opt: {khe: 1}});
+  assert.ok(drop(K, /^(Nẹp chặn khe móc|Chia hồi)$/).some(m => /Khe móc không có thanh che/.test(m)));
+});
+
+test('Vật lí nhanh: quét trục cho kết quả như so từng cặp; mảnh thừa liền nhau bị báo', () => {
+  const C = require('../tu-core'), b = (x0, x1, z0, z1, n = 'Đáy') => ({x: [x0, x1], y: [0, 18], z: [z0, z1], k: 'body', n, m: [0, 0]});
+  const hits = []; C.sweep([b(0, 10, 0, 1), b(5, 20, 0, 1), b(30, 40, 0, 1), b(19, 31, 0, 1)], 0, (p, q) => hits.push(p.x[0] + '-' + q.x[0]));
+  assert.deepEqual(hits.sort(), ['0-5', '19-30', '5-19'].sort());
+  assert.ok(C.physics([b(0, 100, 0, 300), b(0, 100, 300, 500)]).some(m => /Mảnh thừa/.test(m)));
+  assert.ok(!C.physics([b(0, 100, 0, 300), b(0, 90, 300, 500)]).some(m => /Mảnh thừa/.test(m)));
+});
