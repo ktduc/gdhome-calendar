@@ -3,7 +3,7 @@
    để bộ dựng tủ (tu-bep / tu-ao gắn listener toàn cục) không chạy chồng 2 bản. */
 (() => {
   const Shell = window.GDHomeShell, byId = id => document.getElementById(id), esc = Shell.escape;
-  const KIND = {bep: ['Tủ bếp', 'GDKitchen', 'gd-tu-bep'], ao: ['Tủ áo', 'GDWardrobe', 'gd-tu-ao'], giay: ['Tủ giày', 'GDShoe', 'gd-tu-giay']};
+  const KIND = {bep: ['Tủ bếp', 'GDKitchen', 'gd-tu-bep'], ao: ['Tủ áo', 'GDWardrobe', 'gd-tu-ao'], giay: ['Tủ giày', 'GDShoe', 'gd-tu-giay'], mod: ['Tủ module', 'GDModule', 'gd-tu-module']};
   const LAST = 'ban-ve-tu-du-an', qs = new URLSearchParams(location.search);
   let pid = qs.get('du-an') || '', doc = {plans: [], updatedAt: 0}, cur = null, timer = 0, saving = null, stale = false;
   try { pid ||= localStorage.getItem(LAST) || ''; } catch { /* chọn lại */ }
@@ -83,7 +83,7 @@
     renderList();
     byId('bv-empty').hidden = !!cur;
     byId('bv-tool').hidden = !cur;
-    if (!cur) { if (pid && !doc.plans.length) byId('bv-empty').textContent = 'Bấm + Tủ bếp / + Tủ áo / + Tủ giày ở cột trái để tạo bản vẽ.'; return; }
+    if (!cur) { if (pid && !doc.plans.length) byId('bv-empty').textContent = 'Bấm + Tủ bếp / + Tủ áo / + Tủ giày / + Tủ module ở cột trái để tạo bản vẽ.'; return; }
     window[KIND[cur.kind][1]].mount(byId('bv-tool'), {toast: Shell.toast, plan: {data: cur.data, save: st => {
       const s = JSON.stringify(st);
       if (s === JSON.stringify(cur.data)) return;   // lần vẽ đầu / hoàn tác về đúng bản đã lưu: không ghi lại

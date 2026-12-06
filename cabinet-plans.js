@@ -2,7 +2,7 @@
 // data = phương án của tu-bep.js / tu-ao.js / tu-giay.js (trình duyệt tự chuẩn hoá khi mở); server chỉ giới hạn cỡ.
 const crypto = require('node:crypto');
 
-const KINDS = ['bep', 'ao', 'giay'];
+const KINDS = ['bep', 'ao', 'giay', 'mod'];
 const MAX_PLANS = 60, MAX_PLAN_BYTES = 400_000;
 const ID = /^[\w-]{1,60}$/;
 const PROJECT_ID = /^[\w.:-]{1,120}$/;
