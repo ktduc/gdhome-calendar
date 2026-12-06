@@ -56,3 +56,25 @@ test('khối góc chữ L', () => {
   assert.ok(c.length > 3);
   assert.ok(c.some(b => b.n === 'Cánh'));
 });
+
+test('ngăn kéo: xếp từ đáy, cánh phía trên, cảnh báo rộng / cao', () => {
+  const st = one({t: 'thap', w: 800, ins: [{t: 'nk', at: 2, h: 200}]});
+  const fr = parts(st, 'Mặt ngăn kéo'), dr = parts(st, 'Cánh'), L = T.lv(st, st.walls[0].mods[0]);
+  assert.equal(fr.length, 2);
+  assert.equal(Math.round(fr[0].y[0]), L.yb + 1);
+  assert.ok(dr.every(d => d.y[0] >= L.yb + 400), 'cánh trên ngăn kéo');
+  assert.equal(parts(st, 'Ray bi').length, 4);
+  assert.equal(parts(st, 'Đợt trên ngăn kéo').length, 1);
+  assert.deepEqual(T.decode(T.encode(st)), st);
+  const big = one({t: 'thap', w: 1200, ins: [{t: 'nk', at: 5, h: 200}]});
+  const w = T.warnings(big).join('\n');
+  assert.match(w, /rộng 1200/); assert.match(w, /cao hơn lòng/);
+});
+
+test('chia đợt đều: n đợt cách đều trong từng khoang', () => {
+  const st = one({t: 'cao', ins: [{t: 'chia', at: 600}, {t: 'cdot', at: 3}]});
+  const d = parts(st, 'Đợt'); assert.equal(d.length, 6, '3 đợt × 2 khoang');
+  const ys = [...new Set(d.map(b => b.y[0]))].sort((a, b) => a - b), L = T.lv(st, st.walls[0].mods[0]);
+  const gap = (L.kho - L.yb - 18) / 4; ys.forEach((y, k) => assert.ok(Math.abs(y + 9 - (L.yb + 18 + gap * (k + 1))) <= 1));
+  assert.equal(T.rows(st)[0].dot, 6);
+});
