@@ -191,7 +191,19 @@
     const pr = R0.slice(iL).filter(r => !/^\D+: 0|^0 /.test(r[1]) && !/^0 cái/.test(r[1])).map(r => [r[0], r[1]]).concat(Object.entries(acc).map(([k, v]) => [k, v + ' bộ'])).map(([a, b]) => ({c: [a, b, st.pk?.[a] || ''], pk: a}));
     return [{id: 'da', t: 'THỐNG KÊ ĐÁ · ỐP', h: ['Hạng mục', 'Số lượng'], w: [1750, 1250], r: dr},
       {id: 'pk', t: 'PHỤ KIỆN BẾP', h: ['Phụ kiện', 'Số lượng', 'Mã (bấm để ghi)'], w: [1600, 800, 1100], r: pr},
-      {id: 'tb', t: 'THIẾT BỊ – KHOANG ĐANG ĐỂ', h: ['Thiết bị', 'Vị trí', 'Khoang R × C × S', 'Mã'], w: [1050, 1050, 1250, 1000], r: equip(st, M).map(e => ({c: [e.n, e.at, e.sz, e.code || 'CHƯA CÓ'], red: !e.code, eq: 1}))}];
+      {id: 'tb', t: 'THIẾT BỊ – KHOANG ĐANG ĐỂ', h: ['Thiết bị', 'Vị trí', 'Khoang R × C × S', 'Mã'], w: [1050, 1050, 1250, 1000], r: equip(st, M).map(e => ({c: [e.n, e.at, e.sz, e.code || 'CHƯA CÓ'], red: !e.code, eq: 1}))},
+      {id: 'tm', t: 'THUYẾT MINH – ĐÃ XỬ LÝ / CẢNH BÁO', h: ['Ý', 'Cách xử lý'], r: notes(st, M)}];
+  }
+  // bảng thuyết minh: luật đã áp (để hiểu công năng) + cảnh báo chưa xử lý (đỏ)
+  function notes(st, M) {
+    const miss = equip(st, M).filter(e => !e.code).length, r = [
+      ['Mặt đá', 'Đá 20 + kẹp lợi 20, đua ' + OV(st) + ' trước mặt cánh'],
+      ...(hasDW(st) ? [['Máy rửa bát', 'Rộng 600 × sâu 600, mặt cánh bằng máy → mặt đá sâu ' + DLo(st)]] : []),
+      ['Bản vẽ', 'Mặt đứng, mặt cắt, mặt bằng cắt trích từ 3D; khung tủ mặt bằng theo danh sách tủ'],
+      ['Copy AutoCAD', 'Nét sau cánh tự bỏ; chân, chân tăng lớp MO 50%; phụ kiện lớp MẢNH; ngăn kéo = nét đồ (không tô cắt)'],
+      ['Thiết bị', miss ? miss + ' thiết bị chưa có mã' : 'Đủ mã'],
+    ].map(c => ({c, red: c[0] === 'Thiết bị' && miss}));
+    return r.concat(warnings(st).map(w => ({c: ['Cảnh báo', w], red: 1})));
   }
   // thiết bị theo tủ: khoang lọt lòng (giữa 2 hồi, theo khối 3D) để gửi khách chọn máy. Mã: chậu / bếp = mã nhập ở 🔌 Thiết bị, máy khác = bảng thiết bị (st.eqt) theo loại, lần lượt
   function equip(st, M = model(st)) {
@@ -1430,7 +1442,7 @@
   let SHOW_HL = true;   // nút "Bản lề": vẽ / ẩn bản lề (2D + 3D), thống kê vẫn đếm
   const FACE = /^(Ván che góc|Nẹp góc|Nẹp chèn|Đợt ngang)$/, FACEC = /^(Nẹp góc|Nẹp chèn|Đợt ngang)$/;   // FACEC: tô màu cánh (ván che góc màu thùng)
   const PCLS = b => (Math.abs(b.u[1] - b.u[0]) > b.y[1] - b.y[0] ? 'kb-gh ' : '') + PCLS0(b);
-  const PCLS0 = b => b.pvc ? 'kb-pvc' : b.bo ? 'kb-door' + (b.m ? ' kb-r-' + b.m[1] : '') : FACEC.test(b.n) ? 'kb-door' + (b.m ? ' kb-r-' + b.m[1] : '') : b.glass ? 'kb-gl' : b.k === 'front' ? (/lõi pano/.test(b.n) ? 'kb-door kb-pano' : 'kb-door') + (b.m ? ' kb-r-' + b.m[1] : '') : /^(Chân|Nẹp chặn khe móc)$/.test(b.n) ? 'kb-plinth' + (b.m ? ' kb-r-' + b.m[1] : '') : b.n === 'Khe móc' ? 'kb-khe' : b.n === 'Ván che góc' ? 'kb-blind' : ({body: 'kb-panel', acc: 'kb-acc', app: 'kb-app', stone: 'kb-top', plinth: 'kb-plinth', cap: 'kb-cap', splash: 'kb-splash', led: 'kb-led'}[b.k] || 'kb-panel') + (b.k === 'body' && b.m ? ' kb-r-' + b.m[1] : '');
+  const PCLS0 = b => b.pvc ? 'kb-pvc' : b.bo ? 'kb-door' + (b.m ? ' kb-r-' + b.m[1] : '') : FACEC.test(b.n) ? 'kb-door' + (b.m ? ' kb-r-' + b.m[1] : '') : b.glass ? 'kb-gl' : b.k === 'front' ? (/lõi pano/.test(b.n) ? 'kb-door kb-pano' : 'kb-door') + (b.m ? ' kb-r-' + b.m[1] : '') : /^(Chân|Nẹp chặn khe móc)$/.test(b.n) ? 'kb-plinth' + (b.m ? ' kb-r-' + b.m[1] : '') : b.n === 'Khe móc' ? 'kb-khe' : b.n === 'Ván che góc' ? 'kb-blind' : b.n === 'Chân tăng' ? 'kb-acc kb-leg' : ({body: 'kb-panel', acc: 'kb-acc', app: 'kb-app', stone: 'kb-top', plinth: 'kb-plinth', cap: 'kb-cap', splash: 'kb-splash', led: 'kb-led'}[b.k] || 'kb-panel') + (b.k === 'body' && b.m ? ' kb-r-' + b.m[1] : '');
   function proj(M, pick, Y, bare) {
     const box = b => [Math.min(...b.u), b.y[0], Math.max(...b.u), b.y[1]], keep = [], cover = [];
     for (const b of M.filter(b => pick(b) && b.k !== 'wall' && b.n !== 'Bản lề' && !(bare && (b.k === 'front' || b.bo && /^(Lợi gỗ|Nẹp góc)$/.test(b.n) || /^Tay nắm|^Khe móc$/.test(b.n)))).sort((p, q) => q.v[1] - p.v[1])) {
@@ -1475,7 +1487,7 @@
   function hslice(M, cut, lo, keep) {
     const R = (b, cls) => { const c = cls + (cls === 'kb-sv' ? '' : mvc(b, false)); return b.pl ? '<path d="M' + b.pl.map(p => n(p[0]) + ' ' + n(p[1])).join('L') + 'Z" class="' + c + '"/>' : '<rect x="' + n(b.x[0]) + '" y="' + n(b.z[0]) + '" width="' + n(b.x[1] - b.x[0]) + '" height="' + n(b.z[1] - b.z[0]) + '" class="' + c + '"/>'; };
     const L = M.filter(keep), seen = L.filter(b => b.k !== 'wall' && b.k !== 'stone' && b.y[1] < cut && b.y[0] >= lo).sort((p, q) => p.y[1] - q.y[1]);
-    return seen.map(b => R(b, 'kb-sv')).join('') + L.filter(b => b.y[0] < cut && cut < b.y[1]).map(b => R(b, CCLS(b))).join('');
+    return seen.map(b => R(b, 'kb-sv')).join('') + L.filter(b => b.y[0] < cut && cut < b.y[1]).map(b => R(b, /ngăn kéo/.test(b.n) ? 'kb-panel' : CCLS(b))).join('');   // ngăn kéo: nét đồ nội thất, không tô cắt
   }
   // mặt đứng bỏ cánh: chiếu thẳng mô hình 3D lên mặt tường (u, cao), ẩn cánh / tay nắm / khe – ruột tủ (hồi, đợt, phụ kiện, thiết bị) đúng như 3D.
   // Vẽ từ sâu ra nông (v lớn đè lên v nhỏ) như nhìn từ trong phòng.
@@ -1562,6 +1574,8 @@
     // bảng thống kê bên phải bản vẽ đá, ngay trong hình (in cùng tờ)
     let xT = Math.max(xr, ...da.map(b => b.x[1])) + 800; const RH = 128;
     for (const tb of qTables(st, M, S)) {   // các bảng xếp ngang; nút copy Excel trên đầu mỗi bảng (không in, không xuất CAD)
+      tb.w = tb.h.map((_, j) => 100 + 31 * Math.max(...[tb.h, ...tb.r].map(r => String((r.c || r)[j] ?? '').length)));   // cột vừa chữ (cỡ 56 ≈ 31/kí tự), không kéo dài
+      { const need = Math.max(600, 80 + 38 * tb.t.length) - tb.w.reduce((a, b) => a + b, 0); if (need > 0) tb.w[tb.w.length - 1] += need; }
       const W = tb.w.reduce((a, b) => a + b, 0), TH = RH * (tb.r.length + 2), xs = tb.w.map((_, j) => xT + tb.w.slice(0, j).reduce((a, b) => a + b, 0));
       o.push(R(xT, yTab, W, TH, 'kb-qtb'), R(xT, yTab, W, RH, 'kb-qth'), T(xT + 40, yTab + RH / 2, tb.t, 'kb-dim kb-qs kb-qb', 62),
         '<g class="kb-qcopy" data-qcopy="' + tb.id + '"><rect x="' + n(xT + W - 520) + '" y="' + n(yTab - 150) + '" width="520" height="120" rx="24"/><text x="' + n(xT + W - 260) + '" y="' + n(yTab - 90) + '">⧉ Copy Excel</text></g>');
