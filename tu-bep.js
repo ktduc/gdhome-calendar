@@ -1179,6 +1179,7 @@
         const fwW = t.f === 'fridge' ? fwall(st, wi) : [0, 0], fwL = !!fwW[0] && x === 0, fwR = !!fwW[1] && Math.abs(x1 - w.len) < 1;   // tủ lạnh giáp tường: đã có hồi đẩy ra phía tường -> bỏ hồi riêng (không chập 36), thùng kho trên chạm hồi đó
         const skL = !s.shL && !!(nbH(-1) || t.f === 'fridge' && nbT(-1) || fwL), skR = !!(t.f === 'fridge' && !s.sh && (nbT(1) || fwR));   // bỏ hồi phía tủ cao kề: thùng kéo sát tới mép tủ kề để chạm hồi của nó (không hở 18)
         const xa = x + (s.shL ? K / 2 : skL ? 0 : K), xb = x1 - (s.sh ? K / 2 : skR ? 0 : K);
+        if ((up || tall) && st.ceil - V.top > 30) B(xa, xb, CB - 70, CB, V.top, V.top + K, 'body', 'Thanh liên kết trương');   // trương bắt vào thùng: thanh 70 nằm trên nóc, vít vào trương (trước hộp ống hút mùi)
         // hút mùi âm tủ: mặt hút hở 50 dưới đáy, cánh hàng dưới bắt đầu từ yd
         const fr = t.f === 'fridge', hd = t.f === 'hoodin' || t.f === 'hood', yd = hd ? y0 + 50 : y0, bt = fr ? TZ : yd;
         if (t.f === 'hoodin') B(x, x1, 20, CB, y0, yd, 'app', 'Hút mùi âm – mặt hút');
@@ -1239,7 +1240,9 @@
           rail: !O.lot, shared: side => side === 'l' ? s.sh : s.shL, sym: q => syms.push({w: CW, m: mm, v: FV, ...q})});
         const edge = (z0, z1) => up || z0 >= 1400 ? 'b' : z1 - z0 > 1000 ? 'v' : 't';
         // số cánh chẵn ≤ 650 / cánh: từng cặp bản lề ra 2 hồi (3 cánh thì cánh giữa không có hồi bắt bản lề)
-        const cols = (z0, z1, nm, kk, nh) => { const k = kk || (b - a <= H.door ? 1 : 2 * Math.ceil((b - a) / 1300)), lw = (b - a) / k; for (let i = 0; i < k; i++) door(a + i * lw, a + (i + 1) * lw, z0, z1, nm, edge(z0, z1), k === 1 ? (s.i === lastI ? 'l' : 'r') : i % 2 === 0 ? 'r' : 'l', false, nh); };   // 1 cánh sát góc: bản lề phía góc
+        const chs = [];   // chia hồi tự thêm ở mép chung 2 cặp cánh (≥ 4 cánh): [u, y0, y1] · tủ chậu / bếp nấu: luôn 2 cánh (chậu, ống, thân bếp chiếm giữa – không chia hồi)
+        const cols = (z0, z1, nm, kk, nh) => { const k = kk || (b - a <= H.door ? 1 : t.top === 'sink' || t.top === 'hob' ? 2 : 2 * Math.ceil((b - a) / 1300)), lw = (b - a) / k; for (let i = 0; i < k; i++) door(a + i * lw, a + (i + 1) * lw, z0, z1, nm, edge(z0, z1), k === 1 ? (s.i === lastI ? 'l' : 'r') : C.doorSide(i, k), false, nh);
+          for (const u of C.hingeEdges(a, b, k)) chs.push([u, z0, z1]); };   // 1 cánh sát góc: bản lề phía góc
         const rows = (k, z0, z1, nm) => { const hh = (z1 - z0) / k; for (let i = 0; i < k; i++) door(a, b, z0 + i * hh, z0 + (i + 1) * hh, nm, up ? 'n' : 't', 'r', true, up && k > 1 && i > 0); };   // cánh nâng 2 tầng liên kết: chỉ 1 tay nắm (tầng dưới): vát mép như 2D, không khe
         // ruột tủ: phụ kiện lắp trong lòng thùng, rộng theo nấc chuẩn (lòng chuẩn = rộng chuẩn - 36); không lọt thì bỏ (cảnh báo ở warnings). Khoang thường: hộc kéo / đợt
         const ga = Math.max(xa, a), gb = Math.min(xb, b), nmA = s.t === 'bep' ? 'Giá xoong nồi' : s.t === 'bepk' ? 'Hộc kéo (nấc xoong nồi)' : ACC.has(s.t) ? TYPES[s.t].name : 'Hộc kéo';
@@ -1282,6 +1285,13 @@
           else if (t.f === 'c' && t.top !== 'sink') B(xa, xb, 20, CB - 10, (y0 + y1) / 2, (y0 + y1) / 2 + K, 'body', 'Đợt di động');
           else if (s.t === 'kho' && g) for (const z of [300, 700, 1100, 1500]) { if (y0 + z + 160 < TZ - 50) g.tray(y0 + z, y0 + z + 160, 'Rổ đồ khô'); }
           else if (t.f === 'tallc') for (const z of [400, 800, 1700, 2100]) if (y0 + z < y1 - 150) B(xa, xb, 20, CB - 10, y0 + z, y0 + z + K, 'body', 'Đợt');
+        }
+        // chia hồi ở mép chung 2 cặp cánh: giữa tấm ngang dưới / trên gần nhất (không tính đợt di động), lùi sau giằng / nẹp; đợt cắt đôi qua chia
+        for (const [u, z0, z1] of chs) {
+          const mine = out.filter(o => String(o.m) === String(mm) && (o.k === 'body' || o.k === 'app') && o.u && o.u[0] < u - K && o.u[1] > u + K && (o.y[1] - o.y[0] <= 40 || /^Giằng/.test(o.n) || o.k === 'app')), mid = (z0 + z1) / 2, sh = o => /^Đợt( di động)?$/.test(o.n);
+          const lo = Math.max(z0, ...mine.filter(o => !sh(o) && o.y[1] <= mid).map(o => o.y[1])), hi = Math.min(z1, ...mine.filter(o => !sh(o) && (o.y[0] >= mid || o.k === 'app')).map(o => o.y[0]));   // chậu / thiết bị: chia dừng dưới
+          B(u - K / 2, u + K / 2, BK, CB - K, lo, hi, 'body', 'Chia hồi');
+          for (const o of mine.filter(o => sh(o) && o.y[0] >= lo && o.y[1] <= hi)) { out.splice(out.indexOf(o), 1); B(o.u[0], u - K / 2, o.v[0], o.v[1], o.y[0], o.y[1], 'body', o.n); B(u + K / 2, o.u[1], o.v[0], o.v[1], o.y[0], o.y[1], 'body', o.n); }
         }
       }); }
       // LED âm đáy tủ trên: 1 dải liền theo dãy tủ trên (xuyên qua các hồi), đứt ở hút mùi / khoảng trống / tủ không thùng;
@@ -1379,6 +1389,8 @@
         if (m(p.z) < m(q.z)) q.z = [p.z[1], q.z[1]]; else q.z = [q.z[0], p.z[0]];   // áp vào mặt thanh kia, không chồng
         uv(p); uv(q);
       }
+    // trương + thanh liên kết chạy liền theo dãy (không ngắt ở hồi), chia theo khổ ván – lõi C.joinRun
+    const RUN = /^(Trương|Thanh liên kết trương)$/; C.joinRun(out, RUN); for (const b of out) if (RUN.test(b.n) && b.w != null) uv(b);
     applyEd(st, out, box);
     return out;
   }

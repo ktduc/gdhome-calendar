@@ -29,12 +29,16 @@
     let zoom = null, pan = null;
     const svg = () => draw.querySelector('svg'), fullW = () => +(svg()?.dataset.vb || '0 0 1').split(/\s+/)[2] || 1;
     const apply = () => { if (zoom && svg()) svg().setAttribute('viewBox', zoom.map(n).join(' ')); onz?.(zoom ? fullW() / zoom[2] : 1); };
-    draw.addEventListener('dblclick', e => {
+    // bấm đúp tự nhận qua 2 lần nhấn chuột (không dùng sự kiện dblclick): trang vẽ lại svg sau mỗi lần bấm (chọn tủ) thì dblclick rơi vào nút đã bị thay
+    let last = null;
+    draw.addEventListener('pointerdown', e => { if (e.button !== 0) return; const t = performance.now();
+      if (last && t - last.t < 400 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 8) { last = null; dbl(e); } else last = {t, x: e.clientX, y: e.clientY}; }, true);
+    const dbl = e => {
       const s = svg(); if (!s) return;
       if (zoom) { zoom = null; s.setAttribute('viewBox', s.dataset.vb); onz?.(1); return; }
       const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(s.getScreenCTM().inverse()), vb = s.viewBox.baseVal, w = vb.width / 3, h = vb.height / 3;
       s.dataset.vb = s.getAttribute('viewBox'); zoom = [p.x - w / 2, p.y - h / 2, w, h]; apply();
-    });
+    };
     draw.addEventListener('mousedown', e => {
       if (e.button !== 1 || !zoom || !svg()) return;
       e.preventDefault(); pan = {x: e.clientX, y: e.clientY, z: zoom.slice(), k: 1 / svg().getScreenCTM().a}; draw.classList.add('is-pan');
@@ -473,8 +477,11 @@
     sweep(ok.filter(b => b.k !== 'front' && !b.pl && !b.fp && !b.ct && !b.ho), T, (a, b) => {
       if (a.n !== b.n || a.k !== b.k || String(a.m) !== String(b.m)) return;
       const same = A.filter(ax => Math.abs(a[ax][0] - b[ax][0]) <= T && Math.abs(a[ax][1] - b[ax][1]) <= T);
-      if (same.length === 2) { const ax = A.find(x => !same.includes(x)); if (Math.abs(a[ax][1] - b[ax][0]) <= T || Math.abs(b[ax][1] - a[ax][0]) <= T) say('Mảnh thừa (gộp được 1 tấm): ' + nm(a) + ' + ' + nm(b)); }
+      if (same.length === 2) { const ax = A.find(x => !same.includes(x)); if (Math.max(a[ax][1], b[ax][1]) - Math.min(a[ax][0], b[ax][0]) > 2440) return; /* dài hơn khổ ván: phải chia */ if (Math.abs(a[ax][1] - b[ax][0]) <= T || Math.abs(b[ax][1] - a[ax][0]) <= T) say('Mảnh thừa (gộp được 1 tấm): ' + nm(a) + ' + ' + nm(b)); }
     });
+    // trương (nẹp lên trần) phải bắt vào thùng qua thanh liên kết trương nằm trên nóc
+    const TL = boxes.filter(b => b.n === 'Thanh liên kết trương');
+    for (const t of boxes.filter(b => b.k === 'cap' && /^Trương/.test(b.n || ''))) if (!TL.some(l => A.every(a => ov(t, l, a) >= -T) && A.filter(a => ov(t, l, a) > T).length >= 2)) say('Trương không có thanh liên kết vào thùng: ' + nm(t));
     for (const m of rules(boxes)) say(m);
     return out;
   }
@@ -589,23 +596,17 @@
     const ax = Math.abs(f.a[0]) > .5 ? 'x' : 'z';   // trục thế giới dọc mặt cánh
     // vùng (u, v, y) trong hệ tường -> hộp thế giới
     const W = (u0, u1, v0, v1, y0, y2) => { const p = atF(f, u0, v0), q = atF(f, u1, v1); return {x: [Math.min(p[0], q[0]), Math.max(p[0], q[0])], y: [y0, y2], z: [Math.min(p[1], q[1]), Math.max(p[1], q[1])]}; };
-    let vr = null;   // mép phải của cánh khe móc đứng trước đó (cặp cánh gặp nhau)
     const door = (u0, u1, z0, z1, nm, e, side, bar, nh) => {
-      const cf = [], KH = O.khe && e !== 'n', gaps = [];   // cánh nâng: không khe móc / vát, không tay nắm · gaps: khe móc hở (phải có thanh che phía sau)
+      const cf = [], KH = O.khe && e !== 'n' && e !== 'v', gaps = [];   // cánh nâng: không khe móc / vát, không tay nắm · cánh đứng cao (v): không khe móc – lắp tay nắm / khoét lỗ sau · gaps: khe móc hở (phải có thanh che phía sau)
       made = [];
       let [p0, p1, q0, q1] = [u0 + (u0 - a < 1 ? INL : 0) + G, u1 - (b - u1 < 1 ? INR : 0) - G, z0 + (z0 - yd < 1 ? IN : near(z0) ? fi(z0, 1) : 0) + G, z1 - (y1 - z1 < 1 ? IN : near(z1) ? fi(z1, 0) : 0) - G];
       if (KH && e === 'b' && near(z0) && !nb.some(v => Math.abs(v - z0) < 1)) { q0 += 20; cf.push(['y', 0]); gaps.push(['y', q0 - 20, q0]); if (up && !onA(z0, kt)) { kt.push(z0); if (!c.fixFront) B(xa, xb, CB - K, CB, c.inset ? z0 : z0 - 20, c.inset ? z0 + 60 : z0 + 40, 'plinth', 'Nẹp chặn khe móc'); } }   // fixFront: tấm cố định chạy tới sau lưng cánh – tự che khe · inset: ô cánh đã nằm trong thùng (lọt hồi) – nẹp đứng trên tấm   // hàng kho trên tủ trên: khe móc dưới + nẹp chặn sau khe
       else if (KH && up && e === 'b' && Math.abs(z0 - yd) < 1) cf.push(['y', 0]);   // mép dưới cánh tủ trên vát làm chỗ móc tay
       if (KH && e !== 'b' && e !== 'n') {
-        if (e === 'v') { if (side === 'l') { p0 += 20; cf.push(['u', 0]); gaps.push(['u', p0 - 20, p0]);
-            // 2 cánh khe móc gặp nhau (không bản lề ở mép chung -> không hồi / chia sau): 1 nẹp đứng chặn khe giữa đáy – nóc
-            if (vr != null && Math.abs(vr - u0) < 1) { const t = c.inset ? 0 : K, y0 = z0 + (z0 - yd < 1 || near(z0) ? t : 0), y2 = z1 - (y1 - z1 < 1 || near(z1) ? t : 0); B(u0 - 30, u0 + 30, CB - K, CB, y0, y2, 'plinth', 'Nẹp chặn khe móc'); } }
-          else { p1 -= 20; cf.push(['u', 1]); gaps.push(['u', p1, p1 + 20]); vr = u1; } }
-        else {
-          // nẹp chặn sau khe giữa 2 cánh / ngăn kéo: không nhìn thẳng vào lòng thùng; sát nóc / giằng / đợt cố định thì đã kín
-          // rail: thùng có giằng trước ở đỉnh (tủ bếp) – khe sát đỉnh đã kín; không có thì nẹp sát dưới tấm trên
-          if (!near(z1) && !onA(z1, kt)) { if (y1 - q1 > 60) B(xa, xb, CB - K, CB, q1 - 10 - 30, q1 - 10 + 30, 'plinth', 'Nẹp chặn khe móc'); else if (!c.rail && !c.isApp && !/^Mặt máy/.test(nm)) B(xa, xb, CB - K, CB, y1 - 40, y1, 'plinth', 'Nẹp chặn khe móc'); }
-          q1 -= 20; cf.push(['y', 1]); kt.push(z1); gaps.push(['y', q1, q1 + 20]); }
+        // nẹp chặn sau khe giữa 2 cánh / ngăn kéo: không nhìn thẳng vào lòng thùng; sát nóc / giằng / đợt cố định thì đã kín
+        // rail: thùng có giằng trước / tấm ngang ở đỉnh ô cánh (sau lưng cánh) – khe sát đỉnh đã kín; không có thì nẹp sát dưới tấm trên
+        if (!near(z1) && !onA(z1, kt)) { if (y1 - q1 > 60) B(xa, xb, CB - K, CB, q1 - 10 - 30, q1 - 10 + 30, 'plinth', 'Nẹp chặn khe móc'); else if (!c.rail && !c.isApp && !/^Mặt máy/.test(nm)) B(xa, xb, CB - K, CB, q1 - 30, y1, 'plinth', 'Nẹp chặn khe móc'); }   // từ dưới khe 10 tới tấm trên (lọt hồi: khe lùi IN dưới đỉnh)
+        q1 -= 20; cf.push(['y', 1]); kt.push(z1); gaps.push(['y', q1, q1 + 20]);
       }
       if (KH && onA(z0, kt) && !cf.some(q => q[0] === 'y' && !q[1])) cf.push(['y', 0]);
       if (KH && onA(z1, kb) && !cf.some(q => q[0] === 'y' && q[1])) cf.push(['y', 1]);
@@ -636,7 +637,7 @@
         for (let i = 0; i < nH; i++) { const hy0 = q0 + 100 + (hz - 200) * i / (nH - 1), x = B(ux - 17.5, ux + 17.5, CB - 12, CB, hy0 - 17.5, hy0 + 17.5, 'acc', 'Bản lề'); if (x) { x.hl = ty; sy.hinges.push(x); } } }
       c.sym?.(sy);   // sau bản lề: bên nhận có thể chép kí hiệu
       made = null;
-      if (O.khe || nh) return;   // khe móc / cánh liên kết: không tay nắm
+      if (O.khe && e !== 'v' || nh) return;   // khe móc / cánh liên kết: không tay nắm (cánh đứng cao vẫn tay nắm)
       // núm (cánh mở) / tay nắm thanh ngang (ngăn kéo, cánh nâng) cách mép = nửa khung huỳnh (cánh phẳng 60); tay nắm sò 96 × 40 chỉ thay tay nắm thanh
       const off = pp ? pp / 2 : 60, hy = e === 'b' || e === 'n' ? q0 + off : e === 'v' ? z0 + 800 : q1 - off, hx = bar ? (p0 + p1) / 2 : side === 'l' ? p0 + off : p1 - off, hw = bar ? Math.min(90, (p1 - p0) / 4) : 10;
       if (O.tn && bar) { const x = B(hx - 48, hx + 48, FV, FV + 25, hy - 20, hy + 20, 'app', 'Tay nắm'); if (x) x.hk = 'cup'; }
@@ -686,8 +687,44 @@
     html: (groups, o = {}) => groups.map(([t, keys, shut]) => '<details class="kb-grp"' + (shut ? '' : ' open') + '><summary>' + t + '</summary>' + keys.map(k => SET[k] ? SET[k](o) : k).join('') + '</details>').join(''),
     vis: (root, V) => root.querySelectorAll('[data-vis]').forEach(el => { const k = el.dataset.vis; el.hidden = k in V && !V[k]; }),
   };
+  // nẹp chạy liền (trương, thanh liên kết trương…): các mảnh cùng tên, cùng tiết diện, nối tiếp nhau (hở ≤ 40, khe không vướng tấm khác)
+  // gộp thành 1 dải theo dãy, rồi chia đều theo khổ ván (≤ max). uSign(b): chiều u so với trục thế giới (khối có u để chiếu mặt đứng)
+  function joinRun(out, re, max = 2400, uSign) {
+    const A = ['x', 'y', 'z'], G = {};
+    for (const b of out) if (re.test(b.n || '') && !b.pl && !b.fp) { const ax = b.x[1] - b.x[0] >= b.z[1] - b.z[0] ? 'x' : 'z', th = ax === 'x' ? 'z' : 'x';
+      (G[[b.n, b.k, ax, ...b.y, ...b[th]].map(v => typeof v === 'number' ? Math.round(v) : v).join('|')] ||= []).push(b); }
+    for (const L of Object.values(G)) {
+      const ax = L[0].x[1] - L[0].x[0] >= L[0].z[1] - L[0].z[0] ? 'x' : 'z', th = ax === 'x' ? 'z' : 'x', set = new Set(L);
+      L.sort((p, q) => p[ax][0] - q[ax][0]);
+      const runs = [[L[0]]];
+      for (const b of L.slice(1)) { const r = runs.at(-1), e = r.at(-1)[ax][1], g = b[ax][0] - e;
+        const gap = {[ax]: [e, b[ax][0]], [th]: b[th], y: b.y}, hit = g > .5 && out.some(o => !set.has(o) && /^(body|cap|front|wall)$/.test(o.k) && A.every(a => Math.min(o[a][1], gap[a][1]) - Math.max(o[a][0], gap[a][0]) > .5));
+        if (g <= 40 && !hit) r.push(b); else runs.push([b]); }
+      for (const r of runs) {
+        const a0 = r[0][ax][0], a1 = Math.max(...r.map(b => b[ax][1])), n = Math.ceil((a1 - a0) / max - 1e-9);
+        if (r.length === 1 && n <= 1) continue;
+        const p = r[0], sg = p.u && uSign ? uSign(p) : 0, c = sg > 0 ? p.u[0] - p[ax][0] : sg < 0 ? p.u[0] + p[ax][1] : 0;
+        const many = new Set(r.map(b => String(b.m))).size > 1;   // dải chạy qua nhiều tủ: giữ tường/tầng, chỉ số tủ = -1 (chọn tủ không kéo theo cả dải)
+        for (const b of r) out.splice(out.indexOf(b), 1);
+        for (let i = 0; i < n; i++) { const A0 = a0 + (a1 - a0) * i / n, A1 = a0 + (a1 - a0) * (i + 1) / n, q = {...p, [ax]: [A0, A1], y: [...p.y], [th]: [...p[th]], ...(many ? {m: Array.isArray(p.m) ? p.m.map((v, i) => i === p.m.length - 1 ? -1 : v) : null} : {})};
+          if (sg) q.u = sg > 0 ? [A0 + c, A1 + c] : [c - A1, c - A0];
+          out.push(q); }
+      }
+    }
+    return out;
+  }
+  // chia cánh theo CẶP (mọi loại tủ): cánh chẵn tay nắm phải (bản lề trái), cánh lẻ tay nắm trái -> mỗi cặp bản lề ra 2 mép ngoài, tay nắm gặp nhau ở giữa.
+  // Mép chung giữa 2 cặp (mép chẵn bên trong) có 2 hàng bản lề -> phải có chia hồi; số cánh lẻ: cánh cuối đứng riêng, bản lề cũng ở mép chẵn.
+  const doorSide = (i, k) => k === 1 ? 'r' : i % 2 ? 'l' : 'r';
+  // đồng bộ cánh trong 1 dãy: chọn bề rộng cánh chung t (min..max) để mọi ô cánh chia gần t nhất (ít cánh hơn khi ngang điểm)
+  // cells: [{w, k?: cố định (người đặt), kmax?}] -> số cánh mỗi ô
+  const syncDoors = (cells, max = 650, min = 300) => { let best = null;
+    for (let t = min; t <= max; t += 5) { let cost = 0; const ks = cells.map(c => { const k = c.k || Math.max(Math.ceil(c.w / max), Math.min(c.kmax || 99, Math.max(1, Math.round(c.w / t)))); cost += Math.abs(c.w / k - t) + 40 * k;   /* mỗi cánh thêm = 40 mm lệch: không chia vụn */ return k; });
+      if (!best || cost < best.cost - .01) best = {cost, ks}; }
+    return best ? best.ks : []; };
+  const hingeEdges = (a, b, k) => { const w = (b - a) / k, o = []; for (let i = 2; i < k; i += 2) o.push(a + i * w); return o; };
   const view = {outline, viewV, viewP, shapeV, shapeP, cutMark};
-  const api = {physics, rules, sweep, n, clamp, esc, mmList, mmGroups, dim, chainH, chainV, uniq, zoomPan, cadScript, cadClip, evenW, toggle, ui, method: METHOD, methodOf, loadLib, smallImg, normMat1, pickMat, paintMat, matUrl, view, doorKit, setup};
+  const api = {physics, rules, sweep, n, clamp, esc, mmList, mmGroups, dim, chainH, chainV, uniq, zoomPan, cadScript, cadClip, evenW, toggle, ui, method: METHOD, methodOf, loadLib, smallImg, normMat1, pickMat, paintMat, matUrl, view, doorKit, setup, doorSide, hingeEdges, syncDoors, joinRun};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GDCabinet = api;
 })(typeof window !== 'undefined' ? window : globalThis);

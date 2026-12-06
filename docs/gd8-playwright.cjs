@@ -6828,7 +6828,7 @@ cases['tu-bep'] = async page => {
   assert.ok(await page.locator('[data-layer=elev] .kb-sym').count() > 10, 'Kí hiệu cánh nét đứt');
   assert.ok(await page.locator('[data-layer=elev] .kb-knob').count() > 10, 'Cánh mở dùng núm');
   await page.locator('[data-opt=khe][data-v="1"]').click();
-  assert.equal(await page.locator('[data-layer=elev] :is(.kb-knob, .kb-handle)').count(), 2, 'Khe móc: bỏ hết núm / tay nắm (còn tay nắm tủ lạnh)');
+  assert.equal(await page.locator('[data-layer=elev] :is(.kb-knob, .kb-handle)').count(), 3, 'Khe móc: bỏ núm cánh ngang (còn tay nắm tủ lạnh + núm cánh đứng tủ kho)');
   await page.locator('[data-opt=pano][data-v="1"]').click();
   assert.ok(await page.locator('.kb-pano').count() > 10, 'Huỳnh pano');
   await page.locator('[data-opt=khe][data-v="0"]').click(); await page.locator('[data-opt=pano][data-v="0"]').click();

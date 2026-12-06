@@ -86,7 +86,7 @@ test('tủ cao = thùng dưới + tủ kho chồng, hồi lộ lên trần, châ
   assert.equal(by(0, 'Hồi trái kho')[0].y[1], 2700, 'hồi lộ đầu dãy lên trần');
   assert.equal(by(0, 'Hồi phải kho')[0].y[1], 2660, 'hồi kề tủ cao dừng ở nóc');
   assert.equal(by(1, 'Hồi phải kho')[0].y[1], 2700);
-  assert.equal(by(0, 'Thanh liên kết trương').length, 1);
+  assert.equal(M.filter(b => b.n === 'Thanh liên kết trương').length, 1, 'thanh liên kết chạy liền qua 2 tủ cao');
   const ch = by(0, 'Chân')[0]; assert.equal(ch.k, 'body'); assert.equal(ch.z[1], 600 - 18);
   assert.deepEqual(T.warnings(st), []);
   const nk = T.normalize({shape: 'I', ceil: 2700, walls: [{len: 3000, mods: [{t: 'cao', off: ['kho']}]}]});
@@ -181,4 +181,22 @@ test('Vật lí nhanh: quét trục cho kết quả như so từng cặp; mảnh
   assert.deepEqual(hits.sort(), ['0-5', '19-30', '5-19'].sort());
   assert.ok(C.physics([b(0, 100, 0, 300), b(0, 100, 300, 500)]).some(m => /Mảnh thừa/.test(m)));
   assert.ok(!C.physics([b(0, 100, 0, 300), b(0, 90, 300, 500)]).some(m => /Mảnh thừa/.test(m)));
+});
+
+test('Đồng bộ cánh theo dãy, cánh theo cặp, cánh đứng không khe móc, trương liền có thanh liên kết, bo đứng riêng không NaN', () => {
+  const C = require('../tu-core'), B = require('../tu-bep');
+  assert.deepEqual(C.syncDoors([{w: 600}, {w: 1500}, {w: 900}]), [1, 3, 2]);
+  assert.deepEqual([0, 1, 2, 3, 4].map(i => C.doorSide(i, 5)), ['r', 'l', 'r', 'l', 'r']);
+  assert.deepEqual(C.hingeEdges(0, 1500, 3), [1000]);
+  const M = T.model(T.normalize(T.sample())), w = M.syms.filter(s => s.kind === 'swing').map(s => s.u[1] - s.u[0]);
+  assert.ok(Math.max(...w) - Math.min(...w) < 80, 'bề rộng cánh trong mẫu gần nhau: ' + w.map(Math.round));
+  const tr = M.filter(b => b.n === 'Trương');
+  assert.ok(tr.some(b => b.x[1] - b.x[0] > 1500), 'trương chạy liền qua hồi');
+  const K = T.model(T.normalize({...T.sample(), opt: {khe: 1}}));
+  assert.ok(!K.syms.some(s => s.box && s.box.y[1] - s.box.y[0] > 1200 && s.gaps.length), 'cánh đứng cao không khe móc');
+  for (const f of [B.sample, B.sampleU]) { const X = B.model(B.normalize(f())); assert.ok(X.some(b => b.n === 'Thanh liên kết trương')); assert.deepEqual(C.physics(X), []); }
+  const lone = T.model(T.normalize({shape: 'I', walls: [{len: 2000, mods: [{t: 'bo', w: 250}]}]}));
+  assert.ok(lone.every(b => ['x', 'y', 'z'].every(a => b[a].every(Number.isFinite))));
+  const bad = C.physics(T.model(T.normalize({...T.sample(), walls: T.sample().walls.map((x, i) => i ? x : {...x, mods: x.mods.map((m, j) => j ? m : {...m, off: ['tr']})})})));
+  assert.ok(!bad.some(m => /Trương không có thanh/.test(m)));
 });

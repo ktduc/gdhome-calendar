@@ -782,7 +782,7 @@ test('R&D 05/12 (8): bảng thiết bị dán hàng loạt lưu trong phương �
 });
 
 test('05/12 (9): thùng tủ chậu PVC, đá góc khít + đổi mạch, đảo kẹp lợi 4 mép, tường đầu 600/700, nẹp tủ lạnh 80, trên tủ lạnh 50, rãnh LED đáy tủ trên góc', () => {
-  const L = K.normalize(K.sampleL()), M = K.model(L), sink = M.filter(b => b.m && b.m[1] === 'lo' && L.walls[b.m[0]].lo[b.m[2]].t === 'chau' && b.k === 'body');
+  const L = K.normalize(K.sampleL()), M = K.model(L), sink = M.filter(b => b.m && b.m[1] === 'lo' && L.walls[b.m[0]].lo[b.m[2]]?.t === 'chau' && b.k === 'body');
   assert.ok(sink.length && sink.every(b => b.pvc), 'thùng tủ chậu đánh dấu PVC');
   assert.ok(!M.filter(b => b.k === 'body' && b.m && L.walls[b.m[0]].lo[b.m[2]]?.t === 'nk' && b.m[1] === 'lo').some(b => b.pvc), 'tủ khác không PVC');
   // đá góc: 2 tấm chạm đúng 1 đường (không hở / chồng); đổi mạch thì ô góc sang dãy kia
