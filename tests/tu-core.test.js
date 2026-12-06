@@ -19,3 +19,10 @@ test('AutoCAD: nét bị tấm vẽ sau che thì cắt bỏ đoạn khuất, né
   // nét trùng mép cánh: giữ
   assert.deepEqual(cadClip([0, 40, 438, 40], [[0, 40, 438, 850]]), [[0, 40, 438, 40]]);
 });
+
+test('AutoCAD: khung pano ghép chéo (hình thang) cũng che nét phía sau; khung có lỗ thì nét trong lỗ vẫn thấy', () => {
+  const {cadClip} = require('../tu-core');
+  assert.deepEqual(cadClip([0, 300, 500, 300], [{P: [[0, 0], [70, 70], [70, 430], [0, 500]], H: null}]), [[70, 300, 500, 300]]);
+  const r = cadClip([0, 300, 500, 300], [{P: [[0, 0], [500, 0], [500, 500], [0, 500]], H: [[70, 70], [430, 70], [430, 430], [70, 430]]}]);
+  assert.equal(r.length, 1); assert.ok(Math.abs(r[0][0] - 70) < 1 && Math.abs(r[0][2] - 430) < 1);
+});

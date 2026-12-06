@@ -59,17 +59,26 @@
   const CAD_LAYERS = [['-GD-DO NOI THAT', 27], ['-GD-MANH', 149], ['-GD-KHUAT', 247, 'HIDDEN2'], ['-GD-TEXT', 145], ['-GD-CAT DNT', 42], ['-GD-DIM', 16], ['-GD-TUONG', 255], ['-GD-THIET BI', 146], ['-GD-THAY', 155]];
   // mặt đứng: tấm đặc vẽ sau che nét các tấm vẽ trước (SVG che bằng màu tô, AutoCAD không có) -> cắt bỏ đoạn nét nằm trong tấm che
   const CAD_COVER = '.kb-door, .kb-plinth, .kb-panel, .kb-pvc, .kb-app, .kb-top, .kb-stone, .kb-cap, .kb-splash';
-  // đoạn thẳng ngang / dọc [x1, y1, x2, y2] trừ phần nằm hẳn trong các hình chữ nhật che R [x0, y0, x1, y1] (nét trùng mép tấm che vẫn giữ)
+  // đoạn [x1, y1, x2, y2] trừ phần nằm hẳn trong các tấm che R: đa giác lồi {P, H} (H: lỗ, vd khung pano phẳng) hoặc hình chữ nhật [x0, y0, x1, y1].
+  // Nét trùng mép tấm che (cách mép ≤ e) vẫn giữ; nét trong lỗ vẫn thấy
   function cadClip(sg, R, e = .5) {
-    const hz = Math.abs(sg[1] - sg[3]) < e, vt = Math.abs(sg[0] - sg[2]) < e;
-    if (!hz && !vt) return [sg];
-    const [i, j] = hz ? [0, 1] : [1, 0], c = sg[j];
-    let iv = [[Math.min(sg[i], sg[i + 2]), Math.max(sg[i], sg[i + 2])]];
-    for (const r of R) {
-      if (!(c > r[j] + e && c < r[j + 2] - e)) continue;
-      iv = iv.flatMap(([a, b]) => b <= r[i] + e || a >= r[i + 2] - e ? [[a, b]] : [[a, Math.max(a, r[i])], [Math.min(b, r[i + 2]), b]].filter(([p, q]) => q - p > e));
+    const p = [sg[0], sg[1]], d = [sg[2] - sg[0], sg[3] - sg[1]], L = Math.hypot(...d);
+    if (L < e) return [];
+    // khoảng t (0..1) của đoạn nằm trong đa giác lồi P, cách mọi cạnh > m
+    const span = (P, m) => { let a = 0, b = 1; const ar = P.reduce((s, q, i) => { const r = P[(i + 1) % P.length]; return s + q[0] * r[1] - r[0] * q[1]; }, 0), sg0 = ar > 0 ? 1 : -1;
+      for (let i = 0; i < P.length; i++) { const q = P[i], r = P[(i + 1) % P.length], ex = r[0] - q[0], ey = r[1] - q[1], el = Math.hypot(ex, ey); if (el < 1e-9) continue;
+        const nx = -ey * sg0 / el, ny = ex * sg0 / el, f0 = nx * (p[0] - q[0]) + ny * (p[1] - q[1]), fd = nx * d[0] + ny * d[1];
+        if (Math.abs(fd) < 1e-9) { if (f0 <= m) return null; continue; }
+        const t = (Math.min(m, 0) - f0) / fd;   /* cắt ngang mép: che tới đúng mép, 2 tấm liền nhau không sót mẩu */ if (fd > 0) a = Math.max(a, t); else b = Math.min(b, t); if (a >= b) return null; }
+      return [a, b]; };
+    const box = r => [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]];
+    let vis = [[0, 1]];
+    for (const c of R) {
+      const P = Array.isArray(c) ? box(c) : c.P, H = Array.isArray(c) ? null : c.H, o = span(P, e); if (!o) continue;
+      const h = H && span(H, -e), hide = h ? [[o[0], Math.min(o[1], h[0])], [Math.max(o[0], h[1]), o[1]]].filter(([a, b]) => b > a) : [o];
+      for (const [a, b] of hide) vis = vis.flatMap(([u, v]) => v <= a || u >= b ? [[u, v]] : [[u, Math.max(u, a)], [Math.min(v, b), v]].filter(([x, y]) => (y - x) * L > e));
     }
-    return iv.map(([a, b]) => hz ? [a, c, b, c] : [c, a, c, b]);
+    return vis.map(([u, v]) => [p[0] + d[0] * u, p[1] + d[1] * u, p[0] + d[0] * v, p[1] + d[1] * v]);
   }
   function cadScript(svg) {
     const inv = svg.getScreenCTM().inverse(), items = [];
@@ -78,37 +87,49 @@
     const str = t => '"' + String(t).replace(/[\\"]/g, c => '\\' + c).replace(/[^\x20-\x7e]/g, c => '\\\\U+' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')) + '"';
     const layer = el => el.matches('text') ? 3 : el.matches('.kb-wall, .kb-wallp') ? 6 : el.matches('.kb-sv') ? 8 : el.closest('.kb-secd') && !el.closest('.kb-cutp') || el.matches('.kb-cut') ? 4
       : el.matches('.kb-sym, .kb-up-plan, .kb-blind') ? 2 : el.matches('.kb-app, .kb-burner, .kb-sink') ? 7 : el.matches('.kb-lead, .kb-pdiv, .kb-pano, .kb-qtb, .kb-qth') ? 1 : 0;
-    // tấm che từng mặt đứng (theo thứ tự vẽ), toạ độ CAD
+    // hình của phần tử (toạ độ CAD): danh sách {p: [[x, y]…], c: kín}
+    const subs = (el, m) => { const g = k => +el.getAttribute(k) || 0, T = (x, y) => tr(m, x, y);
+      if (el.tagName === 'rect') { const x = g('x'), y = g('y'), w = g('width'), h = g('height'); return w > 0 && h > 0 ? [{p: [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(([a, b]) => T(a, b)), c: 1}] : []; }
+      if (el.tagName === 'line') return [{p: [T(g('x1'), g('y1')), T(g('x2'), g('y2'))], c: 0}];
+      if (el.tagName === 'polygon') { const q = (el.getAttribute('points') || '').trim().split(/[\s,]+/).map(Number); return [{p: q.flatMap((v, i) => i % 2 ? [] : [T(v, q[i + 1])]), c: 1}]; }
+      if (el.tagName !== 'path') return [];
+      const dd = el.getAttribute('d') || ''; if (/[^MLZHV\d\s.,-]/i.test(dd)) return [];
+      const out = []; let cur = [], x = 0, y = 0;
+      const end = c => { if (cur.length >= 2) out.push({p: cur, c}); cur = []; };
+      for (const [, c, a, b] of dd.matchAll(/([MLHVZ])\s*(-?[\d.]+)?[\s,]*(-?[\d.]+)?/gi)) {
+        const C = c.toUpperCase();
+        if (C === 'Z') { end(1); continue; }
+        if (C === 'M') end(0);
+        if (C === 'H') x = +a; else if (C === 'V') y = +a; else { x = +a; y = +b; }
+        cur.push(T(x, y));
+      }
+      end(0); return out; };
+    const bbP = P => [Math.min(...P.map(q => q[0])), Math.min(...P.map(q => q[1])), Math.max(...P.map(q => q[0])), Math.max(...P.map(q => q[1]))];
+    const area = P => Math.abs(P.reduce((s, q, i) => { const r = P[(i + 1) % P.length]; return s + q[0] * r[1] - r[0] * q[1]; }, 0)) / 2;
+    const convex = P => { let sg = 0; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], c = P[(i + 2) % P.length], z = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]); if (Math.abs(z) < 1e-6) continue; if (sg && Math.sign(z) !== sg) return false; sg = Math.sign(z); } return true; };
+    // tấm che từng mặt đứng (theo thứ tự vẽ): hình kín lồi (khung pano phẳng: viền ngoài + 1 lỗ)
     const els = [...svg.querySelectorAll('rect, line, circle, polygon, path, text')], cov = new Map();
     const elevOf = el => { const g = el.closest('[data-layer]'); return g && /^elev/.test(g.dataset.layer) && !el.closest('.kb-secg') ? g : null; };
-    const bb = el => { const m = inv.multiply(el.getScreenCTM()), g = k => +el.getAttribute(k) || 0, p = tr(m, g('x'), g('y')), q = tr(m, g('x') + g('width'), g('y') + g('height')); return [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])]; };
-    els.forEach((el, i) => { const g = el.tagName === 'rect' && el.matches(CAD_COVER) && elevOf(el); if (g && +getComputedStyle(el).opacity > .9) { if (!cov.has(g)) cov.set(g, []); cov.get(g).push([i, bb(el)]); } });
-    const hid = (el, i) => { const g = elevOf(el); return g && cov.has(g) ? cov.get(g).filter(c => c[0] > i).map(c => c[1]) : []; };
+    els.forEach((el, i) => {
+      const g = el.tagName !== 'line' && el.tagName !== 'text' && el.tagName !== 'circle' && el.matches(CAD_COVER) && elevOf(el); if (!g || +getComputedStyle(el).opacity <= .9) return;
+      const S = subs(el, inv.multiply(el.getScreenCTM())).filter(q => q.c && q.p.length >= 3 && convex(q.p)).sort((a, b) => area(b.p) - area(a.p));
+      if (!S.length || S.length > 2) return;
+      if (!cov.has(g)) cov.set(g, []); cov.get(g).push({i, P: S[0].p, H: S[1]?.p || null, bb: bbP(S[0].p)});
+    });
+    const hid = (el, i, r) => { const g = elevOf(el); return g && cov.has(g) ? cov.get(g).filter(c => c.i > i && c.bb[0] < r[2] && r[0] < c.bb[2] && c.bb[1] < r[3] && r[1] < c.bb[3]) : []; };
     const A = (k, la, ...v) => items.push({k, la, v});
     els.forEach((el, ei) => {
       if (el.closest('.kb-human, .kb-gio, .is-hid, .kb-dg, .kb-wa, .kb-qcopy, .kb-qhit, .kb-hitbox, title') || el.matches('.kb-floorp, .kb-dimline, .kb-glass, .kb-leaddot') || (el.matches('.kb-dim') && !el.matches('.kb-ttl, .kb-qs'))) return;
       if (el.tagName !== 'text') { const cs = getComputedStyle(el), no = c => !c || c === 'none' || c === 'transparent' || /,\s*0\)$/.test(c); if (no(cs.stroke) && no(cs.fill) || cs.display === 'none' || +cs.opacity === 0) return; }   // nét vô hình (vùng bấm chọn tủ, mạch kéo…) không xuất
       const m = inv.multiply(el.getScreenCTM()), la = layer(el), g = k => +el.getAttribute(k) || 0;
-      const R = hid(el, ei), lines = sg => R.length ? cadClip(sg, R).forEach(q => A('L', la, ...q)) : A('L', la, ...sg);
-      if (el.tagName === 'rect') { const x = g('x'), y = g('y'), w = g('width'), h = g('height'); if (w > 0 && h > 0) { const P = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(([a, b]) => tr(m, a, b)), r = bb(el);
-          if (!R.some(c => c[0] < r[2] && r[0] < c[2] && c[1] < r[3] && r[1] < c[3])) A('P', la, 1, ...P.flat()); else P.forEach((p, k) => lines([...p, ...P[(k + 1) % 4]])); } }   // bị che 1 phần: tách 4 cạnh, cắt đoạn khuất
-      else if (el.tagName === 'line') lines([...tr(m, g('x1'), g('y1')), ...tr(m, g('x2'), g('y2'))]);
-      else if (el.tagName === 'circle') A('C', la, ...tr(m, g('cx'), g('cy')), g('r') * Math.hypot(m.a, m.b));
-      else if (el.tagName === 'polygon') { const p = (el.getAttribute('points') || '').trim().split(/[\s,]+/).map(Number); A('P', la, 1, ...p.flatMap((v, i) => i % 2 ? [] : tr(m, v, p[i + 1]))); }
-      else if (el.tagName === 'path') {
-        const d = el.getAttribute('d') || '';
-        if (/[^MLZHV\d\s.,-]/i.test(d)) return;
-        let cur = [], x = 0, y = 0;
-        const end = c => { if (cur.length >= 4) A('P', la, c ? 1 : 0, ...cur); cur = []; };
-        for (const [, c, a, b] of d.matchAll(/([MLHVZ])\s*(-?[\d.]+)?[\s,]*(-?[\d.]+)?/gi)) {
-          const C = c.toUpperCase();
-          if (C === 'Z') { end(true); continue; }
-          if (C === 'M') end(false);
-          if (C === 'H') x = +a; else if (C === 'V') y = +a; else { x = +a; y = +b; }
-          cur.push(...tr(m, x, y));
-        }
-        end(false);
-      } else if (el.tagName === 'text' && el.textContent.trim()) {
+      if (el.tagName === 'circle') A('C', la, ...tr(m, g('cx'), g('cy')), g('r') * Math.hypot(m.a, m.b));
+      else for (const q of subs(el, m)) {
+        const R = hid(el, ei, bbP(q.p));
+        if (!R.length) { if (q.p.length === 2 && !q.c) A('L', la, ...q.p[0], ...q.p[1]); else if (q.c ? q.p.length >= 3 : q.p.length >= 2) A('P', la, q.c, ...q.p.flat()); continue; }
+        // bị che 1 phần: tách cạnh, bỏ đoạn khuất sau tấm vẽ sau
+        q.p.forEach((a, k) => { if (k === q.p.length - 1 && !q.c) return; const b = q.p[(k + 1) % q.p.length]; cadClip([...a, ...b], R).forEach(sg => A('L', la, ...sg)); });
+      }
+      if (el.tagName === 'text' && el.textContent.trim()) {
         const cs = getComputedStyle(el), [px, py] = tr(m, g('x'), g('y')), sc = Math.hypot(m.a, m.b);
         A('T', 3, px, py, parseFloat(cs.fontSize) * sc * .72, -Math.atan2(m.b, m.a), {start: 0, end: 2}[cs.textAnchor] ?? 1, /middle|central/.test(cs.dominantBaseline) ? 2 : 0, el.textContent.trim());
       }
