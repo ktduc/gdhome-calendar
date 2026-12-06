@@ -1497,9 +1497,9 @@
     const E = Object.entries(vl || {}).filter(([, f]) => f && (f.u || f.h));
     if (!E.length) return '';
     const q = v => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-    return '<defs>' + E.map(([k, f]) => ['h', 'v'].map(o => '<pattern id="kbm-' + k + '-' + o + '" patternUnits="userSpaceOnUse" width="2440" height="1220"' + (o === 'v' ? ' patternTransform="rotate(90)"' : '') + '>' +
-      (f.u ? '<image href="' + q(f.u) + '" width="2440" height="1220" preserveAspectRatio="none"/>' : '<rect width="2440" height="1220" fill="' + q(f.h) + '"/>') + '</pattern>').join('')).join('') + '</defs><style>' +
-      E.map(([k]) => ['h', 'v'].map(o => '.kb-secd .kb-mv-' + k + '-' + o + ',.kb-secg .kb-mv-' + k + '-' + o + '{fill:url(#kbm-' + k + '-' + o + ');filter:brightness(.8)}').join('')).join('') +
+    return '<defs>' + E.map(([k, f]) => ['h', 'v', 'hd', 'vd'].map(o => '<pattern id="kbm-' + k + '-' + o + '" patternUnits="userSpaceOnUse" width="2440" height="1220"' + (o[0] === 'v' ? ' patternTransform="rotate(90)"' : '') + '>' +
+      (f.u ? '<image href="' + q(f.u) + '" width="2440" height="1220" preserveAspectRatio="none"/>' : '<rect width="2440" height="1220" fill="' + q(f.h) + '"/>') + (o[1] ? '<rect width="2440" height="1220" fill="#000" opacity=".2"/>' : '') + '</pattern>').join('')).join('') + '</defs><style>' +
+      E.map(([k]) => ['h', 'v'].map(o => '.kb-secd .kb-mv-' + k + '-' + o + ',.kb-secg .kb-mv-' + k + '-' + o + '{fill:url(#kbm-' + k + '-' + o + 'd)}').join('')).join('') +
       E.map(([k]) => k === 'st' || k === 'bs' ? '[data-layer^=elev] .' + (k === 'st' ? 'kb-top' : 'kb-splash') + '{fill:url(#kbm-' + k + '-h)}' : ['h', 'v'].map(o => (k[1] === 'f' ? ['kb-door', 'kb-plinth'] : ['kb-panel']).map(c => '[data-layer^=elev] .' + c + '.kb-r-' + (k[0] === 'u' ? 'up' : 'lo') + (o === 'h' ? '.kb-gh' : ':not(.kb-gh)')).join(',') + '{fill:url(#kbm-' + k + '-' + o + ')}').join('')).join('') + '</style>';
   }
   // bản vẽ thống kê đá / ốp (từ khối 3D), gióng thẳng với các bản vẽ phía trên: dải ốp từng tường dưới đúng mặt đứng của nó (ex),
@@ -1616,14 +1616,15 @@
     const client = opts.mode === 'client', DKEY = KEY + '-chi-tiet';
     let det = true, matv = false;
     const murl = {};   // URL ảnh map đã lấy (theo mã ảnh)
-    // ảnh map gốc nặng (vài MB) làm bản vẽ giật khi vẽ lại / zoom -> thu còn 1024 px 1 lần; ảnh chặn CORS thì dùng nguyên ảnh
-    const small = u => new Promise(ok => { const im = new Image(); im.crossOrigin = 'anonymous';
-      im.onload = () => { try { const k = Math.min(1, 1024 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
-        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', .8)); } catch { ok(u); } };
+    // ảnh map gốc nặng (vài MB) làm bản vẽ / 3D giật -> thu nhỏ 1 lần (2D 1024 px, 3D 2048 px) thành blob URL: chuỗi ngắn trong SVG
+    // (data URL dài bị chép vào mỗi lần vẽ lại, giải mã lại), trình duyệt giữ ảnh đã giải mã; ảnh chặn CORS thì dùng nguyên ảnh
+    const smallC = {}, small = (u, px = 1024) => smallC[u + '|' + px] ||= new Promise(ok => { const im = new Image(); im.crossOrigin = 'anonymous';
+      im.onload = () => { try { const k = Math.min(1, px / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); c.toBlob(b => ok(b ? URL.createObjectURL(b) : u), 'image/jpeg', .85); } catch { ok(u); } };
       im.onerror = () => ok(u); im.src = u; });
     // vật liệu cho mặt đứng: ảnh map (lấy URL xong thì vẽ lại) hoặc màu
     const vl = () => matv ? Object.fromEntries(Object.entries(st.mat || {}).map(([k, m]) => {
-      if (m?.a && !(m.a in murl)) { murl[m.a] = null; loadLib().then(() => root.GDHomeAssets.assetUrl(m.a)).then(small).then(u => { murl[m.a] = u; render(); }).catch(() => {}); }
+      if (m?.a && !(m.a in murl)) { murl[m.a] = null; loadLib().then(() => root.GDHomeAssets.assetUrl(m.a)).then(u => small(u)).then(u => { murl[m.a] = u; render(); }).catch(() => {}); }
       return [k, {u: m?.a && murl[m.a], h: m?.h}];
     }).concat(st.bs.k === 1 && st.mat?.st ? [['bs', null]] : st.bs.k > 1 && st.bs.c ? [['bs', {h: st.bs.c}]] : []).map(([k, v]) => k === 'bs' && !v ? [k, {u: st.mat.st.a && murl[st.mat.st.a], h: st.mat.st.h}] : [k, v])) : null;
     try { det = localStorage.getItem(DKEY) !== '0'; SHOW_HL = localStorage.getItem(KEY + '-ban-le') !== '0'; } catch { /* mặc định chi tiết */ }
@@ -1673,7 +1674,7 @@
         const tx = tex || bsTex(st, b);
         return on || tx || pl ? Object.assign({}, b, on ? {on: 1, grip: pan && b.ek === pan ? 1 : 0} : {}, tx ? {tex: tx} : {}, pl ? {col: 'front'} : {}) : b;
       }),
-      texUrl: tex => tex.a ? loadLib().then(() => root.GDHomeAssets.assetUrl(tex.a)) : null,
+      texUrl: tex => tex.a ? loadLib().then(() => root.GDHomeAssets.assetUrl(tex.a)).then(u => small(u, 2048)) : null,
       name3: ([wi, row, i]) => { const x = st.walls[wi]?.[row]?.[i]; return WN(wi) + ' · ' + ROW_NAME[row] + ' #' + (i + 1) + (x ? ' (' + TYPES[x.t].name + ' ' + x.w + ')' : ''); },
       // 3D: Ctrl / Shift + bấm chọn nhiều tủ cùng tường (như 2D) để gộp hồi, chia đều, xoá…
       pick: (m, e, b) => {

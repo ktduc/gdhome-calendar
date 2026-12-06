@@ -823,10 +823,10 @@ test('máy rửa bát: âm toàn phần / bán âm / độc lập, lọc loại 
 
 test('hiện vật liệu: mặt cắt cũng tô vật liệu, mặt cắt tối hơn 1 tông', () => {
   const st = K.normalize(K.sample()), on = K.drawSvg(st, null, true, {lf: {h: '#aabbcc'}, st: {h: '#556677'}}), off = K.drawSvg(st, null, true, null);
-  assert.match(on, /\.kb-secd \.kb-mv-lf-h[^{]*\{fill:url\(#kbm-lf-h\);filter:brightness\(\.8\)\}/, 'luật tô mặt cắt');
+  assert.match(on, /\.kb-secd \.kb-mv-lf-h[^{]*\{fill:url\(#kbm-lf-hd\)\}/, 'luật tô mặt cắt (pattern tối, không CSS filter)');
   assert.match(on, /class="kb-stone[^"]* kb-mv-st-h"/, 'đá bị cắt gắn khoá vật liệu');
   assert.doesNotMatch(on, /class="[^"]*kb-sv kb-mv/, 'nét thấy không tô');
-  assert.doesNotMatch(off, /brightness/, 'tắt Hiện vật liệu: không luật tô');
+  assert.doesNotMatch(off, /kbm-lf-hd/, 'tắt Hiện vật liệu: không luật tô');
 });
 
 test('cánh huỳnh: 5 kiểu (pano, vát, chỉ nổi, đôi, kính) sinh khối đúng và giữ qua link', () => {
