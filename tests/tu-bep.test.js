@@ -893,7 +893,7 @@ test('góp ý 05/12: cánh phủ hồi tủ cao, nẹp giáp tường mỏng, m�
   const pair = M5.filter(b => b.n === 'Cánh' && b.m && b.m[1] === 'up').length; assert.ok(pair > 0);
   // 6. tay nắm: 2D theo khối 3D (núm vuông -> rect, không circle)
   const knob = K.model(K.normalize(K.sample())).filter(b => b.hk === 'knob');
-  assert.ok(knob.every(b => !b.rd));
+  assert.ok(knob.every(b => b.rd && b.y[1] - b.y[0] === 20), "núm tròn Ø20 (06/12: 3D trụ, 2D tròn)");
 });
 
 test('đá thật dày 20 + kẹp lợi mặt dựng 20 (ghép mòi), đảo đủ 4 mép, cao mặt không đổi', () => {

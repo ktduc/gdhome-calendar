@@ -120,6 +120,10 @@
             uvFit(g, ol || b.pl || [[b.x[0], b.z[0]], [b.x[1], b.z[1]]]);   // UV mm -> tấm 2440 × 1220
             const mesh = new THREE.Mesh(g, own ? texMat(b, b.on) : mat(b.col || b.k, b.on ? 1 : 0)); mesh.userData = {m: b.m, b, g: true};
             group.add(mesh); const e = new THREE.LineSegments(new THREE.EdgesGeometry(g, 20), lineMat); e.userData.g = true; group.add(e); continue; }
+          if (b.rd) { const ax = d[0] >= d[2] ? 'x' : 'z', g = new THREE.CylinderGeometry(Math.min(d[1], ax === 'x' ? d[2] : d[0]) / 2, Math.min(d[1], ax === 'x' ? d[2] : d[0]) / 2, ax === 'x' ? d[0] : d[2], 24);   // núm tròn: trụ, trục theo chiều nhô khỏi cánh (cạnh dài hơn trên mặt bằng)
+            if (ax === 'x') g.rotateZ(Math.PI / 2); else g.rotateX(Math.PI / 2);
+            const mesh = new THREE.Mesh(g, mat(b.col || b.k, b.on ? 1 : 0)); mesh.position.set((b.x[0] + b.x[1]) / 2, (b.y[0] + b.y[1]) / 2, (b.z[0] + b.z[1]) / 2); mesh.userData = {m: b.m, b, g: true};
+            group.add(mesh); const e = new THREE.LineSegments(new THREE.EdgesGeometry(g, 30), lineMat); e.userData.g = true; e.position.copy(mesh.position); group.add(e); continue; }
           const g = b.cf ? cham(own ? texGeo0(d) : new THREE.BoxGeometry(...d), b.cf) : own ? texGeo(d) : geo;
           const mesh = new THREE.Mesh(g, own ? texMat(b, b.on) : mat(b.col || b.k, b.on ? 1 : 0));
           if (!own && !b.cf) mesh.scale.set(...d);

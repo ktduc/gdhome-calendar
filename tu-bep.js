@@ -1236,7 +1236,7 @@
         // mặt cánh theo tuỳ chọn như hình 2D: lọt hồi lùi 18 ở mép ngoài khoang; khe móc hụt 20 ở mép tay nắm (lộ rãnh tối), không thì núm / tay nắm;
         // huỳnh pano: khung 18 + lõi mỏng lùi 6. e: mép tay nắm 't' trên · 'b' dưới · 'v' dọc; side 'l' | 'r'; bar: tay nắm thanh giữa cánh
         // mặt cánh: lõi chung C.doorKit (tu-core) – khe móc, lọt hồi, huỳnh pano, bản lề, tay nắm; side = phía tay nắm
-        const {door, addFix, fix, kt, kb, nb} = C.doorKit({P: (...q) => { const n0 = out.length; B(...q); return out.length > n0 ? out.at(-1) : null; }, f, O, CB, a, b, yd, y1, xa, xb, up, isApp, INL, INR,
+        const {door, addFix, fix, kt, kb, nb} = C.doorKit({P: (...q) => { const n0 = out.length; B(...q); return out.length > n0 ? out.at(-1) : null; }, f, O, CB, a, b, yd, y1, xa, xb, up, isApp, INL: t.corner && !(cE(st, wi) && s.i === w[r].length - 1) ? 0 : INL, INR: t.corner && cE(st, wi) && s.i === w[r].length - 1 ? 0 : INR,   // phía nẹp góc: cánh sát nẹp, không lùi lọt
           rail: !O.lot, shared: side => side === 'l' ? s.sh : s.shL, sym: q => syms.push({w: CW, m: mm, v: FV, ...q})});
         const edge = (z0, z1) => up || z0 >= 1400 ? 'b' : z1 - z0 > 1000 ? 'v' : 't';
         // số cánh chẵn ≤ 650 / cánh: từng cặp bản lề ra 2 hồi (3 cánh thì cánh giữa không có hồi bắt bản lề)

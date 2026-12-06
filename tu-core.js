@@ -557,7 +557,7 @@
     const face = b.u && Math.abs((q.u[1] - q.u[0]) - Math.abs(b.u[1] - b.u[0])) < 1, s = face ? q.u[0] - Math.min(...b.u) : 0;   // s: dời hệ u của khối sang trục màn hình
     if (face && b.fp) return '<path d="M' + b.fp.u.map(p => n(p[0] + s) + ' ' + n(Y(p[1]))).join('L') + 'Z" class="' + cls + '"' + ex + '/>';
     if (face && b.fh) return '<path fill-rule="evenodd" d="' + R(q.u[0], q.u[1], q.y[1], q.y[0]) + R(b.fh.u[0] + s, b.fh.u[1] + s, b.fh.y[1], b.fh.y[0]) + '" class="' + cls + '"' + ex + '/>';
-    return '<rect x="' + n(q.u[0]) + '" y="' + n(Y(q.y[1])) + '" width="' + n(q.u[1] - q.u[0]) + '" height="' + n(q.y[1] - q.y[0]) + '"' + (b.hk === 'cup' ? ' rx="' + n((q.y[1] - q.y[0]) / 2) + '"' : '') + ' class="' + cls + '"' + ex + '/>';
+    return '<rect x="' + n(q.u[0]) + '" y="' + n(Y(q.y[1])) + '" width="' + n(q.u[1] - q.u[0]) + '" height="' + n(q.y[1] - q.y[0]) + '"' + (b.hk === 'cup' || b.rd ? ' rx="' + n((q.y[1] - q.y[0]) / 2) + '"' : '') + ' class="' + cls + '"' + ex + '/>';
   }
   const shapeP = (q, cls, ex = '') => '<path d="M' + q.P.map(p => n(p[0]) + ' ' + n(p[1])).join('L') + 'Z" class="' + cls + '"' + ex + '/>';
   // kí hiệu mặt cắt (nét cắt + chữ + mũi tên hướng nhìn): từ p0 tới p1 (toạ độ màn hình), nhìn về phía vector dv
@@ -580,7 +580,7 @@
   // Khối có thêm: fp (mảnh đa giác ghép chéo), fh (pano phẳng: lòng lõm), cr (lõi không bị che), glass, cf (vát), hl (loại bản lề), hk (tay nắm 'bar' | 'knob' | 'cup') – 2D vẽ theo các cờ này (view.shapeV).
   const atF = (f, u, v) => [f.o[0] + f.a[0] * u + f.d[0] * v, f.o[1] + f.a[1] * u + f.d[1] * v];
   function doorKit(c) {
-    const K = METHOD.panel, {P, f, O, CB, a, b, yd, y1, xa, xb, up} = c, FV = CB + K, INL = c.INL || 0, INR = c.INR || 0, G = (O.gap | 0) / 2, IN = O.lot ? K : 0, fix = [], nb = [], kt = [], kb = [], CF = 13;
+    const K = METHOD.panel, {P, f, O, CB, a, b, yd, y1, xa, xb, up} = c, FV = CB + K, INL = c.INL || 0, INR = c.INR || 0, G = ((c.hingeLot ?? O.lot) ? Math.max(3, O.gap | 0) : O.gap | 0) / 2, IN = O.lot ? K : 0, fix = [], nb = [], kt = [], kb = [], CF = 13;
     const near = z => fix.some(v => Math.abs(v - z) < 1), fin = {}, addFix = (z, below, above) => { fix.push(z); fin[z] = [below, above]; }, fi = (z, i) => O.lot ? (fin[fix.find(v => Math.abs(v - z) < 1)] ?? [IN, IN])[i] : 0;   // lọt: cánh lùi theo tấm ngang kề nó
     const onA = (z, L) => L.some(v => Math.abs(v - z) < 1);
     const cfw = (ax, end) => { const ux = Math.abs(f.a[0]) > .5, dx = Math.abs(f.d[0]) > .5;
@@ -641,7 +641,7 @@
       // núm (cánh mở) / tay nắm thanh ngang (ngăn kéo, cánh nâng) cách mép = nửa khung huỳnh (cánh phẳng 60); tay nắm sò 96 × 40 chỉ thay tay nắm thanh
       const off = pp ? pp / 2 : 60, hy = e === 'b' || e === 'n' ? q0 + off : e === 'v' ? z0 + 800 : q1 - off, hx = bar ? (p0 + p1) / 2 : side === 'l' ? p0 + off : p1 - off, hw = bar ? Math.min(90, (p1 - p0) / 4) : 10;
       if (O.tn && bar) { const x = B(hx - 48, hx + 48, FV, FV + 25, hy - 20, hy + 20, 'app', 'Tay nắm'); if (x) x.hk = 'cup'; }
-      else { const x = B(hx - hw, hx + hw, FV, FV + 25, hy - 8, hy + 8, 'app', 'Tay nắm'); if (x) x.hk = bar ? 'bar' : 'knob'; }
+      else { const r = bar ? 8 : hw, x = B(hx - hw, hx + hw, FV, FV + 25, hy - r, hy + r, 'app', 'Tay nắm'); if (x) { x.hk = bar ? 'bar' : 'knob'; if (!bar) x.rd = 1; } }   // núm: trụ tròn Ø20 nhô 25
     };
     return {door, addFix, fix, kt, kb, nb};
   }

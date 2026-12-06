@@ -142,7 +142,7 @@ test('mặt đá chia tấm ≤ 2400 / theo mạch tự đặt; ốp tường d�
 
 test('cánh: lọt hồi nằm trong lòng, khe móc không tay nắm, huỳnh pano khung + lõi; tủ treo hàng trên', () => {
   const lot = one({t: 'thap', w: 600}, {opt: {lot: 1}}), d = parts(lot, 'Cánh')[0];
-  assert.equal(d.x[0], 18); assert.equal(d.x[1], 582); assert.equal(d.z[1], 400, 'mặt cánh bằng mặt thùng');
+  assert.equal(d.x[0], 19.5); assert.equal(d.x[1], 580.5, 'lọt: khe 1,5 tới hồi để cánh mở được'); assert.equal(d.z[1], 400, 'mặt cánh bằng mặt thùng');
   const khe = one({t: 'thap', w: 600}, {opt: {khe: 1}});
   assert.equal(parts(khe, 'Tay nắm').length, 0); assert.equal(parts(khe, 'Cánh')[0].y[1], 850 - 18 - 20, 'hụt 20 dưới mặt trên');
   const pano = T.model(one({t: 'thap', w: 600}, {opt: {pano: 1, hs: 0}}));
