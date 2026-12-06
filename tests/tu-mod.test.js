@@ -105,12 +105,12 @@ test('cánh: bản lề theo cao, tay nắm, khe hở; thống kê ván + phụ 
   assert.equal(dr.length, 1); assert.equal(dr[0].x[1] - dr[0].x[0], 598, 'khe 2: mỗi bên 1');
   assert.equal(parts(st, 'Bản lề').length, 2); assert.equal(parts(st, 'Tay nắm').length, 1);
   const tall = one({t: 'cao'});
-  assert.equal(parts(tall, 'Bản lề').length, 2 * 5 + 2 * 2, 'cánh 2080 cao: 5 bản lề, cánh kho: 2');
+  assert.equal(parts(tall, 'Bản lề').length, 2 * 4 + 2 * 2, 'cánh 2080 cao: 4 bản lề (≤ 2100, luật tủ bếp), cánh kho: 2');
   const S = T.stats(tall);
   assert.ok(S.P.every(p => p.s[0] <= 2400 && p.s[1] <= 1200));
-  assert.ok(S.A.some(a => a[0] === 'Bản lề giảm chấn' && a[1] === '14 cái'));
+  assert.ok(S.A.some(a => a[0] === 'Bản lề giảm chấn' && a[1] === '12 cái'));
   assert.ok(S.m2.b > 0 && S.m2.f > 0);
-  assert.deepEqual(T.decode(T.encode(st)).opt, {gap: 2, tn: 2, khe: false, lot: false, pano: false, hs: 0});
+  assert.deepEqual(T.decode(T.encode(st)).opt, {gap: 2, tn: 0, khe: false, lot: false, pano: false, hs: 0}, 'núm cũ (tn 2) về thanh: cánh mở luôn núm như tủ bếp');
 });
 
 test('hình dạng như tủ bếp: U (tường 3 bắt đầu sau sâu tủ tường 1), song song, đảo; tường đầu dãy', () => {
@@ -146,7 +146,9 @@ test('cánh: lọt hồi nằm trong lòng, khe móc không tay nắm, huỳnh p
   const khe = one({t: 'thap', w: 600}, {opt: {khe: 1}});
   assert.equal(parts(khe, 'Tay nắm').length, 0); assert.equal(parts(khe, 'Cánh')[0].y[1], 850 - 18 - 20, 'hụt 20 dưới mặt trên');
   const pano = T.model(one({t: 'thap', w: 600}, {opt: {pano: 1, hs: 0}}));
-  assert.equal(pano.filter(b => b.n === 'Khung cánh').length, 4); assert.equal(pano.filter(b => b.n === 'Lõi pano').length, 1);
+  assert.equal(pano.filter(b => b.n === 'Cánh').length, 4); assert.equal(pano.filter(b => b.n === 'Cánh – lõi pano').length, 1);
+  const mi = T.model(one({t: 'thap', w: 600}, {opt: {pano: 1, hs: 6}})).filter(b => b.fp);
+  assert.equal(mi.length, 4, 'ghép chéo 45°: 4 mảnh đa giác (lõi chung)');
   assert.equal(T.rows(one({t: 'thap', w: 600}, {opt: {pano: 1}}))[0].dr, '1 × 600');
   assert.ok(T.model(one({t: 'treo'})).filter(b => b.k === 'body').every(b => b.up));
 });
