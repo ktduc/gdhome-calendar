@@ -873,7 +873,7 @@
     const levels = (x, k) => chainV(uniq([0, V.mat, V.upB, V.top, C]).map(Y), x, x + k * 120) + dim(x, Y(0), x, Y(C), 'v', x + k * 240);
     if (wi < 3) o.push('<rect x="0" y="0" width="' + W + '" height="' + C + '" class="kb-wall"/>');
     // ốp tường chiếu từ 3D + ghi loại, cao, dài từng dãy; mạch ghép đá / kính đo từ đầu dãy
-    if (st.bs?.k) { o.push(proj(M, b => b.w === wi && b.k === 'splash', Y)); for (const r of bsRuns(st, wi)) { o.push(T((r[0] + r[1]) / 2, (V.mat + V.upB) / 2, 'Ốp ' + BSK[st.bs.k].toLowerCase() + ' cao ' + (V.upB - V.mat) + ' · dài ' + (r[1] - r[0]), 55, 'kb-dim')); const J = st.bs.k === 2 ? [] : bsJoints(st, wi, r); if (J.length) o.push(chainH([r[0], ...J, r[1]], Y(V.upB), Y(V.upB - 120))); }
+    if (st.bs?.k) { o.push(proj(M, b => b.w === wi && b.k === 'splash', Y, false, camW(st, wi))); for (const r of bsRuns(st, wi)) { o.push(T((r[0] + r[1]) / 2, (V.mat + V.upB) / 2, 'Ốp ' + BSK[st.bs.k].toLowerCase() + ' cao ' + (V.upB - V.mat) + ' · dài ' + (r[1] - r[0]), 55, 'kb-dim')); const J = st.bs.k === 2 ? [] : bsJoints(st, wi, r); if (J.length) o.push(chainH([r[0], ...J, r[1]], Y(V.upB), Y(V.upB - 120))); }
       // mạch ghép đá / kính: kéo trực tiếp trên mặt đứng, bắt điểm mép tủ trên / dưới
       if (st.bs.k !== 2) allJ(st, wi).forEach((u, i) => o.push(jh('bs', wi, i, u, V.mat, V.upB, 'Mạch ốp'))); }
     // LED (âm đáy tủ trên, dưới đợt ngang): dải sáng vàng nhạt dần xuống – LED đáy tủ trên tới mặt đá, LED đợt 350; các đoạn LED sát nhau gộp 1 dải
@@ -895,14 +895,14 @@
         const hid = up && t.g === 'gap' && (talls.some(a => s.x < a.x + a.w && a.x < s.x + s.w) || (cs(st, wi) && s.i === 0) || (cE(st, wi) && s.i === w.up.length - 1));
         o.push('<g class="kb-m kb-g-' + t.g + (t.f === 'shelf' ? ' kb-shelf' : '') + (hid ? ' is-hid' : '') + (selOf(sel, wi, r, s.i) ? ' is-sel' : '') + (s.x + s.w > lim ? ' is-over' : '') + '" data-m data-wall="' + wi + '" data-row="' + r + '" data-i="' + s.i + '"><title>' + t.name + ' ' + s.w + '</title>');
         // mặt tủ chiếu thẳng từ mô hình 3D (cánh, tay nắm, khe, hồi lộ, thiết bị, đá, chân, trương) + kí hiệu mở cánh
-        o.push(R(s.x, y0, s.w, y1 - y0, 'kb-box'), proj(M, b => b.w === wi && b.k !== 'stone' && b.m?.[1] === r && b.m[2] === s.i && (det || (b.k !== 'body' && b.k !== 'acc') || FACE.test(b.n)), Y));   // tắt chi tiết: chỉ mặt ngoài
+        o.push(R(s.x, y0, s.w, y1 - y0, 'kb-box'), proj(M, b => b.w === wi && b.k !== 'stone' && b.m?.[1] === r && b.m[2] === s.i && (det || (b.k !== 'body' && b.k !== 'acc') || FACE.test(b.n)), Y, false, camW(st, wi)));   // tắt chi tiết: chỉ mặt ngoài
         if (det && fridge) { const fw = s.w - FPAD, fh = s.h || H.fridge, fx = s.x + H.panel + H.fgap; o.push(T(fx + fw / 2, fh * .3, fw + '×' + fh, Math.min(60, fw / 6), 'kb-dim'), T(s.x + H.panel + H.fgap / 2, fh * .15, H.fgap, 40, 'kb-dim')); }
         if (t.g !== 'gap' || !up) o.push(T(s.x + s.w / 2, up ? y0 - 90 : fridge ? (s.h || H.fridge) - 250 : t.g === 'tall' ? V.top - 160 : V.mat + 90, t.s, Math.min(80, s.w / 4)));
         o.push('</g>');
       });
     }
     // mặt đá + kẹp lợi chạy liền qua nhiều tủ: vẽ 1 lần sau mọi tủ để giằng / hồi tủ bên cạnh không đè lên (khối đá gán cho tủ giữa)
-    o.push(proj(M, b => b.w === wi && b.k === 'stone', Y));
+    o.push(proj(M, b => b.w === wi && b.k === 'stone', Y, false, camW(st, wi)));
     // kích thước rộng từng tủ: tủ dưới dưới sàn, tủ trên trên trần, tổng dài tường ngoài cùng
     o.push(chainH(uniq([0, ...spans(w.lo).map(s => s.x + s.w)]), Y(0), Y(-120)));
     if (w.up.length) o.push(chainH(uniq([0, ...spans(w.up).map(s => s.x + s.w)]), Y(C), Y(C + 120)));
@@ -1419,18 +1419,13 @@
   const FACE = /^(Ván che góc|Nẹp góc|Nẹp chèn|Đợt ngang)$/, FACEC = /^(Nẹp góc|Nẹp chèn|Đợt ngang)$/;   // FACEC: tô màu cánh (ván che góc màu thùng)
   const PCLS = b => (Math.abs(b.u[1] - b.u[0]) > b.y[1] - b.y[0] ? 'kb-gh ' : '') + PCLS0(b);
   const PCLS0 = b => b.pvc ? 'kb-pvc' : b.bo ? 'kb-door' + (b.m ? ' kb-r-' + b.m[1] : '') : FACEC.test(b.n) ? 'kb-door' + (b.m ? ' kb-r-' + b.m[1] : '') : b.glass ? 'kb-gl' : b.k === 'front' ? (/lõi pano/.test(b.n) ? 'kb-door kb-pano' : 'kb-door') + (b.m ? ' kb-r-' + b.m[1] : '') : /^(Chân|Nẹp chặn khe móc)$/.test(b.n) ? 'kb-plinth' + (b.m ? ' kb-r-' + b.m[1] : '') : b.n === 'Khe móc' ? 'kb-khe' : b.n === 'Ván che góc' ? 'kb-blind' : b.n === 'Chân tăng' ? 'kb-acc kb-leg' : ({body: 'kb-panel', acc: 'kb-acc', app: 'kb-app', stone: 'kb-top', plinth: 'kb-plinth', cap: 'kb-cap', splash: 'kb-splash', led: 'kb-led'}[b.k] || 'kb-panel') + (b.k === 'body' && b.m ? ' kb-r-' + b.m[1] : '');
-  function proj(M, pick, Y, bare) {
-    const box = b => [Math.min(...b.u), b.y[0], Math.max(...b.u), b.y[1]], keep = [], cover = [];
-    for (const b of M.filter(b => pick(b) && b.k !== 'wall' && b.n !== 'Bản lề' && !(bare && (b.k === 'front' || b.bo && /^(Lợi gỗ|Nẹp góc)$/.test(b.n) || /^Tay nắm|^Khe móc$/.test(b.n)))).sort((p, q) => q.v[1] - p.v[1])) {
-      const r = box(b);
-      if (!b.cr && cover.some(q => q[0] <= r[0] + .5 && q[1] <= r[1] + .5 && q[2] >= r[2] - .5 && q[3] >= r[3] - .5)) continue;
-      keep.push(b); if (b.k !== 'acc' && !/^Tay nắm/.test(b.n)) cover.push(r);
-    }
-    const o = keep.reverse().map(b => { const [a, y0, c, y1] = box(b), ym = (y0 + y1) / 2;
+  // chiếu mặt đứng qua lõi chung C.view (viewV: bỏ khối bị che, xa trước gần sau; shapeV: hình 2D theo cờ fp / fh / rd / cup); camera = khung tường nhìn vào tường
+  const camW = (st, wi) => { const f = frame(st, wi); return {o: f.o, a: f.a, d: [-f.d[0], -f.d[1]]}; };
+  function proj(M, pick, Y, bare, cam) {
+    const L = M.filter(b => pick(b) && b.k !== 'wall' && b.n !== 'Bản lề' && !(bare && (b.k === 'front' || b.bo && /^(Lợi gỗ|Nẹp góc)$/.test(b.n) || /^Tay nắm|^Khe móc$/.test(b.n))));
+    const o = C.view.viewV(L, cam).map(q => { const b = q.b, [a, c] = q.u, [y0, y1] = q.y, ym = (y0 + y1) / 2;
       if (/^Tay nắm/.test(b.n)) { const xm = (a + c) / 2; if (b.hk === 'cup') return '<rect x="' + n(a) + '" y="' + n(Y(y1)) + '" width="' + n(c - a) + '" height="' + n(y1 - y0) + '" rx="' + n((y1 - y0) / 2) + '" class="kb-knob kb-cup"/>'; return b.hk === 'knob' ? (b.rd ? '<circle cx="' + n(xm) + '" cy="' + n(Y(ym)) + '" r="' + n((c - a) / 2) + '" class="kb-knob"/>' : '<rect x="' + n(a) + '" y="' + n(Y(y1)) + '" width="' + n(c - a) + '" height="' + n(y1 - y0) + '" class="kb-knob"/>') : y1 - y0 > c - a ? '<line x1="' + n(xm) + '" y1="' + n(Y(y0)) + '" x2="' + n(xm) + '" y2="' + n(Y(y1)) + '" class="kb-handle"/>' : '<line x1="' + n(a) + '" y1="' + n(Y(ym)) + '" x2="' + n(c) + '" y2="' + n(Y(ym)) + '" class="kb-handle"/>'; }
-      if (b.fh) { const h = b.fh, R = (x0, x1, t, u) => 'M' + n(x0) + ' ' + n(Y(u)) + 'L' + n(x1) + ' ' + n(Y(u)) + 'L' + n(x1) + ' ' + n(Y(t)) + 'L' + n(x0) + ' ' + n(Y(t)) + 'Z'; return '<path fill-rule="evenodd" d="' + R(a, c, y1, y0) + R(h.u[0], h.u[1], h.y[1], h.y[0]) + '" class="' + PCLS(b) + '"/>'; }   // pano phẳng: viền ngoài + lòng lõm, không đường mối
-      if (b.fp) return '<path d="M' + b.fp.u.map(p => n(p[0]) + ' ' + n(Y(p[1]))).join('L') + 'Z" class="' + PCLS(b) + '"/>';   // mảnh khung đa giác (ghép chéo 45°: hình thang) vẽ từ chính đa giác của khối
-      return '<rect x="' + n(a) + '" y="' + n(Y(y1)) + '" width="' + n(c - a) + '" height="' + n(y1 - y0) + '" class="' + PCLS(b) + '"/>'; });
+      return C.view.shapeV(q, Y, PCLS(b)); });
     if (SHOW_HL) for (const b of M.filter(b => pick(b) && b.n === 'Bản lề')) o.push('<circle cx="' + n((b.u[0] + b.u[1]) / 2) + '" cy="' + n(Y((b.y[0] + b.y[1]) / 2)) + '" r="17.5" class="kb-hinge" data-hl="' + b.hl + '"/>');
     if (!bare) for (const s of (M.syms || []).filter(pick)) {
       const [a, c] = s.u, [y0, y1] = s.y, P = pts => '<path class="kb-sym" d="' + pts.map(([k, x, y]) => k + n(x) + ' ' + n(Y(y))).join('') + '"/>';
@@ -1470,7 +1465,7 @@
   function bareElev(st, wi, M, sel) {
     const C = st.ceil, W = st.walls[wi].len, Y = y => C - y, o = [];
     if (wi < 3) o.push('<rect x="0" y="0" width="' + W + '" height="' + C + '" class="kb-wall"/>');
-    o.push(proj(M, b => b.w === wi, Y, true));
+    o.push(proj(M, b => b.w === wi, Y, true, camW(st, wi)));
     // ô chọn trong suốt phủ từng tủ (như mặt đứng thường): bấm / kéo / chuột phải chọn được khối
     for (const r of ['lo', 'up']) spans(st.walls[wi][r]).forEach(s => {
       const t = TYPES[s.t], up = r === 'up';

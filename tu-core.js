@@ -541,7 +541,7 @@
     }
     // vẽ xa trước gần sau; khối thấy bị 1 khối gần hơn (không phải phụ kiện) che kín thì bỏ
     const seen = out.filter(q => !q.cut).sort((p, q) => p.t[0] - q.t[0]), cover = [], keep = [];
-    for (const q of seen) { if (cover.some(r => r[0] <= q.u[0] + .5 && r[1] >= q.u[1] - .5 && r[2] <= q.y[0] + .5 && r[3] >= q.y[1] - .5)) continue;
+    for (const q of seen) { if (!q.b.cr && cover.some(r => r[0] <= q.u[0] + .5 && r[1] >= q.u[1] - .5 && r[2] <= q.y[0] + .5 && r[3] >= q.y[1] - .5)) continue;
       keep.push(q); if (q.b.k !== 'acc' && q.b.k !== 'app' && q.b.k !== 'led') cover.push([q.u[0], q.u[1], q.y[0], q.y[1]]); }
     return keep.reverse().concat(out.filter(q => q.cut));
   }
