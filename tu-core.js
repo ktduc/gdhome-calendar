@@ -508,8 +508,41 @@
     const ln = 'x1="' + n(p0[0]) + '" y1="' + n(p0[1]) + '" x2="' + n(p1[0]) + '" y2="' + n(p1[1]) + '"';
     return '<g class="kb-cutm"' + ex + '><line ' + ln + ' class="kb-cuthit"/><line ' + ln + ' class="kb-cutl"/>' + end(p0, -1) + end(p1, 1) + '</g>';
   }
+  // ---------- mặt cánh dùng chung (lõi): mọi loại tủ dựng cánh / mặt ngăn kéo qua đây, 2D trích từ chính các khối này ----------
+  // P(u0, u1, v0, v1, y0, y1, k, nm, ex): đặt khối trong khung tường (u dọc tường, v sâu, y cao). o: {gap, khe, pano, hs, tn: 0 thanh · 1 sò · 2 núm}.
+  // c: {u0, u1, y0, y1 (ô cánh), v (mặt sau cánh), side 'l' | 'r' (phía bản lề), edge 't' | 'b' | 'v' (mép tay nắm), yh (cao tay nắm khi edge 'v'),
+  //     kind 's' cánh mở | 'p' ngăn kéo, nm, ex (gắn vào tấm mang kí hiệu)}. Tấm mang kí hiệu có dr {u, y, hl, k} để mặt đứng vẽ kí hiệu mở.
+  // Khe móc: hụt 20 ở mép tay nắm, không tay nắm. Huỳnh pano: khung + lõi lùi 6 (hs 0 ghép vuông · 1 vát · 2 chỉ nổi · 3 đôi · 4 kính · 5 pano phẳng · 6 ghép chéo · 7 phẳng).
+  // shortcut: hs 5 / 6 dựng như ghép vuông (khung 4 thanh chữ nhật), chưa có mối 45° / lòng phay liền – nâng khi lõi có khối đa giác mặt đứng.
+  function front(P, o, c) {
+    const K = METHOD.panel, G = (o.gap || 0) / 2, nm = c.nm || 'Cánh', v = c.v, FV = v + K, sw = c.kind !== 'p';
+    let p0 = c.u0 + G, p1 = c.u1 - G, q0 = c.y0 + G, q1 = c.y1 - G;
+    if (o.khe) { if (c.edge === 't') q1 -= 20; else if (c.edge === 'b') q0 += 20; else if (c.side === 'l') p1 -= 20; else p0 += 20; }
+    if (p1 - p0 < 1 || q1 - q0 < 1) return;
+    const hs = o.pano ? o.hs | 0 : 7, pp = hs !== 7 && p1 - p0 > 150 && q1 - q0 > 150 ? Math.min(hs === 2 ? 45 : 70, (p1 - p0) / 5, (q1 - q0) / 5) : 0;
+    const dr = {dr: {u: [p0, p1], y: [q0, q1], hl: c.side, k: sw ? 's' : 'p'}, ...c.ex};
+    const FB = (a, b, y0, y1, d, n2, ex) => P(a, b, v, d, y0, y1, 'front', n2, ex);
+    if (!pp) FB(p0, p1, q0, q1, FV, nm, dr);
+    else {
+      const fn = 'Khung ' + nm.toLowerCase(), a0 = p0 + pp, a1 = p1 - pp, b0 = q0 + pp, b1 = q1 - pp, core = (c0, c1, d0, d1, gl) => FB(c0, c1, d0, d1, FV - 6, 'Lõi ' + (gl ? 'kính' : 'pano'), gl ? {glass: 1} : undefined);
+      FB(p0, p1, q0, b0, FV, fn, dr); FB(p0, p1, b1, q1, FV, fn); FB(p0, a0, b0, b1, FV, fn); FB(a1, p1, b0, b1, FV, fn);
+      if (hs === 1) { const bw = Math.min(25, pp / 2); FB(a0, a1, b1 - bw, b1, FV - 3, 'Vát huỳnh'); FB(a0, a1, b0, b0 + bw, FV - 3, 'Vát huỳnh'); FB(a0, a0 + bw, b0 + bw, b1 - bw, FV - 3, 'Vát huỳnh'); FB(a1 - bw, a1, b0 + bw, b1 - bw, FV - 3, 'Vát huỳnh'); core(a0 + bw, a1 - bw, b0 + bw, b1 - bw); }
+      else if (hs === 2) { const g = 15, w = 8; core(a0, a1, b0, b1); FB(a0 + g, a1 - g, b1 - g - w, b1 - g, FV - 2, 'Chỉ nổi'); FB(a0 + g, a1 - g, b0 + g, b0 + g + w, FV - 2, 'Chỉ nổi'); FB(a0 + g, a0 + g + w, b0 + g + w, b1 - g - w, FV - 2, 'Chỉ nổi'); FB(a1 - g - w, a1 - g, b0 + g + w, b1 - g - w, FV - 2, 'Chỉ nổi'); }
+      else if (hs === 3) { const r = pp * .8; if (q1 - q0 >= p1 - p0) { const m = (q0 + q1) / 2; FB(a0, a1, m - r / 2, m + r / 2, FV, fn); core(a0, a1, b0, m - r / 2); core(a0, a1, m + r / 2, b1); } else { const m = (p0 + p1) / 2; FB(m - r / 2, m + r / 2, b0, b1, FV, fn); core(a0, m - r / 2, b0, b1); core(m + r / 2, a1, b0, b1); } }
+      else core(a0, a1, b0, b1, hs === 4);
+    }
+    // bản lề cánh mở: phía bản lề, cách đầu / đuôi 100, số cái theo cao cánh (≤ 900: 2 · ≤ 1600: 3 · ≤ 2000: 4 · hơn: 5)
+    if (sw) { const h = q1 - q0, nh = h <= 900 ? 2 : h <= 1600 ? 3 : h <= 2000 ? 4 : 5, uc = c.side === 'r' ? p1 - 40 : p0 + 40;
+      for (let j = 0; j < nh; j++) { const yc = q0 + 100 + (h - 200) * j / (nh - 1); P(uc - 17.5, uc + 17.5, v - 12, v, yc - 17.5, yc + 17.5, 'acc', 'Bản lề'); } }
+    if (o.khe) return;
+    // tay nắm: cánh mở phía ngược bản lề (thanh đứng), ngăn kéo giữa mép trên (thanh ngang); sò 100 × 40, núm 30
+    const tn = o.tn | 0, ox = pp ? pp / 2 : 50, oy = pp ? Math.max(pp / 2, tn ? 0 : 80) : tn ? 60 : 120;
+    const hu = sw ? (c.side === 'r' ? p0 + ox : p1 - ox) : (p0 + p1) / 2, hy = c.edge === 'v' ? c.yh : c.edge === 'b' ? q0 + oy : q1 - (sw ? oy : 60);
+    const [a, b] = tn === 2 ? [30, 30] : tn === 1 ? (sw ? [40, 100] : [100, 40]) : sw ? [20, 160] : [160, 20];
+    P(hu - a / 2, hu + a / 2, FV, FV + 25, hy - b / 2, hy + b / 2, 'app', 'Tay nắm');
+  }
   const view = {outline, viewV, viewP, shapeV, shapeP, cutMark};
-  const api = {physics, n, clamp, esc, mmList, mmGroups, dim, chainH, chainV, uniq, zoomPan, cadScript, cadClip, evenW, toggle, ui, method: METHOD, methodOf, loadLib, smallImg, normMat1, pickMat, paintMat, matUrl, view};
+  const api = {physics, n, clamp, esc, mmList, mmGroups, dim, chainH, chainV, uniq, zoomPan, cadScript, cadClip, evenW, toggle, ui, method: METHOD, methodOf, loadLib, smallImg, normMat1, pickMat, paintMat, matUrl, view, front};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GDCabinet = api;
 })(typeof window !== 'undefined' ? window : globalThis);

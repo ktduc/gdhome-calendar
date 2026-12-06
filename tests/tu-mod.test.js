@@ -110,5 +110,43 @@ test('cánh: bản lề theo cao, tay nắm, khe hở; thống kê ván + phụ 
   assert.ok(S.P.every(p => p.s[0] <= 2400 && p.s[1] <= 1200));
   assert.ok(S.A.some(a => a[0] === 'Bản lề giảm chấn' && a[1] === '14 cái'));
   assert.ok(S.m2.b > 0 && S.m2.f > 0);
-  assert.deepEqual(T.decode(T.encode(st)).opt, {gap: 2, tn: 2});
+  assert.deepEqual(T.decode(T.encode(st)).opt, {gap: 2, tn: 2, khe: false, lot: false, pano: false, hs: 0});
+});
+
+test('hình dạng như tủ bếp: U (tường 3 bắt đầu sau sâu tủ tường 1), song song, đảo; tường đầu dãy', () => {
+  const U = T.normalize({shape: 'U', walls: [{len: 3000, mods: [{t: 'thap', w: 600}]}, {len: 2000}, {len: 2000, mods: [{t: 'thap', w: 600, d: 500}]}]});
+  assert.equal(T.start(U, 2), 400 + 18, 'tường 3 chừa sâu tủ cuối tường 1 + cánh');
+  const b3 = T.model(U).filter(b => b.m?.[0] === 2 && b.k === 'body');
+  assert.ok(b3.every(b => b.x[1] <= 3000 + .5 && b.x[0] >= 3000 - 518 - .5), 'tủ tường 3 nằm sát tường phải');
+  const own = T.normalize({...U, own: [0, 1]});
+  assert.equal(T.limit(own, 0), 3000 - 518, 'T3 giữ góc: tường 1 dừng trước');
+  const II = T.normalize({shape: 'II', aisle: 1000, walls: [{len: 3000, mods: [{t: 'thap', w: 600, d: 600}]}, {len: 3000, mods: [{t: 'thap', w: 600, d: 600}]}]});
+  const z = T.model(II).filter(b => b.m?.[0] === 1 && b.n === 'Cánh').map(b => b.z[0]);
+  assert.equal(Math.min(...z), 618 + 1000, 'mặt cánh dãy đối diện cách mặt cánh tường 1 đúng lối đi');
+  const isl = T.normalize({shape: 'I', island: 1, aisle: 1200, walls: [{len: 4000}, {}, {}, {len: 1500, mods: [{t: 'thap', w: 1500, d: 600, da: 1}]}]});
+  const st = T.model(isl).filter(b => b.n === 'Mặt đá');
+  assert.equal(st.length, 1); assert.equal(st[0].x[0], 1250); assert.equal(st[0].z[1] - st[0].z[0], 600 + 18 + 20 + 300, 'đảo: đua 20 trước, 300 sau');
+  const e = T.normalize({shape: 'I', ends: [3], walls: [{len: 2000}]});
+  assert.equal(T.model(e).filter(b => b.n === 'Tường đầu').length, 2);
+  assert.ok(T.drawSvg(U).startsWith('<svg') && T.drawSvg(II).startsWith('<svg') && T.drawSvg(isl).startsWith('<svg'));
+});
+
+test('mặt đá chia tấm ≤ 2400 / theo mạch tự đặt; ốp tường dừng dưới tủ treo', () => {
+  const run = (o = {}) => T.normalize({shape: 'I', ceil: 2700, walls: [{len: 4000, mods: [{t: 'thap', w: 1500, da: 1}, {t: 'thap', w: 1500, da: 1}, {t: 'treo', w: 1000, e: 1500}]}], ...o});
+  assert.equal(T.model(run()).filter(b => b.n === 'Mặt đá').length, 2, '3000 → 2 tấm');
+  assert.deepEqual(T.model(run({jt: {ct: [[1000]]}})).filter(b => b.n === 'Mặt đá').map(b => b.x[1] - b.x[0]), [1000, 2000]);
+  const sp = T.model(run({bs: {k: 1, h: 600}})).filter(b => b.k === 'splash');
+  assert.ok(sp.length >= 1 && sp.every(b => b.y[0] === 870 && b.y[1] === 1470), 'ốp từ mặt đá 850 + 20 lên 600');
+  assert.equal(T.model(run()).filter(b => b.n === 'Mặt trên' && b.m[1] < 2).length, 0, 'có đá: không mặt trên gỗ phủ');
+});
+
+test('cánh: lọt hồi nằm trong lòng, khe móc không tay nắm, huỳnh pano khung + lõi; tủ treo hàng trên', () => {
+  const lot = one({t: 'thap', w: 600}, {opt: {lot: 1}}), d = parts(lot, 'Cánh')[0];
+  assert.equal(d.x[0], 18); assert.equal(d.x[1], 582); assert.equal(d.z[1], 400, 'mặt cánh bằng mặt thùng');
+  const khe = one({t: 'thap', w: 600}, {opt: {khe: 1}});
+  assert.equal(parts(khe, 'Tay nắm').length, 0); assert.equal(parts(khe, 'Cánh')[0].y[1], 850 - 18 - 20, 'hụt 20 dưới mặt trên');
+  const pano = T.model(one({t: 'thap', w: 600}, {opt: {pano: 1, hs: 0}}));
+  assert.equal(pano.filter(b => b.n === 'Khung cánh').length, 4); assert.equal(pano.filter(b => b.n === 'Lõi pano').length, 1);
+  assert.equal(T.rows(one({t: 'thap', w: 600}, {opt: {pano: 1}}))[0].dr, '1 × 600');
+  assert.ok(T.model(one({t: 'treo'})).filter(b => b.k === 'body').every(b => b.up));
 });
