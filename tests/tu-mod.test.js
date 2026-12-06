@@ -75,6 +75,26 @@ test('chia đợt đều: n đợt cách đều trong từng khoang', () => {
   const st = one({t: 'cao', ins: [{t: 'chia', at: 600}, {t: 'cdot', at: 3}]});
   const d = parts(st, 'Đợt'); assert.equal(d.length, 6, '3 đợt × 2 khoang');
   const ys = [...new Set(d.map(b => b.y[0]))].sort((a, b) => a - b), L = T.lv(st, st.walls[0].mods[0]);
-  const gap = (L.kho - L.yb - 18) / 4; ys.forEach((y, k) => assert.ok(Math.abs(y + 9 - (L.yb + 18 + gap * (k + 1))) <= 1));
+  const gap = (L.kho - 18 - L.yb - 18) / 4;   // giữa đáy và nóc thùng dưới ys.forEach((y, k) => assert.ok(Math.abs(y + 9 - (L.yb + 18 + gap * (k + 1))) <= 1));
   assert.equal(T.rows(st)[0].dot, 6);
+});
+
+test('tủ cao = thùng dưới + tủ kho chồng, hồi lộ lên trần, chân thụt 18, khổ ván', () => {
+  const st = T.normalize({shape: 'I', ceil: 2700, walls: [{len: 4000, mods: [{t: 'cao'}, {t: 'cao'}]}]});
+  const M = T.model(st), by = (i, n) => M.filter(b => b.m?.[1] === i && b.n === n);
+  assert.equal(by(0, 'Nóc thùng dưới').length, 1); assert.equal(by(0, 'Đáy kho').length, 1);
+  assert.equal(by(0, 'Hồi trái kho')[0].y[1], 2700, 'hồi lộ đầu dãy lên trần');
+  assert.equal(by(0, 'Hồi phải kho')[0].y[1], 2660, 'hồi kề tủ cao dừng ở nóc');
+  assert.equal(by(1, 'Hồi phải kho')[0].y[1], 2700);
+  assert.equal(by(0, 'Thanh liên kết trương').length, 1);
+  const ch = by(0, 'Chân')[0]; assert.equal(ch.k, 'body'); assert.equal(ch.z[1], 600 - 18);
+  assert.deepEqual(T.warnings(st), []);
+  const nk = T.normalize({shape: 'I', ceil: 2700, walls: [{len: 3000, mods: [{t: 'cao', off: ['kho']}]}]});
+  assert.match(T.warnings(nk).join('\n'), /vượt khổ ván/);
+});
+
+test('hồi bo góc bằng mặt cánh', () => {
+  const st = T.normalize({shape: 'I', ceil: 2700, walls: [{len: 3000, mods: [{t: 'bo', w: 300}, {t: 'treo', w: 1200}]}]});
+  const b = T.model(st).find(x => x.n === 'Hồi bo');
+  assert.equal(b.z[1] - b.z[0], 350 + 18);
 });
