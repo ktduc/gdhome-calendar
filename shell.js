@@ -172,13 +172,8 @@ window.GDHomeShell = (() => {
       (element.dataset.shellMenu === 'public' ? '' : '<button type="button" data-open-connections><span class="gd-menu-glyph">' + TOOL_ICON.gear + '</span>Kết nối</button>') + '</div></nav>';
   }
   // Thứ tự công cụ dùng chung cho trang chủ và menu GD HOME Tools (anh Đức chốt 25/11/2026)
-  const TOOL_ROWS = [
-    [['/thong-ke','Thống kê dự án',TOOL_ICON.chart,'Mọi dự án một bảng: thi công, thiết kế, hạn, thanh toán.'],['/mau-tra-loi','Dữ liệu trao đổi',TOOL_ICON.chat,'Khảo sát, mẫu trả lời, văn bản lưu ý cho khách và cộng tác viên.'],
-      ['/','Lập tiến độ',TOOL_ICON.calendar,'Lịch thiết kế và Timeline thi công.'],['/chot-ma','Chốt mã vật liệu',TOOL_ICON.tag,'Chọn, xác nhận và đặt vật liệu.']],
-    [['/du-an','Quản lý dự án',TOOL_ICON.folder,'Hồ sơ dự án, HSKT và phối cảnh 3D.'],['/giao-viec','Giao việc thầu',TOOL_ICON.clipboard,'Nhà thầu, phiếu giao việc, ghép PDF hồ sơ.'],
-      ['/so-sanh','Bảng so sánh',TOOL_ICON.compare,'Soạn bảng so sánh phương án, vật liệu cho khách.'],['/ve-hien-trang','Vẽ hiện trạng',TOOL_ICON.plan,'Khảo sát đo vẽ mặt bằng hiện trạng, xuất DXF.']],
-    [['/bang-trang','Bảng trắng',TOOL_ICON.board,'Mỗi dự án 1 bảng: ảnh, ghi chú, mặt bằng, phiếu khảo sát.'],['/nhan-su','Nhân viên',TOOL_ICON.users,'Thông tin nhân viên, bộ phận, chuyên môn, TAG.'],['/tool-nho','Tool nhỏ',TOOL_ICON.wrench,'Công cụ lặt vặt hằng ngày: bìa 3D, văn bản lưu ý.'],['/ban-ve-tu','Bản vẽ tủ',TOOL_ICON.plan,'Công năng tủ bếp, tủ áo, tủ giày theo từng dự án.']]
-  ];
+  const PG = window.GDHomePages;   // sổ trang pages.js (server tự nạp trước shell.js)
+  const TOOL_ROWS = PG ? PG.rows().map(row => row.map(p => [p.path, p.label, TOOL_ICON[p.icon] || '', p.note])) : [];
 
   function dropdown(command,label,glyph,body,variant = 'outline') {
     return '<details class="hdr-dropdown"><summary class="btn btn-' + escape(variant) + '" data-header-command="' +
@@ -632,12 +627,13 @@ window.GDHomeShell = (() => {
     api('/api/access').then(data => {
       if (!data.tools) return;
       const allowed = new Set(data.tools), managed = new Set(data.allTools);
-      const hide = () => document.querySelectorAll('.gd-tools-menu nav a[href], #home-tools a[href]').forEach(a => { const href = a.getAttribute('href'); if (managed.has(href) && !allowed.has(href)) a.style.display = 'none'; });
+      const hide = () => document.querySelectorAll('.gd-tools-menu nav a[href], #home-tools a[href]').forEach(a => { const href = a.getAttribute('href'); const k = PG ? PG.permOf(href) : href; if (managed.has(k) && !allowed.has(k)) a.style.display = 'none'; });
       hide();
       document.querySelectorAll('.gd-tools-menu').forEach(m => m.addEventListener('toggle',hide));
       if (data.guest && !data.tools.length) document.querySelector('#home-tools')?.insertAdjacentHTML('beforebegin','<p class="gd-no-access">Đăng nhập Gmail để dùng các công cụ GD HOME.</p>');
       const here = location.pathname.replace(/\.html$/,'').replace(/^\/index$/,'/');
-      if (managed.has(here) && !allowed.has(here)) {
+      const hk = PG ? PG.permOf(here) : here;
+      if (managed.has(hk) && !allowed.has(hk)) {
         const main = document.querySelector('main') || document.body;
         main.innerHTML = '<p class="gd-no-access">' + (data.guest ? 'Mục này cần đăng nhập Gmail để dùng.' : 'Tài khoản này chưa được cấp quyền dùng mục này. Nhờ quản trị bật quyền ở Trang chủ → Phân quyền.') + '</p><p class="gd-no-access"><a href="/tools">← Về Trang chủ</a></p>';
       }

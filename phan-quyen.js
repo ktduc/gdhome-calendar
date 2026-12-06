@@ -2,7 +2,7 @@
 // Mail chưa gán nhân viên dùng thử trialDays ngày kể từ lần đăng nhập đầu. Dữ liệu mỗi người vẫn riêng.
 (() => {
   const Shell = window.GDHomeShell, esc = Shell.escape;
-  const labelOf = href => Shell.TOOL_ROWS.flat().find(([h]) => h === href)?.[1] || (href === '/du-lieu' ? 'Thư viện vật liệu' : href);
+  const labelOf = href => window.GDHomePages?.PAGES.find(p => p.path === href)?.label || href;
   const EMAIL = /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/;
   const DAY = 864e5;
   let dlg, state, rows, staffNames = [];

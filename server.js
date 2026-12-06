@@ -79,7 +79,8 @@ const STATIC_MIME = {
   '.ico': 'image/x-icon',
   '.webp': 'image/webp'
 };
-const STATIC_FILES = new Set(['index.html', 'style.css', 'app-core.js', 'app-calendar.js', 'app-timeline.js', 'app-io.js', 'app-ai.js', 'catalogue-pdf.js', 'scheduler.js', 'holidays-data.js', 'gdhome-icon.png', 'gdhome-logo.png', 'gdhome-logo-sq.png', 'gemini-mark.js', 'tools.html', 'shell.css', 'shell.js', 'integrations-client.js', 'ai-client.js', 'projects-client.js', 'tools-menu.css', 'tools.css', 'tools.js', 'chot-ma.html', 'material-template.js', 'material-guest.js', 'material-preferences.js', 'material-editor.js', 'material-editor-view.js', 'material-selection.js', 'material-image-ui.js', 'image-compression.js', 'material-import.js', 'material-note-suggestions.js', 'duyet.html', 'material-print.js', 'material-customer.js', 'material-release.js', 'material-task-matcher.js', 'material-deadlines.js', 'material-projects.js', 'material-ai.js', 'material-match.js', 'material-timeline.js', 'export-canvas.js', 'du-an.html', 'project-hub.css', 'project-hub-client.js', 'catalogue-import-history.js', 'library-attributes.js', 'asset-library.js', 'product-lines.js', 'library-brands.js', 'brand-manager.js', 'logo-processing.js', 'asset-library.css', 'data/paint-dulux.json', 'data/paint-jotun.json', 'data/wood-ancuong.json', 'giao-viec.html', 'giao-viec.js', 'giao-viec.css', 'timeline-todo.js', 'timeline-todo.css', 'so-sanh.html', 'so-sanh.js', 'so-sanh.css', 'thong-ke.html', 'thong-ke.js', 'du-lieu.html', 'home.js', 'home.css', 'rd-mode.js', 'khao-sat-icons.js', 'vendor/lucide.min.js', 'vendor/html2canvas.min.js', 'thong-ke.css', 'contract-parse.js', 'mau-tra-loi.html', 'mau-tra-loi.js', 'mau-tra-loi.css', 'mau-tra-loi-data.js', 'mau-tra-loi-notes.js', 'khao-sat.html', 'khao-sat.js', 'khao-sat.css', 'khao-sat-data.js', 'khao-sat-admin.js', 've-hien-trang.html', 've-hien-trang.js', 've-hien-trang.css', 've-hien-trang-core.js', 'nhan-su.html', 'nhan-su.js', 'nhan-su.css', 'phan-quyen.js', 'bang-trang.html', 'bang-trang-core.js', 'bang-trang.js', 'bang-trang.css', 'tool-nho.html', 'tool-nho-app.js', 'tool-nho-page.js', 'tool-nho.css', 'tool-nho/bia-du-an.jpg', 'tool-nho/bia-tang.jpg', 'tool-nho/bia-phong.jpg', 'tool-nho/luu-y-logo.png', 'tu-core.js', 'tu-3d.js', 'tu-bep.html', 'tu-bep.js', 'tu-bep.css', 'tu-mod.js', 'tu-mod.html', 'ban-ve-tu.html', 'ban-ve-tu.js', 'ban-ve-tu.css']);
+const PAGES = require('./pages.js');
+const STATIC_FILES = new Set([...PAGES.PAGES.map(p => p.file), 'pages.js', 'index.html', 'style.css', 'app-core.js', 'app-calendar.js', 'app-timeline.js', 'app-io.js', 'app-ai.js', 'catalogue-pdf.js', 'scheduler.js', 'holidays-data.js', 'gdhome-icon.png', 'gdhome-logo.png', 'gdhome-logo-sq.png', 'gemini-mark.js', 'tools.html', 'shell.css', 'shell.js', 'integrations-client.js', 'ai-client.js', 'projects-client.js', 'tools-menu.css', 'tools.css', 'tools.js', 'chot-ma.html', 'material-template.js', 'material-guest.js', 'material-preferences.js', 'material-editor.js', 'material-editor-view.js', 'material-selection.js', 'material-image-ui.js', 'image-compression.js', 'material-import.js', 'material-note-suggestions.js', 'duyet.html', 'material-print.js', 'material-customer.js', 'material-release.js', 'material-task-matcher.js', 'material-deadlines.js', 'material-projects.js', 'material-ai.js', 'material-match.js', 'material-timeline.js', 'export-canvas.js', 'du-an.html', 'project-hub.css', 'project-hub-client.js', 'catalogue-import-history.js', 'library-attributes.js', 'asset-library.js', 'product-lines.js', 'library-brands.js', 'brand-manager.js', 'logo-processing.js', 'asset-library.css', 'data/paint-dulux.json', 'data/paint-jotun.json', 'data/wood-ancuong.json', 'giao-viec.html', 'giao-viec.js', 'giao-viec.css', 'timeline-todo.js', 'timeline-todo.css', 'so-sanh.html', 'so-sanh.js', 'so-sanh.css', 'thong-ke.html', 'thong-ke.js', 'du-lieu.html', 'home.js', 'home.css', 'rd-mode.js', 'khao-sat-icons.js', 'vendor/lucide.min.js', 'vendor/html2canvas.min.js', 'thong-ke.css', 'contract-parse.js', 'mau-tra-loi.html', 'mau-tra-loi.js', 'mau-tra-loi.css', 'mau-tra-loi-data.js', 'mau-tra-loi-notes.js', 'khao-sat.html', 'khao-sat.js', 'khao-sat.css', 'khao-sat-data.js', 'khao-sat-admin.js', 've-hien-trang.html', 've-hien-trang.js', 've-hien-trang.css', 've-hien-trang-core.js', 'nhan-su.html', 'nhan-su.js', 'nhan-su.css', 'phan-quyen.js', 'bang-trang.html', 'bang-trang-core.js', 'bang-trang.js', 'bang-trang.css', 'tool-nho.html', 'tool-nho-app.js', 'tool-nho-page.js', 'tool-nho.css', 'tool-nho/bia-du-an.jpg', 'tool-nho/bia-tang.jpg', 'tool-nho/bia-phong.jpg', 'tool-nho/luu-y-logo.png', 'tu-core.js', 'tu-3d.js', 'tu-bep.html', 'tu-bep.js', 'tu-bep.css', 'tu-mod.js', 'tu-mod.html', 'ban-ve-tu.html', 'ban-ve-tu.js', 'ban-ve-tu.css']);
 
 const ALLOWED_KEYS = [
   'startMonth', 'endMonth', 'scheduleMonth', 'scheduleMonthManualFor', 'extraWeeksTop', 'extraWeeksBottom', 'projectOwners',
@@ -588,6 +589,8 @@ function assetVersion(rel) {
   } catch { return null; }
 }
 function versionAssets(htmlText) {
+  // trang nội bộ: nạp sổ trang ngay trước shell.js (menu, quyền đọc từ pages.js) – trang mới không phải thêm tay
+  if (!/src=["']\/?pages\.js/.test(htmlText)) htmlText = htmlText.replace(/<script[^>]*src=["']\/?shell\.js/, m => '<script src="/pages.js"></script>' + m);
   return htmlText.replace(/((?:src|href)=["'])(\/?)([\w./-]+\.(?:js|css))(?:\?v=[^"']*)?(["'])/g, (all, open, slash, rel, close) => {
     const hash = STATIC_FILES.has(rel) && assetVersion(rel);
     return hash ? `${open}${slash}${rel}?v=${hash}${close}` : all;
@@ -600,26 +603,8 @@ function serveStatic(req, res, urlPath) {
   let rel;
   try { rel = decodeURIComponent(urlPath.split('?')[0]); } catch { rel = '/_invalid'; }   // URL hỏng -> 404, không làm sập server
   if (rel === '/' || rel === '') rel = '/index.html';
-  if (rel === '/tools') rel = '/tools.html';
-  if (rel === '/chot-ma') rel = '/chot-ma.html';
-  if (rel === '/du-an') rel = '/du-an.html';
-  if (rel === '/giao-viec') rel = '/giao-viec.html';
-  if (rel === '/mau-tra-loi') rel = '/mau-tra-loi.html';
-  if (rel === '/so-sanh') rel = '/so-sanh.html';
-  if (rel === '/thong-ke') rel = '/thong-ke.html';
-  if (rel === '/ve-hien-trang') rel = '/ve-hien-trang.html';
-  if (rel === '/nhan-su') rel = '/nhan-su.html';
-  if (rel === '/bang-trang') rel = '/bang-trang.html';
-  if (rel === '/tool-nho') rel = '/tool-nho.html';
-  if (rel === '/ban-ve-tu') rel = '/ban-ve-tu.html';   // bản vẽ tủ bếp / áo / giày theo dự án
-  if (rel === '/tu-bep') rel = '/tu-bep.html';   // trang khách: công năng tủ bếp, không cần đăng nhập
-  if (rel === '/tu-ao' || rel === '/tu-giay') rel = '/tu-mod.html';   // tủ áo / tủ giày cũ đã bỏ (06/12/2026): link cũ mở tủ module
-  if (rel === '/tu-mod') rel = '/tu-mod.html';   // trang khách: tủ module
-  if (rel === '/du-lieu') rel = '/du-lieu.html';
+  { const f = PAGES.fileFor(rel); if (f) rel = '/' + f; }   // route theo sổ trang pages.js
   if (rel === '/favicon.ico') rel = '/gdhome-icon.png';
-  if (rel.startsWith('/duyet/') && /^[A-Za-z0-9_-]+$/.test(rel.slice(7))) rel = '/duyet.html';
-  if (rel.startsWith('/khao-sat/') && /^[A-Za-z0-9_-]+$/.test(rel.slice(10))) rel = '/khao-sat.html';
-  if (rel.startsWith('/bang-trang/xem/') && /^[A-Za-z0-9_-]+$/.test(rel.slice(16))) rel = '/bang-trang.html';
   const filePath = path.normalize(path.join(ROOT_DIR, rel));
   const relFromRoot = path.relative(ROOT_DIR, filePath).replace(/\\/g, '/');
   const ext = path.extname(filePath).toLowerCase();
