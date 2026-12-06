@@ -1194,8 +1194,14 @@
         // hồi tủ dưới cao tới sát đáy đá (đỡ đá, ngang đỉnh giằng); hồi tủ cao dừng ở mặt sau cánh (cánh phủ hồi)
         const yh = up || tall ? Math.max(y1, st.ceil) : y1 + 20;
         // hồi 1 tấm liền: tủ dưới phủ hồi khấu chỗ giằng trước 18 × 70; tủ trên khoét rãnh LED 21 × 9 xuyên hồi (cách tường 150)
+        // có trương: hồi giữa 2 tủ cùng đỉnh (tủ trên / tủ cao kề nhau) dừng ở nóc để trương chạy liền; chỉ hồi đầu dãy lên trần
+        // lọt hồi, thùng khác màu cánh: trước hồi ghép nẹp 18 × 18 màu cánh (không lộ cạnh thùng khác màu); tủ dưới đáy cũng màu cánh
+        const rw = up ? 'u' : 'l', NH = O.lot && !tall && !(st.mat?.[rw + 'f']?.n && st.mat[rw + 'f'].n === st.mat[rw + 'b']?.n);
+        const trIn = d => st.ceil - V.top > 30 && ['up', 'lo'].some(rr => spans(w[rr] || []).some(q => !q.p && (rr === 'up' ? TYPES[q.t].g !== 'gap' : TYPES[q.t].g === 'tall') && Math.abs(d < 0 ? q.x + q.w - x : q.x - x1) < 1));
         const hoi = (u, ex, lp, yb = 0, cn = 0) => { const ya = ex ? 0 : Math.max(yd, yb), n0 = out.length; /* hút mùi: hồi bắt đầu trên mặt hút, không thò tai */
-          B(u, u + K, 0, CZ, ya, yh, 'body', 'Hồi'); const hb = out.length > n0 ? out.at(-1) : null;
+          const yt = (up || tall) && trIn(u < (x + x1) / 2 ? -1 : 1) ? y1 : yh;
+          B(u, u + K, 0, CZ - (NH ? K : 0), ya, yt, 'body', 'Hồi'); const hb = out.length > n0 ? out.at(-1) : null;
+          if (hb && NH) { B(u, u + K, CZ - K, CZ, ya, yt, 'body', 'Nẹp hồi'); out.at(-1).bo = 1; }
           if (!hb) return; hb.hoi = 1; if (lp) { const nw = cn ? NW : K; B(cn && u > x ? u + K - nw : u, cn && u > x ? u + K : u + nw, CB, FV, ya, y1, 'body', cn ? 'Nẹp góc' : 'Lợi gỗ'); out.at(-1).bo = 1; }   // bo: màu + vân như cánh (2D lẫn 3D)
           if (kh) notch(f, hb, CB - K, CB, y1 - 50, yh); else if (up && !hd) for (const g of grooves(wi)) if (g[0] <= hb.u[0] + .5 && g[1] >= hb.u[1] - .5 && g[3] > 0 && g[2] < CZ) notch(f, hb, Math.max(g[2], 0), Math.min(g[3], CZ), ya, ya + 9); };
 // tủ lạnh sát tủ thấp: dùng hồi tủ thấp (đoạn dưới mặt đá), chỉ còn đoạn hồi trên giữ kho trên; tủ lạnh một mình phía đó: hồi suốt như cũ
@@ -1213,6 +1219,7 @@
           for (let i = 0; i < PC.length; i++) for (let j = i + 1; j < PC.length; j++) { const p = PC[i], q = PC[j]; if (p[4] === q[4] && Math.abs(p[0] - q[0]) < .5 && Math.abs(p[1] - q[1]) < .5 && Math.abs(p[3] - q[2]) < .5) { p[3] = q[3]; PC.splice(j, 1); j = i; } }
           for (const [u0, u1, v0, v1, g] of PC) B(u0, u1, v0, v1, bt + (g ? LD : 0), bt + K, 'body', 'Đáy'); }
         else B(xa, xb, 0, CZ, bt, bt + K, 'body', fr ? 'Đợt trên tủ lạnh' : hd ? 'Đáy gỗ lắp hút mùi' : 'Đáy');
+        if (NH && !up && out.at(-1)?.n === 'Đáy') out.at(-1).bo = 1;
         if (up || tall) B(xa, xb, 0, CZ, y1 - K, y1, 'body', 'Nóc');
         else { if (O.lot) B(xa, xb, CB, FV, y1 - K, y1 + 20, 'body', 'Giằng trước'); else B(kh ? x : xa, kh ? x1 : xb, CB - K, CB, y1 - 50, y1 + 20, 'body', 'Giằng trước'); B(xa, xb, 20, 20 + K, y1 - 50, y1 + 20, 'body', 'Giằng sau'); }   // giằng đứng 70 nhô 20 trên thùng, đỡ sát đáy đá
         B(xa, xb, M0.back.inset, M0.back.inset + M0.back.t, bt + K, y1 - (up || tall ? K : 0), 'body', 'Hậu');
@@ -1335,7 +1342,7 @@
     // lọt hồi: thùng tủ góc dài tới mặt cánh nên ván che / nẹp góc (nằm ở mặt cánh) lọt giữa hồi, đáy, giằng, nóc, đợt: cắt bớt phần chồng
     if ((st.opt || {}).lot) for (let QL = out.filter(b => /^(Ván che góc|Nẹp góc)$/.test(b.n)), qi = 0; qi < QL.length; qi++) { const q = QL[qi];
       for (const p of out) {
-        if (p.k !== 'body' || p.w !== q.w || String(p.m) !== String(q.m) || !/^(Hồi|Đáy|Giằng trước|Nóc|Đợt cố định)$/.test(p.n)) continue;
+        if (p.k !== 'body' || p.w !== q.w || String(p.m) !== String(q.m) || !/^(Hồi|Nẹp hồi|Đáy|Giằng trước|Nóc|Đợt cố định)$/.test(p.n)) continue;
         const o = ['x', 'y', 'z'].map(a => Math.min(p[a][1], q[a][1]) - Math.max(p[a][0], q[a][0])); if (o.some(v => v <= .5)) continue;
         const qt = ['x', 'y', 'z'].reduce((m, a) => q[a][1] - q[a][0] < q[m][1] - q[m][0] ? a : m, 'x'), ax = ['x', 'y', 'z'].filter(a => a !== qt).reduce((m, a) => p[a][1] - p[a][0] < p[m][1] - p[m][0] ? a : m);   // cắt theo cạnh mỏng của tấm kia (trừ chiều dày của chính ván che)
         if (p[ax][0] > q[ax][0] + 1 && p[ax][1] < q[ax][1] - 1) { const q2 = {...q, x: [...q.x], y: [...q.y], z: [...q.z]}; q2[ax][0] = p[ax][1]; q[ax][1] = p[ax][0]; out.push(q2); QL.push(q2); }   // tấm kia nằm giữa: tách 2 đoạn
@@ -2224,7 +2231,7 @@
         const CB = Math.min(...D.map(b => b.v[0])), FV = Math.max(...D.map(b => b.v[1])), R = row[D[0].w + '|' + D[0].m[1]];
         for (const b of g) if (/^(Hồi|Nóc|Đáy|Giằng trước)$/.test(b.n) && b.k === 'body') {
           if ((!lot || tl(b)) && b.v[1] > CB + .5 && !(b.n === 'Hồi' && !D.some(q => Math.min(q.u[1], b.u[1]) - Math.max(q.u[0], b.u[0]) > .5))) say('Phủ: ' + tag(b) + ' nhô trước mặt sau cánh (v=' + b.v[1] + ' > ' + CB + ')');
-          if (lot && !tl(b) && b.v[1] < FV - .5 && !g.some(q => q.n === b.n && q.v[1] >= FV - .5 && q.y[0] < b.y[1] + .5 && q.y[1] > b.y[0] - .5)) say('Lọt: ' + tag(b) + ' lùi sau mặt cánh (v=' + b.v[1] + ' < ' + FV + ')'); }
+          if (lot && !tl(b) && b.v[1] < FV - .5 && !g.some(q => (q.n === b.n || b.n === 'Hồi' && q.n === 'Nẹp hồi' && Math.abs(q.u[0] - b.u[0]) < .5) && q.v[1] >= FV - .5 && q.y[0] < b.y[1] + .5 && q.y[1] > b.y[0] - .5)) say('Lọt: ' + tag(b) + ' lùi sau mặt cánh (v=' + b.v[1] + ' < ' + FV + ')'); }
         for (const h of g) if (h.hoi && !lot && h.v[1] <= CB + .5) {   // hồi phủ: bề ngang hồi phải nằm sau cánh / lợi gỗ / ván che / nẹp (chừa khe ≤ 3)
           const cv = R.filter(q => q.m && q.v[0] >= h.v[1] - .5 && q.v[1] > h.v[1] && ov(h, q) >= 50 && (q.k === 'front' && /^(Cánh|Mặt|Ván bù)/.test(q.n) || /^(Lợi gỗ|Ván che góc|Nẹp góc|Nẹp giáp tường)$/.test(q.n))).map(q => [mn(q) - 2, mx(q) + 2]).sort((p, q) => p[0] - q[0]);
           for (const q of R) if (q.n === 'Lợi gỗ' && q.m && q.m[2] !== h.m[2] && (Math.abs(mx(q) - mn(h)) < 40 || Math.abs(mn(q) - mx(h)) < 40) && ov(h, q) >= 50) say('Phủ: lợi gỗ chen giữa 2 tủ kề, cánh phải phủ hồi ' + tag(h));

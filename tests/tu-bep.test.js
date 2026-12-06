@@ -428,8 +428,13 @@ test('tủ bếp: 3D theo tuỳ chọn – lọt hồi, huỳnh pano, khe móc /
   const dot = a.find(x => x.n === 'Đợt trên tủ lạnh'), fm = dot.m;
   assert.equal(Math.min(...a.filter(x => x.n === 'Cánh' && x.m.join() === fm.join()).map(x => x.y[0])), dot.y[0]);
   assert.ok(run({khe: true}).some(x => x.cf && x.cf.some(c => c.a === 'y' && !c.end) && x.m[1] === 'up'), 'hàng kho tủ trên: mép dưới cánh vát');
-  const hoi = m => Math.max(...m.filter(x => /^Hồi/.test(x.n) && x.m[0] === 0 && x.m[1] === 'lo' && x.m[2] === 1).map(x => x.z[1]));
-  assert.equal(hoi(b) - hoi(a), 18);
+  const hoi = m => Math.max(...m.filter(x => /^(Hồi|Nẹp hồi)/.test(x.n) && x.m[0] === 0 && x.m[1] === 'lo' && x.m[2] === 1).map(x => x.z[1]));
+  assert.equal(hoi(b) - hoi(a), 18, 'lọt: hồi + nẹp hồi ra tới mặt cánh');
+  assert.ok(b.some(x => x.n === 'Nẹp hồi' && x.bo) && b.some(x => x.n === 'Đáy' && x.bo && x.m[1] === 'lo'), 'lọt, thùng khác màu cánh: nẹp hồi + đáy tủ dưới màu cánh');
+  const sm = K.normalize(Object.assign(K.sampleL(), {opt: {lot: true}, mat: {lf: {n: 'A'}, lb: {n: 'A'}}}));
+  assert.ok(!K.model(sm).some(x => x.n === 'Nẹp hồi' && x.m[1] === 'lo'), 'cùng vật liệu: không nẹp hồi');
+  const tr = K.model(K.normalize(K.sampleL())).filter(x => x.n === 'Hồi' && x.m[1] === 'up' && x.y[1] >= 2700);
+  assert.ok(tr.length <= 4, 'có trương: chỉ hồi đầu dãy lên trần');
 });
 
 test('hút mùi âm tủ / hở khớp 2D, giằng nhô 20 sát kẹp lợi, tường đầu dãy + cảnh báo tủ lạnh, mặt đứng bỏ cánh', () => {
