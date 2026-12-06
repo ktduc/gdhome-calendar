@@ -134,7 +134,7 @@ test('khe cánh: mặc định 0 (cánh sát nhau), tuỳ chọn 2 / 3 tách đ�
 test('kẹp lợi luôn 20 × 20 ở cả phủ lẫn lọt; lọt: đá đua ra 602 để kẹp lợi nằm ngoài mặt gỗ 582', () => {
   for (const lot of [false, true]) { const st = mk(K.sampleU, s => { s.island = true; s.opt.lot = lot; }), M = K.model(st);
     for (const b of M.filter(b => b.n === 'Kẹp lợi' && !b.pl)) { assert.equal(b.y[1] - b.y[0], 20); assert.equal(Math.min(b.u[1] - b.u[0], b.v[1] - b.v[0]), 20, 'dày 20 (lot=' + lot + ')'); }
-    if (lot) assert.ok(M.some(b => b.n === 'Kẹp lợi' && b.w === 0 && b.v[0] === 582 && b.v[1] === 602));
+    if (lot) assert.ok(M.some(b => b.n === 'Kẹp lợi' && b.w === 0 && b.v[0] === 602 && b.v[1] === 622), 'mẫu U có máy rửa bát: mặt gỗ 600, lọt đá ra 622');
     assert.deepEqual(K.audit(st), []); }
 });
 
@@ -259,4 +259,17 @@ test('Bảng trong bản vẽ: đá – ốp · phụ kiện (mã tự ghi, gi�
   assert.ok(tb.r.some(r => r.c[0] === 'Bếp') && tb.r.some(r => r.c[0] === 'Chậu rửa'));
   assert.equal(K.tsv(pk).split('\n')[0], 'Phụ kiện\tSố lượng\tMã (bấm để ghi)');
   const svg = K.drawSvg(st, null, true); assert.ok(svg.includes('data-qcopy="tb"') && svg.includes('class="kb-qred"') && !/NaN|undefined/.test(svg));
+});
+
+test('máy rửa bát 600 × 600: có máy thì mặt cánh tủ dưới 600 bằng mặt máy, đá đua 20 -> 620; không máy giữ 582 / 600', () => {
+  const no = mk(K.sampleL), Mn = K.model(no);
+  assert.ok(Mn.filter(b => b.k === 'front' && b.m?.[1] === 'lo' && b.y[1] < 900).every(b => b.v[1] === 582));
+  assert.ok(Mn.filter(b => b.n === 'Đá').every(b => b.v[1] === 600));
+  const st = mk(K.sampleL, s => { s.walls[0].lo.splice(1, 0, {t: 'mrb', w: 600}); s.walls[0].lo.pop(); }), M = K.model(st);
+  const mi = st.walls[0].lo.findIndex(x => x.t === 'mrb'), mine = M.filter(b => String(b.m) === String([0, 'lo', mi]));
+  const mrb = mine.find(b => b.k === 'app' && b.n === 'MRB'), face = mine.find(b => b.n === 'Mặt máy');
+  assert.deepEqual([mrb.u[1] - mrb.u[0], face.v[1] - mrb.v[0]], [600, 600], 'máy rộng 600, sâu 600 gồm mặt máy');
+  assert.ok(M.filter(b => b.k === 'front' && b.m?.[1] === 'lo' && b.y[1] < 900).every(b => b.v[1] === 600), 'mọi mặt cánh tủ dưới = 600');
+  assert.ok(M.filter(b => b.n === 'Đá' && !b.pl).every(b => b.v[1] === 620), 'đá 620');
+  assert.deepEqual(K.audit(st), []);
 });

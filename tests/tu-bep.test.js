@@ -212,7 +212,7 @@ test('tủ bếp: thao tác ngẫu nhiên giữ bất biến', () => {
         const w = st.walls[c];
         if (K.cs(st, c)) { assert.ok(K.TYPES[w.lo[0].t].corner, tag + ' góc dưới ' + c); if (w.up.length) assert.equal(w.up[0].t, 'tcg', tag + ' góc trên ' + c); }
         if (K.cE(st, c)) { assert.ok(K.TYPES[w.lo.at(-1).t].corner, tag + ' góc dưới cuối ' + c); if (w.up.length) assert.equal(w.up.at(-1).t, 'tcg', tag + ' góc trên cuối ' + c); }
-        if (K.vS(st, c)) for (const r of ['lo', 'up']) if (w[r].length) assert.deepEqual([w[r][0].t, w[r][0].w], ['trong', K.D[r]], tag + ' đầu bị che ' + c + r);
+        if (K.vS(st, c)) for (const r of ['lo', 'up']) if (w[r].length) assert.deepEqual([w[r][0].t, w[r][0].w], ['trong', r === 'lo' ? K.DLo(st) : K.D.up], tag + ' đầu bị che ' + c + r);
         if (!K.cs(st, c) && !K.cE(st, c) && (st.shape === 'L' || st.shape === 'U')) assert.ok(![...w.lo, ...w.up].some(x => K.TYPES[x.t].corner), tag + ' tường không giữ góc thì không có tủ góc ' + c);
       }
       assert.deepEqual(st.walls[3].up, [], tag + ' đảo không có tủ trên');
@@ -229,7 +229,7 @@ test('tủ bếp: chữ U, song song, bàn đảo', () => {
   assert.deepEqual(K.warnings(u).filter(w => !/ốp kính|mặt đá dài/.test(w)), [], 'mẫu chữ U hợp lệ (ốp kính dài > 2440 chỉ nhắc ghép mạch)');
   assert.deepEqual(K.act(u), [0, 1, 2]);
   assert.equal(u.walls[2].lo[0].t, 'goc', 'tường 3 bắt đầu bằng tủ góc');
-  assert.equal(K.limit(u, 0, 'lo'), 3600 - 600, 'tường 1 chữ U: đầu phải bị tủ góc tường 3 che');
+  assert.equal(K.limit(u, 0, 'lo'), 3600 - 620, 'tường 1 chữ U: đầu phải bị tủ góc tường 3 che (mẫu có máy rửa bát: tủ dưới sâu 620)');
   assert.equal(K.limit(u, 0, 'up'), 3600 - 350);
   assert.equal(K.limit(u, 2, 'lo'), 2400, 'tường 3 không bị che');
   const isl = K.normalize({...K.sampleU(), island: true, aisle: 800, walls: [...K.sampleU().walls.slice(0, 3), {len: 2000, lo: [{t: 'nk', w: 600}], up: [{t: 'tc', w: 600}]}]});
@@ -276,7 +276,7 @@ test('tủ bếp: chỉnh lối đi đầu đảo, link giữ nguyên', () => {
   const st = K.normalize({...K.sampleU(), island: true, ix: 300});
   const I = K.islX(st);
   assert.equal(I.l, 300);
-  assert.equal(I.x0, K.D.lo + 300);
+  assert.equal(I.x0, K.DLo(st) + 300);
   assert.equal(K.decode(K.encode(st)).ix, 300);
   assert.equal(K.normalize({...K.sampleU(), island: true}).ix, null, 'mặc định đảo ở giữa');
   assert.ok(K.warnings(st).some(w => /Lối đi đầu đảo/.test(w)));

@@ -9,3 +9,13 @@ test('lõi tủ: chia đều giữ tổng, Ctrl chọn thêm / bỏ', () => {
   assert.deepEqual(C.toggle([1, 2, 3], 2, eq), [1, 3]);
   assert.match(C.dim(0, 0, 600, 0, 'h', -100), /data-d="0 0 600 0 -100 h"/);
 });
+
+test('AutoCAD: nét bị tấm vẽ sau che thì cắt bỏ đoạn khuất, nét trùng mép tấm che giữ nguyên', () => {
+  const {cadClip} = require('../tu-core');
+  // đợt ngang 0..840 tại y 400, 2 cánh che 0..438 và 438..876 (y 40..850): khuất hết
+  assert.deepEqual(cadClip([0, 400, 840, 400], [[0, 40, 438, 850], [438, 40, 876, 850]]), []);
+  // hồi cao 0..2700 sau cánh 40..850: chỉ còn đoạn lộ trên / dưới
+  assert.deepEqual(cadClip([5, 0, 5, 2700], [[0, 40, 438, 850]]), [[5, 0, 5, 40], [5, 850, 5, 2700]]);
+  // nét trùng mép cánh: giữ
+  assert.deepEqual(cadClip([0, 40, 438, 40], [[0, 40, 438, 850]]), [[0, 40, 438, 40]]);
+});

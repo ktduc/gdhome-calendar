@@ -53,28 +53,51 @@
 
   // ---------- xuất AutoCAD: đọc hình đang vẽ (đã có toạ độ thật mm) -> dòng lệnh AutoLISP dán vào ô Command ----------
   // Mỗi dòng 1 biểu thức: nét = entmake (LINE / LWPOLYLINE / CIRCLE / TEXT font Arial), kích thước = DIMLINEAR thật. Đặt bên phải bản vẽ đang có, gói 1 lần Undo.
-  // bộ layer GD HOME (đã có trong bản vẽ mẫu: giữ màu / nét của anh; chưa có thì tạo mới): đồ nội thất, nét mảnh, khuất (nét đứt),
-  // chữ, cắt đồ nội thất, dim (style GD-20 nếu có), tường, thiết bị
-  const CAD_LAYERS = [['-GD-DO NOI THAT', 7], ['-GD-MANH', 8], ['-GD-KHUAT', 6], ['-GD-TEXT', 2], ['-GD-CAT DNT', 4], ['-GD-DIM', 3], ['-GD-TUONG', 7], ['-GD-THIET BI', 5]];
+  // bộ layer GD HOME theo bảng layer của anh (bản vẽ đã có thì giữ nguyên thông số layer; chưa có thì tạo đúng màu / nét như bảng).
+  // Mọi đối tượng màu / nét / độ dày ByLayer. Chỉ số: 0 đồ nội thất, 1 nét mảnh, 2 khuất (hướng mở cánh / kéo, tủ trên ở mặt bằng, góc mù),
+  // 3 chữ, 4 cắt đồ nội thất, 5 dim (style GD-20 nếu có), 6 tường, 7 thiết bị, 8 nét thấy (mặt cắt)
+  const CAD_LAYERS = [['-GD-DO NOI THAT', 27], ['-GD-MANH', 149], ['-GD-KHUAT', 247, 'HIDDEN2'], ['-GD-TEXT', 145], ['-GD-CAT DNT', 42], ['-GD-DIM', 16], ['-GD-TUONG', 255], ['-GD-THIET BI', 146], ['-GD-THAY', 155]];
+  // mặt đứng: tấm đặc vẽ sau che nét các tấm vẽ trước (SVG che bằng màu tô, AutoCAD không có) -> cắt bỏ đoạn nét nằm trong tấm che
+  const CAD_COVER = '.kb-door, .kb-plinth, .kb-panel, .kb-pvc, .kb-app, .kb-top, .kb-stone, .kb-cap, .kb-splash';
+  // đoạn thẳng ngang / dọc [x1, y1, x2, y2] trừ phần nằm hẳn trong các hình chữ nhật che R [x0, y0, x1, y1] (nét trùng mép tấm che vẫn giữ)
+  function cadClip(sg, R, e = .5) {
+    const hz = Math.abs(sg[1] - sg[3]) < e, vt = Math.abs(sg[0] - sg[2]) < e;
+    if (!hz && !vt) return [sg];
+    const [i, j] = hz ? [0, 1] : [1, 0], c = sg[j];
+    let iv = [[Math.min(sg[i], sg[i + 2]), Math.max(sg[i], sg[i + 2])]];
+    for (const r of R) {
+      if (!(c > r[j] + e && c < r[j + 2] - e)) continue;
+      iv = iv.flatMap(([a, b]) => b <= r[i] + e || a >= r[i + 2] - e ? [[a, b]] : [[a, Math.max(a, r[i])], [Math.min(b, r[i + 2]), b]].filter(([p, q]) => q - p > e));
+    }
+    return iv.map(([a, b]) => hz ? [a, c, b, c] : [c, a, c, b]);
+  }
   function cadScript(svg) {
     const inv = svg.getScreenCTM().inverse(), items = [];
     const tr = (m, x, y) => { const p = new DOMPoint(x, y).matrixTransform(m); return [p.x, -p.y]; };
     const num = (v, d = 1) => (+v).toFixed(d);
     const str = t => '"' + String(t).replace(/[\\"]/g, c => '\\' + c).replace(/[^\x20-\x7e]/g, c => '\\\\U+' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')) + '"';
-    const layer = el => el.matches('text') ? 3 : el.matches('.kb-wall, .kb-wallp') ? 6 : el.closest('.kb-secd') && !el.closest('.kb-cutp') || el.matches('.kb-cut') ? 4
-      : el.matches('.kb-sym') ? 2 : el.matches('.kb-app, .kb-burner, .kb-sink') ? 7 : el.matches('.kb-lead, .kb-pdiv, .kb-up-plan, .kb-blind, .kb-sv, .kb-pano') ? 1 : 0;
+    const layer = el => el.matches('text') ? 3 : el.matches('.kb-wall, .kb-wallp') ? 6 : el.matches('.kb-sv') ? 8 : el.closest('.kb-secd') && !el.closest('.kb-cutp') || el.matches('.kb-cut') ? 4
+      : el.matches('.kb-sym, .kb-up-plan, .kb-blind') ? 2 : el.matches('.kb-app, .kb-burner, .kb-sink') ? 7 : el.matches('.kb-lead, .kb-pdiv, .kb-pano, .kb-qtb, .kb-qth') ? 1 : 0;
+    // tấm che từng mặt đứng (theo thứ tự vẽ), toạ độ CAD
+    const els = [...svg.querySelectorAll('rect, line, circle, polygon, path, text')], cov = new Map();
+    const elevOf = el => { const g = el.closest('[data-layer]'); return g && /^elev/.test(g.dataset.layer) && !el.closest('.kb-secg') ? g : null; };
+    const bb = el => { const m = inv.multiply(el.getScreenCTM()), g = k => +el.getAttribute(k) || 0, p = tr(m, g('x'), g('y')), q = tr(m, g('x') + g('width'), g('y') + g('height')); return [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])]; };
+    els.forEach((el, i) => { const g = el.tagName === 'rect' && el.matches(CAD_COVER) && elevOf(el); if (g && +getComputedStyle(el).opacity > .9) { if (!cov.has(g)) cov.set(g, []); cov.get(g).push([i, bb(el)]); } });
+    const hid = (el, i) => { const g = elevOf(el); return g && cov.has(g) ? cov.get(g).filter(c => c[0] > i).map(c => c[1]) : []; };
     const A = (k, la, ...v) => items.push({k, la, v});
-    for (const el of svg.querySelectorAll('rect, line, circle, polygon, path, text')) {
-      if (el.closest('.kb-human, .kb-gio, .is-hid, .kb-dg, .kb-wa, .kb-qcopy, .kb-qhit, .kb-hitbox, title') || el.matches('.kb-floorp, .kb-dimline, .kb-glass, .kb-leaddot') || (el.matches('.kb-dim') && !el.matches('.kb-ttl, .kb-qs'))) continue;
-      if (el.tagName !== 'text') { const cs = getComputedStyle(el), no = c => !c || c === 'none' || c === 'transparent' || /,\s*0\)$/.test(c); if (no(cs.stroke) && no(cs.fill) || cs.display === 'none' || +cs.opacity === 0) continue; }   // nét vô hình (vùng bấm chọn tủ, mạch kéo…) không xuất
+    els.forEach((el, ei) => {
+      if (el.closest('.kb-human, .kb-gio, .is-hid, .kb-dg, .kb-wa, .kb-qcopy, .kb-qhit, .kb-hitbox, title') || el.matches('.kb-floorp, .kb-dimline, .kb-glass, .kb-leaddot') || (el.matches('.kb-dim') && !el.matches('.kb-ttl, .kb-qs'))) return;
+      if (el.tagName !== 'text') { const cs = getComputedStyle(el), no = c => !c || c === 'none' || c === 'transparent' || /,\s*0\)$/.test(c); if (no(cs.stroke) && no(cs.fill) || cs.display === 'none' || +cs.opacity === 0) return; }   // nét vô hình (vùng bấm chọn tủ, mạch kéo…) không xuất
       const m = inv.multiply(el.getScreenCTM()), la = layer(el), g = k => +el.getAttribute(k) || 0;
-      if (el.tagName === 'rect') { const x = g('x'), y = g('y'), w = g('width'), h = g('height'); if (w > 0 && h > 0) A('P', la, 1, ...[[x, y], [x + w, y], [x + w, y + h], [x, y + h]].flatMap(([a, b]) => tr(m, a, b))); }
-      else if (el.tagName === 'line') A('L', la, ...tr(m, g('x1'), g('y1')), ...tr(m, g('x2'), g('y2')));
+      const R = hid(el, ei), lines = sg => R.length ? cadClip(sg, R).forEach(q => A('L', la, ...q)) : A('L', la, ...sg);
+      if (el.tagName === 'rect') { const x = g('x'), y = g('y'), w = g('width'), h = g('height'); if (w > 0 && h > 0) { const P = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(([a, b]) => tr(m, a, b)), r = bb(el);
+          if (!R.some(c => c[0] < r[2] && r[0] < c[2] && c[1] < r[3] && r[1] < c[3])) A('P', la, 1, ...P.flat()); else P.forEach((p, k) => lines([...p, ...P[(k + 1) % 4]])); } }   // bị che 1 phần: tách 4 cạnh, cắt đoạn khuất
+      else if (el.tagName === 'line') lines([...tr(m, g('x1'), g('y1')), ...tr(m, g('x2'), g('y2'))]);
       else if (el.tagName === 'circle') A('C', la, ...tr(m, g('cx'), g('cy')), g('r') * Math.hypot(m.a, m.b));
       else if (el.tagName === 'polygon') { const p = (el.getAttribute('points') || '').trim().split(/[\s,]+/).map(Number); A('P', la, 1, ...p.flatMap((v, i) => i % 2 ? [] : tr(m, v, p[i + 1]))); }
       else if (el.tagName === 'path') {
         const d = el.getAttribute('d') || '';
-        if (/[^MLZHV\d\s.,-]/i.test(d)) continue;
+        if (/[^MLZHV\d\s.,-]/i.test(d)) return;
         let cur = [], x = 0, y = 0;
         const end = c => { if (cur.length >= 4) A('P', la, c ? 1 : 0, ...cur); cur = []; };
         for (const [, c, a, b] of d.matchAll(/([MLHVZ])\s*(-?[\d.]+)?[\s,]*(-?[\d.]+)?/gi)) {
@@ -89,7 +112,7 @@
         const cs = getComputedStyle(el), [px, py] = tr(m, g('x'), g('y')), sc = Math.hypot(m.a, m.b);
         A('T', 3, px, py, parseFloat(cs.fontSize) * sc * .72, -Math.atan2(m.b, m.a), {start: 0, end: 2}[cs.textAnchor] ?? 1, /middle|central/.test(cs.dominantBaseline) ? 2 : 0, el.textContent.trim());
       }
-    }
+    });
     for (const gd of svg.querySelectorAll('.kb-dg')) {
       const [x1, y1, x2, y2, a] = gd.dataset.d.split(' ').map(Number), o = gd.dataset.d.split(' ')[5], m = inv.multiply(gd.getScreenCTM());
       A('D', 5, ...tr(m, x1, y1), ...tr(m, x2, y2), ...(o === 'h' ? tr(m, (x1 + x2) / 2, a) : tr(m, a, (y1 + y2) / 2)), o === 'h' ? '_H' : '_V');
@@ -103,17 +126,17 @@
     const out = [
       '(progn (vl-load-com) (setq gdh-v (list ' + VARS + ') gdh-o (mapcar (quote getvar) gdh-v)) (setvar "CMDECHO" 0) (setvar "OSMODE" 0) (command "_.UNDO" "_BE")' +
         ' (if (not (tblsearch "STYLE" "GDH")) (entmake (list (cons 0 "STYLE") (cons 100 "AcDbSymbolTableRecord") (cons 100 "AcDbTextStyleTableRecord") (cons 2 "GDH") (cons 70 0) (cons 40 0.0) (cons 41 1.0) (cons 50 0.0) (cons 71 0) (cons 42 2.5) (cons 3 "arial.ttf") (cons 4 ""))))' +
-        ' (if (not (tblsearch "LTYPE" "DASHED")) (vl-catch-all-apply (function (lambda () (vla-load (vla-get-linetypes (vla-get-activedocument (vlax-get-acad-object))) "DASHED" "acadiso.lin")))))' +
+        ' (foreach t0 (list "HIDDEN2" "DASHED") (if (not (tblsearch "LTYPE" t0)) (vl-catch-all-apply (function (lambda () (vla-load (vla-get-linetypes (vla-get-activedocument (vlax-get-acad-object))) t0 "acadiso.lin"))))))' +
         ' (setq gdh-ly (list ' + CAD_LAYERS.map(l => '"' + l[0] + '"').join(' ') + '))' +
-        ' (foreach l (list ' + CAD_LAYERS.map(l => '(list "' + l[0] + '" ' + l[1] + ')').join(' ') + ') (if (not (tblsearch "LAYER" (car l))) (entmake (list (cons 0 "LAYER") (cons 100 "AcDbSymbolTableRecord") (cons 100 "AcDbLayerTableRecord") (cons 2 (car l)) (cons 70 0) (cons 62 (cadr l)) (cons 6 (if (and (= (car l) "-GD-KHUAT") (tblsearch "LTYPE" "DASHED")) "DASHED" "Continuous"))))))' +
+        ' (foreach l (list ' + CAD_LAYERS.map(l => '(list "' + l[0] + '" ' + l[1] + ' "' + (l[2] || 'Continuous') + '")').join(' ') + ') (if (not (tblsearch "LAYER" (car l))) (entmake (list (cons 0 "LAYER") (cons 100 "AcDbSymbolTableRecord") (cons 100 "AcDbLayerTableRecord") (cons 2 (car l)) (cons 70 0) (cons 62 (cadr l)) (cons 6 (cond ((tblsearch "LTYPE" (caddr l)) (caddr l)) ((and (/= (caddr l) "Continuous") (tblsearch "LTYPE" "DASHED")) "DASHED") ("Continuous")))))))' +
         ' (setq gdh-a (getvar "EXTMIN") gdh-z (getvar "EXTMAX") gdh-b (if (and (> (car gdh-z) (car gdh-a)) (< (car gdh-z) 1e15)) (list (+ (car gdh-z) 3000.0) (cadr gdh-a)) (list 0.0 0.0)))' +
         // dim theo style GD-20 của anh; bản vẽ chưa có style đó thì dùng thông số tạm
         ' (setq gdh-ds (getvar "DIMSTYLE")) (if (tblsearch "DIMSTYLE" "GD-20") (command "_.-DIMSTYLE" "_R" "GD-20")' +
         ' (progn (setvar "DIMSCALE" 25.0) (setvar "DIMTSZ" 0.8) (setvar "DIMTAD" 1) (setvar "DIMTIH" 0) (setvar "DIMTOH" 0) (setvar "DIMDEC" 0) (setvar "DIMTXSTY" "GDH") (setvar "DIMEXO" 0.6) (setvar "DIMEXE" 1.0) (setvar "DIMGAP" 0.4)))' +
         ' (defun gdh-p (x y) (list (+ x (car gdh-b)) (+ y (cadr gdh-b)) 0.0)) (defun gdh-q (x y) (list (+ x (car gdh-b)) (+ y (cadr gdh-b))))' +
-        ' (defun gdh (k la r / ps c lt) (setq lt (if (= la 2) (list (cons 48 10.0)) nil) la (nth la gdh-ly)) (cond' +
-        ' ((= k "L") (entmake (append (list (cons 0 "LINE") (cons 8 la)) lt (list (cons 10 (gdh-p (nth 0 r) (nth 1 r))) (cons 11 (gdh-p (nth 2 r) (nth 3 r)))))))' +
-        ' ((= k "P") (setq c (car r) r (cdr r)) (while r (setq ps (cons (cons 10 (gdh-q (car r) (cadr r))) ps) r (cddr r))) (entmake (append (list (cons 0 "LWPOLYLINE") (cons 100 "AcDbEntity") (cons 8 la)) lt (list (cons 100 "AcDbPolyline") (cons 90 (length ps)) (cons 70 (if lt (+ c 128) c))) (reverse ps))))' +
+        ' (defun gdh (k la r / ps c lt) (setq lt (= la 2) la (nth la gdh-ly)) (cond' +
+        ' ((= k "L") (entmake (append (list (cons 0 "LINE") (cons 8 la)) (list (cons 10 (gdh-p (nth 0 r) (nth 1 r))) (cons 11 (gdh-p (nth 2 r) (nth 3 r)))))))' +
+        ' ((= k "P") (setq c (car r) r (cdr r)) (while r (setq ps (cons (cons 10 (gdh-q (car r) (cadr r))) ps) r (cddr r))) (entmake (append (list (cons 0 "LWPOLYLINE") (cons 100 "AcDbEntity") (cons 8 la)) (list (cons 100 "AcDbPolyline") (cons 90 (length ps)) (cons 70 (if lt (+ c 128) c))) (reverse ps))))' +
         ' ((= k "C") (entmake (list (cons 0 "CIRCLE") (cons 8 la) (cons 10 (gdh-p (nth 0 r) (nth 1 r))) (cons 40 (nth 2 r)))))' +
         ' ((= k "T") (setq c (gdh-p (nth 0 r) (nth 1 r))) (entmake (list (cons 0 "TEXT") (cons 8 la) (cons 10 c) (cons 11 c) (cons 40 (nth 2 r)) (cons 50 (nth 3 r)) (cons 7 "GDH") (cons 72 (nth 4 r)) (cons 73 (nth 5 r)) (cons 1 (nth 6 r)))))' +
         ' ((= k "D") (setvar "CLAYER" la) (command "_.DIMLINEAR" (gdh-p (nth 0 r) (nth 1 r)) (gdh-p (nth 2 r) (nth 3 r)) (nth 6 r) (gdh-p (nth 4 r) (nth 5 r)))))) (princ))',
@@ -317,7 +340,7 @@
     counter: 850, counterMrb: {tao: 860, giu: 890, ban: 860},   // mặt bếp; máy rửa bát tháo nắp / giữ nắp / bán âm
     stone: 20, apron: 20,                       // đá 20 + kẹp lợi 20 (nhìn dày 40)
     gap: 600,                                   // hở tủ dưới -> tủ trên
-    depth: {lo: 600, up: 350},
+    depth: {lo: 600, up: 350}, dwDepth: 600, dwOver: 20,   // máy rửa bát sâu 600 (gồm mặt máy) -> mặt cánh tủ dưới 600, đá đua 20
     corner: 582,                                // phần khuất tủ góc dưới = 600 - cánh 18
     nepGoc: {khe: 20, tay: 40},                 // nẹp góc: khe móc / tay nắm, núm
     ceil: 2700, ceilMin: 2200, ceilMax: 4500, cap: 40,
@@ -391,7 +414,7 @@
       say('Ít liên kết: ' + nm(a) + ' (' + n + ')' + (g <= 100 ? ' · khe ' + mm(g) + ' mm' : '')); }
     return out;
   }
-  const api = {physics, n, clamp, esc, mmList, mmGroups, dim, chainH, chainV, uniq, zoomPan, cadScript, evenW, toggle, ui, method: METHOD, methodOf};
+  const api = {physics, n, clamp, esc, mmList, mmGroups, dim, chainH, chainV, uniq, zoomPan, cadScript, cadClip, evenW, toggle, ui, method: METHOD, methodOf};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GDCabinet = api;
 })(typeof window !== 'undefined' ? window : globalThis);
