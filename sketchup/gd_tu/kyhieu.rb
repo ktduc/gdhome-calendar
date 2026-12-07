@@ -36,6 +36,7 @@ module GDHome
       p = b.center.transform(t)
       s = (p - c).dot(ax[ti])
       s = -ax[ti].y if s.abs < 1e-6 # cánh rời: mặt trước quay về -Y (hướng nhìn Front của SketchUp)
+      s = ra_dot(e, t, ax[ti]) || s   # hướng mặt lưu lúc dựng (tủ góc: tay bên quay mặt trục x)
       out = s >= 0 ? 1 : -1
       mm = ->(v, i) { v / MM / sc[i] } # mm -> đơn vị nội bộ theo trục i của cánh
       f = (out > 0 ? up[ti] : lo[ti]) + out * mm.call(0.5, ti)
@@ -112,6 +113,15 @@ module GDHome
     end
 
     # pháp tuyến mặt cánh (thế giới, quay ra ngoài thùng)
+    # GD.ra [x, y]: hướng mặt cánh ra ngoài trong toạ độ khối cha (plugin GD Khối ghi lúc dựng) -> tích vô hướng với v (thế giới)
+    def self.ra_dot(e, t, v)
+      ra = e.get_attribute(DICT, 'ra')
+      return nil unless ra.is_a?(Array) && ra.size >= 2
+      w = Geom::Vector3d.new(ra[0].to_f, ra[1].to_f, 0).transform(t)
+      d = w.dot(v)
+      d.abs < 1e-6 ? nil : d
+    end
+
     def self.front_n(e, t, c)
       b = e.definition.bounds
       sc = scale3(t)
@@ -119,6 +129,7 @@ module GDHome
       n = axes(t)[sz.index(sz.min)]
       s = (b.center.transform(t) - c).dot(n)
       s = -n.y if s.abs < 1e-6
+      s = ra_dot(e, t, n) || s
       s >= 0 ? n : n.reverse
     end
 

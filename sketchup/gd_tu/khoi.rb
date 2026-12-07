@@ -46,6 +46,17 @@ module GDHome
         f.pushpull(-(x1 - x0))
         return f
       end
+      if p['ho']   # mặt đá khoét lỗ (chậu, bếp): mặt đáy chữ nhật trừ các lỗ rồi đùn
+        f = ents.add_face([x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0])
+        p['ho'].each do |h|
+          hf = ents.add_face(h.map { |x, y| [x / MM, y / MM, z0] })
+          hf.erase! if hf&.valid?
+        end
+        f = ents.grep(Sketchup::Face).max_by(&:area)
+        f.reverse! if f.normal.z > 0
+        f.pushpull(-(z1 - z0))
+        return f
+      end
       cf = p['cf'] || []
       return solid(ents, p['p']) if cf.empty? || z1 - z0 < 0.6 || y1 - y0 < 0.004
       c = [13 / MM, y1 - y0].min   # vát 45° ở mép sau (y lớn, phía thùng)
@@ -128,6 +139,7 @@ module GDHome
         g.name = p['n']
         set_loai(g, p['loai'], p['mo']) if p['loai'] && LOAI[p['loai']]
         g.set_attribute(DICT, 'ao', 1) if p['ao']
+        g.set_attribute(DICT, 'ra', p['ra']) if p['ra']
       end
       paint_one(e, it['cfg']['mat']) if it['cfg']['mat']
       e.name = it['name']
@@ -314,6 +326,42 @@ module GDHome
       (d['parts'] || []).size
     end
 
+    # bếp từ web: 1 group "Bếp …" (GD.bep = mã link) chứa mỗi module 1 group (GD.env), đặt cạnh phải model
+    def self.build_bep(d)
+      m = Sketchup.active_model
+      top = nil
+      op('GD: dựng bếp từ web') do
+        bx = m.entities.to_a.empty? ? nil : m.bounds
+        ox = bx ? bx.max.x + 1000 / MM : 0
+        top = m.entities.add_group
+        top.name = d['name']
+        top.set_attribute(DICT, 'bep', d['code'])
+        d['mods'].each do |md|
+          g = top.entities.add_group
+          g.name = md['name']
+          g.set_attribute(DICT, 'env', md['env'])
+          md['parts'].each do |p|
+            q = g.entities.add_group
+            next q.erase! unless part(q.entities, p)
+            q.name = p['n']
+            set_loai(q, p['loai'], p['mo']) if p['loai'] && LOAI[p['loai']]
+            q.set_attribute(DICT, 'ao', 1) if p['ao']
+            q.set_attribute(DICT, 'ra', p['ra']) if p['ra']
+          end
+        end
+        top.transform!(Geom::Transformation.translation([ox, 0, 0]))
+        ky_hieu(top.entities.grep(Sketchup::Group), top.entities, top.transformation, nil, { canh: 0, bl: 0, mo: 0 })
+      end
+      m.selection.clear
+      m.selection.add(top) if top
+      d['mods'].size
+    end
+
+    # khối tủ trong danh sách: bếp (GD.bep) thì lấy từng module bên trong
+    def self.cabs(list)
+      list.flat_map { |e| e.get_attribute(DICT, 'bep') ? e.definition.entities.select { |x| x.is_a?(Sketchup::Group) && x.get_attribute(DICT, 'env') } : [e] }
+    end
+
     def self.glass_mat
       m = Sketchup.active_model.materials
       m['GD Kính'] || m.add('GD Kính').tap { |x| x.color = Sketchup::Color.new(170, 210, 220); x.alpha = 0.35 }
@@ -329,7 +377,7 @@ module GDHome
       e.definition.entities.each do |g|
         next unless g.is_a?(Sketchup::Group) && !g.get_attribute(DICT, 'bao') && !g.get_attribute(DICT, 'kh')
         lo = loai_of(g)
-        next if SKIP.include?(lo) || g.material&.name == 'GD Cảnh báo'
+        next if lo.nil? || SKIP.include?(lo) || g.material&.name == 'GD Cảnh báo'   # chưa rõ loại (thiết bị, phụ kiện lạ): giữ nguyên
         v = FRONT.include?(lo) ? c : g.get_attribute(DICT, 'ao') ? a : t
         g.material = v if v
       end
@@ -339,8 +387,8 @@ module GDHome
       list = ksel
       return 0 if list.empty?
       op('GD: vật liệu tủ') do
+        cabs(list).each { |e| paint_one(e, mt) }
         list.each do |e|
-          paint_one(e, mt)
           cfg = (JSON.parse(e.get_attribute(DICT, 'khoi') || '{}') rescue {})
           e.set_attribute(DICT, 'khoi', cfg.merge('mat' => mt).to_json)   # Dựng lại giữ vật liệu
         end
@@ -355,7 +403,8 @@ module GDHome
     # mô phỏng sử dụng: t 0..1 – cánh mở quay quanh mép bản lề (≤ 95°), cánh lật lật lên, ngăn kéo kéo ra 80 % ray (thùng + tay nắm đi theo). t = 0 trả nguyên vị trí.
     def self.sim(t)
       list = ksel
-      list = Sketchup.active_model.active_entities.select { |x| inst?(x) && x.get_attribute(DICT, 'env') } if list.empty?
+      list = Sketchup.active_model.active_entities.select { |x| inst?(x) && (x.get_attribute(DICT, 'env') || x.get_attribute(DICT, 'bep')) } if list.empty?
+      list = cabs(list)
       quiet do
         Sketchup.active_model.start_operation('GD: mô phỏng', true, false, !@sim_new)
         @sim_new = false
@@ -386,24 +435,44 @@ module GDHome
         g.transformation = tr * t0.(g)
       end
       fronts = gs.select { |g| FRONT.include?(loai_of(g)) }
-      ins = ->(c, b) { c.x.between?(b.min.x - 0.01, b.max.x + 0.01) && c.z.between?(b.min.z - 0.01, b.max.z + 0.01) }
+      # tâm c nằm trong hình chiếu mặt cánh b (theo trục ngang của mặt + cao)
+      ins2 = lambda do |c, b, n|
+        h = n.x.abs > 0.5 ? c.y.between?(b.min.y - 0.01, b.max.y + 0.01) : c.x.between?(b.min.x - 0.01, b.max.x + 0.01)
+        h && c.z.between?(b.min.z - 0.01, b.max.z + 0.01)
+      end
       fronts.each do |f|
         b = bb.(f)
         lo = loai_of(f)
         mo = f.get_attribute(DICT, 'mo')
-        knobs = gs.select { |g| loai_of(g) == 'tay_nam' && ins.(bb.(g).center, b) && bb.(g).center.y <= b.max.y }
+        ra = f.get_attribute(DICT, 'ra') || [0, -1]
+        n = Geom::Vector3d.new(ra[0].to_f, ra[1].to_f, 0)
+        n.normalize!
+        rt = n.reverse * Z_AXIS   # phải (người nhìn mặt cánh)
+        ext = ->(v, mx) { (0..7).map { |i| b.corner(i) }.send(mx ? :max_by : :min_by) { |q| Geom::Vector3d.new(q.to_a).dot(v) } }
+        knobs = gs.select { |g| loai_of(g) == 'tay_nam' && ins2.(bb.(g).center, b, n) }
+        # xoay quanh trục qua điểm p: chọn chiều để điểm q đi ra phía trước (n)
+        turn = lambda do |pt, axis, q, ang|
+          r = Geom::Transformation.rotation(pt, axis, ang)
+          (q.transform(r) - q).dot(n) >= 0 ? r : Geom::Transformation.rotation(pt, axis, -ang)
+        end
         if lo == 'mat_nk'
-          box = gs.select { |g| %w[nk_thanh nk_day].include?(loai_of(g)) && ins.(bb.(g).center, b) }
-          d = box.map { |g| bb.(g).depth }.max || 300
-          mv = Geom::Transformation.translation([0, -d * 0.8 * t, 0])
+          box = gs.select { |g| %w[nk_thanh nk_day].include?(loai_of(g)) && ins2.(bb.(g).center, b, n) }
+          d = box.map { |g| bx = bb.(g); n.x.abs > 0.5 ? bx.width : bx.height }.max || (300 / MM)   # sâu thùng ngăn kéo theo hướng kéo
+          v = n.clone
+          v.length = [d * 0.8 * t, 0.001].max
+          mv = Geom::Transformation.translation(v)
           ([f] + box + knobs).each { |g| set.(g, mv) }
         elsif lo == 'canh_mo' && mo
-          a = 95.degrees * t * (mo == 'trai' ? -1 : 1)
-          px = mo == 'trai' ? b.min.x : b.max.x
-          r = Geom::Transformation.rotation([px, b.min.y, 0], Z_AXIS, a)
+          hp = ext.(rt, mo != 'trai')          # mép bản lề: trái = cực theo -phải
+          fp = ext.(rt, mo == 'trai')          # mép tự do
+          pv = ext.(n, true)                   # mặt trước
+          pt = Geom::Point3d.new(n.x.abs > 0.5 ? pv.x : hp.x, n.y.abs > 0.5 ? pv.y : hp.y, 0)
+          r = turn.(pt, Z_AXIS, Geom::Point3d.new(fp.x, fp.y, 0), 95.degrees * t)
           ([f] + knobs).each { |g| set.(g, r) }
         elsif lo == 'canh_lat'
-          r = Geom::Transformation.rotation([0, b.min.y, b.max.z], X_AXIS, -95.degrees * t)
+          pv = ext.(n, true)
+          pt = Geom::Point3d.new(pv.x, pv.y, b.max.z)
+          r = turn.(pt, rt, Geom::Point3d.new(pv.x, pv.y, b.min.z), 95.degrees * t)
           ([f] + knobs).each { |g| set.(g, r) }
         end
       end
@@ -458,6 +527,7 @@ module GDHome
       @kdlg.add_action_callback('clip') { |_c, s| clip(s) }
       @kdlg.add_action_callback('mats') { |_c| @kdlg.execute_script("GDKhoiUI.mats(#{mat_names.to_json})") }
       @kdlg.add_action_callback('paint') { |_c, s| @kdlg.execute_script("GDKhoiUI.painted(#{paint(JSON.parse(s))})") }
+      @kdlg.add_action_callback('bep') { |_c, s| @kdlg.execute_script("GDKhoiUI.bepDone(#{build_bep(JSON.parse(s))})") }
       @kdlg.add_action_callback('sim') { |_c, v| v.to_f <= 0 ? sim_reset : sim(v.to_f / 100) }
       @sobs ||= SelObs.new
       Sketchup.active_model.selection.add_observer(@sobs)

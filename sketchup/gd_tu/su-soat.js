@@ -70,11 +70,14 @@
         if (nm === 'sau') continue;   // lưng tủ áp tường; hậu thiếu đã có luật khác
         const cut = ax => [...new Set([lo[ax], hi[ax], ...L.flatMap(p => [p.w.min[ax], p.w.max[ax]])].map(v => Math.round(v * 10) / 10))].filter(v => v >= lo[ax] && v <= hi[ax]).sort((x, y) => x - y);
         // tấm che phía nhìn: nằm trong 1/4 ngoài cùng của khối theo hướng nhìn (hậu / hồi phía xa không tính là che mặt này)
-        const v = 3 - a - b, z4 = (hi[v] - lo[v]) / 4, near = ['trước', 'trái', 'dưới'].includes(nm) ? p => p.w.min[v] <= lo[v] + z4 : p => p.w.max[v] >= hi[v] - z4, Ln = L.filter(near);
+        const v = 3 - a - b, z4 = (hi[v] - lo[v]) / 4, near = ['trước', 'trái', 'dưới'].includes(nm) ? p => p.w.min[v] <= lo[v] + z4 : p => p.w.max[v] >= hi[v] - z4, fwd = ['trước', 'trái', 'dưới'].includes(nm), far = p => fwd ? p.w.min[v] >= hi[v] - z4 : p.w.max[v] <= lo[v] + z4;
+        // ô được che nếu tấm đầu tiên tia nhìn gặp là tấm che thật: ở 1/4 phía nhìn, là cánh, hoặc không phải hậu / tấm phía xa (tủ góc chữ L: tay sau lõm vào)
+        const cover = (ca, cb) => { const H = L.filter(p => p.w.min[a] <= ca && ca <= p.w.max[a] && p.w.min[b] <= cb && cb <= p.w.max[b]); if (!H.length) return false;
+          const p = H.reduce((m, q) => (fwd ? q.w.min[v] < m.w.min[v] : q.w.max[v] > m.w.max[v]) ? q : m); return near(p) || p.k === 'front' || p.loai !== 'hau' && !far(p); };
         const A = cut(a), B = cut(b), open = [];
         for (let i = 0; i + 1 < A.length; i++) for (let j = 0; j + 1 < B.length; j++) {
           const ca = (A[i] + A[i + 1]) / 2, cb = (B[j] + B[j + 1]) / 2;
-          if (!Ln.some(p => p.w.min[a] <= ca && ca <= p.w.max[a] && p.w.min[b] <= cb && cb <= p.w.max[b])) open.push([i, j]);
+          if (!cover(ca, cb)) open.push([i, j]);
         }
         // gộp ô hở liền nhau (4 hướng) thành vùng
         const key = (i, j) => i + ',' + j, set = new Set(open.map(q => key(...q))), seen = new Set();

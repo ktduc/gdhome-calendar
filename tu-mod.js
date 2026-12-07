@@ -56,7 +56,8 @@
       ends: [0, 1, 2].map(i => (+s.ends?.[i] || 0) & 3), own: [0, 1].map(i => s.own?.[i] ? 1 : 0),   // own[0]: góc trái tường 2 giữ góc · own[1]: góc phải tường 3 giữ góc (0 = tường 1)
       bs: {k: [0, 1, 2, 3].includes(+b.k) ? +b.k : 0, h: clamp(b.h ?? 600, 100, 1200), c: /^#[0-9a-f]{6}$/i.test(b.c || '') ? b.c : '#e3eaec', tw: clamp(b.tw ?? 300, 50, 1200), th: clamp(b.th ?? 600, 50, 1200), m: clamp(b.m ?? 2, 0, 10)},
       jt: {ct: [0, 1, 2, 3].map(i => arr(s.jt?.ct, i)), bs: [0, 1, 2].map(i => arr(s.jt?.bs, i))},   // mạch mặt đá / mạch ốp tự đặt (mm từ đầu trái dãy), trống = tự chia
-      corner: c ? {k: KINDS.includes(c.k) ? c.k : 'cao', a: clamp(c.a ?? 1000, 400, 2000), b: clamp(c.b ?? 1000, 400, 2000), d: clamp(c.d ?? 600, 250, 900), off: (Array.isArray(c.off) ? c.off : []).filter(p => PART[p]), ins: []} : null,
+      corner: c ? {k: KINDS.includes(c.k) ? c.k : 'cao', a: clamp(c.a ?? 1000, 400, 2000), b: clamp(c.b ?? 1000, 400, 2000), d: clamp(c.d ?? 600, 250, 900), off: (Array.isArray(c.off) ? c.off : []).filter(p => PART[p]), ins: [],
+        ...(() => { const x = normMod({...c, t: KINDS.includes(c.k) ? c.k : 'cao', w: 1000}), o = {}; for (const k of ['h', 'e', 'ch', 'trh', 'cl', 'cp', 'hb']) if (c[k] != null && x[k] != null) o[k] = x[k]; return o; })()} : null,   // cao / cách sàn / chân / trương / hậu riêng (plugin SketchUp); web không gửi thì như cũ
       mat: {lb: C.normMat1(s.mat?.lb ?? s.mat?.b), lf: C.normMat1(s.mat?.lf ?? s.mat?.f), ub: C.normMat1(s.mat?.ub), uf: C.normMat1(s.mat?.uf), st: C.normMat1(s.mat?.st)},
       opt: {gap: [0, 2, 3].includes(+op.gap) ? +op.gap : 0, tn: +op.tn === 1 ? 1 : 0, khe: !!op.khe, lot: !!op.lot, pano: !!op.pano, hs: HS[op.hs | 0] != null ? op.hs | 0 : 0},
       // mặt cắt: dọc {k: 'd', w tường, u vị trí dọc tường, f hướng nhìn ±1} · ngang (= mặt bằng cắt) {k: 'n', y cao}
@@ -279,7 +280,7 @@
     if (c) {
       // khối góc = 2 thùng chữ nhật ghép như tủ bếp: thùng A (tường 1) chạy kín vào góc, phần khuất che ván che góc 18 phẳng mặt cánh + nẹp góc;
       // thùng B (tường 2) áp vào trước ván che. Khối góc luôn cánh phủ (lọt hồi chưa áp)
-      const m = {...c, t: c.k, w: 0, h: c.k === 'thap' ? 850 : 300, e: 250, ins: [], nolot: 1}, L = lv(st, m), d = c.d, W1 = st.walls[1].len, FD = d + fr(st, m), NW = NWc(st);
+      const m = {...c, t: c.k, w: 0, h: c.h ?? (c.k === 'thap' ? 850 : 300), e: c.e ?? 250, ins: [], nolot: 1}, L = lv(st, m), d = c.d, W1 = st.walls[1].len, FD = d + fr(st, m), NW = NWc(st);
       const tl = x => !!x && (x.t === 'cao' || x.t === 'bo'), w0 = st.walls[0].mods[0], w1 = st.walls[1].mods.at(-1);
       const idA = Object.assign(['c'], {cw: 0, nolot: 1}), idB = Object.assign(['c'], {cw: 1, nolot: 1});
       box(frame(st, 0), {...m, off: m.off.filter(p => p !== 'hoiL'), dn: DK.c0 || 0}, 0, c.a, idA, null, {l: 1, r: tl(w0), f0: FD + (on(m, 'canh') ? NW : 0), t0: d});

@@ -52,7 +52,7 @@
     <label>Ô dưới <select id="nk"><option value="0">Cánh mở (tự động)</option>
     <option value="1">1 ngăn kéo</option><option value="2">2 ngăn kéo</option><option value="3">3 ngăn kéo</option><option value="4">4 ngăn kéo</option></select></label>
     <div class="row"><label title="Kiểu mặt cánh như bản vẽ tủ trên web">Mặt cánh <select id="hs"><option value="">Phẳng</option><option value="0">Pano ghép vuông</option><option value="1">Huỳnh vát</option><option value="2">Chỉ nổi (shaker)</option><option value="3">Huỳnh đôi</option><option value="4">Huỳnh kính</option><option value="5">Pano phẳng (lòng lõm)</option><option value="6">Pano ghép chéo</option></select></label></div>
-    <div class="row" data-t="cao thap"><label title="Ngăn kéo lộ dưới cùng (tủ áo): mặt ngăn kéo bằng mặt cánh, cánh bắt đầu trên ngăn kéo">Ngăn kéo lộ <select id="lo"><option value="0">Không</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label>
+    <div class="row" data-t="cao thap" data-nogoc><label title="Ngăn kéo lộ dưới cùng (tủ áo): mặt ngăn kéo bằng mặt cánh, cánh bắt đầu trên ngăn kéo">Ngăn kéo lộ <select id="lo"><option value="0">Không</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label>
     <label data-dep="lo">Cao mặt <input type="number" id="loh" min="120" max="400" step="10" placeholder="200" class="num"></label></div></div>
   <div class="grp"><b>Cao độ</b><div class="row">
     <label data-t="cao" title="Đỉnh trương chạm trần (tính từ gốc vùng đang mở); trống = giữ cao khối">Trần <input type="number" id="tran" min="1500" max="6000" step="10" class="num"></label>
@@ -65,14 +65,19 @@
   <div class="grp"><b>Thân</b><div class="row">
     <label data-t="cao"><input type="checkbox" id="kho" checked> Có kho</label>
     <label data-t="thap"><input type="checkbox" id="da"> Mặt đá</label>
-    <label>Bo góc <select id="bo"><option value="">Không</option><option value="l">Trái</option><option value="r">Phải</option><option value="lr">2 bên</option></select></label>
+    <label data-nogoc>Bo góc <select id="bo"><option value="">Không</option><option value="l">Trái</option><option value="r">Phải</option><option value="lr">2 bên</option></select></label>
     <label data-dep="bo" title="Bán kính bo góc trước; thân tủ thụt vào đúng bằng R">R <input type="number" id="bor" min="50" max="1000" step="10" placeholder="100" class="num"> mm</label></div>
-    <div class="row"><label title="Phía tủ áp tường: thêm nẹp bù bằng mặt cánh để cánh mở được 90°+ và tay nắm không cấn tường; hồi sát tường không tính áo ngoài">Sát tường <select id="tg"><option value="">Không</option><option value="l">Trái</option><option value="r">Phải</option><option value="lr">2 bên</option></select></label>
+    <div class="row"><label title="Tủ góc chữ L: khối bao là hình vuông / chữ nhật trùm góc; tay sau chạy kín góc, ván che góc + nẹp góc, tay bên áp trước (như khối góc tủ bếp). Trái / phải = phía tường bên">Tủ góc <select id="goc"><option value="">Không</option><option value="l">Góc trái</option><option value="r">Góc phải</option></select></label>
+    <label data-dep="goc" title="Sâu mỗi tay tủ (không gồm cánh)">Tay sâu <input type="number" id="gd" min="250" max="900" step="10" placeholder="600" class="num"></label></div>
+    <div class="row" data-nogoc><label title="Phía tủ áp tường: thêm nẹp bù bằng mặt cánh để cánh mở được 90°+ và tay nắm không cấn tường; hồi sát tường không tính áo ngoài">Sát tường <select id="tg"><option value="">Không</option><option value="l">Trái</option><option value="r">Phải</option><option value="lr">2 bên</option></select></label>
     <label data-dep="tg">Nẹp bù <input type="number" id="tgn" min="20" max="150" step="5" placeholder="50" class="num"></label></div>
     <div class="hint">Hậu 6 lùi 10 · nẹp gia cố trương 50 · đợt, tấm tính khít.</div></div>
 </section>
 <section><button id="go" disabled>Dựng tủ</button></section>
 <section class="two"><button id="khoang" class="alt" title="Bật: luôn hiện khoang trống của khối đang chọn, tự cập nhật khi sửa. Bấm lần nữa để tắt">Khoang: tắt</button><button id="hide" class="alt" title="Ẩn / hiện tất cả cánh, mặt ngăn kéo + tay nắm để nhìn vào lòng thùng">Ẩn cánh</button><button id="cad" class="alt" title="Mặt đứng + mặt bằng của khối đang chọn (không chọn = cả model), lớp -GD-*, dim thật. Trong AutoCAD bấm ô Command rồi Ctrl+V">⧉ Copy AutoCAD</button></section>
+<section><h3>Bếp từ web</h3>
+  <div class="hint">Dán link trang Tủ bếp (…/tu-bep#p=…) hoặc mã: dựng cả bếp 3D cạnh phải model, mỗi module 1 group – soát, vật liệu, mô phỏng, Copy AutoCAD dùng được.</div>
+  <div class="two" style="margin-top:4px"><input id="bepl" style="flex:1;min-width:0" placeholder="https://…/tu-bep#p=…"><button id="bepgo" class="alt" style="width:auto">Dựng bếp</button></div></section>
 <section><h3>Vật liệu <small style="text-transform:none;color:#888">(vật liệu có trong model, áp cho khối đang chọn)</small></h3>
   <label>Mặt cánh <select id="mc" class="mat"></select></label>
   <label title="Mọi phần nhìn thấy: hồi ngoài, mặt trên, chân, trương, nẹp, tấm bo">Áo ngoài <select id="ma" class="mat"></select></label>
@@ -93,26 +98,28 @@
 </section>
 <div id="draw"></div>
 <div id="msg"></div>
-<script>/* SketchUp 2020-2023 chạy Chromium cũ: thiếu Object.hasOwn, Array/String.at */ Object.hasOwn = Object.hasOwn || ((o, k) => Object.prototype.hasOwnProperty.call(o, k)); for (const C of [Array, String]) C.prototype.at = C.prototype.at || function (i) { i = Math.trunc(i) || 0; return this[i < 0 ? this.length + i : i]; };</script>
+<script>/* SketchUp 2020-2023 chạy Chromium cũ: thiếu Object.hasOwn, Array/String.at */ Object.hasOwn = Object.hasOwn || ((o, k) => Object.prototype.hasOwnProperty.call(o, k)); for (const C of [Array, String]) C.prototype.at = C.prototype.at || function (i) { i = Math.trunc(i) || 0; return this[i < 0 ? this.length + i : i]; }; Array.prototype.findLastIndex = Array.prototype.findLastIndex || function (f) { for (let i = this.length - 1; i >= 0; i--) if (f(this[i], i, this)) return i; return -1; };</script>
 <script src="tu-core.js"></script>
 <script src="tu-mod.js"></script>
+<script src="tu-bep.js"></script>
 <script src="khoi.js"></script>
 <script src="cad.js"></script>
 <script src="khoang.js"></script>
 <script>
   const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
   let S = {items: [], loose: 0}, pending = false;
-  const cfg = () => ({t: document.querySelector('[name=t]:checked').value, lot: $('lot').checked, khe: $('khe').checked, chan: $('chan').checked, kho: $('kho').checked, da: $('da').checked, nk: +$('nk').value, ch: $('ch').value, trh: $('trh').value, cl: $('cl').value, tran: $('tran').value, cs: $('cs').value, bo: $('bo').value, bor: $('bor').value, cp: $('cp').checked, hs: $('hs').value, lo: +$('lo').value, loh: $('loh').value, tg: $('tg').value, tgn: $('tgn').value, ...(MT ? {mat: MT} : {})});
+  const cfg = () => ({t: document.querySelector('[name=t]:checked').value, lot: $('lot').checked, khe: $('khe').checked, chan: $('chan').checked, kho: $('kho').checked, da: $('da').checked, nk: +$('nk').value, ch: $('ch').value, trh: $('trh').value, cl: $('cl').value, tran: $('tran').value, cs: $('cs').value, bo: $('bo').value, bor: $('bor').value, cp: $('cp').checked, hs: $('hs').value, lo: +$('lo').value, loh: $('loh').value, tg: $('tg').value, tgn: $('tgn').value, goc: $('goc').value, gd: $('gd').value, ...(MT ? {mat: MT} : {})});
   let MT = null;   // vật liệu đã áp (Dựng lại giữ)
   // tuỳ chọn theo loại tủ: không dùng thì ẩn; phụ thuộc ô khác thì mờ
   function vis() { const t = document.querySelector('[name=t]:checked').value;
     document.querySelectorAll('[data-t]').forEach(e => { e.hidden = !e.dataset.t.split(' ').includes(t); });
     const off = (id, on) => { const e = $(id).closest('label'); e.classList.toggle('off', on); };
     document.querySelectorAll('[data-dep]').forEach(e => e.classList.toggle('off', e.dataset.dep === 'chan' ? !$('chan').checked : ['', '0'].includes($(e.dataset.dep).value)));
+    document.querySelectorAll('[data-nogoc]').forEach(e => e.classList.toggle('off', !!$('goc').value));   // tủ góc: không bo, không nẹp bù tường
     const kt = document.querySelector('[name=kt]:checked').value; document.querySelectorAll('[data-kt]').forEach(e => { e.hidden = e.dataset.kt !== kt; }); }
   document.addEventListener('change', vis);
   const setCfg = c => { if (!c) return; const r = document.querySelector('[name=t][value="' + c.t + '"]'); if (r) r.checked = true;
-    for (const k of ['lot', 'khe', 'da']) $(k).checked = !!c[k]; for (const k of ['chan', 'kho']) $(k).checked = c[k] !== false; $('nk').value = c.nk || 0; for (const k of ['ch', 'trh', 'cl', 'tran', 'cs', 'bor']) $(k).value = c[k] ?? ''; $('bo').value = c.bo || ''; $('cp').checked = !!c.cp; $('hs').value = c.hs ?? ''; $('lo').value = c.lo || 0; $('loh').value = c.loh ?? ''; $('tg').value = c.tg || ''; $('tgn').value = c.tgn ?? ''; MT = c.mat || null;
+    for (const k of ['lot', 'khe', 'da']) $(k).checked = !!c[k]; for (const k of ['chan', 'kho']) $(k).checked = c[k] !== false; $('nk').value = c.nk || 0; for (const k of ['ch', 'trh', 'cl', 'tran', 'cs', 'bor']) $(k).value = c[k] ?? ''; $('bo').value = c.bo || ''; $('cp').checked = !!c.cp; $('hs').value = c.hs ?? ''; $('lo').value = c.lo || 0; $('loh').value = c.loh ?? ''; $('tg').value = c.tg || ''; $('tgn').value = c.tgn ?? ''; $('goc').value = c.goc || ''; $('gd').value = c.gd ?? ''; MT = c.mat || null;
     if (MT) { $('mc').value = MT.c || ''; $('ma').value = MT.a || ''; $('mt').value = MT.t || ''; } vis(); };
   function build() {
     const c = cfg(), out = [], warns = [];
@@ -154,6 +161,8 @@
   $('kclr').onclick = () => fillGo(true);
   $('khoang').onclick = () => sketchup.khoang();
   $('hide').onclick = () => sketchup.canh();
+  $('bepgo').onclick = () => { let r; try { r = GDKhoi.bep($('bepl').value); } catch (e) { r = {err: 'Lỗi đọc link: ' + e.message}; } if (r.err) { $('msg').textContent = r.err; return; }
+    $('msg').innerHTML = 'Đang dựng ' + esc(r.name) + ' (' + r.mods.length + ' module)…' + (r.warns.length ? '<div class="warn">' + r.warns.map(esc).join('<br>') + '</div>' : ''); sketchup.bep(JSON.stringify(r)); };
   $('paint').onclick = () => { MT = {c: $('mc').value, a: $('ma').value, t: $('mt').value}; sketchup.paint(JSON.stringify(MT)); };
   let simT = 0;   // gửi tối đa ~12 lần / giây khi kéo
   $('sim').oninput = () => { if (simT) return; simT = setTimeout(() => { simT = 0; sketchup.sim(+$('sim').value); }, 80); };
@@ -189,6 +198,7 @@
     filled(n) { if (!n) $('msg').textContent = 'Đã xoá đồ đã thêm.'; },
     khoangOff() { $('kfill').hidden = true; KH = []; KS = null; $('khoang').textContent = 'Khoang: tắt'; $('msg').textContent = 'Đã tắt khoang trống.'; },
     mats(L) { document.querySelectorAll('.mat').forEach(s => { const v = s.value; s.innerHTML = '<option value="">(giữ nguyên)</option>' + L.map(n => '<option>' + esc(n) + '</option>').join(''); s.value = L.includes(v) ? v : ''; }); if (MT) { $('mc').value = MT.c || ''; $('ma').value = MT.a || ''; $('mt').value = MT.t || ''; } },
+    bepDone(n) { $('msg').innerHTML = 'Đã dựng bếp ' + n + ' module (group đang chọn).' + ($('msg').querySelector('.warn') ? $('msg').querySelector('.warn').outerHTML : ''); },
     painted(n) { $('msg').textContent = n ? 'Đã áp vật liệu cho ' + n + ' khối (Dựng lại vẫn giữ).' : 'Chọn khối tủ trước.'; },
     canh(on) { $('hide').textContent = on ? 'Ẩn cánh' : 'Hiện cánh'; },
     done(n) { $('msg').innerHTML = 'Đã dựng ' + n + ' tủ. Muốn đổi loại: chọn lại khối, tick loại khác, bấm Dựng.' + ($('msg').querySelector('.warn') ? $('msg').querySelector('.warn').outerHTML : ''); }

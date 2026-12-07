@@ -170,3 +170,28 @@ test('GD CAD: mặt cắt 2-2 không nằm dọc trong hồi giữa', () => {
   assert.ok(x < 591 - 20 || x > 609 + 20, 'cắt ' + x);
   assert.equal(G.free(P.map(G.blk), 'x', 300), 300);   // giữa khoang trống: giữ nguyên
 });
+test('GD Khối: tủ góc chữ L trái / phải (cao, thấp, treo, khe móc) – khối bao chữ L, cánh tay bên quay mặt x, soát sạch', () => {
+  const Q = require('../sketchup/gd_tu/su-soat.js');
+  for (const t of ['cao', 'thap', 'treo']) for (const goc of ['l', 'r']) for (const khe of [false, true]) {
+    const r = K.plan([0, 0, 0, 1300, 1300, t === 'cao' ? 2700 : t === 'thap' ? 850 : 700], {t, goc, khe});
+    const L = r.parts.map((p, i) => ({i, n: p.n, k: p.k, loai: p.loai, cab: 0, w: {min: p.p.slice(0, 3), max: p.p.slice(3)}}));
+    assert.deepEqual(Q.check(L).warns || Q.check(L), [], t + goc + khe);
+    assert.deepEqual(Q.gaps(L), [], 'hở ' + t + goc + khe);
+    assert.equal(r.bao.length, 6);
+    const d = r.parts.filter(p => p.loai === 'canh_mo');
+    assert.ok(d.every(p => p.mo && p.ra));
+    assert.ok(d.some(p => p.ra[0] === (goc === 'l' ? 1 : -1)));   // tay bên: mặt cánh quay vào lòng phòng theo x
+  }
+});
+test('GD Khối: bếp từ link web – mỗi module 1 nhóm, đá khoét lỗ, soát sạch', () => {
+  globalThis.GDKitchen = require('../tu-bep.js');
+  const Q = require('../sketchup/gd_tu/su-soat.js');
+  for (const smp of ['sample', 'sampleL', 'sampleU']) {
+    const r = K.bep('https://gdhome-calendar.onrender.com/tu-bep#p=' + GDKitchen.encode(GDKitchen[smp]()));
+    assert.ok(!r.err && r.mods.length > 5);
+    const L = r.mods.flatMap((m, c) => m.parts.map(p => ({...p, cab: c}))).map((p, i) => ({i, n: p.n, k: p.k, loai: p.loai, cab: p.cab, w: {min: p.p.slice(0, 3), max: p.p.slice(3)}}));
+    assert.deepEqual(Q.check(L).warns || Q.check(L), [], smp);
+    assert.ok(r.mods.some(m => m.parts.some(p => p.ho)));
+  }
+  assert.ok(K.bep('rác').err);
+});
