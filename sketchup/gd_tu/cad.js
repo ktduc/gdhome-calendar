@@ -10,7 +10,7 @@
   const CLS = b => b.loai === 'tay_nam' ? 'kb-knob' : {front: 'kb-door', cap: 'kb-cap', plinth: 'kb-plinth', stone: 'kb-top', acc: 'kb-acc', app: 'kb-app'}[b.k] || 'kb-panel';
   // trục SketchUp -> trục bản vẽ web: x dọc, y đứng, z sâu (mặt trước SketchUp là -Y -> z lớn)
   // hình thật: lăng trụ đứng (bo cong) -> pl mặt bằng; lăng trụ ngang trục x (cánh vát, hồi khấu) -> sp tiết diện (z, y) nhìn bên
-  const blk = p => ({n: p.n, k: p.k || 'body', loai: p.loai, mo: p.mo, cab: p.cab, x: [p.w.min[0], p.w.max[0]], y: [p.w.min[2], p.w.max[2]], z: [-p.w.max[1], -p.w.min[1]],
+  const blk = p => ({n: p.n, k: p.k || 'body', loai: p.loai, mo: p.mo, cab: p.cab, g: p.g, x: [p.w.min[0], p.w.max[0]], y: [p.w.min[2], p.w.max[2]], z: [-p.w.max[1], -p.w.min[1]],
     ...(p.pr && p.pr.ax === 'z' ? {pl: p.pr.p.map(([x, y]) => [x, -y])} : p.pr && p.pr.ax === 'x' ? {sp: p.pr.p.map(([y, z]) => [-y, z])} : {})});
   // ký hiệu mở như web tu-mod elev: cánh mở 2 nét từ 2 góc phía tay nắm nhọn về giữa cạnh bản lề; mặt ngăn kéo chéo; cánh lật nhọn về cạnh bản lề
   function sym(b, Y) {
@@ -20,6 +20,8 @@
     if (b.loai === 'canh_lat' && b.mo) { const h = b.mo === 'len' ? y1 : y0, g = b.mo === 'len' ? y0 : y1; return P([['M', a, g], ['L', (a + c) / 2, h], ['L', c, g]]); }
     return '';
   }
+  // ký hiệu mở theo cả cánh: các mảnh cùng 1 cánh (khung huỳnh, lõi pano…) gộp hộp bao
+  const doors = M => { const by = new Map(); for (const b of M.filter(b => b.k === 'front')) { const k = b.g ?? b; const o = by.get(k); by.set(k, o ? {...o, x: [Math.min(o.x[0], b.x[0]), Math.max(o.x[1], b.x[1])], y: [Math.min(o.y[0], b.y[0]), Math.max(o.y[1], b.y[1])]} : b); } return [...by.values()]; };
   const thin = (b, ax, t = 40) => b[ax][1] - b[ax][0] <= t;
   // điểm chuỗi dim: trong [a, b], bỏ điểm sát điểm trước < 6 mm (khe cánh 2–3 mm không ghi riêng)
   const one = (P, f) => P.length > 2 ? f(P) : '';   // chuỗi chỉ 1 đoạn = trùng dim tổng -> bỏ
@@ -56,7 +58,7 @@
     const front = {o: [0, Z1 + 5000], a: [1, 0], d: [0, -1]}, bare = M.filter(b => b.k !== 'front' && b.loai !== 'tay_nam'), side = M.filter(b => b.cab === cut.cab);
     const cm = Y => ttl(s)(V.cutMark([X0 - 3 * s, Y(cut.y)], [X1 + 3 * s, Y(cut.y)], [0, -1], '1') + V.cutMark([cut.x, Y(-3 * s)], [cut.x, Y(H + 3 * s)], [-1, 0], '2'));
     const v = [
-      elevView(V.viewV(M, front), Y => M.filter(b => b.k === 'front').map(b => sym(b, Y)).join('') + cm(Y), M.filter(b => b.k === 'front' || b.k === 'body' && thin(b, 'x')).flatMap(b => b.x), cabY(M), H, 'MẶT ĐỨNG', s),
+      elevView(V.viewV(M, front), Y => doors(M).map(b => sym(b, Y)).join('') + cm(Y), [...doors(M), ...M.filter(b => b.k === 'body' && thin(b, 'x'))].flatMap(b => b.x), cabY(M), H, 'MẶT ĐỨNG', s),
       elevView(V.viewV(bare, front), () => '', bare.filter(b => b.k !== 'plinth' && thin(b, 'x')).flatMap(b => b.x), lv(bare), H, 'MẶT ĐỨNG BỎ CÁNH', s),
       planView(M, cut.y, 'MẶT CẮT 1-1', s),
       elevView(V.viewV(side, {o: [cut.x, 0], a: [0, 1], d: [-1, 0]}, {cut: 0}), () => '', side.filter(b => thin(b, 'z', 20)).flatMap(b => b.z), lv(side), H, 'MẶT CẮT 2-2', s),
@@ -73,6 +75,17 @@
     });
     return body;
   }
+  // vị trí mặt cắt không nằm dọc trong 1 tấm (hồi, chia hồi, đợt…): khe trống giữa các tấm mỏng theo trục ax gần v nhất -> lấy giữa khe
+  function free(M, ax, v) {
+    const R = M.filter(b => b.k !== 'acc' && b.k !== 'app' && b.loai !== 'tay_nam' && thin(b, ax)).map(b => b[ax]).sort((p, q) => p[0] - q[0]);
+    const lo = Math.min(...M.map(b => b[ax][0])), hi = Math.max(...M.map(b => b[ax][1])), G = [];
+    let a = lo;
+    for (const [p, q] of R) { if (p - a >= 20) G.push([a, p]); a = Math.max(a, q); }
+    if (hi - a >= 20) G.push([a, hi]);
+    if (!G.length) return Math.round(v);
+    const d = g => v < g[0] ? g[0] - v : v > g[1] ? v - g[1] : 0, g = G.reduce((m, g) => d(g) < d(m) || d(g) === d(m) && g[1] - g[0] > m[1] - m[0] ? g : m);
+    return Math.round(d(g) === 0 && v - g[0] >= 20 && g[1] - v >= 20 ? v : (g[0] + g[1]) / 2);
+  }
   // panels -> {svg, s (tỉ lệ), org, name} | null
   function svg(panels, name) {
     const M = panels.filter(p => p.w && p.loai !== 'ban_le').map(blk);
@@ -80,7 +93,8 @@
     // mặt cắt 1-1 ngang ~55 % cao tủ thấp nhất (≤ 1000), 2-2 dọc giữa khối đầu tiên
     const cabs = [...new Set(M.map(b => b.cab))], xs = M.filter(b => b.cab === cabs[0]).flatMap(b => b.x);
     const lowTop = Math.min(...cabs.map(c => Math.max(...M.filter(b => b.cab === c).map(b => b.y[1]))));
-    const cut = {y: Math.round(Math.min(lowTop * .55, 1000)), x: Math.round((Math.min(...xs) + Math.max(...xs)) / 2) + 1, cab: cabs[0]};
+    const c0 = M.filter(b => b.cab === cabs[0]);
+    const cut = {y: free(M, 'y', Math.min(lowTop * .55, 1000)), x: free(c0, 'x', (d0 => d0 ? (d0.x[0] + d0.x[1]) / 2 : (Math.min(...xs) + Math.max(...xs)) / 2)(doors(c0).filter(b => b.loai === 'canh_mo').sort((p, q) => p.x[0] - q.x[0])[0])), cab: cabs[0]};
     for (const s of SCALES) {
       const body = sheet(M, s, cut);
       if (!body) continue;
@@ -103,7 +117,7 @@
         '\n (setvar "ATTREQ" gdh-aq) (princ))',
     };
   }
-  const api = {svg, opts, blk};
+  const api = {svg, opts, blk, free};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GDCad = api;
 })(typeof window !== 'undefined' ? window : globalThis);

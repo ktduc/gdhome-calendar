@@ -15,7 +15,22 @@ module GDHome
 
     # tấm theo dữ liệu khoi.js / khoang.js: hộp, đa giác mặt bằng đùn theo cao (pl: tấm bo), hộp vát 13 × 13 mép trên / dưới mặt sau (cf: khe móc)
     def self.part(ents, p)
+      if p['sub']   # cánh nhiều mảnh (khung huỳnh, lõi pano, ghép chéo): mỗi mảnh 1 group con, không dính mặt nhau
+        p['sub'].each do |q|
+          g = ents.add_group
+          next g.erase! unless part(g.entities, q)
+          g.name = q['n']
+          g.material = glass_mat if q['gl']
+        end
+        return ents.size > 0
+      end
       x0, y0, z0, x1, y1, z1 = p['p'].map { |v| v.to_f / MM }
+      if p['pv']   # đa giác (x, z) đùn theo sâu y: mảnh ghép chéo
+        f = ents.add_face(p['pv'].map { |x, z| [x / MM, y0, z / MM] })
+        f.reverse! if f.normal.y > 0
+        f.pushpull(-(y1 - y0))
+        return f
+      end
       if p['pl']
         pl = p['pl'].chunk_while { |u, v| (u[0] - v[0]).abs < 0.05 && (u[1] - v[1]).abs < 0.05 }.map(&:first)
         pl.pop if pl.size > 3 && (pl[0][0] - pl[-1][0]).abs < 0.05 && (pl[0][1] - pl[-1][1]).abs < 0.05
@@ -112,7 +127,9 @@ module GDHome
         end
         g.name = p['n']
         set_loai(g, p['loai'], p['mo']) if p['loai'] && LOAI[p['loai']]
+        g.set_attribute(DICT, 'ao', 1) if p['ao']
       end
+      paint_one(e, it['cfg']['mat']) if it['cfg']['mat']
       e.name = it['name']
       e.set_attribute(DICT, 'khoi', it['cfg'].to_json)
       e.set_attribute(DICT, 'env', env)
@@ -122,6 +139,7 @@ module GDHome
 
     def self.build(items)
       model = Sketchup.active_model
+      sim_reset
       list = items.map { |it| [@ksel[it['i']], it] }.select { |e, _| e&.valid? }
       u = model.options['UnitsOptions']
       if u['LengthUnit'] != 2   # bảng tính mm: model cũng hiện mm
@@ -137,6 +155,7 @@ module GDHome
 
     # xuất CAD: tấm của các khối đang chọn (không chọn = cả vùng đang mở) cho cad.js
     def self.cad_data
+      sim_reset   # bản vẽ luôn ở trạng thái đóng
       m = Sketchup.active_model
       list = m.selection.select { |e| inst?(e) }
       list = m.active_entities.select { |e| inst?(e) } if list.empty?
@@ -295,6 +314,101 @@ module GDHome
       (d['parts'] || []).size
     end
 
+    def self.glass_mat
+      m = Sketchup.active_model.materials
+      m['GD Kính'] || m.add('GD Kính').tap { |x| x.color = Sketchup::Color.new(170, 210, 220); x.alpha = 0.35 }
+    end
+
+    # vật liệu: c mặt cánh (cánh, mặt ngăn kéo), a áo ngoài (phần nhìn thấy: GD.ao), t thùng (tấm còn lại, trừ phụ kiện); tên vật liệu trong model, '' = giữ
+    FRONT = %w[canh_mo canh_lat canh_lua mat_nk van_mat].freeze
+    SKIP = %w[ban_le ray tay_nam thiet_bi da].freeze
+    def self.paint_one(e, mt)
+      ms = Sketchup.active_model.materials
+      pick = ->(k) { (n = mt[k].to_s).empty? ? nil : ms[n] }
+      c, a, t = pick.('c'), pick.('a'), pick.('t')
+      e.definition.entities.each do |g|
+        next unless g.is_a?(Sketchup::Group) && !g.get_attribute(DICT, 'bao') && !g.get_attribute(DICT, 'kh')
+        lo = loai_of(g)
+        next if SKIP.include?(lo) || g.material&.name == 'GD Cảnh báo'
+        v = FRONT.include?(lo) ? c : g.get_attribute(DICT, 'ao') ? a : t
+        g.material = v if v
+      end
+    end
+
+    def self.paint(mt)
+      list = ksel
+      return 0 if list.empty?
+      op('GD: vật liệu tủ') do
+        list.each do |e|
+          paint_one(e, mt)
+          cfg = (JSON.parse(e.get_attribute(DICT, 'khoi') || '{}') rescue {})
+          e.set_attribute(DICT, 'khoi', cfg.merge('mat' => mt).to_json)   # Dựng lại giữ vật liệu
+        end
+      end
+      list.size
+    end
+
+    def self.mat_names
+      Sketchup.active_model.materials.map(&:name).reject { |n| n.start_with?('GD ') }.sort
+    end
+
+    # mô phỏng sử dụng: t 0..1 – cánh mở quay quanh mép bản lề (≤ 95°), cánh lật lật lên, ngăn kéo kéo ra 80 % ray (thùng + tay nắm đi theo). t = 0 trả nguyên vị trí.
+    def self.sim(t)
+      list = ksel
+      list = Sketchup.active_model.active_entities.select { |x| inst?(x) && x.get_attribute(DICT, 'env') } if list.empty?
+      quiet do
+        Sketchup.active_model.start_operation('GD: mô phỏng', true, false, !@sim_new)
+        @sim_new = false
+        list.each { |e| sim_one(e, t.to_f) }
+        Sketchup.active_model.commit_operation
+      end
+    end
+
+    def self.sim_reset
+      @sim_new = true
+      m = Sketchup.active_model
+      gs = m.definitions.flat_map { |d| d.entities.select { |g| g.is_a?(Sketchup::Group) && g.get_attribute(DICT, 't0') } }
+      return if gs.empty?
+      quiet { op('GD: đóng cánh') { gs.each { |g| g.transformation = Geom::Transformation.new(g.get_attribute(DICT, 't0')); g.delete_attribute(DICT, 't0') } } }
+    end
+
+    def self.sim_one(e, t)
+      gs = e.definition.entities.grep(Sketchup::Group)
+      t0 = ->(g) { a = g.get_attribute(DICT, 't0'); a ? Geom::Transformation.new(a) : g.transformation }
+      bb = lambda do |g|   # hộp bao lúc đóng (toạ độ trong khối)
+        b = Geom::BoundingBox.new
+        tr = t0.(g)
+        g.definition.bounds.tap { |d| (0..7).each { |i| b.add(d.corner(i).transform(tr)) } }
+        b
+      end
+      set = lambda do |g, tr|
+        g.set_attribute(DICT, 't0', g.transformation.to_a) unless g.get_attribute(DICT, 't0')
+        g.transformation = tr * t0.(g)
+      end
+      fronts = gs.select { |g| FRONT.include?(loai_of(g)) }
+      ins = ->(c, b) { c.x.between?(b.min.x - 0.01, b.max.x + 0.01) && c.z.between?(b.min.z - 0.01, b.max.z + 0.01) }
+      fronts.each do |f|
+        b = bb.(f)
+        lo = loai_of(f)
+        mo = f.get_attribute(DICT, 'mo')
+        knobs = gs.select { |g| loai_of(g) == 'tay_nam' && ins.(bb.(g).center, b) && bb.(g).center.y <= b.max.y }
+        if lo == 'mat_nk'
+          box = gs.select { |g| %w[nk_thanh nk_day].include?(loai_of(g)) && ins.(bb.(g).center, b) }
+          d = box.map { |g| bb.(g).depth }.max || 300
+          mv = Geom::Transformation.translation([0, -d * 0.8 * t, 0])
+          ([f] + box + knobs).each { |g| set.(g, mv) }
+        elsif lo == 'canh_mo' && mo
+          a = 95.degrees * t * (mo == 'trai' ? -1 : 1)
+          px = mo == 'trai' ? b.min.x : b.max.x
+          r = Geom::Transformation.rotation([px, b.min.y, 0], Z_AXIS, a)
+          ([f] + knobs).each { |g| set.(g, r) }
+        elsif lo == 'canh_lat'
+          r = Geom::Transformation.rotation([0, b.min.y, b.max.z], X_AXIS, -95.degrees * t)
+          ([f] + knobs).each { |g| set.(g, r) }
+        end
+      end
+    end
+
     def self.warn_mat
       m = Sketchup.active_model.materials
       m['GD Cảnh báo'] || m.add('GD Cảnh báo').tap { |x| x.color = Sketchup::Color.new(220, 40, 40) }
@@ -342,6 +456,9 @@ module GDHome
       @kdlg.add_action_callback('khoang_draw') { |_c, s| @kdlg.execute_script("GDKhoiUI.khoangDone(#{draw_khoang(JSON.parse(s))})") }
       @kdlg.add_action_callback('fill') { |_c, s| @kdlg.execute_script("GDKhoiUI.filled(#{fill_khoang(JSON.parse(s))})") }
       @kdlg.add_action_callback('clip') { |_c, s| clip(s) }
+      @kdlg.add_action_callback('mats') { |_c| @kdlg.execute_script("GDKhoiUI.mats(#{mat_names.to_json})") }
+      @kdlg.add_action_callback('paint') { |_c, s| @kdlg.execute_script("GDKhoiUI.painted(#{paint(JSON.parse(s))})") }
+      @kdlg.add_action_callback('sim') { |_c, v| v.to_f <= 0 ? sim_reset : sim(v.to_f / 100) }
       @sobs ||= SelObs.new
       Sketchup.active_model.selection.add_observer(@sobs)
       @tobs ||= TxObs.new

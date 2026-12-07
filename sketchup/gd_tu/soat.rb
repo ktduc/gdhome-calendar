@@ -22,7 +22,7 @@ module GDHome
     end
 
     # lo = loại kế thừa từ khối cha đã gán (hồi ghép nhiều mảnh: mảnh theo loại khối)
-    def self.walk(ents, tr, path, cab, mat, lo, out, depth)
+    def self.walk(ents, tr, path, cab, mat, lo, out, depth, own = nil)   # own: [id, mo] khối có loại gần nhất (cánh nhiều mảnh: mảnh biết thuộc cánh nào)
       ents.each do |e|
         next unless inst?(e) && !e.hidden? && e.layer.visible? && !e.get_attribute(DICT, 'kh')
         d = e.definition
@@ -31,6 +31,7 @@ module GDHome
         p = path + [e]
         c = cab || out[:cabs].push(label(e)).size - 1
         l = loai_of(e) || lo
+        ow = loai_of(e) ? [e.entityID, e.get_attribute(DICT, 'mo')] : own
         faces = d.entities.count { |x| x.is_a?(Sketchup::Face) }
         if faces > 0
           b = Geom::BoundingBox.new
@@ -40,13 +41,13 @@ module GDHome
           s = scale3(t)
           sz = [b.width * s[0], b.height * s[1], b.depth * s[2]].map { |v| (v * MM).round(1) }
           @paths << p
-          out[:panels] << { i: @paths.size - 1, n: label(e), cab: c, t: sz.min, sz: sz, loai: l, k: l && LOAI[l] && LOAI[l]['k'], mo: e.get_attribute(DICT, 'mo'),
+          out[:panels] << { i: @paths.size - 1, n: label(e), cab: c, t: sz.min, sz: sz, loai: l, k: l && LOAI[l] && LOAI[l]['k'], mo: e.get_attribute(DICT, 'mo') || ow&.last, g: ow&.first,
                             w: { min: wb.min.to_a.map { |v| (v * MM).round(1) }, max: wb.max.to_a.map { |v| (v * MM).round(1) } },
                             f: faces, ax: aligned?(t), mat: m && m.display_name }
           pr = faces != 6 && aligned?(t) && prism(d, t)
           out[:panels].last[:pr] = pr if pr
         end
-        walk(d.entities, t, p, c, m, l, out, depth + 1) if depth < 20
+        walk(d.entities, t, p, c, m, l, out, depth + 1, ow) if depth < 20
       end
     end
 

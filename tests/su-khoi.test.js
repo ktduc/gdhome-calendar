@@ -144,3 +144,29 @@ test('GD Soát hở: tủ dựng chuẩn kín; bỏ cánh / bỏ nẹp chặn kh
   assert.equal(Q.gaps(nk).filter(g => /trước: 864 × 20/.test(g.msg)).length, 3);
   assert.match(Q.gaps(mk([0, 0, 0, 900, 600, 850], {t: 'thap'}).filter(p => p.k !== 'front'))[0].msg, /Hở mặt trước: 864 × 734/);
 });
+test('GD Khối: mặt cánh 7 kiểu (1 cánh nhiều mảnh), ngăn kéo lộ dưới tủ áo, sát tường có nẹp bù, áo ngoài; soát sạch', () => {
+  const Q = require('../sketchup/gd_tu/su-soat.js');
+  const flat = r => r.parts.flatMap(p => p.sub ? p.sub.map(q => ({...q, k: 'front', loai: p.loai})) : [p]).map((p, i) => ({i, n: p.n, k: p.k, loai: p.loai, cab: 0, w: {min: p.p.slice(0, 3), max: p.p.slice(3)}}));
+  for (const hs of ['', 0, 1, 2, 3, 4, 5, 6]) for (const t of ['cao', 'thap']) {
+    const r = K.plan([0, 0, 0, 1200, 600, t === 'cao' ? 2700 : 850], {t, hs, lo: t === 'cao' ? 2 : 0, tg: 'l'});
+    const d = r.parts.filter(p => p.loai === 'canh_mo');
+    assert.ok(d.length >= 2 && d.every(p => p.mo), t + hs);   // mỗi cánh 1 khối có chiều mở
+    if (hs !== '') assert.ok(d.every(p => p.sub && p.sub.length >= 2), 'nhiều mảnh ' + hs);
+    assert.deepEqual(Q.gaps(flat(r)), [], 'hở ' + t + hs);
+  }
+  const r = K.plan([0, 0, 0, 1200, 600, 2700], {t: 'cao', lo: 2, loh: 220, tg: 'l', tgn: 60});
+  const nk = r.parts.filter(p => p.loai === 'mat_nk'), cn = r.parts.filter(p => p.loai === 'canh_mo');
+  assert.equal(nk.length, 2); assert.ok(nk.every(p => p.p[1] === cn[0].p[1]));   // mặt ngăn kéo bằng mặt cánh
+  assert.ok(cn.every(p => p.p[2] >= Math.max(...nk.map(q => q.p[5])) - .5));   // cánh bắt đầu trên ngăn kéo
+  const nb = r.parts.find(p => p.n === 'Nẹp bù tường'); assert.deepEqual([nb.p[0], nb.p[3]], [0, 60]); assert.equal(nb.ao, 1);
+  assert.ok(!r.parts.find(p => p.n === 'Hồi trái').ao && r.parts.find(p => p.n === 'Hồi phải').ao);   // hồi sát tường không phải áo ngoài
+});
+test('GD CAD: mặt cắt 2-2 không nằm dọc trong hồi giữa', () => {
+  globalThis.GDCabinet = require('../tu-core.js');
+  const G = require('../sketchup/gd_tu/cad.js');
+  const r = K.plan([0, 0, 0, 1200, 600, 850], {t: 'thap'}), P = r.parts.map(p => ({n: p.n, k: p.k, loai: p.loai, cab: 'T', w: {min: p.p.slice(0, 3), max: p.p.slice(3)}}));
+  P.push({n: 'Chia hồi', k: 'body', loai: 'chia_hoi', cab: 'T', w: {min: [591, 18, 98], max: [609, 590, 832]}});
+  const x = G.free(P.map(G.blk), 'x', 600);
+  assert.ok(x < 591 - 20 || x > 609 + 20, 'cắt ' + x);
+  assert.equal(G.free(P.map(G.blk), 'x', 300), 300);   // giữa khoang trống: giữ nguyên
+});
