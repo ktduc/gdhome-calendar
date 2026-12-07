@@ -1157,7 +1157,8 @@
         // lọt: cánh lùi vào lòng giữa 2 hồi; phía không có hồi riêng (máy rửa bát âm, tủ lạnh dùng hồi tủ kho kề) thì không lùi; gộp hồi lùi nửa hồi chung
         const lL = O.lot && !(t.f === 'app' || t.f === 'fridge' && nbT(-1)) ? (s.shL ? K / 2 : K) : 0, lR = O.lot && !(t.f === 'app' || t.f === 'fridge' && nbT(1)) ? (s.sh ? K / 2 : K) : 0;
         // trương: 1 thanh dựng 18 ở mặt trước (như cánh, cùng màu cánh), hồi 2 bên chạy thẳng lên trần
-        if (up || tall) { const n0 = out.length; B(x + lL, x1 - lR, CB, FV, y1, st.ceil, 'cap', 'Trương'); out.slice(n0).forEach(b => { b.bo = 1; }); }
+        const trIn = d => st.ceil - V.top > 30 && ['up', 'lo'].some(rr => spans(w[rr] || []).some(q => !q.p && (rr === 'up' ? TYPES[q.t].g !== 'gap' : TYPES[q.t].g === 'tall') && Math.abs(d < 0 ? q.x + q.w - x : q.x - x1) < 1 && fvOf(st, q) >= fvOf(st, s) - 1));   // tủ kề nông hơn: hồi lộ phi thẳng lên trần (bít bậc trương)
+        if (up || tall) { const n0 = out.length; B(x + (trIn(-1) ? 0 : lL), x1 - (trIn(1) ? 0 : lR), CB, FV, y1, st.ceil, 'cap', 'Trương'); out.slice(n0).forEach(b => { b.bo = 1; }); }
         // đầu dãy hở (máy âm không có hồi nên bỏ qua)
         const [eL, eR] = r === 'lo' && t.f !== 'app' ? endsOut(st, wi, s) : [0, 0];
         if (!up && t.f !== 'fridge') { B(x + (eL ? K : 0), x1 - (eR ? K : 0), CB - 50 - K, CB - 50, 0, H.chan, 'plinth', 'Chân');
@@ -1207,7 +1208,6 @@
         // lọt hồi, thùng khác màu cánh: trước hồi ghép nẹp 18 × 18 màu cánh (không lộ cạnh thùng khác màu); tủ dưới đáy cũng màu cánh
         const rw = up ? 'u' : 'l', NH = O.lot && !tall && !(st.mat?.[rw + 'f']?.n && st.mat[rw + 'f'].n === st.mat[rw + 'b']?.n);
         if (NH) NHC.set(String(mm), [CZ, f]);
-        const trIn = d => st.ceil - V.top > 30 && ['up', 'lo'].some(rr => spans(w[rr] || []).some(q => !q.p && (rr === 'up' ? TYPES[q.t].g !== 'gap' : TYPES[q.t].g === 'tall') && Math.abs(d < 0 ? q.x + q.w - x : q.x - x1) < 1 && fvOf(st, q) >= fvOf(st, s) - 1));   // tủ kề nông hơn: hồi lộ phi thẳng lên trần (bít bậc trương)
         const hoi = (u, ex, lp, yb = 0, cn = 0) => { const ya = ex ? 0 : Math.max(yd, yb), n0 = out.length; /* hút mùi: hồi bắt đầu trên mặt hút, không thò tai */
           const yt = (up || tall) && trIn(u < (x + x1) / 2 ? -1 : 1) ? y1 : yh;
           B(u, u + K, 0, CZ - (NH ? K : 0), ya, yt, 'body', 'Hồi'); const hb = out.length > n0 ? out.at(-1) : null;
@@ -1660,7 +1660,7 @@
         if (b.k === 'splash' && st.bs.k === 1 && !bsTex(st, b)) return on ? {...b, on: 1} : {...b, col: 'stone'};   // ốp đá chưa chọn vật liệu: cùng màu đá mặt bếp
         const pl = b.k === 'plinth' && /^(Chân|Nẹp chặn khe móc)$/.test(b.n) || !!b.bo, fr = b.k === 'front' || pl || FACEC.test(b.n), key = b.m && (b.k === 'body' || b.k === 'front' || pl) ? (b.m[1] === 'up' ? 'u' : 'l') + (fr ? 'f' : 'b') : '', tex = key && st.mat[key];
         const tx = tex || bsTex(st, b);
-        return on || tx || pl ? Object.assign({}, b, on ? {on: 1, grip: pan && b.ek === pan ? 1 : 0} : {}, tx ? {tex: tx} : {}, pl ? {col: 'front'} : {}) : b;
+        return on || tx || pl || fr ? Object.assign({}, b, on ? {on: 1, grip: pan && b.ek === pan ? 1 : 0} : {}, tx ? {tex: tx} : {}, pl || fr ? {col: 'front'} : {}) : b;
       }),
       texUrl: tex => tex.a ? loadLib().then(() => root.GDHomeAssets.assetUrl(tex.a)).then(u => small(u, 2048)) : null,
       name3: ([wi, row, i]) => { const x = st.walls[wi]?.[row]?.[i]; return WN(wi) + ' · ' + ROW_NAME[row] + ' #' + (i + 1) + (x ? ' (' + TYPES[x.t].name + ' ' + x.w + ')' : ''); },
