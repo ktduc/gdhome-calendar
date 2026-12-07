@@ -96,7 +96,8 @@
       $('msg').textContent = 'Đã copy tờ A3 tỉ lệ 1/' + r.s + ' (' + panels.length + ' tấm). Trong AutoCAD bấm ô Command rồi Ctrl+V – có block khung "GD HOME - HSKT" thì tự chèn khung tên.';
     },
     khoang(list) { sketchup.khoang_draw(JSON.stringify(list.map(it => ({i: it.i, ks: GDKhoang.find(it.panels)})))); },
-    khoangDone(n) { $('msg').textContent = 'Tìm được ' + n + ' khoang trống (mặt xanh trên tag GD-Khoang, tắt / bật ở bảng Tags). Kích thước = rộng × cao × sâu lòng thùng.'; },
+    khoangDone(n) { $('msg').textContent = 'Tìm được ' + n + ' khoang trống (mặt xanh, bấm Khoang trống lần nữa để tắt). Kích thước = rộng × cao × sâu lòng thùng.'; },
+    khoangOff() { $('msg').textContent = 'Đã tắt khoang trống. Bấm lại để tìm lại.'; },
     canh(on) { $('hide').textContent = on ? 'Ẩn cánh' : 'Hiện cánh'; },
     done(n) { $('msg').innerHTML = 'Đã dựng ' + n + ' tủ. Muốn đổi loại: chọn lại khối, tick loại khác, bấm Dựng.' + ($('msg').querySelector('.warn') ? $('msg').querySelector('.warn').outerHTML : ''); }
   };

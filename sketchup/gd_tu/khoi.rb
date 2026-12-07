@@ -34,8 +34,13 @@ module GDHome
       Sketchup.active_model.selection.grep(Sketchup::Face).map(&:all_connected).uniq { |c| c.map(&:entityID).min }
     end
 
+    # khối = group / component đang chọn, trừ tấm đã phân loại, mặt khoang, khối bao (chọn nhầm khi đang mở vào trong tủ)
+    def self.ksel
+      sel.reject { |e| %w[loai kh_for bao].any? { |k| e.get_attribute(DICT, k) } }
+    end
+
     def self.sel_info
-      @ksel = sel
+      @ksel = ksel
       { items: @ksel.each_with_index.map { |e, i| { i: i, name: label(e), env: env_of(e), cfg: cfg_of(e) } }, loose: loose_solids.size, loai: SCHEMA }
     end
 
@@ -74,6 +79,7 @@ module GDHome
       e.name = it['name']
       e.set_attribute(DICT, 'khoi', it['cfg'].to_json)
       e.set_attribute(DICT, 'env', env)
+      e.delete_attribute(DICT, 'khoang')
       e.layer = Sketchup.active_model.layers[0]
     end
 
@@ -117,13 +123,24 @@ module GDHome
 
     # khoang trống: tấm của từng khối đang chọn (toạ độ trong khối) -> khoang.js tìm -> draw_khoang vẽ + lưu GD.khoang
     def self.khoang_data
-      @ksel = sel
+      @ksel = ksel
       @ksel.each_with_index.map do |e, i|
         @paths = []
         out = { cabs: [], panels: [] }
         walk(e.definition.entities, Geom::Transformation.new, [], 0, nil, nil, out, 0)
         { i: i, panels: out[:panels] }
       end
+    end
+
+    # bấm lần 2 = tắt: khối đang chọn (không chọn = cả vùng đang mở) đã có khoang thì xoá mặt khoang
+    def self.khoang_off
+      m = Sketchup.active_model
+      list = ksel
+      list = m.active_entities.select { |e| inst?(e) } if list.empty?
+      gs = list.flat_map { |e| e.definition.entities.select { |x| x.is_a?(Sketchup::Group) && x.get_attribute(DICT, 'kh_for') == 'khoang' } }
+      return false if gs.empty?
+      op('GD: tắt khoang trống') { gs.each { |g| g.erase! if g.valid? } }
+      true
     end
 
     def self.draw_khoang(items)
@@ -193,7 +210,7 @@ module GDHome
       end
       @kdlg.add_action_callback('cad') { |_c| @kdlg.execute_script("GDKhoiUI.cad(#{cad_data.to_json})") }
       @kdlg.add_action_callback('canh') { |_c| @kdlg.execute_script("GDKhoiUI.canh(#{toggle_canh})") }
-      @kdlg.add_action_callback('khoang') { |_c| @kdlg.execute_script("GDKhoiUI.khoang(#{khoang_data.to_json})") }
+      @kdlg.add_action_callback('khoang') { |_c| @kdlg.execute_script(khoang_off ? 'GDKhoiUI.khoangOff()' : "GDKhoiUI.khoang(#{khoang_data.to_json})") }
       @kdlg.add_action_callback('khoang_draw') { |_c, s| @kdlg.execute_script("GDKhoiUI.khoangDone(#{draw_khoang(JSON.parse(s))})") }
       @kdlg.add_action_callback('clip') { |_c, s| clip(s) }
       @sobs ||= SelObs.new
