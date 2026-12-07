@@ -210,3 +210,15 @@ test('khối góc = 2 thùng chữ nhật ghép như tủ bếp: thùng tường
     assert.deepEqual(T.warnings(s).filter(w => !/Bố trí|khe móc hợp/.test(w)), [], k + (khe ? ' khe' : ''));
   }
 });
+
+test('cánh ngang dẹt (rộng / cao > 2) mặc định là ngăn kéo; khối góc: bản lề phía góc, trương không chạy sau thùng tường 2', () => {
+  const one = m => T.normalize({shape: 'I', ceil: 2700, walls: [{len: 3000, mods: [m]}]});
+  const a = T.model(one({t: 'treo', w: 600, h: 250}));
+  assert.ok(a.some(b => b.n === 'Mặt ngăn kéo') && !a.some(b => b.n === 'Cánh') && a.some(b => b.n === 'Hồi ngăn kéo'), 'treo 600 × 250 -> ngăn kéo');
+  assert.ok(T.model(one({t: 'treo', w: 800, h: 600})).some(b => b.n === 'Cánh'), 'cánh đứng giữ cánh mở');
+  assert.ok(T.warnings(one({t: 'treo', w: 1200, h: 250})).some(w => /ngăn kéo rộng/.test(w)));
+  const s = T.normalize(T.sample()), M = T.model(s), d = s.corner.d;
+  assert.ok(!M.some(b => b.k === 'cap' && b.n === 'Trương' && b.z[0] >= d - 1 && b.z[1] <= d + 19 && b.x[0] < d - 1), 'trương thùng tường 1 bắt đầu từ mặt thùng tường 2');
+  const sy = M.syms.filter(q => q.m?.[0] === 'c' && q.m.cw === 1 && q.kind === 'swing');
+  assert.ok(M.filter(b => b.n === 'Tay nắm' && b.m?.[0] === 'c' && b.m.cw === 1).every(b => b.z[0] > (d + s.corner.b) / 2), 'thùng tường 2: tay nắm phía ngoài, bản lề phía góc');
+});
