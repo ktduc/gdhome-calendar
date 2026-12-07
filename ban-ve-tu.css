@@ -1,15 +1,15 @@
 /* Bản vẽ tủ (/ban-ve-tu) */
-.bv-body { background: #f4f1ec; }
+.bv-body { background: var(--gd-overlay-bg); }
 .bv-main { min-width: 0; }
 .bv-tool[hidden], .bv-empty[hidden], .bv-add[hidden] { display: none; }
-.bv-empty { padding: 40px; color: #8a7f72; text-align: center; font: 14px Roboto, sans-serif; }
+.bv-empty { padding: 40px; color: var(--gd-warm-muted); text-align: center; font: 14px Roboto, sans-serif; }
 #bv-project { width: 100%; }
 .bv-list { display: grid; gap: 4px; }
 .bv-item { display: flex; align-items: center; gap: 2px; border-radius: 7px; }
 .bv-item.is-on { background: #f3ede4; }
 .bv-item .bv-open { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bv-item .bv-open b { color: var(--gd-primary, #7a1f2b); font-weight: 500; }
-.bv-item .bv-x { flex: none; width: 26px; padding: 0; color: #8a7f72; background: none; border: 0; cursor: pointer; }
+.bv-item .bv-x { flex: none; width: 26px; padding: 0; color: var(--gd-warm-muted); background: none; border: 0; cursor: pointer; }
 .bv-item .bv-x:hover { color: var(--gd-primary, #7a1f2b); }
-.bv-note { margin: 4px 2px; color: #8a7f72; font-size: 12px; }
+.bv-note { margin: 4px 2px; color: var(--gd-warm-muted); font-size: 12px; }
 .bv-add { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }

@@ -37,20 +37,20 @@ body.home-body{margin:0;min-height:100dvh;color:#1d1d1f;font:15px/1.45 var(--gd-
 .pq-note, .pq-empty { margin: 0 0 10px; color: #6f675d; font-size: 13px; }
 .pq-body { overflow: auto; max-height: 60vh; }
 .pq-table { border-collapse: collapse; font-size: 13px; }
-.pq-table th { position: sticky; top: 0; background: #f4f1ec; padding: 6px; font-weight: 600; font-size: 12px; text-align: center; white-space: nowrap; }
-.pq-table td { padding: 4px 6px; border-bottom: 1px solid #ece7df; }
-.pq-table input:not([type=checkbox]) { width: 200px; height: 30px; padding: 0 8px; border: 1px solid #d8d2c8; border-radius: 6px; font: inherit; }
+.pq-table th { position: sticky; top: 0; background: var(--gd-overlay-bg); padding: 6px; font-weight: 600; font-size: 12px; text-align: center; white-space: nowrap; }
+.pq-table td { padding: 4px 6px; border-bottom: 1px solid var(--gd-warm-soft); }
+.pq-table input:not([type=checkbox]) { width: 200px; height: 30px; padding: 0 8px; border: 1px solid var(--gd-overlay-border); border-radius: 6px; font: inherit; }
 .pq-table td:nth-child(2) input { width: 130px; }
 .pq-c { text-align: center; }
 .pq-c input { width: 18px; height: 18px; }
 .pq-actions { display: flex; gap: 8px; margin-top: 12px; }
 .pq-actions span { flex: 1; }
-.pq-table td small { display: block; color: #8a7f72; font-size: 11.5px; }
-.pq-table select { height: 30px; max-width: 220px; border: 1px solid #d8d2c8; border-radius: 6px; background: #fff; font: inherit; }
+.pq-table td small { display: block; color: var(--gd-warm-muted); font-size: 11.5px; }
+.pq-table select { height: 30px; max-width: 220px; border: 1px solid var(--gd-overlay-border); border-radius: 6px; background: #fff; font: inherit; }
 .pq-table td { white-space: nowrap; }
 .pq-ok, .pq-trial, .pq-off { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; font-weight: 500; }
 .pq-ok { background: #d9ecd9; color: #2d5d33; } .pq-trial { background: #f8efc0; color: #745b07; } .pq-off { background: #f8d8d4; color: #932f24; }
-.pq-muted { color: #8a7f72; font-size: 12px; }
+.pq-muted { color: var(--gd-warm-muted); font-size: 12px; }
 
 /* Khối tài khoản quản trị: [⚙ Tùy chỉnh | tên + ảnh đại diện] một khối dài chia đôi, bên cạnh là nút tone màu */
 .shell-account.has-custom{gap:6px!important}
@@ -58,11 +58,11 @@ body.home-body{margin:0;min-height:100dvh;color:#1d1d1f;font:15px/1.45 var(--gd-
 .home-custom>summary{list-style:none}
 .home-custom>summary::-webkit-details-marker{display:none}
 .home-custom-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px 0 14px;box-sizing:border-box;cursor:pointer;
-  border:1px solid #d8d2c8;border-right:0;border-radius:20px 0 0 20px;background-color:#fff;font:500 13px var(--gd-font);color:inherit;white-space:nowrap}
-.home-custom-btn:hover,.home-custom[open]>.home-custom-btn{background:#f1f5f9}
-.has-custom .home-custom+.shell-account-dropdown .shell-user-chip{border:1px solid #d8d2c8!important;border-radius:0 20px 20px 0!important;
+  border:1px solid var(--gd-overlay-border);border-right:0;border-radius:20px 0 0 20px;background-color:#fff;font:500 13px var(--gd-font);color:inherit;white-space:nowrap}
+.home-custom-btn:hover,.home-custom[open]>.home-custom-btn{background:var(--gd-bg-muted)}
+.has-custom .home-custom+.shell-account-dropdown .shell-user-chip{border:1px solid var(--gd-overlay-border)!important;border-radius:0 20px 20px 0!important;
   background-color:#fff!important;padding-left:10px!important;position:relative}
-.has-custom .home-custom+.shell-account-dropdown .shell-user-chip::before{content:"";position:absolute;left:0;top:7px;bottom:7px;width:1px;background-color:#d8d2c8}
+.has-custom .home-custom+.shell-account-dropdown .shell-user-chip::before{content:"";position:absolute;left:0;top:7px;bottom:7px;width:1px;background-color:var(--gd-overlay-border)}
 .has-custom .home-custom+.shell-account-dropdown{margin-left:-6px!important}
 .home-custom-menu{left:auto;right:0;min-width:220px}   /* mở sang trái: khối nằm sát mép phải, mở sang phải làm trang rộng ra (hiện thanh cuộn) */
 .home-custom-menu .hdr-menu-item{display:flex;width:100%;gap:8px}

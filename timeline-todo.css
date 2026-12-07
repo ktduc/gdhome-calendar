@@ -2,7 +2,7 @@
    Tông be ghi trầm, nền kính mờ trong suốt kiểu iOS, cửa sổ cao hết màn hình */
 .gd-todo-panel, .gd-todo-toggle {
   --todo-accent: #7d6e5d;
-  --todo-accent-dark: #5a4e41;
+  --todo-accent-dark: var(--gd-warm-text);
   --todo-accent-soft: rgba(125, 110, 93, .14);
   --todo-text: #2b2620;
   --todo-muted: #6f675d;
@@ -65,7 +65,7 @@
 }
 .gd-todo-panel strong, .gd-todo-panel b { font-weight: max(600, var(--todo-fw)); }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .gd-todo-panel { background: #ece7df; }
+  .gd-todo-panel { background: var(--gd-warm-soft); }
 }
 .gd-todo-panel[hidden] { display: none; }
 .gd-todo-panel.dragging { opacity: .6; }
