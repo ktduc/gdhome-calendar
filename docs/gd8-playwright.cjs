@@ -6982,6 +6982,12 @@ cases['tu-mod'] = async page => {
     assert.equal(await page.locator(R + '[data-layer=secn]').count(), 0, 'Bỏ mặt cắt ngang');
     if (process.env.GD8_SHOTS) await page.screenshot({path:path.join(process.env.GD8_SHOTS,'tu-mod-' + width + '.png')});
   }
+  // chọn kiểu từng ô cánh: tủ cao tường 1, ô dưới = 2 ngăn kéo
+  { const b = await page.locator('#bv-tool [data-layer=elev][data-wall="0"] [data-mod="0,0"]').boundingBox();
+    await page.mouse.click(b.x + b.width / 2, b.y + b.height * 0.3);
+    await page.locator('#bv-tool [data-fc="0,0"]').selectOption('n2');
+    assert.equal(await page.evaluate(() => GDBanVeTu.plan()?.data?.walls?.[0]?.mods?.[0]?.fc?.['0,0']), 'n2', 'Lưu kiểu ô cánh vào phương án');
+    assert.equal(await page.locator('#bv-tool [data-fc="0,0"]').inputValue(), 'n2', 'Ô chọn giữ giá trị sau vẽ lại'); }
   // 3D kiểu SketchUp: tủ treo tường 2 – P kéo mặt trên +100 (cao), M dời lên +50 (cao treo)
   await page.locator('#bv-tool [data-v3="1"]').click();
   await page.waitForFunction(() => document.querySelector('#bv-tool .kb-3d canvas')?.gd3d?.bbox([1, 0]));

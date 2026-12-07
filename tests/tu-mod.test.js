@@ -222,3 +222,17 @@ test('cánh ngang dẹt (rộng / cao > 2) mặc định là ngăn kéo; khối 
   const sy = M.syms.filter(q => q.m?.[0] === 'c' && q.m.cw === 1 && q.kind === 'swing');
   assert.ok(M.filter(b => b.n === 'Tay nắm' && b.m?.[0] === 'c' && b.m.cw === 1).every(b => b.z[0] > (d + s.corner.b) / 2), 'thùng tường 2: tay nắm phía ngoài, bản lề phía góc');
 });
+
+test('chọn kiểu từng ô cánh (fc): ngăn kéo / cánh mở / để hở theo ô giữa chia hồi, giữ qua link, mọi tổ hợp sạch', () => {
+  const one = m => T.normalize({shape: 'I', ceil: 2700, walls: [{len: 3000, mods: [m]}]});
+  const s = one({t: 'cao', w: 900, ins: [{t: 'chia', at: 450}], fc: {'0,0': 'n3', '1,1': 'h', '9,9': 'n2', '0,1': 'x'}});
+  assert.deepEqual(s.walls[0].mods[0].fc, {'0,0': 'n3', '1,1': 'h'}, 'lọc khoá / giá trị lạ');
+  assert.deepEqual(T.normalize(T.decode(T.encode(s))).walls[0].mods[0].fc, s.walls[0].mods[0].fc, 'giữ qua link');
+  const M = T.model(s), nkF = M.filter(b => b.n === 'Mặt ngăn kéo');
+  assert.equal(nkF.length, 3); assert.ok(nkF.every(b => b.x[1] <= 450 + .5), 'ngăn kéo trong ô trái');
+  assert.ok(!M.some(b => b.k === 'front' && b.x[0] >= 449 && b.y[0] >= 2000), 'ô kho phải để hở');
+  for (const t of ['cao', 'thap', 'treo']) for (const v of ['c', 'h', 'n1', 'n2', 'n4']) for (const lot of [false, true]) { if (t === 'treo' && v === 'n4') continue;   // treo 300: 4 ngăn 70 quá thấp – bộ soát báo đúng
+    const st = T.normalize({shape: 'I', ceil: 2700, opt: {lot}, walls: [{len: 3000, mods: [{t, w: 800, ins: [{t: 'chia', at: 400}], fc: {'0,0': v, '0,1': 'n2', '1,0': v}}]}]});
+    assert.deepEqual(T.warnings(st).filter(w => !/khe móc hợp/.test(w)), [], t + ' ' + v + (lot ? ' lọt' : ''));
+  }
+});

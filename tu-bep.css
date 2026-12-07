@@ -369,3 +369,4 @@ body.kb-page main { box-sizing: border-box; max-width: 2400px; margin: 0 auto; p
 .gd3d-tools button { min-width: 30px; font-size: 15px; }
 .gd3d-vcb { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 3; max-width: calc(100% - 24px); padding: 4px 12px; border: 1px solid var(--gd-overlay-border); border-radius: 8px; background: rgba(255,255,255,.92); color: var(--gd-ink); font: 13px/1.4 system-ui, sans-serif; pointer-events: none; text-align: center; }
 .gd3d-tape { background: #1f4f8a; }
+.kb-fc { display: inline-flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }   /* tủ module: kiểu từng ô cánh */
