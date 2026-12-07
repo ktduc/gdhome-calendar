@@ -25,3 +25,15 @@ for (const t of Object.keys(ENV)) for (const cfg of [{}, {lot: true}, {khe: true
     assert.ok(!r.parts.some(p => p.n === 'Bản lề'));
   });
 }
+
+test('cad.js: mặt đứng + mặt bằng từ tấm SketchUp, đủ ký hiệu cánh', () => {
+  const CAD = require('../sketchup/gd_tu/cad.js');
+  const r = K.plan([0, 0, 0, 900, 600, 850], {t: 'thap', chan: true, nk: 0});
+  const panels = r.parts.map((p, i) => ({i, n: p.n, k: p.k, loai: p.loai, mo: p.mo, cab: 0, w: {min: p.p.slice(0, 3), max: p.p.slice(3)}}));
+  const s = CAD.svg(panels), doors = panels.filter(p => p.loai === 'canh_mo' || p.loai === 'mat_nk').length;
+  assert.ok(doors > 0);
+  assert.equal((s.match(/class="kb-sym"/g) || []).length, doors);
+  assert.match(s, /MẶT ĐỨNG/);
+  assert.match(s, /MẶT BẰNG/);
+  assert.match(s, /data-d="0 \d+ 900 \d+ \d+ h"/);   // dim tổng rộng 900
+});

@@ -1,5 +1,5 @@
 # GD Tủ – ký hiệu cánh + bản lề từ thẻ GD (quy ước web tu-mod / tu-core doorKit):
-# - cánh mở: 2 nét từ 2 góc phía bản lề tới giữa cạnh đối diện; cánh lật lên: 2 góc dưới -> giữa cạnh trên (lật xuống ngược lại); mặt ngăn kéo: chéo X.
+# - cánh mở: 2 nét từ 2 góc phía tay nắm, nhọn về giữa cạnh bản lề (như web tu-mod elev); cánh lật lên: 2 góc dưới -> giữa cạnh trên (lật xuống ngược lại); mặt ngăn kéo: chéo X.
 # - bản lề: số cái theo cao cánh (≤ 900: 2, ≤ 1600: 3, ≤ 2100: 4, hơn: 5; cánh lật theo rộng), cách mép 100 rồi chia đều; chén Ø35 sâu 12, tâm cách mép bản lề 22,5.
 # Nét + bản lề nằm trong group "GD Ký hiệu" (tag GD-Ky hieu), vẽ lại thì xoá group cũ. Group cánh: vẽ bên trong (đi theo cánh); component: vẽ cạnh bên.
 module GDHome
@@ -70,7 +70,7 @@ module GDHome
       when 'canh_mo'
         h0 = mo == 'trai' ? left_h : right_h
         g0 = mo == 'trai' ? right_h : left_h
-        ents.add_edges(pt.call(h0, bot), pt.call(g0, midv), pt.call(h0, top))
+        ents.add_edges(pt.call(g0, bot), pt.call(h0, midv), pt.call(g0, top))
         hh = sz[vi] * MM
         k = hinge_n(hh)
         inward = h0 == lo[hi] ? 1 : -1
@@ -135,18 +135,74 @@ module GDHome
       n = 0
       ds.each do |p|
         ds.each do |q|
-          next if p.equal?(q) || !p[:r].samedirection?(q[:r]) || (p[:f] - q[:f]).abs > tol
+          next if p.equal?(q) || p[:done] || q[:done] || !p[:r].samedirection?(q[:r]) || (p[:f] - q[:f]).abs > tol
           next unless (p[:z][0] - q[:z][0]).abs <= tol && (p[:z][1] - q[:z][1]).abs <= tol && (q[:a] - p[:b]).abs <= tol
           p[:e].set_attribute(DICT, 'mo', 'trai')
           q[:e].set_attribute(DICT, 'mo', 'phai')
+          p[:done] = q[:done] = true
           n += 1
         end
       end
       n
     end
 
+    # cánh mở đơn: chiều mở + kiểu bản lề theo tấm tiếp giáp (cùng khối cha). Ưu tiên tay nắm (bản lề phía đối diện),
+    # rồi hồi: chỉ 1 mép có hồi -> bản lề mép đó; 2 mép đều có -> theo web (1 cánh: tay nắm phải, bản lề trái).
+    # Kiểu bản lề GD.bl: 'lot' cánh lọt giữa 2 hồi, 'phu' trùm hết hồi, 'nua' hồi chung với cánh kề (trùm nửa).
+    def self.side_mo(list, tr, c)
+      tol = 3.0 / MM
+      box = lambda do |e, n, r|
+        bb = wbox(e, tr * e.transformation)
+        ps = (0..7).map { |i| Geom::Vector3d.new(bb.corner(i).to_a) }
+        { e: e, a: ps.map { |v| v.dot(r) }.min, b: ps.map { |v| v.dot(r) }.max, f0: ps.map { |v| v.dot(n) }.min, f1: ps.map { |v| v.dot(n) }.max, z: [bb.min.z, bb.max.z] }
+      end
+      doors = list.select { |e| inst?(e) && loai_of(e) == 'canh_mo' }
+      n = 0
+      doors.each do |e|
+        t = tr * e.transformation
+        nf = front_n(e, t, c || wbox(e, t).center)
+        r = nf.reverse * Z_AXIS
+        d = box.call(e, nf, r)
+        vz = ->(q) { [d[:z][1], q[:z][1]].min - [d[:z][0], q[:z][0]].max > 50 / MM }
+        others = (list - [e]).select { |x| inst?(x) && !x.get_attribute(DICT, 'kh') }.map { |x| box.call(x, nf, r) }.select(&vz)
+        mo = e.get_attribute(DICT, 'mo')
+        unless mo
+          h = others.find { |q| loai_of(q[:e]) == 'tay_nam' && q[:a] >= d[:a] - tol && q[:b] <= d[:b] + tol && q[:f0] >= d[:f1] - tol }
+          if h
+            mo = (h[:a] + h[:b]) / 2 > (d[:a] + d[:b]) / 2 ? 'trai' : 'phai'
+          end
+        end
+        # hồi tiếp giáp từng mép: phủ (hồi nằm sau mép cánh) / lọt (hồi sát mép, cùng chiều sâu với cánh)
+        hoi = others.select { |q| (q[:b] - q[:a]) <= 40 / MM && (loai_of(q[:e]) == 'hoi' || LOAI.dig(loai_of(q[:e]).to_s, "k") == "body") }
+        side = lambda do |x, s|
+          p = hoi.find { |q| q[:f1] <= d[:f0] + tol && q[:a] < x + tol && q[:b] > x - tol && (s < 0 ? q[:a] >= x - 40 / MM : q[:b] <= x + 40 / MM) }
+          next [:phu, p] if p
+          l = hoi.find { |q| q[:f1] >= d[:f1] - 40 / MM && q[:f0] <= d[:f0] && (s < 0 ? (q[:b] - x).abs <= tol : (q[:a] - x).abs <= tol) }
+          l ? [:lot, l] : nil
+        end
+        sl = side.call(d[:a], -1)
+        sr = side.call(d[:b], 1)
+        mo ||= sl && !sr ? 'trai' : sr && !sl ? 'phai' : sl && sr ? 'trai' : nil
+        next unless mo
+        n += 1 unless e.get_attribute(DICT, 'mo')
+        e.set_attribute(DICT, 'mo', mo)
+        hs = mo == 'trai' ? sl : sr
+        next e.delete_attribute(DICT, 'bl') unless hs
+        if hs[0] == :lot
+          bl = 'lot'
+        else
+          q = hs[1]
+          nb = others.any? { |o| o[:e] != e && DOOR.include?(loai_of(o[:e])) && (o[:f0] - d[:f0]).abs <= tol && (mo == 'trai' ? (o[:b] - d[:a]).abs <= 10 / MM : (o[:a] - d[:b]).abs <= 10 / MM) && o[:a] < q[:b] && o[:b] > q[:a] }
+          bl = nb ? 'nua' : 'phu'
+        end
+        e.set_attribute(DICT, 'bl', bl)
+      end
+      n
+    end
+
     def self.ky_hieu(list, ents, tr, c, st)
       st[:cap] = (st[:cap] || 0) + pair_mo(list, tr, c)
+      st[:don] = (st[:don] || 0) + side_mo(list, tr, c)
       list.each do |e|
         next unless inst?(e) && !e.hidden? && e.layer.visible?
         t = tr * e.transformation
@@ -172,7 +228,7 @@ module GDHome
       ents = list.first&.parent&.entities || Sketchup.active_model.active_entities
       st = op('GD: ký hiệu cánh') { ky_hieu(list, ents, Sketchup.active_model.edit_transform, nil, { canh: 0, bl: 0, mo: 0 }) }
       return unless st
-      UI.messagebox("Đã vẽ #{st[:canh]} cánh, #{st[:bl]} bản lề (tự đoán chiều mở #{st[:cap].to_i} cặp cánh)." + (st[:mo] > 0 ? "\n#{st[:mo]} cánh chưa chọn chiều mở (chuột phải > GD Tủ > Gán loại > Cánh)." : ''))
+      UI.messagebox("Đã vẽ #{st[:canh]} cánh, #{st[:bl]} bản lề (tự đoán chiều mở #{st[:cap].to_i} cặp cánh, #{st[:don].to_i} cánh đơn)." + (st[:mo] > 0 ? "\n#{st[:mo]} cánh chưa chọn chiều mở (chuột phải > GD Tủ > Gán loại > Cánh)." : ''))
     end
   end
 end

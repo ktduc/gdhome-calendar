@@ -87,6 +87,22 @@ module GDHome
       list.size
     end
 
+    # xuất CAD: tấm của các khối đang chọn (không chọn = cả vùng đang mở) cho cad.js
+    def self.cad_data
+      m = Sketchup.active_model
+      list = m.selection.select { |e| inst?(e) }
+      list = m.active_entities.select { |e| inst?(e) } if list.empty?
+      @paths = []
+      out = { cabs: [], panels: [] }
+      walk(list, m.edit_transform, [], nil, nil, nil, out, 0)
+      out[:panels]
+    end
+
+    # lệnh AutoCAD chỉ có ký tự ASCII (cadScript mã hoá chữ Việt \U+XXXX) -> clip.exe giữ nguyên
+    def self.clip(s)
+      IO.popen('clip', 'w') { |f| f.write(s) }
+    end
+
     class SelObs < Sketchup::SelectionObserver
       def onSelectionBulkChange(_s)
         GDHome::Tu.push_sel
@@ -121,6 +137,8 @@ module GDHome
         @kdlg.execute_script("GDKhoiUI.done(#{n})")
         push_sel
       end
+      @kdlg.add_action_callback('cad') { |_c| @kdlg.execute_script("GDKhoiUI.cad(#{cad_data.to_json})") }
+      @kdlg.add_action_callback('clip') { |_c, s| clip(s) }
       @sobs ||= SelObs.new
       Sketchup.active_model.selection.add_observer(@sobs)
       @kdlg.set_on_closed { Sketchup.active_model.selection.remove_observer(@sobs) }

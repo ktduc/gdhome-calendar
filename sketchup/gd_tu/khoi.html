@@ -15,6 +15,13 @@
   button:disabled { background: #bbb; cursor: default; }
   #msg { padding: 8px 12px; color: #555; white-space: pre-line; }
   .warn { color: #a5521b; }
+  button.alt { background: #fff; color: #7a1f2b; border: 1px solid #7a1f2b; }
+  /* bản vẽ ẩn ngoài màn hình (cadScript cần SVG đã dựng để đọc toạ độ + nét) */
+  #draw { position: absolute; left: -20000px; top: 0; }
+  #draw svg * { stroke: #000; stroke-width: 2; fill: none; }
+  #draw .kb-door, #draw .kb-panel, #draw .kb-cap, #draw .kb-plinth, #draw .kb-top, #draw .kb-app { fill: #fff; }
+  #draw .kb-sym { stroke-dasharray: 20 12; }
+  #draw text { fill: #000; stroke: none; }
 </style>
 </head>
 <body>
@@ -36,11 +43,14 @@
     <option value="1">1 ngăn kéo</option><option value="2">2 ngăn kéo</option><option value="3">3 ngăn kéo</option><option value="4">4 ngăn kéo</option></select></label>
 </section>
 <section><button id="go" disabled>Dựng tủ</button></section>
+<section><button id="cad" class="alt" title="Mặt đứng + mặt bằng của khối đang chọn (không chọn = cả model), lớp -GD-*, dim thật. Trong AutoCAD bấm ô Command rồi Ctrl+V">⧉ Copy AutoCAD</button></section>
+<div id="draw"></div>
 <div id="msg"></div>
 <script>/* SketchUp 2020-2023 chạy Chromium cũ: thiếu Object.hasOwn, Array/String.at */ Object.hasOwn = Object.hasOwn || ((o, k) => Object.prototype.hasOwnProperty.call(o, k)); for (const C of [Array, String]) C.prototype.at = C.prototype.at || function (i) { i = Math.trunc(i) || 0; return this[i < 0 ? this.length + i : i]; };</script>
 <script src="tu-core.js"></script>
 <script src="tu-mod.js"></script>
 <script src="khoi.js"></script>
+<script src="cad.js"></script>
 <script>
   const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
   let S = {items: [], loose: 0}, pending = false;
@@ -53,6 +63,7 @@
     $('msg').innerHTML = 'Đang dựng ' + out.length + ' khối…' + (warns.length ? '<div class="warn">' + warns.map(esc).join('<br>') + '</div>' : '');
     sketchup.build(JSON.stringify(out));
   }
+  $('cad').onclick = () => { $('msg').textContent = 'Đang vẽ…'; sketchup.cad(); };
   $('go').onclick = () => { if (S.loose) { pending = true; sketchup.prep(); } else build(); };
   window.GDKhoiUI = {
     sel(d) {
@@ -64,6 +75,15 @@
       $('go').disabled = !n; $('go').textContent = n ? 'Dựng tủ vào ' + n + ' khối' : 'Dựng tủ';
       if (d.items.length === 1 && d.items[0].cfg) setCfg(d.items[0].cfg);
       if (pending && !d.loose) { pending = false; build(); }
+    },
+    cad(panels) {
+      const s = GDCad.svg(panels);
+      if (!s) { $('msg').textContent = 'Không có tấm nào để vẽ.'; return; }
+      $('draw').innerHTML = s;
+      const cmd = GDCabinet.cadScript($('draw').querySelector('svg'));
+      $('draw').innerHTML = '';
+      sketchup.clip(cmd);
+      $('msg').textContent = 'Đã copy lệnh vẽ ' + panels.length + ' tấm (mặt đứng + mặt bằng). Trong AutoCAD bấm ô Command rồi Ctrl+V.';
     },
     done(n) { $('msg').innerHTML = 'Đã dựng ' + n + ' tủ. Muốn đổi loại: chọn lại khối, tick loại khác, bấm Dựng.' + ($('msg').querySelector('.warn') ? $('msg').querySelector('.warn').outerHTML : ''); }
   };

@@ -26,7 +26,7 @@ module GDHome
           s = scale3(t)
           sz = [b.width * s[0], b.height * s[1], b.depth * s[2]].map { |v| (v * MM).round(1) }
           @paths << p
-          out[:panels] << { i: @paths.size - 1, n: label(e), cab: c, t: sz.min, sz: sz, loai: l, k: l && LOAI[l] && LOAI[l]['k'],
+          out[:panels] << { i: @paths.size - 1, n: label(e), cab: c, t: sz.min, sz: sz, loai: l, k: l && LOAI[l] && LOAI[l]['k'], mo: e.get_attribute(DICT, 'mo'),
                             w: { min: wb.min.to_a.map { |v| (v * MM).round(1) }, max: wb.max.to_a.map { |v| (v * MM).round(1) } },
                             f: faces, ax: aligned?(t), mat: m && m.display_name }
         end
