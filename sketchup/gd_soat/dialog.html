@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>GD Soát</title>
+<style>
+  body { font: 13px/1.45 "Segoe UI", Arial, sans-serif; margin: 0; color: #222; }
+  header { position: sticky; top: 0; background: #fff; padding: 10px 12px; border-bottom: 1px solid #ddd; }
+  button { background: #7a1f2b; color: #fff; border: 0; border-radius: 4px; padding: 6px 14px; font: inherit; cursor: pointer; }
+  #st { margin-top: 6px; color: #555; }
+  details { border-bottom: 1px solid #eee; }
+  summary { padding: 7px 12px; cursor: pointer; font-weight: 600; }
+  summary b { color: #7a1f2b; }
+  ul { list-style: none; margin: 0; padding: 0 0 6px; }
+  li { padding: 4px 12px 4px 22px; cursor: pointer; }
+  li:hover { background: #f6e9eb; }
+  .ok { padding: 12px; color: #2b7a3d; }
+</style>
+</head>
+<body>
+<header><button id="go">Soát model</button><div id="st">Bấm "Soát model" để đọc toàn bộ tấm đang hiện.</div></header>
+<main id="out"></main>
+<script src="tu-core.js"></script>
+<script src="su-soat.js"></script>
+<script>
+  const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
+  const pick = ids => window.sketchup && sketchup.pick(ids.slice(0, 300));
+  $('go').onclick = () => { $('st').textContent = 'Đang đọc model…'; window.sketchup && sketchup.scan(); };
+  window.GDSoatUI = {show(data) {
+    const r = GDSoat.check(data.panels), s = r.stats, G = new Map();
+    for (const w of r.warns) { const k = w.msg.split(':')[0].replace(/ [\d.]+ mm$/, ''); if (!G.has(k)) G.set(k, []); G.get(k).push(w); }   // "Lấn 18 mm" / "Lấn 9 mm" chung nhóm "Lấn"
+    if (r.unk.length) G.set('Chưa nhận diện (không phải khối hộp vuông trục)', [{msg: 'Chọn tất cả ' + r.unk.length + ' khối', ids: r.unk}]);
+    $('st').innerHTML = s.ok + ' tấm nhận diện / ' + s.total + ' · ' + Object.entries(s.kinds).map(([k, v]) => ({body: 'thùng', front: 'cánh', cap: 'trán/nẹp', plinth: 'chân'}[k] || k) + ' ' + v).join(', ') +
+      (s.noMat ? '<br>' + s.noMat + ' tấm chưa gán vật liệu · ' : '<br>') + (s.noName ? s.noName + ' tấm chưa đặt tên' : '');
+    const W = [];
+    $('out').innerHTML = G.size ? [...G].map(([k, L]) => '<details' + (G.size < 4 ? ' open' : '') + '><summary>' + esc(k) + ' <b>' + L.length + '</b></summary><ul>' +
+      L.map(w => '<li data-w="' + (W.push(w.ids) - 1) + '">' + esc(w.msg.startsWith(k + ':') ? w.msg.slice(k.length + 1).trim() : w.msg) + '</li>').join('') + '</ul></details>').join('') : '<div class="ok">Không có lỗi.</div>';
+    $('out').onclick = e => { const li = e.target.closest('li'); if (li) pick(W[+li.dataset.w]); };
+  }};
+</script>
+</body>
+</html>
