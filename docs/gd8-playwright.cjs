@@ -6809,6 +6809,18 @@ cases['tu-bep'] = async page => {
   let pt = await g3('at', [bb3[1][0] - (bb3[1][0] - bb3[0][0]) * .08, 400, bb3[1][2]]); await page.mouse.click(pt.x, pt.y);
   await page.keyboard.type('100'); await page.keyboard.press('Enter');
   await page.waitForFunction(w => { const b = document.querySelector('.kb-3d canvas').gd3d.bbox([0, 'lo', 1]); return Math.round(b[1][0] - b[0][0]) === w; }, w3a + 100);
+  // cao / sâu riêng tủ trên: bấm gần mép dưới mặt trước = kéo đáy xuống 100; giữa mặt = sâu +50
+  await page.keyboard.press('p');
+  const ub = await g3('bbox', [0, 'up', 2]), ucx = (ub[0][0] + ub[1][0]) / 2;
+  pt = await g3('at', [ucx, ub[0][1] + (ub[1][1] - ub[0][1]) * .05, 349]); await page.mouse.click(pt.x, pt.y);
+  await page.keyboard.type('100'); await page.keyboard.press('Enter');
+  await page.waitForFunction(y => Math.round(document.querySelector('.kb-3d canvas').gd3d.bbox([0, 'up', 2])[0][1]) === y, Math.round(ub[0][1]) - 100);
+  pt = await g3('at', [ucx, ub[0][1] + (ub[1][1] - ub[0][1]) * .35, 349]); await page.mouse.click(pt.x, pt.y);
+  await page.keyboard.type('50'); await page.keyboard.press('Enter');
+  await page.waitForFunction(z => Math.round(document.querySelector('.kb-3d canvas').gd3d.bbox([0, 'up', 2])[1][2]) === z, Math.round(ub[1][2]) + 50);
+  assert.equal(await page.locator('.kb-insp [data-od]').inputValue(), '400', 'Ô Sâu riêng hiện 400');
+  await page.locator('.kb-insp [data-own0]').click();
+  await page.waitForFunction(z => Math.round(document.querySelector('.kb-3d canvas').gd3d.bbox([0, 'up', 2])[1][2]) === z, Math.round(ub[1][2]));
   const w3b = await wOf([0, 'lo', 2]);
   await page.keyboard.press('m');
   pt = await g3('face', [0, 'lo', 1], 2, 1); await page.mouse.click(pt.x, pt.y);

@@ -171,10 +171,10 @@
       bar.addEventListener('pointerdown', e => e.stopPropagation());
       bar.addEventListener('pointerup', e => e.stopPropagation());
       el.appendChild(bar);
-      const hitAt = e => {
+      const hitAt = (e, skip) => {
         const r = renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster();
         ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), cam);
-        return ray.intersectObjects(group.children.filter(o => o.isMesh && o.userData.b)).find(h => h.object.userData.b.k !== 'wall') || null;
+        return ray.intersectObjects(group.children.filter(o => o.isMesh && o.userData.b)).find(h => h.object.userData.b.k !== 'wall' && !skip?.(h.object.userData.b)) || null;
       };
       // chế độ R&D: chỉ thẳng vào từng tấm – rê chuột tô sáng, bấm lấy mô tả tấm (tủ › tấm, kích thước, toạ độ) để ghi góp ý
       const HI = new THREE.MeshLambertMaterial({color: 0xff3b6b});
@@ -227,7 +227,7 @@
       const vcb = document.createElement('div'); vcb.className = 'gd3d-vcb'; vcb.hidden = true; el.appendChild(vcb);
       const say = t => { vcb.hidden = !t; vcb.textContent = t || ''; };
       const HINT = {move: 'Di chuyển: bấm tủ, rê dọc tường (tủ treo: lên xuống), bấm lần 2 hoặc thả chuột · gõ số mm + Enter',
-        push: 'Đẩy / kéo: bấm mép trái / phải mặt tủ = rộng, giữa mặt = sâu, mặt trên / dưới = cao · rê hoặc gõ số mm + Enter (âm = thu vào)', tape: 'Thước: bấm điểm đầu, bấm điểm cuối · Esc xoá'};
+        push: 'Đẩy / kéo: bấm gần mép trái / phải mặt tủ = rộng, mép dưới / trên = cao, giữa mặt = sâu · rê hoặc gõ số mm + Enter (âm = thu vào)', tape: 'Thước: bấm điểm đầu, bấm điểm cuối · Esc xoá'};
       const tb = document.createElement('div'); tb.className = 'kb-3dbar gd3d-tools';
       tb.innerHTML = TOOLS.map(([k, i, t]) => '<button type="button" data-tool="' + k + '" title="' + t + '" aria-label="' + t + '">' + i + '</button>').join('') + '<button type="button" data-tool="fit" title="Xem hết (Shift+Z)" aria-label="Xem hết">⤢</button>';
       tb.addEventListener('click', e => { const b = e.target.closest('[data-tool]'); if (b) b.dataset.tool === 'fit' ? fit(lastV) : setTool(b.dataset.tool); });
@@ -258,7 +258,7 @@
         if (op.k === 'push') {
           if (e) { const t = along(e, op.hp, op.N); if (t != null) op.v = Math.max(-(op.hi[op.ai] - op.lo[op.ai]) + 1, Math.round(t / st) * st); }
           const v = num() ?? op.v, lo = [...op.lo], hi = [...op.hi]; if (op.sg > 0) hi[op.ai] += v; else lo[op.ai] -= v;
-          setGhost(lo, hi); say(['Rộng / dài', 'Cao', 'Sâu / dài'][op.ai] + ' ' + Math.round(op.hi[op.ai] - op.lo[op.ai]) + ' → ' + Math.round(hi[op.ai] - lo[op.ai]) + ' mm (' + (v > 0 ? '+' : '') + v + ')' + (typed ? ' · gõ ' + typed : '') + ' · Enter / bấm để đặt'); return v;
+          setGhost(lo, hi); say((op.ai === 1 ? (op.sg > 0 ? 'Cao (kéo đỉnh) ' : 'Cao (kéo đáy) ') : op.ai === op.wa ? 'Rộng ' : 'Sâu ') + (v > 0 ? '+' : '') + v + ' mm' + (typed ? ' · gõ ' + typed : '') + ' · Enter / bấm để đặt'); return v;
         }
       }
       function finish() {
@@ -295,16 +295,19 @@
         if (tool === 'tape') { const s = snapAt(e); if (!s) return; e.stopImmediatePropagation();
           if (!op) { op = {k: 'tape'}; tape = {a: s.p, c: null}; say('Điểm đầu: ' + s.s + ' · bấm điểm cuối'); } else { tape.b = s.p; op = null; say('Đo xong · bấm tiếp để đo lại, Esc xoá'); } draw(); return; }
         if (op) { e.stopImmediatePropagation(); finish(); return; }   // bấm lần 2: đặt
-        const h = hitAt(e), m = h?.object.userData.m; if (!m) return;
+        const h = hitAt(e, tool === 'push' ? b => b.rd || /^(Tay nắm|Núm|Bản lề)/.test(b.n) : null), m = h?.object.userData.m; if (!m) return;   // đẩy / kéo: bỏ qua núm, tay nắm (mặt nhỏ, pháp tuyến lệch)
         const bb = bboxOf(m); if (!bb) return;
         e.stopImmediatePropagation();
         if (tool === 'move') { const ax = T.axis?.(m); if (!ax) { say('Tủ này đứng cố định (tủ góc / ô khoá)'); return; }
           op = {k: 'move', m, lo: bb[0], hi: bb[1], hp: h.point.clone(), H: new THREE.Vector3(ax.h[0], 0, ax.h[1]).normalize(), V: !!ax.v, dir: 'h', v: 0}; }
         else { if (!h.face) return; const n = h.face.normal.clone().transformDirection(h.object.matrixWorld), ai0 = [0, 1, 2].reduce((p, i) => Math.abs(n.getComponent(i)) > Math.abs(n.getComponent(p)) ? i : p, 0);
           // mặt trước / sau: bấm gần mép trái / phải (1/5 bề rộng) = kéo mặt bên đó (mặt bên thường bị tủ cạnh che), giữa mặt = sâu
-          const ax = T.axis?.(m), wa = ax ? (Math.abs(ax.h[0]) > .5 ? 0 : 2) : -1, fr = wa >= 0 && ai0 !== 1 && ai0 !== wa ? (h.point.getComponent(wa) - bb[0][wa]) / (bb[1][wa] - bb[0][wa]) : .5;
-          const ai = fr < .2 || fr > .8 ? wa : ai0, sg = ai === ai0 ? Math.sign(n.getComponent(ai)) || 1 : fr > .5 ? 1 : -1;
-          op = {k: 'push', m, lo: bb[0], hi: bb[1], hp: new THREE.Vector3(...[0, 1, 2].map(i => i === ai ? (sg > 0 ? bb[1][i] : bb[0][i]) : h.point.getComponent(i))), N: new THREE.Vector3().setComponent(ai, sg), ai, sg, v: 0}; }
+          // mép dưới / trên (1/6 chiều cao) = kéo đáy / đỉnh (đáy tủ trên khó nhìn thấy khi xoay từ trên xuống)
+          const ax = T.axis?.(m), wa = ax ? (Math.abs(ax.h[0]) > .5 ? 0 : 2) : -1, outer = Math.min(Math.abs(h.point.getComponent(ai0) - bb[0][ai0]), Math.abs(h.point.getComponent(ai0) - bb[1][ai0])) < 30;   // trúng cạnh cánh trong khe / cạnh ngăn kéo: không phải mặt ngoài khối -> coi là mặt trước
+          const front = wa >= 0 && (!outer || (ai0 !== 1 && ai0 !== wa)), frac = i => (h.point.getComponent(i) - bb[0][i]) / (bb[1][i] - bb[0][i]);
+          const fr = front ? frac(wa) : .5, fy = front ? frac(1) : .5, eu = Math.min(fr, 1 - fr) / .2, ey = Math.min(fy, 1 - fy) / (1 / 6);
+          const da = 2 - wa, ai = front ? (eu < 1 || ey < 1 ? (eu <= ey ? wa : 1) : da) : ai0, sg = !front ? Math.sign(n.getComponent(ai)) || 1 : ai === da ? (frac(da) > .5 ? 1 : -1) : (ai === wa ? fr : fy) > .5 ? 1 : -1;
+          op = {k: 'push', wa, m, lo: bb[0], hi: bb[1], hp: new THREE.Vector3(...[0, 1, 2].map(i => i === ai ? (sg > 0 ? bb[1][i] : bb[0][i]) : h.point.getComponent(i))), N: new THREE.Vector3().setComponent(ai, sg), ai, sg, v: 0}; }
         op.x = e.clientX; op.y = e.clientY; op.held = true; ctl.enabled = false; renderer.domElement.setPointerCapture?.(e.pointerId); tpv(e);
       }, true);
       renderer.domElement.addEventListener('pointermove', e => {

@@ -976,3 +976,16 @@ test('R&D 05/12 (C): lợi gỗ tủ trên màu cánh; giáp góc L thay bằng 
   assert.ok(!up.some(b => b.n === 'Lợi gỗ' && b.w === 1 && b.u[1] > 2000), 'không còn lợi gỗ ở góc');
   assert.deepEqual(K.audit(st), []);
 });
+
+test('Cao / sâu riêng từng tủ trên / tủ cao: giữ qua link, dựng 3D đúng; tủ dưới bỏ qua', () => {
+  const st = K.sample(), up = st.walls[0].up.findIndex(x => K.TYPES[x.t].g === 'up' && !K.TYPES[x.t].corner && K.TYPES[x.t].f !== 'bo');
+  assert.ok(up >= 0);
+  st.walls[0].up[up].h = 500; st.walls[0].up[up].d = 420; st.walls[0].lo[1].h = 500;
+  const s2 = K.decode(K.encode(K.normalize(st)));
+  assert.equal(s2.walls[0].up[up].h, 500); assert.equal(s2.walls[0].up[up].d, 420);
+  assert.equal(s2.walls[0].lo[1].h, undefined, 'Tủ dưới không có cao riêng');
+  const V = K.lv(s2), mine = K.model(s2).filter(b => String(b.m) === String([0, 'up', up]) && b.k !== 'cap');
+  assert.equal(Math.min(...mine.filter(b => b.k === 'body').map(b => b.y[0])), V.top - 500, 'Đáy nâng, đỉnh theo trương');
+  assert.equal(Math.max(...mine.filter(b => b.k === 'front').map(b => b.v[1])), 420, 'Mặt cánh ở sâu riêng');
+  assert.deepEqual(K.audit(s2), []);
+});
