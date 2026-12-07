@@ -200,3 +200,13 @@ test('Đồng bộ cánh theo dãy, cánh theo cặp, cánh đứng không khe m
   const bad = C.physics(T.model(T.normalize({...T.sample(), walls: T.sample().walls.map((x, i) => i ? x : {...x, mods: x.mods.map((m, j) => j ? m : {...m, off: ['tr']})})})));
   assert.ok(!bad.some(m => /Trương không có thanh/.test(m)));
 });
+
+test('khối góc = 2 thùng chữ nhật ghép như tủ bếp: thùng tường 1 chạy kín góc + ván che góc + nẹp góc, thùng tường 2 áp trước', () => {
+  for (const k of ['cao', 'thap', 'treo']) for (const khe of [false, true]) {
+    const st = T.normalize(T.sample()); st.corner.k = k; st.opt.khe = khe; const s = T.normalize(st), B = T.model(s).filter(b => b.m && b.m[0] === 'c');
+    assert.ok(!B.some(b => b.pl), k + ': không còn tấm chữ L');
+    assert.equal(B.filter(b => /^Đáy$/.test(b.n)).length, 2, k + ': 2 thùng, mỗi thùng 1 đáy');
+    assert.ok(B.some(b => b.n === 'Ván che góc') && B.some(b => b.n === 'Nẹp góc' && b.x[1] - b.x[0] === (khe ? 20 : 40)), k + ': ván che + nẹp góc 20 / 40');
+    assert.deepEqual(T.warnings(s).filter(w => !/Bố trí|khe móc hợp/.test(w)), [], k + (khe ? ' khe' : ''));
+  }
+});
