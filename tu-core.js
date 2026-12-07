@@ -84,12 +84,16 @@
     }
     return vis.map(([u, v]) => [p[0] + d[0] * u, p[1] + d[1] * u, p[0] + d[0] * v, p[1] + d[1] * v]);
   }
-  function cadScript(svg) {
+  // o (tuỳ chọn, plugin SketchUp dùng): layer(el) -> chỉ số lớp đè; lay thêm lớp [[tên, màu, nét]]; ds / dsc kiểu dim + DIMSCALE dự phòng; ts kiểu chữ (có trong bản vẽ thì dùng);
+  // org [x, y] gốc toạ độ CAD (toạ độ SVG) thay cho góc dưới-trái bản vẽ; tail(str, num) thêm lệnh LISP trước khi kết thúc (vd chèn khung tên)
+  function cadScript(svg, o = {}) {
+    const LAY = o.lay ? CAD_LAYERS.concat(o.lay) : CAD_LAYERS, DS = o.ds || 'GD-20';
     const inv = svg.getScreenCTM().inverse(), items = [];
     const tr = (m, x, y) => { const p = new DOMPoint(x, y).matrixTransform(m); return [p.x, -p.y]; };
     const num = (v, d = 1) => (+v).toFixed(d);
     const str = t => '"' + String(t).replace(/[\\"]/g, c => '\\' + c).replace(/[^\x20-\x7e]/g, c => '\\\\U+' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')) + '"';
-    const layer = el => el.matches('text') ? 3 : el.matches('.kb-wall, .kb-wallp') ? 6 : el.matches('.kb-leg') ? 9 : el.matches('.kb-sv') ? 8 : el.closest('.kb-secd') && !el.closest('.kb-cutp') || el.matches('.kb-cut') ? 4
+    const layer = el => o.layer?.(el) ?? layer0(el);
+    const layer0 = el => el.matches('text') ? 3 : el.matches('.kb-wall, .kb-wallp') ? 6 : el.matches('.kb-leg') ? 9 : el.matches('.kb-sv') ? 8 : el.closest('.kb-secd') && !el.closest('.kb-cutp') || el.matches('.kb-cut') ? 4
       : el.matches('.kb-ledln') ? 10 : el.matches('.kb-cutl') ? 5 : el.matches('.kb-sym, .kb-up-plan, .kb-blind, .kb-axis') ? 2 : el.matches('.kb-app, .kb-burner, .kb-sink') ? 7 : el.matches('.kb-plinth, .kb-leg') ? 9 : el.matches('.kb-acc, .kb-lead, .kb-pdiv, .kb-pano, .kb-qtb, .kb-qth') ? 1 : 0;
     // hình của phần tử (toạ độ CAD): danh sách {p: [[x, y]…], c: kín}
     const subs = (el, m) => { const g = k => +el.getAttribute(k) || 0, T = (x, y) => tr(m, x, y);
@@ -146,30 +150,31 @@
     // dời gốc về góc dưới-trái bản vẽ để đặt cạnh bản vẽ đang có
     const xs = [], ys = [];
     items.forEach(it => { if (it.k === 'L' || it.k === 'D' || it.k === 'E') { xs.push(it.v[0], it.v[2]); ys.push(it.v[1], it.v[3]); } else if (it.k === 'P') it.v.slice(1).forEach((v, i) => (i % 2 ? ys : xs).push(v)); else { xs.push(it.v[0]); ys.push(it.v[1]); } });
-    const mx = Math.min(...xs), my = Math.min(...ys), W = Math.max(...xs) - mx, Hh = Math.max(...ys) - my;
+    const mx = o.org ? o.org[0] : Math.min(...xs), my = o.org ? -o.org[1] : Math.min(...ys), W = Math.max(...xs) - mx, Hh = Math.max(...ys) - my;
     const sh = it => it.k === 'P' ? [it.v[0], ...it.v.slice(1).map((v, i) => v - (i % 2 ? my : mx))] : it.k === 'D' || it.k === 'L' || it.k === 'E' ? it.v.map((v, i) => i < 6 ? v - (i % 2 ? my : mx) : v) : it.v.map((v, i) => i === 0 ? v - mx : i === 1 ? v - my : v);
     const VARS = '"OSMODE" "CMDECHO" "CLAYER" "DIMSCALE" "DIMTSZ" "DIMTAD" "DIMTIH" "DIMTOH" "DIMDEC" "DIMTXSTY" "DIMASZ" "DIMEXO" "DIMEXE" "DIMGAP"';
     const out = [
       '(progn (vl-load-com) (setq gdh-v (list ' + VARS + ') gdh-o (mapcar (quote getvar) gdh-v)) (setvar "CMDECHO" 0) (setvar "OSMODE" 0) (command "_.UNDO" "_BE")' +
         ' (if (not (tblsearch "STYLE" "GDH")) (entmake (list (cons 0 "STYLE") (cons 100 "AcDbSymbolTableRecord") (cons 100 "AcDbTextStyleTableRecord") (cons 2 "GDH") (cons 70 0) (cons 40 0.0) (cons 41 1.0) (cons 50 0.0) (cons 71 0) (cons 42 2.5) (cons 3 "arial.ttf") (cons 4 ""))))' +
         ' (foreach t0 (list "HIDDEN2" "DASHED") (if (not (tblsearch "LTYPE" t0)) (vl-catch-all-apply (function (lambda () (vla-load (vla-get-linetypes (vla-get-activedocument (vlax-get-acad-object))) t0 "acadiso.lin"))))))' +
-        ' (setq gdh-ly (list ' + CAD_LAYERS.map(l => '"' + l[0] + '"').join(' ') + '))' +
-        ' (foreach l (list ' + CAD_LAYERS.map(l => '(list "' + l[0] + '" ' + l[1] + ' "' + (l[2] || 'Continuous') + '")').join(' ') + ') (if (not (tblsearch "LAYER" (car l))) (entmake (list (cons 0 "LAYER") (cons 100 "AcDbSymbolTableRecord") (cons 100 "AcDbLayerTableRecord") (cons 2 (car l)) (cons 70 0) (cons 62 (cadr l)) (cons 6 (cond ((tblsearch "LTYPE" (caddr l)) (caddr l)) ((and (= (caddr l) "HIDDEN2") (tblsearch "LTYPE" "DASHED")) "DASHED") ("Continuous")))))))' +
-        CAD_LAYERS.filter(l => l[3]).map(l => ' (command "_.-LAYER" "_TR" "' + l[3] + '" "' + l[0] + '" "")').join('') +
+        ' (setq gdh-ly (list ' + LAY.map(l => '"' + l[0] + '"').join(' ') + '))' +
+        ' (foreach l (list ' + LAY.map(l => '(list "' + l[0] + '" ' + l[1] + ' "' + (l[2] || 'Continuous') + '")').join(' ') + ') (if (not (tblsearch "LAYER" (car l))) (entmake (list (cons 0 "LAYER") (cons 100 "AcDbSymbolTableRecord") (cons 100 "AcDbLayerTableRecord") (cons 2 (car l)) (cons 70 0) (cons 62 (cadr l)) (cons 6 (cond ((tblsearch "LTYPE" (caddr l)) (caddr l)) ((and (= (caddr l) "HIDDEN2") (tblsearch "LTYPE" "DASHED")) "DASHED") ("Continuous")))))))' +
+        LAY.filter(l => l[3]).map(l => ' (command "_.-LAYER" "_TR" "' + l[3] + '" "' + l[0] + '" "")').join('') +
         ' (setq gdh-a (getvar "EXTMIN") gdh-z (getvar "EXTMAX") gdh-b (if (and (> (car gdh-z) (car gdh-a)) (< (car gdh-z) 1e15)) (list (+ (car gdh-z) 3000.0) (cadr gdh-a)) (list 0.0 0.0)))' +
         // dim theo style GD-20 của anh; bản vẽ chưa có style đó thì dùng thông số tạm
-        ' (setq gdh-ds (getvar "DIMSTYLE")) (if (tblsearch "DIMSTYLE" "GD-20") (command "_.-DIMSTYLE" "_R" "GD-20")' +
-        ' (progn (setvar "DIMSCALE" 25.0) (setvar "DIMTSZ" 0.8) (setvar "DIMTAD" 1) (setvar "DIMTIH" 0) (setvar "DIMTOH" 0) (setvar "DIMDEC" 0) (setvar "DIMTXSTY" "GDH") (setvar "DIMEXO" 0.6) (setvar "DIMEXE" 1.0) (setvar "DIMGAP" 0.4)))' +
+        ' (setq gdh-ds (getvar "DIMSTYLE") gdh-ts (if (and ' + (o.ts ? '"' + o.ts + '"' : 'nil') + ' (tblsearch "STYLE" "' + (o.ts || '') + '")) "' + (o.ts || '') + '" "GDH")) (if (tblsearch "DIMSTYLE" "' + DS + '") (command "_.-DIMSTYLE" "_R" "' + DS + '")' +
+        ' (progn (setvar "DIMSCALE" ' + num(o.dsc || 25) + ') (setvar "DIMTSZ" 0.8) (setvar "DIMTAD" 1) (setvar "DIMTIH" 0) (setvar "DIMTOH" 0) (setvar "DIMDEC" 0) (setvar "DIMTXSTY" "GDH") (setvar "DIMEXO" 0.6) (setvar "DIMEXE" 1.0) (setvar "DIMGAP" 0.4)))' +
         ' (defun gdh-p (x y) (list (+ x (car gdh-b)) (+ y (cadr gdh-b)) 0.0)) (defun gdh-q (x y) (list (+ x (car gdh-b)) (+ y (cadr gdh-b))))' +
         ' (defun gdh (k la r / ps c lt) (setq lt (= la 2) la (nth la gdh-ly)) (cond' +
         ' ((= k "L") (entmake (append (list (cons 0 "LINE") (cons 8 la)) (if lt (list (cons 48 100.0))) (list (cons 10 (gdh-p (nth 0 r) (nth 1 r))) (cons 11 (gdh-p (nth 2 r) (nth 3 r)))))))' +
         ' ((= k "P") (setq c (car r) r (cdr r)) (while r (setq ps (cons (cons 10 (gdh-q (car r) (cadr r))) ps) r (cddr r))) (entmake (append (list (cons 0 "LWPOLYLINE") (cons 100 "AcDbEntity") (cons 8 la)) (if lt (list (cons 48 100.0))) (list (cons 100 "AcDbPolyline") (cons 90 (length ps)) (cons 70 (if lt (+ c 128) c))) (reverse ps))))' +
         ' ((= k "E") (entmake (list (cons 0 "LWPOLYLINE") (cons 100 "AcDbEntity") (cons 8 la) (cons 48 5.0) (cons 100 "AcDbPolyline") (cons 90 2) (cons 70 0) (cons 43 25.0) (cons 10 (gdh-q (nth 0 r) (nth 1 r))) (cons 10 (gdh-q (nth 2 r) (nth 3 r))))))' +
         ' ((= k "C") (entmake (list (cons 0 "CIRCLE") (cons 8 la) (cons 10 (gdh-p (nth 0 r) (nth 1 r))) (cons 40 (nth 2 r)))))' +
-        ' ((= k "T") (setq c (gdh-p (nth 0 r) (nth 1 r))) (entmake (list (cons 0 "TEXT") (cons 8 la) (cons 10 c) (cons 11 c) (cons 40 (nth 2 r)) (cons 50 (nth 3 r)) (cons 7 "GDH") (cons 72 (nth 4 r)) (cons 73 (nth 5 r)) (cons 1 (nth 6 r)))))' +
+        ' ((= k "T") (setq c (gdh-p (nth 0 r) (nth 1 r))) (entmake (list (cons 0 "TEXT") (cons 8 la) (cons 10 c) (cons 11 c) (cons 40 (nth 2 r)) (cons 50 (nth 3 r)) (cons 7 gdh-ts) (cons 72 (nth 4 r)) (cons 73 (nth 5 r)) (cons 1 (nth 6 r)))))' +
         ' ((= k "D") (setvar "CLAYER" la) (command "_.DIMLINEAR" (gdh-p (nth 0 r) (nth 1 r)) (gdh-p (nth 2 r) (nth 3 r)) (nth 6 r) (gdh-p (nth 4 r) (nth 5 r)))))) (princ))',
       ...items.map(it => '(gdh "' + it.k + '" ' + it.la + ' (list ' + sh(it).map((v, i) => typeof v === 'string' ? str(v) : (it.k === 'P' && i === 0) || (it.k === 'T' && i >= 4) ? String(v) : num(v, it.k === 'T' && i === 3 ? 4 : 1)).join(' ') + '))'),
-      '(progn (if (and (/= gdh-ds "GD-20") (tblsearch "DIMSTYLE" gdh-ds)) (command "_.-DIMSTYLE" "_R" gdh-ds)) (command "_.UNDO" "_E") (mapcar (quote setvar) gdh-v gdh-o) (command "_.ZOOM" "_W" (gdh-p -500.0 -500.0) (gdh-p ' + num(W + 500) + ' ' + num(Hh + 500) + ')) (princ "\\nGD HOME: da ve xong ban ve tu bep (lop -GD-*).") (princ))',
+      ...(o.tail ? [o.tail(str, num)] : []),
+      '(progn (if (and (/= gdh-ds "' + DS + '") (tblsearch "DIMSTYLE" gdh-ds)) (command "_.-DIMSTYLE" "_R" gdh-ds)) (command "_.UNDO" "_E") (mapcar (quote setvar) gdh-v gdh-o) (command "_.ZOOM" "_W" (gdh-p -500.0 -500.0) (gdh-p ' + num(W + 500) + ' ' + num(Hh + 500) + ')) (princ "\\nGD HOME: da ve xong ban ve tu bep (lop -GD-*).") (princ))',
     ];
     // dòng khởi tạo dài: xuống dòng giữa các vế (ngoặc còn mở thì AutoCAD đọc tiếp), mỗi dòng dưới ~400 ký tự
     out[0] = out[0].replace(/ (\((?:defun|if|setq|foreach|setvar "DIMSCALE"|\(= k))/g, '\n$1');

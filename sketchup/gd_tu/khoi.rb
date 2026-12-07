@@ -95,7 +95,7 @@ module GDHome
       @paths = []
       out = { cabs: [], panels: [] }
       walk(list, m.edit_transform, [], nil, nil, nil, out, 0)
-      out[:panels]
+      { panels: out[:panels], cabs: out[:cabs] }
     end
 
     # lệnh AutoCAD chỉ có ký tự ASCII (cadScript mã hoá chữ Việt \U+XXXX) -> clip.exe giữ nguyên

@@ -26,15 +26,18 @@ for (const t of Object.keys(ENV)) for (const cfg of [{}, {lot: true}, {khe: true
   });
 }
 
-test('cad.js: mặt đứng + mặt bằng từ tấm SketchUp, đủ ký hiệu cánh', () => {
+test('cad.js: tờ A3 chuẩn HSKT từ tấm SketchUp, đủ ký hiệu cánh', () => {
   const CAD = require('../sketchup/gd_tu/cad.js');
   const r = K.plan([0, 0, 0, 900, 600, 850], {t: 'thap', chan: true, nk: 0});
   const panels = r.parts.map((p, i) => ({i, n: p.n, k: p.k, loai: p.loai, mo: p.mo, cab: 0, w: {min: p.p.slice(0, 3), max: p.p.slice(3)}}));
-  const s = CAD.svg(panels), doors = panels.filter(p => p.loai === 'canh_mo' || p.loai === 'mat_nk').length;
+  const R = CAD.svg(panels, 'Tủ thấp'), s = R.svg, doors = panels.filter(p => p.loai === 'canh_mo' || p.loai === 'mat_nk').length;
   assert.ok(doors > 0);
   assert.equal((s.match(/class="kb-sym"/g) || []).length, doors);
   assert.match(s, /MẶT ĐỨNG/);
-  assert.match(s, /MẶT BẰNG/);
+  assert.match(s, /MẶT CẮT 1-1/);
+  assert.match(s, /MẶT CẮT 2-2/);
+  assert.equal(R.s, 10);   // 900 × 850 vừa A3 tỉ lệ 1/10
+  assert.equal(CAD.opts(R).ds, 'GD-10');
   assert.match(s, /data-d="0 \d+ 900 \d+ \d+ h"/);   // dim tổng rộng 900
 });
 

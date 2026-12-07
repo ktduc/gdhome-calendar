@@ -23,6 +23,7 @@
   #draw svg * { stroke: #000; stroke-width: 2; fill: none; }
   #draw .kb-door, #draw .kb-panel, #draw .kb-cap, #draw .kb-plinth, #draw .kb-top, #draw .kb-app { fill: #fff; }
   #draw .kb-sym { stroke-dasharray: 20 12; }
+  #draw .kb-sheet, #draw .kb-cuthit { stroke: none; fill: none; }
   #draw text { fill: #000; stroke: none; }
 </style>
 </head>
@@ -83,14 +84,14 @@
       if (d.items.length === 1 && d.items[0].cfg) setCfg(d.items[0].cfg);
       if (pending && !d.loose) { pending = false; build(); }
     },
-    cad(panels) {
-      const s = GDCad.svg(panels);
-      if (!s) { $('msg').textContent = 'Không có tấm nào để vẽ.'; return; }
-      $('draw').innerHTML = s;
-      const cmd = GDCabinet.cadScript($('draw').querySelector('svg'));
+    cad(d) {
+      const panels = d.panels, r = GDCad.svg(panels, d.cabs.length === 1 ? d.cabs[0] : 'tủ');
+      if (!r) { $('msg').textContent = panels.length ? 'Khối quá lớn, không vừa tờ A3 tỉ lệ 1/100.' : 'Không có tấm nào để vẽ.'; return; }
+      $('draw').innerHTML = r.svg;
+      const cmd = GDCabinet.cadScript($('draw').querySelector('svg'), GDCad.opts(r));
       $('draw').innerHTML = '';
       sketchup.clip(cmd);
-      $('msg').textContent = 'Đã copy lệnh vẽ ' + panels.length + ' tấm (mặt đứng + mặt bằng). Trong AutoCAD bấm ô Command rồi Ctrl+V.';
+      $('msg').textContent = 'Đã copy tờ A3 tỉ lệ 1/' + r.s + ' (' + panels.length + ' tấm). Trong AutoCAD bấm ô Command rồi Ctrl+V – có block khung "GD HOME - HSKT" thì tự chèn khung tên.';
     },
     canh(on) { $('hide').textContent = on ? 'Ẩn cánh' : 'Hiện cánh'; },
     done(n) { $('msg').innerHTML = 'Đã dựng ' + n + ' tủ. Muốn đổi loại: chọn lại khối, tick loại khác, bấm Dựng.' + ($('msg').querySelector('.warn') ? $('msg').querySelector('.warn').outerHTML : ''); }
