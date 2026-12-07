@@ -115,6 +115,48 @@ module GDHome
       on
     end
 
+    # khoang trống: tấm của từng khối đang chọn (toạ độ trong khối) -> khoang.js tìm -> draw_khoang vẽ + lưu GD.khoang
+    def self.khoang_data
+      @ksel = sel
+      @ksel.each_with_index.map do |e, i|
+        @paths = []
+        out = { cabs: [], panels: [] }
+        walk(e.definition.entities, Geom::Transformation.new, [], 0, nil, nil, out, 0)
+        { i: i, panels: out[:panels] }
+      end
+    end
+
+    def self.draw_khoang(items)
+      m = Sketchup.active_model
+      mat = m.materials['GD Khoang'] || m.materials.add('GD Khoang').tap { |x| x.color = Sketchup::Color.new(60, 170, 90); x.alpha = 0.3 }
+      op('GD: khoang trống') do
+        items.each do |it|
+          e = @ksel[it['i']]
+          next unless e&.valid?
+          e.make_unique
+          ents = e.definition.entities
+          ents.select { |x| x.is_a?(Sketchup::Group) && x.get_attribute(DICT, 'kh_for') == 'khoang' }.each(&:erase!)
+          e.set_attribute(DICT, 'khoang', it['ks'].to_json)
+          next if it['ks'].empty?
+          g = ents.add_group
+          g.name = 'GD Khoang'
+          g.set_attribute(DICT, 'kh', 1)
+          g.set_attribute(DICT, 'kh_for', 'khoang')
+          g.layer = tag('khoang')
+          it['ks'].each_with_index do |k, j|
+            y = (k['y'][0] + 1) / MM
+            x0, x1 = k['x'].map { |v| v / MM }
+            z0, z1 = k['z'].map { |v| v / MM }
+            f = g.entities.add_face([x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1])
+            f.material = mat
+            f.back_material = mat
+            g.entities.add_text("K#{j + 1}#{k['nk'] ? ' NK' : ''} · #{k['w']}×#{k['h']}×#{k['d']}", Geom::Point3d.new((x0 + x1) / 2, y, (z0 + z1) / 2))
+          end
+        end
+      end
+      items.sum { |it| it['ks'].size }
+    end
+
     class SelObs < Sketchup::SelectionObserver
       def onSelectionBulkChange(_s)
         GDHome::Tu.push_sel
@@ -151,6 +193,8 @@ module GDHome
       end
       @kdlg.add_action_callback('cad') { |_c| @kdlg.execute_script("GDKhoiUI.cad(#{cad_data.to_json})") }
       @kdlg.add_action_callback('canh') { |_c| @kdlg.execute_script("GDKhoiUI.canh(#{toggle_canh})") }
+      @kdlg.add_action_callback('khoang') { |_c| @kdlg.execute_script("GDKhoiUI.khoang(#{khoang_data.to_json})") }
+      @kdlg.add_action_callback('khoang_draw') { |_c, s| @kdlg.execute_script("GDKhoiUI.khoangDone(#{draw_khoang(JSON.parse(s))})") }
       @kdlg.add_action_callback('clip') { |_c, s| clip(s) }
       @sobs ||= SelObs.new
       Sketchup.active_model.selection.add_observer(@sobs)

@@ -50,7 +50,7 @@
     <option value="1">1 ngăn kéo</option><option value="2">2 ngăn kéo</option><option value="3">3 ngăn kéo</option><option value="4">4 ngăn kéo</option></select></label>
 </section>
 <section><button id="go" disabled>Dựng tủ</button></section>
-<section class="two"><button id="hide" class="alt" title="Ẩn / hiện tất cả cánh, mặt ngăn kéo + tay nắm để nhìn vào lòng thùng">Ẩn cánh</button><button id="cad" class="alt" title="Mặt đứng + mặt bằng của khối đang chọn (không chọn = cả model), lớp -GD-*, dim thật. Trong AutoCAD bấm ô Command rồi Ctrl+V">⧉ Copy AutoCAD</button></section>
+<section class="two"><button id="khoang" class="alt" title="Tìm khoang trống trong thùng các khối đang chọn (giữa hồi, chia hồi, nóc, đáy, đợt) – vẽ mặt xanh + kích thước trên tag GD-Khoang">Khoang trống</button><button id="hide" class="alt" title="Ẩn / hiện tất cả cánh, mặt ngăn kéo + tay nắm để nhìn vào lòng thùng">Ẩn cánh</button><button id="cad" class="alt" title="Mặt đứng + mặt bằng của khối đang chọn (không chọn = cả model), lớp -GD-*, dim thật. Trong AutoCAD bấm ô Command rồi Ctrl+V">⧉ Copy AutoCAD</button></section>
 <div id="draw"></div>
 <div id="msg"></div>
 <script>/* SketchUp 2020-2023 chạy Chromium cũ: thiếu Object.hasOwn, Array/String.at */ Object.hasOwn = Object.hasOwn || ((o, k) => Object.prototype.hasOwnProperty.call(o, k)); for (const C of [Array, String]) C.prototype.at = C.prototype.at || function (i) { i = Math.trunc(i) || 0; return this[i < 0 ? this.length + i : i]; };</script>
@@ -58,6 +58,7 @@
 <script src="tu-mod.js"></script>
 <script src="khoi.js"></script>
 <script src="cad.js"></script>
+<script src="khoang.js"></script>
 <script>
   const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
   let S = {items: [], loose: 0}, pending = false;
@@ -70,6 +71,7 @@
     $('msg').innerHTML = 'Đang dựng ' + out.length + ' khối…' + (warns.length ? '<div class="warn">' + warns.map(esc).join('<br>') + '</div>' : '');
     sketchup.build(JSON.stringify(out));
   }
+  $('khoang').onclick = () => sketchup.khoang();
   $('hide').onclick = () => sketchup.canh();
   $('cad').onclick = () => { $('msg').textContent = 'Đang vẽ…'; sketchup.cad(); };
   $('go').onclick = () => { if (S.loose) { pending = true; sketchup.prep(); } else build(); };
@@ -93,6 +95,8 @@
       sketchup.clip(cmd);
       $('msg').textContent = 'Đã copy tờ A3 tỉ lệ 1/' + r.s + ' (' + panels.length + ' tấm). Trong AutoCAD bấm ô Command rồi Ctrl+V – có block khung "GD HOME - HSKT" thì tự chèn khung tên.';
     },
+    khoang(list) { sketchup.khoang_draw(JSON.stringify(list.map(it => ({i: it.i, ks: GDKhoang.find(it.panels)})))); },
+    khoangDone(n) { $('msg').textContent = 'Tìm được ' + n + ' khoang trống (mặt xanh trên tag GD-Khoang, tắt / bật ở bảng Tags). Kích thước = rộng × cao × sâu lòng thùng.'; },
     canh(on) { $('hide').textContent = on ? 'Ẩn cánh' : 'Hiện cánh'; },
     done(n) { $('msg').innerHTML = 'Đã dựng ' + n + ' tủ. Muốn đổi loại: chọn lại khối, tick loại khác, bấm Dựng.' + ($('msg').querySelector('.warn') ? $('msg').querySelector('.warn').outerHTML : ''); }
   };

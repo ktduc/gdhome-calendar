@@ -9,6 +9,7 @@
     "pk": {"ten": "Phụ kiện", "tag": "GD-Phu kien", "mau": [40,120,200]},
     "tb": {"ten": "Thiết bị", "tag": "GD-Thiet bi", "mau": [160,160,170]},
     "da": {"ten": "Đá · ốp", "tag": "GD-Da", "mau": [230,230,225]},
+    "khoang": {"ten": "Khoang trống", "tag": "GD-Khoang", "mau": [60, 170, 90]},
     "kh": {"ten": "Ký hiệu", "tag": "GD-Ky hieu", "mau": [0,0,0]}
   },
   "loai": [

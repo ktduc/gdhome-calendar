@@ -47,3 +47,21 @@ test('khoi.js: cao chân / cao trương theo thông số', () => {
   assert.deepEqual(h('Chân'), [150]);
   assert.deepEqual(h('Trương'), [120]);
 });
+
+test('khoang.js: nhận diện khoang trống trong thùng', () => {
+  const G = require('../sketchup/gd_tu/khoang.js');
+  const P = r => r.parts.map(p => ({n: p.n, k: p.k, loai: p.loai, w: {min: p.p.slice(0, 3), max: p.p.slice(3)}}));
+  const cao = G.find(P(K.plan([0, 0, 0, 1200, 600, 2700], {t: 'cao'})));
+  assert.deepEqual(cao.map(k => [k.w, k.h]), [[1164, 2044], [1164, 464]]);   // thân + kho
+  const nk = G.find(P(K.plan([0, 0, 0, 900, 600, 850], {t: 'thap', nk: 2})));
+  assert.equal(nk.length, 1); assert.ok(nk[0].nk);
+  const treo = G.find(P(K.plan([0, 0, 0, 1350, 350, 600], {t: 'treo'})));
+  assert.equal(treo.length, 2);   // chia hồi tách 2 khoang
+  // tấm tự vẽ: chia hồi lửng nửa dưới + đợt ngang bên phải -> 3 khoang
+  const b = (n, loai, x0, y0, z0, x1, y1, z1) => ({n, loai, w: {min: [x0, y0, z0], max: [x1, y1, z1]}});
+  const L = [b('HT', 'hoi', 0, 0, 0, 18, 580, 1000), b('HP', 'hoi', 982, 0, 0, 1000, 580, 1000), b('Đáy', 'day', 18, 0, 0, 982, 580, 18), b('Nóc', 'noc', 18, 0, 982, 982, 580, 1000),
+    b('Chia', 'chia_hoi', 491, 0, 18, 509, 580, 500), b('Đợt', 'dot_dd', 509, 0, 500, 982, 580, 518), b('Hậu', 'hau', 18, 580, 18, 982, 588, 982)];
+  const k3 = G.find(L).map(k => [k.w, k.h]);
+  assert.equal(k3.length, 3);
+  assert.ok(k3.some(([w, h]) => w === 473 && h === 482));   // ô phải dưới
+});
