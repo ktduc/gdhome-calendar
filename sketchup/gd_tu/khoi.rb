@@ -440,6 +440,18 @@ module GDHome
         h = n.x.abs > 0.5 ? c.y.between?(b.min.y - 0.01, b.max.y + 0.01) : c.x.between?(b.min.x - 0.01, b.max.x + 0.01)
         h && c.z.between?(b.min.z - 0.01, b.max.z + 0.01)
       end
+      dep = ->(q, v) { Geom::Vector3d.new(q.to_a).dot(v) }
+      # ngăn kéo trong cánh mở: nằm sau 1 cánh mở → mở cánh trước (nửa đầu), kéo ngăn sau (nửa sau)
+      doors = fronts.select { |g| loai_of(g) == 'canh_mo' }
+      behind = lambda do |f|   # cánh mở đứng trước mặt ngăn kéo f (nil nếu không có)
+        r = f.get_attribute(DICT, 'ra') || [0, -1]
+        v = Geom::Vector3d.new(r[0].to_f, r[1].to_f, 0).normalize
+        c = bb.(f).center
+        doors.find { |d| bd = bb.(d); ins2.(c, bd, v) && (0..7).map { |i| dep.(bd.corner(i), v) }.min > dep.(c, v) }
+      end
+      inner = {}
+      fronts.each { |g| (d = loai_of(g) == 'mat_nk' && behind.(g)) && (inner[g] = d) }
+      gate = inner.values.uniq
       fronts.each do |f|
         b = bb.(f)
         lo = loai_of(f)
@@ -449,7 +461,8 @@ module GDHome
         n.normalize!
         rt = n.reverse * Z_AXIS   # phải (người nhìn mặt cánh)
         ext = ->(v, mx) { (0..7).map { |i| b.corner(i) }.send(mx ? :max_by : :min_by) { |q| Geom::Vector3d.new(q.to_a).dot(v) } }
-        knobs = gs.select { |g| loai_of(g) == 'tay_nam' && ins2.(bb.(g).center, b, n) }
+        dd = (0..7).map { |i| dep.(b.corner(i), n) }
+        knobs = gs.select { |g| loai_of(g) == 'tay_nam' && ins2.(bb.(g).center, b, n) && dep.(bb.(g).center, n).between?(dd.min - 1 / MM, dd.max + 60 / MM) }   # chỉ tay nắm sát trước mặt này (không lấy núm cánh phía trước ngăn kéo trong)
         # xoay quanh trục qua điểm p: chọn chiều để điểm q đi ra phía trước (n)
         turn = lambda do |pt, axis, q, ang|
           r = Geom::Transformation.rotation(pt, axis, ang)
@@ -459,7 +472,7 @@ module GDHome
           box = gs.select { |g| %w[nk_thanh nk_day].include?(loai_of(g)) && ins2.(bb.(g).center, b, n) }
           d = box.map { |g| bx = bb.(g); n.x.abs > 0.5 ? bx.width : bx.height }.max || (300 / MM)   # sâu thùng ngăn kéo theo hướng kéo
           v = n.clone
-          v.length = [d * 0.8 * t, 0.001].max
+          v.length = [d * 0.8 * (inner[f] ? [t * 2 - 1, 0].max : t), 0.001].max
           mv = Geom::Transformation.translation(v)
           ([f] + box + knobs).each { |g| set.(g, mv) }
         elsif lo == 'canh_mo' && mo
@@ -467,7 +480,7 @@ module GDHome
           fp = ext.(rt, mo == 'trai')          # mép tự do
           pv = ext.(n, true)                   # mặt trước
           pt = Geom::Point3d.new(n.x.abs > 0.5 ? pv.x : hp.x, n.y.abs > 0.5 ? pv.y : hp.y, 0)
-          r = turn.(pt, Z_AXIS, Geom::Point3d.new(fp.x, fp.y, 0), 95.degrees * t)
+          r = turn.(pt, Z_AXIS, Geom::Point3d.new(fp.x, fp.y, 0), 95.degrees * (gate.include?(f) ? [t * 2, 1].min : t))
           ([f] + knobs).each { |g| set.(g, r) }
         elsif lo == 'canh_lat'
           pv = ext.(n, true)
