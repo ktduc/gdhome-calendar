@@ -8,6 +8,19 @@
   const guess = n => (J().loai.find(o => new RegExp(o.doan).test(norm(n))) || {}).id || null;
   const LOAI = {cao: 'Tủ cao kịch trần', thap: 'Tủ thấp', treo: 'Tủ treo'};
   // cfg: {t: cao | thap | treo, lot, khe, da (mặt đá tủ thấp), nk (số ngăn kéo ô dưới, 0 = cánh), kho (tủ cao: có kho), chan (có chân)}
+  const ARCN = 24;   // = tu-mod ARCN: cung khối bao trùng đoạn cung hồi bo
+  const boR = (cfg, W) => ['l', 'r', 'lr'].includes(cfg.bo) ? Math.max(30, Math.min((W - 150) / (cfg.bo === 'lr' ? 2 : 1), +cfg.bor || 100)) : 0;
+  // khối bao mặt bằng (SketchUp x, y; mặt trước y0): chữ nhật, góc trước bo R theo đúng các điểm cung của engine
+  function baoPl(env, cfg, D) {
+    const [x0, y0, , x1, y1] = env, R = Math.min(boR(cfg, x1 - x0), D), L = /l/.test(cfg.bo || '') && R, Rr = /r/.test(cfg.bo || '') && R;
+    if (!L && !Rr) return null;
+    const arc = (cx, sg) => Array.from({length: ARCN + 1}, (_, i) => { const t = Math.PI / 2 * i / ARCN; return [cx + sg * R * Math.sin(t), y1 - (D - R + R * Math.cos(t))]; });
+    const r1 = v => Math.round(v * 10) / 10, pts = [[x0, y1]];
+    if (L) pts.push(...arc(x0 + R, -1).reverse()); else pts.push([x0, y1 - D]);
+    if (Rr) pts.push(...arc(x1 - R, 1)); else pts.push([x1, y1 - D]);
+    pts.push([x1, y1]);
+    return pts.map(p => p.map(r1));
+  }
   function st(W, D, H, cfg, adj, E = 0) {
     const t = LOAI[cfg.t] ? cfg.t : 'cao', off = [];
     if (cfg.kho === false && t === 'cao') off.push('kho');
@@ -21,8 +34,9 @@
     if (cfg.nk > 0) m.fc = {'0,0': 'n' + Math.min(6, cfg.nk | 0)};
     if (t !== 'treo') m.cl = cfg.cl != null && cfg.cl !== '' ? +cfg.cl : 18;   // chân lùi sau mặt cánh 1 thân hồi
     m.hb = [6, 10];   // hậu 6 lùi 10 so với lưng thùng
+    if (cfg.cp && t !== 'treo') m.cp = 1;   // chân phủ 2 hồi
     // bo góc trái / phải: thân tủ thụt R, hồi bo R ở đầu đó
-    const R = cfg.bo === 'l' || cfg.bo === 'r' ? Math.max(50, Math.min(W - 150, +cfg.bor || 300)) : 0, mods = R ? (m.w = W - R, cfg.bo === 'l' ? [{t: 'bo', w: R}, m] : [m, {t: 'bo', w: R}]) : [m];
+    const R = boR(cfg, W), mods = !R ? [m] : (m.w = W - R * (cfg.bo === 'lr' ? 2 : 1), cfg.bo === 'l' ? [{t: 'bo', w: R}, m] : cfg.bo === 'r' ? [m, {t: 'bo', w: R}] : [{t: 'bo', w: R}, m, {t: 'bo', w: R}]);
     return T.normalize({shape: 'I', ceil: t === 'cao' ? H + adj.h : Math.max(2700, E + H + 100), opt: {lot: !!cfg.lot, khe: !!cfg.khe}, walls: [{len: W, mods}]});
   }
   function plan(env, cfg, o = {}) {
@@ -54,9 +68,19 @@
       const i = parts.findIndex(q => q !== b && !q.cf && q.n === b.n && q.k === b.k && [0, 2, 3, 5].every(j => Math.abs(q.p[j] - b.p[j]) < .2) && Math.abs(q.p[4] - b.p[1]) < .2);
       if (i >= 0) { b.p[1] = parts[i].p[1]; b.mo = b.mo || parts[i].mo; parts.splice(i, 1); }
     }
+    // chân phủ: hồi 2 mảnh (trên chân + khấu sau chân) -> 1 hồi tiết diện chữ L (pf: đa giác y, z đùn theo x)
+    for (const a of parts.filter(q => /^Hồi (trái|phải)$/.test(q.n))) {
+      const i = parts.findIndex(q => q !== a && q.n === a.n && Math.abs(q.p[0] - a.p[0]) < .2 && Math.abs(q.p[3] - a.p[3]) < .2 && Math.abs(q.p[5] - a.p[2]) < .2 && q.p[1] > a.p[1] + .2);
+      if (i < 0) continue;
+      const b = parts[i];   // mảnh khấu: dưới, nông hơn (mặt trước lùi sau chân)
+      a.pf = [[a.p[1], b.p[5]], [b.p[1], b.p[5]], [b.p[1], b.p[2]], [a.p[4], b.p[2]], [a.p[4], a.p[5]], [a.p[1], a.p[5]]];
+      a.p[2] = b.p[2]; parts.splice(i, 1);
+    }
     const warns = T.warnings(s);
+    if (D > 600) warns.unshift('Tủ sâu ' + D + ' > 600');
+    if (D < 350) warns.unshift('Tủ sâu ' + D + ' < 350');
     if (cfg.t === 'thap' && H > 1000) warns.unshift('Tủ thấp cao ' + H + ' > 1000');
-    return {parts, warns, name: LOAI[cfg.t] || LOAI.cao};
+    return {parts, warns, name: LOAI[cfg.t] || LOAI.cao, bao: baoPl(env, cfg, D)};
   }
   const api = {plan, LOAI};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

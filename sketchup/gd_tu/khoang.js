@@ -43,7 +43,11 @@
         const x = [xs[q.i[0]], xs[q.i[1] + 1]], z = [zs[q.j[0]], zs[q.j[1] + 1]];
         if (x[1] - x[0] < MIN || z[1] - z[0] < MIN) continue;
         const nk = B.some(b => isNK(b) && (b.x[0] + b.x[1]) / 2 > x[0] && (b.x[0] + b.x[1]) / 2 < x[1] && (b.z[0] + b.z[1]) / 2 > z[0] && (b.z[0] + b.z[1]) / 2 < z[1]);
-        out.push({x, z, y: [front, rear], w: Math.round(x[1] - x[0]), h: Math.round(z[1] - z[0]), d: Math.round(rear - front), nk});
+        // sâu thật của khoang: trước = sau lưng tấm chắn phía trước nằm trong khoang (cánh lọt, nẹp chặn khe móc, giằng); sau = mặt trước hậu / tấm sau trong khoang
+        const ov = b => Math.min(b.x[1], x[1]) - Math.max(b.x[0], x[0]) > 20 && Math.min(b.z[1], z[1]) - Math.max(b.z[0], z[0]) > 5;
+        const fz = B.filter(b => b.k !== 'acc' && !isNK(b) && b.loai !== 'mat_nk' && b.y[0] < front + 60 && b.y[1] > front + .5 && b.y[1] < (front + rear) / 2 && ov(b) && !solid.some(q => q === b && V.includes(b)));
+        const yf = Math.max(front, ...fz.map(b => b.y[1])), yr = Math.min(rear, ...back.filter(ov).map(b => b.y[0]));
+        out.push({x, z, y: [yf, yr], w: Math.round(x[1] - x[0]), h: Math.round(z[1] - z[0]), d: Math.round(yr - yf), nk});
       }
     }
     return out.sort((a, b) => a.z[0] - b.z[0] || a.x[0] - b.x[0]);
@@ -83,7 +87,7 @@
     const Y1 = Y0 + rl, a = xa + 13, b = xb - 13, red = rl <= 250 && xb - xa > 600;
     if (mode === 'trong') for (const [u0, u1] of [[x0, x0 + T], [x1 - T, x1]]) P('Thùng phụ ngăn kéo', 'body', 'nk_thanh', [u0, yf + TP, z0, u1, yr, top]);
     for (let i = 0; i < n; i++) {
-      const s0 = z0 + i * hh, s1 = z0 + (i + 1) * hh, s = s0 + 20, e = s1 - 50;
+      const s0 = z0 + i * hh, s1 = z0 + (i + 1) * hh, s = s0 + 20, e = Math.min(s1 - 50, s + 350);   // thùng ngăn kéo cao ≤ 350
       if (mode === 'thay') P('Mặt ngăn kéo', 'front', 'mat_nk', [Rg.x[0], Rg.y[0], i === 0 ? Rg.z[0] : s0, Rg.x[1], Rg.y[1], i === n - 1 && !shelf ? Rg.z[1] : s1], red);
       else P('Mặt ngăn kéo', 'front', 'mat_nk', [xa, yM, s0, xb, yM + T, s1], red);
       if (e - s < 60) continue;

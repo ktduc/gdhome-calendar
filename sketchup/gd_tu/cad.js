@@ -9,7 +9,9 @@
   const A3 = [420, 297], AREA = [10, 10, 355, 272];   // vùng vẽ trên tờ (mm giấy): trừ dải khung tên bên phải + dòng tên tờ dưới
   const CLS = b => b.loai === 'tay_nam' ? 'kb-knob' : {front: 'kb-door', cap: 'kb-cap', plinth: 'kb-plinth', stone: 'kb-top', acc: 'kb-acc', app: 'kb-app'}[b.k] || 'kb-panel';
   // trục SketchUp -> trục bản vẽ web: x dọc, y đứng, z sâu (mặt trước SketchUp là -Y -> z lớn)
-  const blk = p => ({n: p.n, k: p.k || 'body', loai: p.loai, mo: p.mo, cab: p.cab, x: [p.w.min[0], p.w.max[0]], y: [p.w.min[2], p.w.max[2]], z: [-p.w.max[1], -p.w.min[1]]});
+  // hình thật: lăng trụ đứng (bo cong) -> pl mặt bằng; lăng trụ ngang trục x (cánh vát, hồi khấu) -> sp tiết diện (z, y) nhìn bên
+  const blk = p => ({n: p.n, k: p.k || 'body', loai: p.loai, mo: p.mo, cab: p.cab, x: [p.w.min[0], p.w.max[0]], y: [p.w.min[2], p.w.max[2]], z: [-p.w.max[1], -p.w.min[1]],
+    ...(p.pr && p.pr.ax === 'z' ? {pl: p.pr.p.map(([x, y]) => [x, -y])} : p.pr && p.pr.ax === 'x' ? {sp: p.pr.p.map(([y, z]) => [-y, z])} : {})});
   // ký hiệu mở như web tu-mod elev: cánh mở 2 nét từ 2 góc phía tay nắm nhọn về giữa cạnh bản lề; mặt ngăn kéo chéo; cánh lật nhọn về cạnh bản lề
   function sym(b, Y) {
     const [a, c] = b.x, [y0, y1] = b.y, P = q => '<path class="kb-sym" d="' + q.map(([t, x, y]) => t + n(x) + ' ' + n(Y(y))).join('') + '"/>';
@@ -21,7 +23,9 @@
   const thin = (b, ax, t = 40) => b[ax][1] - b[ax][0] <= t;
   // điểm chuỗi dim: trong [a, b], bỏ điểm sát điểm trước < 6 mm (khe cánh 2–3 mm không ghi riêng)
   const one = (P, f) => P.length > 2 ? f(P) : '';   // chuỗi chỉ 1 đoạn = trùng dim tổng -> bỏ
-  const pts = (L, a, b) => C.uniq(L).filter(v => v >= a - .5 && v <= b + .5).reduce((r, v) => (r.length && v - r[r.length - 1] < 6 ? (v >= b - .5 ? (r[r.length - 1] = v) : 0) : r.push(v), r), []);
+  // điểm chuỗi dim trong [a, b]: đoạn ngắn hơn ~3,5 mm trên giấy (vd ván 18 ở 1/25 = 0,7 mm) gộp vào đoạn kề để chữ không chồng; 2 đầu luôn giữ
+  let MINS = 6;
+  const pts = (L, a, b) => C.uniq(L).filter(v => v >= a - .5 && v <= b + .5).reduce((r, v) => (r.length && v - r[r.length - 1] < MINS ? (v >= b - .5 ? (r.length > 1 && r[r.length - 1] - r[r.length - 2] >= MINS ? r.push(v) : (r[r.length - 1] = v)) : 0) : r.push(v), r), []).filter((v, i, r) => i === r.length - 1 || r[r.length - 1] - v >= MINS || i === 0);
   const title = (x, y, t, s) => '<text x="' + n(x) + '" y="' + n(y) + '" class="kb-dim kb-ttl" style="font-size:' + (3.5 * s / .72).toFixed(1) + 'px;text-anchor:middle">%%U' + t + '</text>';
   // 1 hình đứng: items đã chiếu (u ngang, y đứng); hu / hv: điểm chuỗi chi tiết ngang / đứng. Trả {s: svg, bb} toạ độ riêng (y xuống, sàn = H)
   function elevView(items, extra, hu, hv, H, lb, s, o = 7 * s) {
@@ -47,6 +51,7 @@
   const ttl = s => q => q.replace(/kb-dim kb-cutt/g, 'kb-dim kb-ttl kb-cutt');
   // cả tờ ở tỉ lệ s: 2 hàng hình, căn giữa vùng vẽ; null nếu không vừa
   function sheet(M, s, cut) {
+    MINS = Math.max(6, 3.5 * s);
     const H = Math.max(...M.map(b => b.y[1])), Z1 = Math.max(...M.map(b => b.z[1])), X0 = Math.min(...M.map(b => b.x[0])), X1 = Math.max(...M.map(b => b.x[1]));
     const front = {o: [0, Z1 + 5000], a: [1, 0], d: [0, -1]}, bare = M.filter(b => b.k !== 'front' && b.loai !== 'tay_nam'), side = M.filter(b => b.cab === cut.cab);
     const cm = Y => ttl(s)(V.cutMark([X0 - 3 * s, Y(cut.y)], [X1 + 3 * s, Y(cut.y)], [0, -1], '1') + V.cutMark([cut.x, Y(-3 * s)], [cut.x, Y(H + 3 * s)], [-1, 0], '2'));

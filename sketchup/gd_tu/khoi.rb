@@ -25,6 +25,12 @@ module GDHome
         f.pushpull(-(z1 - z0))
         return f
       end
+      if p['pf']   # tiết diện (y, z) đùn theo x: hồi khấu chân
+        f = ents.add_face(p['pf'].map { |y, z| [x0, y / MM, z / MM] })
+        f.reverse! if f.normal.x > 0
+        f.pushpull(-(x1 - x0))
+        return f
+      end
       cf = p['cf'] || []
       return solid(ents, p['p']) if cf.empty? || z1 - z0 < 0.6 || y1 - y0 < 0.004
       c = [13 / MM, y1 - y0].min   # vát 45° ở mép sau (y lớn, phía thùng)
@@ -94,7 +100,7 @@ module GDHome
       ents.clear!
       env = it['env']
       bx = ents.add_group
-      solid(bx.entities, env)
+      it['bao'] ? part(bx.entities, { 'p' => env, 'pl' => it['bao'] }) : solid(bx.entities, env)   # bo góc: khối bao bo theo đúng đoạn cung hồi bo
       bx.name = 'GD Khối bao'
       bx.set_attribute(DICT, 'bao', 1)
       bx.hidden = true
@@ -117,6 +123,11 @@ module GDHome
     def self.build(items)
       model = Sketchup.active_model
       list = items.map { |it| [@ksel[it['i']], it] }.select { |e, _| e&.valid? }
+      u = model.options['UnitsOptions']
+      if u['LengthUnit'] != 2   # bảng tính mm: model cũng hiện mm
+        u['LengthFormat'] = 0
+        u['LengthUnit'] = 2
+      end
       op('GD: dựng tủ') do
         list.each { |e, it| build_one(e, it) }
         ky_hieu(list.map(&:first), model.active_entities, model.edit_transform, nil, { canh: 0, bl: 0, mo: 0 })

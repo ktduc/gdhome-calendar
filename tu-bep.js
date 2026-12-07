@@ -1287,9 +1287,9 @@
           else if (t.f === 'p1' && g) { const k = {gv: 3, dao: 2, dn: 3, gao: 1, rac: 1}[s.t] || 2, hh = (y1 - y0 - 2 * K) / k; for (let i = 0; i < k; i++) { const z = y0 + K + i * hh; g.tray(z + 20, z + (k === 1 ? hh - 60 : Math.min(140, hh - 40)), nmA); } }
           else if ((t.f === 'd2' || t.f === 'd3') && !ACC.has(s.t)) {
             // thùng ngăn kéo gỗ: hồi 18 cách thùng tủ 10 (ray bi), đầu + hậu 18, đáy 9 lắp hèm cách mép dưới 10, hậu sập trên đáy
-            const k = t.f === 'd2' ? 2 : 3, hh = (y1 - y0) / k, ua = xa + 10, ub = xb - 10, vf = CB - 2, RL = Math.max(250, Math.floor((vf - 40) / 50) * 50), vb = vf - RL, DB = 9, HM = 10;   // ray bi dài chuẩn (bội 50) = sâu thùng ngăn kéo
+            const k = t.f === 'd2' ? 2 : 3, hh = (y1 - y0) / k, ua = xa + 10, ub = xb - 10, vf = CB - 2 - (O.khe ? K : 0), RL = Math.max(250, Math.floor((vf - 40) / 50) * 50), vb = vf - RL, DB = 9, HM = 10;   // ray bi dài chuẩn (bội 50) = sâu thùng ngăn kéo
             for (let i = 0; i < k; i++) {
-              const z0 = y0 + i * hh + 40, z1 = y0 + (i + 1) * hh - 50;
+              const z0 = y0 + i * hh + 40, z1 = Math.min(y0 + (i + 1) * hh - 50, z0 + 350);   // thùng ngăn kéo cao ≤ 350
               B(xa, ua, vb, vf, z0 + 30, z0 + 45, 'acc', 'Ray bi'); B(ub, xb, vb, vf, z0 + 30, z0 + 45, 'acc', 'Ray bi'); out.slice(-2).forEach(r => { if (r.n === 'Ray bi') r.rl = RL; });
               B(ua, ua + K, vb, vf, z0, z1, 'body', 'Hồi ngăn kéo'); B(ub - K, ub, vb, vf, z0, z1, 'body', 'Hồi ngăn kéo');
               B(ua + K, ub - K, vf - K, vf, z0, z1, 'body', 'Đầu ngăn kéo');

@@ -8,6 +8,7 @@
   const M0 = C.method, K = M0.panel, BK = 8;   // ván 18, hậu 8
   const KEY = 'gd-tu-module';
   // quy chuẩn module (mm): tủ cao kịch trần – trương 40, chân 80, kho 500 tính từ trương xuống; tủ thấp không trương; tủ treo không chân
+  const ARCN = 24;   // số đoạn cung bo góc (plugin SketchUp dựng khối bao trùng các đoạn này)
   const S = {tr: 40, chan: 80, kho: 500, door: 650, doorH: 2400, dMin: 300, back: 18, board: [1200, 2400], nkH: 200, nkW: 900};   // ngăn kéo: mặt cao 200, rộng > 900 thì cảnh báo
   const TYPES = {
     cao: {name: 'Tủ cao kịch trần', s: 'Tủ cao', w: 1200, d: 600, parts: ['chan', 'hoiL', 'hoiR', 'noc', 'day', 'hau', 'tr', 'kho', 'canh']},
@@ -41,6 +42,7 @@
     if (x.ch != null) o.ch = clamp(x.ch, 0, 300);   // cao chân riêng (mặc định S.chan)
     if (x.trh != null) o.trh = clamp(x.trh, 0, 600);   // cao trương riêng (mặc định S.tr) – phào cổ trần
     if (x.cl != null) o.cl = clamp(x.cl, 0, 200);   // chân lùi sau mặt cánh (không có = chân thụt S.back sau thùng)
+    if (x.cp) o.cp = 1;   // chân phủ: chân chạy hết rộng phủ 2 hồi, hồi khấu theo chân
     if (Array.isArray(x.hb)) o.hb = [clamp(x.hb[0], 3, 18), clamp(x.hb[1], 0, 50)];   // hậu [dày, lùi từ lưng thùng]; lùi > 0: hậu lọt giữa đáy – nóc, đáy / nóc chạy hết sâu
     return o;
   };
@@ -154,9 +156,11 @@
       const L = lv(st, m), d = m.d, hl = on(m, 'hoiL'), hr = on(m, 'hoiR'), cover = m.t !== 'cao' && on(m, 'noc') && !on(m, 'da');   // tủ thấp / treo: mặt trên phủ hồi (có mặt đá: nóc lọt giữa hồi, đá phủ trên)
       const LOT = st.opt.lot && on(m, 'canh') && !m.nolot;   // lọt hồi: cánh / mặt ngăn kéo nằm giữa 2 hồi, giữa đáy – nóc, mặt cánh bằng mặt thùng
       const [bt, bv] = m.hb || [BK, 0], ua = u0 + (hl ? K : 0), ub = u1 - (hr ? K : 0), vb = on(m, 'hau') ? bt + bv : 0, vn = bv ? 0 : vb, yh = cover ? L.top - K : L.top;   // vb: lòng thùng bắt đầu sau hậu · vn: đáy / nóc
-      const tall = m.t === 'cao', TL = LOT && tall && on(m, 'tr'), Kz = tall ? L.kho : null, yH = m.t === 'treo' ? L.y0 : 0, dF = d + fr(st, m);   // dF: mặt trước cánh
+      const tall = m.t === 'cao', TL = LOT && tall && on(m, 'tr'), Kz = tall ? L.kho : null, yH0 = m.t === 'treo' ? L.y0 : 0, dF = d + fr(st, m);   // dF: mặt trước cánh
       const fu0 = Math.max(LOT ? ua : u0, nb.f0 ?? -1e9), fu1 = Math.min(LOT ? ub : u1, nb.f1 ?? 1e9), fv = LOT ? d - K : d;   // ô cánh + mặt sau cánh
-      const hoi = (a, b, nm, exp) => { if (Kz != null) { put(f, a, b, 0, d, yH, Kz, 'body', nm, id); put(f, a, b, 0, d, Kz, exp ? st.ceil : L.top, 'body', nm + ' kho', id); } else put(f, a, b, 0, d, yH, tall && exp ? st.ceil : yh, 'body', nm, id); };
+      const cv = m.cl != null ? dF - m.cl : d - S.back, cvK = cv - K;   // mặt trước / sau chân
+      const yH = m.cp && m.t !== 'treo' && on(m, 'chan') ? L.yb : yH0;   // chân phủ: hồi đứng trên chân, khấu phần sau chân xuống sàn
+      const hoi = (a, b, nm, exp) => { if (yH > yH0) put(f, a, b, 0, cvK, yH0, yH, 'body', nm, id); if (Kz != null) { put(f, a, b, 0, d, yH, Kz, 'body', nm, id); put(f, a, b, 0, d, Kz, exp ? st.ceil : L.top, 'body', nm + ' kho', id); } else put(f, a, b, 0, d, yH, tall && exp ? st.ceil : yh, 'body', nm, id); };
       if (hl) hoi(u0, u0 + K, 'Hồi trái', !nb.l);
       if (hr) hoi(u1 - K, u1, 'Hồi phải', !nb.r);
       if (on(m, 'day')) put(f, ua, ub, vn, d, L.yb, L.yb + K, 'body', 'Đáy', id);
@@ -164,15 +168,14 @@
       const hK = bv ? K : 0;   // hậu lọt: nằm giữa đáy và nóc
       if (Kz != null) { put(f, ua, ub, vn, d, Kz - K, Kz, 'body', 'Nóc thùng dưới', id); put(f, ua, ub, vn, d, Kz, Kz + K, 'body', 'Đáy kho', id); if (vb) { put(f, ua, ub, bv, bv + bt, L.yb + hK, Kz - hK, 'body', 'Hậu', id); put(f, ua, ub, bv, bv + bt, Kz + hK, L.top - hK, 'body', 'Hậu kho', id); } }
       else if (vb) put(f, ua, ub, bv, bv + bt, L.yb + hK, bv ? (cover ? yh : L.top - K) : yh, 'body', 'Hậu', id);
-      const cv = m.cl != null ? dF - m.cl : d - S.back;   // mặt trước chân
-      if (m.t !== 'treo' && on(m, 'chan')) put(f, ua, ub, cv - K, cv, 0, L.yb, 'body', 'Chân', id);   // chân cùng vật liệu thùng, thụt 18 sau thùng (hoặc m.cl sau mặt cánh)
+      if (m.t !== 'treo' && on(m, 'chan')) put(f, m.cp ? u0 : ua, m.cp ? u1 : ub, cv - K, cv, 0, L.yb, 'body', 'Chân', id);   // chân cùng vật liệu thùng, thụt 18 sau thùng (hoặc m.cl sau mặt cánh)
       if (tall && on(m, 'tr')) { put(f, Math.max(nb.t0 ?? -1e9, dF - K < d - .5 && hl && !nb.l ? ua : u0), dF - K < d - .5 && hr && !nb.r ? ub : u1, dF - K, dF, L.top, st.ceil, 'cap', 'Trương', id); put(f, Math.max(nb.t0 ?? -1e9, ua), ub, dF - K - 50, dF - K, L.top, L.top + K, 'body', 'Thanh liên kết trương', id); }   // nẹp gia cố rộng 50   // thanh nằm trên nóc bắt vít trương
       // chia hồi: tấm đứng từ đáy tới nóc (hoặc nóc thùng dưới); đợt: cả lòng giữa 2 hồi / chia kề nhau, lùi 20 sau mặt trước
       const y1 = Kz != null ? Kz - K : L.top - K, yF = LOT ? L.yb + K : m.t === 'treo' ? L.y0 : L.yb;   // yF: mép dưới mặt cánh / mặt ngăn kéo
       // ngăn kéo: xếp từ đáy lên, mặt phủ cả rộng tủ; thùng gỗ (hồi, đầu, hậu, đáy 9) trên ray bi 13 mỗi bên; trên cùng 1 đợt cố định ngăn với khoang cánh
       const ua0 = ua, ub0 = ub;
       // thùng ngăn kéo gỗ trên ray bi 13 mỗi bên (hồi, đầu, hậu, đáy 9)
-      const dbox = (z0, z1, A = Math.max(ua0, fu0), Bb = Math.min(ub0, fu1)) => { const ua = A, ub = Bb, a2 = ua + 13, b2 = ub - 13, RL = Math.max(250, Math.floor((fv - vb - 40) / 50) * 50), v1 = fv - 2, v0 = v1 - RL; if (z1 - z0 < 60) return;
+      const dbox = (z0, z1, A = Math.max(ua0, fu0), Bb = Math.min(ub0, fu1)) => { z1 = Math.min(z1, z0 + 350); const ua = A, ub = Bb, a2 = ua + 13, b2 = ub - 13, FK = fv - (st.opt.khe ? K : 0), RL = Math.max(250, Math.floor((FK - vb - 40) / 50) * 50), v1 = FK - 2, v0 = v1 - RL; if (z1 - z0 < 60) return;   // khe móc: thùng ngăn kéo sau nẹp chặn
         put(f, ua, a2, v0, v1, z0 + 30, z0 + 45, 'acc', 'Ray bi', id); put(f, b2, ub, v0, v1, z0 + 30, z0 + 45, 'acc', 'Ray bi', id);
         put(f, a2, a2 + K, v0, v1, z0, z1, 'body', 'Hồi ngăn kéo', id); put(f, b2 - K, b2, v0, v1, z0, z1, 'body', 'Hồi ngăn kéo', id);
         put(f, a2 + K, b2 - K, v1 - K, v1, z0, z1, 'body', 'Đầu ngăn kéo', id); put(f, a2 + K, b2 - K, v0, v0 + K, z0 + 19, z1, 'body', 'Hậu ngăn kéo', id);
@@ -232,18 +235,18 @@
       }
     }
     // hồi bo góc đầu dãy: R = rộng (≤ sâu tủ kề), cung ở góc ngoài phía trước; mặt trên tủ thấp / treo liền với tủ kề
-    const arc = (cx, cv, r, a0, a1, sg) => Array.from({length: 13}, (_, i) => { const t = a0 + (a1 - a0) * i / 12; return [cx + sg * r * Math.sin(t), cv + r * Math.cos(t)]; });
+    const arc = (cx, cv, r, a0, a1, sg) => Array.from({length: ARCN + 1}, (_, i) => { const t = a0 + (a1 - a0) * i / ARCN; return [cx + sg * r * Math.sin(t), cv + r * Math.cos(t)]; });
     function bo(f, mods, i, x, id) {
       const b = mods[i], h = host(mods, i), d = h.d + fr(st, h), R = Math.min(b.w, d), L = lv(st, h), right = i > 0 && mods[i - 1]?.t !== 'bo' || i === mods.length - 1 && i > 0, sg = right ? 1 : -1;
       const e = right ? x : x + b.w, o = right ? x + b.w : x;   // e: mép giáp tủ kề, o: mép ngoài
       const cx = e + sg * (b.w - R);   // tâm cung (u), cung bán kính R tâm (cx, d - R)
       const cover = h.t !== 'cao' && !on(h, 'da'), y0 = h.t === 'treo' ? L.y0 : 0, yh = cover && on(h, 'noc') ? L.top - K : L.top, yb = L.yb;
       const outer = [[e, d], ...(b.w > R ? [[cx, d]] : []), ...arc(cx, d - R, R, 0, Math.PI / 2, sg).slice(1), [o, 0]];
-      const inner = [[o - sg * K, 0], ...arc(cx, d - R, R - K, Math.PI / 2, 0, sg), ...(b.w > R ? [[e, d - K]] : [[e, d - K]])];
+      const inner = [[o - sg * K, 0], ...arc(cx, d - R, R - K, Math.PI / 2, 0, sg), ...(b.w > R ? [[e, d - K]] : [])];
       if (h.t === 'cao') { const Kz = L.kho ?? L.top; poly(f, outer.concat(inner), y0, Kz, 'body', 'Hồi bo', id); poly(f, outer.concat(inner), Kz, st.ceil, 'body', 'Hồi bo kho', id); }   // bo tủ cao: lên trần, tách 2 tấm theo khổ ván
       else poly(f, outer.concat(inner), y0, yh, 'body', 'Hồi bo', id);
       const vb = on(b, 'hau') ? BK : 0;
-      const plate = (v0) => [[e, v0], [o - sg * K, v0], ...arc(cx, d - R, R - K, Math.PI / 2, 0, sg).slice(1), [e, d - K]];
+      const plate = (v0) => [[e, v0], [o - sg * K, v0], ...arc(cx, d - R, R - K, Math.PI / 2, 0, sg), ...(b.w > R ? [[e, d - K]] : [])];   // đủ điểm đầu cung, không trùng điểm cuối (CAD nhận đúng cung)
       if (on(b, 'day')) poly(f, plate(vb), yb, yb + K, 'body', 'Đáy bo', id);
       if (vb) for (const [p0, p1, nm] of h.t === 'cao' && L.kho != null ? [[yb, L.kho, 'Hậu bo'], [L.kho, yh, 'Hậu bo kho']] : [[yb, yh, 'Hậu bo']]) put(f, Math.min(e, o - sg * K), Math.max(e, o - sg * K), 0, BK, p0, p1, 'body', nm, id);   // tủ cao: tách theo kho (khổ ván 2440)
       // đợt hở chia đều ~350
@@ -251,8 +254,8 @@
       for (let k = 1; k <= n3; k++) { const y = yb + (yh - yb) * k / (n3 + 1); poly(f, plate(vb), y, y + K, 'body', 'Đợt bo', id); }
       if (on(b, 'noc')) {
         const hi = mods.indexOf(h);   // -1: không có tủ kề thật (bo đứng một mình) -> nóc bo riêng
-        if (cover && hi >= 0 && on(h, 'noc')) { const hx = xs(st, id[0])[hi], far = right ? hx : hx + h.w;   // mặt trên liền: phủ cả tủ kề + phần bo
-          poly(f, [[far, 0], [o, 0], ...arc(cx, d - R, R, Math.PI / 2, 0, sg).slice(1), ...(b.w > R ? [[cx, d]] : []), [far, d]], L.top - K, L.top, 'body', 'Mặt trên liền bo', [id[0], hi]); }
+        if (cover && hi >= 0 && on(h, 'noc')) { const hx = xs(st, id[0])[hi], both = mods[hi - 1]?.t === 'bo' && mods[hi + 1]?.t === 'bo', far = right ? (both ? hx + h.w : hx) : hx + h.w;   // bo 2 bên: bo trái phủ cả tủ kề, bo phải chỉ phần mình   // mặt trên liền: phủ cả tủ kề + phần bo
+          poly(f, [[far, 0], [o, 0], ...arc(cx, d - R, R, Math.PI / 2, 0, sg), [far, d]].filter((q, k, P) => k === 0 || Math.hypot(q[0] - P[k - 1][0], q[1] - P[k - 1][1]) > .01), L.top - K, L.top, 'body', 'Mặt trên liền bo', [id[0], hi]); }
         else poly(f, plate(hi < 0 ? 0 : vb), L.top - K, L.top, 'body', 'Nóc bo', id);   // bo đứng riêng: nóc phủ cả hậu
       }
     }
@@ -329,7 +332,6 @@
     }
     const c = corner(st);
     if (c && c.d < S.dMin) w.push('Khối góc: sâu ' + c.d + ' < ' + S.dMin + ' mm');
-    if (st.opt.khe && st.opt.lot) w.push('Cánh lọt hồi thường dùng tay nắm – khe móc hợp với cánh phủ hồi');
     if (st.opt.lot && c) w.push('Khối góc vẫn dựng cánh phủ hồi (lọt hồi chưa áp cho khối góc)');
     if ((st.shape === 'II' || act(st).includes(3)) && st.aisle < 900) w.push('Lối đi ' + st.aisle + ' < 900 – hẹp, cánh / ngăn kéo 2 dãy mở vướng nhau');
     // tường đầu dãy: tủ có cánh sát tường thì cánh mở không hết, tay nắm đập tường

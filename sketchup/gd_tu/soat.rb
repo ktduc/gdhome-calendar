@@ -7,6 +7,20 @@ module GDHome
       axes(t).all? { |v| v.to_a.map(&:abs).max > 0.999 * v.length }
     end
 
+    # tấm không phải hộp (bo cong, cánh vát, hồi khấu): lăng trụ đùn theo 1 trục thế giới -> {ax, p: tiết diện mm theo 2 trục còn lại}
+    # để bản vẽ CAD lấy hình thật của khối (không nội suy từ hộp bao)
+    def self.prism(d, t)
+      fs = d.entities.grep(Sketchup::Face)
+      [[0, 'x'], [1, 'y'], [2, 'z']].each do |i, ax|
+        caps = fs.select { |f| f.normal.transform(t).normalize.to_a[i].abs > 0.999 }
+        next unless caps.size == 2 && (fs - caps).all? { |f| f.normal.transform(t).normalize.to_a[i].abs < 1e-3 }
+        o = [0, 1, 2] - [i]
+        pts = caps[0].outer_loop.vertices.map { |v| q = v.position.transform(t).to_a; o.map { |j| (q[j] * MM).round(1) } }
+        return { ax: ax, p: pts }
+      end
+      nil
+    end
+
     # lo = loại kế thừa từ khối cha đã gán (hồi ghép nhiều mảnh: mảnh theo loại khối)
     def self.walk(ents, tr, path, cab, mat, lo, out, depth)
       ents.each do |e|
@@ -29,6 +43,8 @@ module GDHome
           out[:panels] << { i: @paths.size - 1, n: label(e), cab: c, t: sz.min, sz: sz, loai: l, k: l && LOAI[l] && LOAI[l]['k'], mo: e.get_attribute(DICT, 'mo'),
                             w: { min: wb.min.to_a.map { |v| (v * MM).round(1) }, max: wb.max.to_a.map { |v| (v * MM).round(1) } },
                             f: faces, ax: aligned?(t), mat: m && m.display_name }
+          pr = faces != 6 && aligned?(t) && prism(d, t)
+          out[:panels].last[:pr] = pr if pr
         end
         walk(d.entities, t, p, c, m, l, out, depth + 1) if depth < 20
       end

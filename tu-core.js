@@ -112,6 +112,29 @@
         cur.push(T(x, y));
       }
       end(0); return out; };
+    // chuỗi ≥ 3 đoạn đều nhau, rẽ cùng góc = cung tròn (ván bo) -> 1 cung AutoCAD: bulge = tan(góc ôm / 4) ở đỉnh đầu cung, đỉnh giữa cung bỏ (null)
+    // cung tròn trong đa giác: ≥ 4 điểm liền nằm trên 1 đường tròn (toạ độ đã làm tròn 1 mm nên so theo bán kính, không theo độ dài đoạn), cùng chiều rẽ -> 1 đoạn bulge
+    const arcs = P => { const n = P.length, bg = P.map(() => 0), ang = (a, b, c) => { const t = Math.atan2(c[1] - b[1], c[0] - b[0]) - Math.atan2(b[1] - a[1], b[0] - a[0]); return Math.atan2(Math.sin(t), Math.cos(t)); };
+      const circ = (a, b, c) => { const d = 2 * (a[0] * (b[1] - c[1]) + b[0] * (c[1] - a[1]) + c[0] * (a[1] - b[1])); if (Math.abs(d) < 1e-9) return null;
+        const s = q => q[0] * q[0] + q[1] * q[1], x = (s(a) * (b[1] - c[1]) + s(b) * (c[1] - a[1]) + s(c) * (a[1] - b[1])) / d, y = (s(a) * (c[0] - b[0]) + s(b) * (a[0] - c[0]) + s(c) * (b[0] - a[0])) / d; return [x, y, Math.hypot(a[0] - x, a[1] - y)]; };
+      const ok = (i, j) => { const c = circ(P[i], P[(i + j) >> 1], P[j]); if (!c) return null; const tol = Math.max(.75, c[2] * .01); let sg = 0, th = 0;
+        for (let k = i; k <= j; k++) { if (Math.abs(Math.hypot(P[k][0] - c[0], P[k][1] - c[1]) - c[2]) > tol) return null;
+          const l = k > i ? Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]) : 0, l0 = Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]);
+          if (k > i && (l > c[2] * .6 || l > l0 * 2.5 || l0 > l * 2.5)) return null;   // đoạn dài / lệch cỡ: cạnh thẳng, không phải cung
+          if (k > i && k < j) { const d = ang(P[k - 1], P[k], P[k + 1]); if (Math.abs(d) < 1e-3 || Math.abs(d) > .8 || sg && Math.sign(d) !== sg) return null; sg = Math.sign(d); } }
+        for (let k = i; k < j; k++) { const t = Math.atan2(P[k + 1][1] - c[1], P[k + 1][0] - c[0]) - Math.atan2(P[k][1] - c[1], P[k][0] - c[0]); th += Math.atan2(Math.sin(t), Math.cos(t)); }
+        return th; };
+      let i = 0;
+      while (i < n - 3) {
+        let j = i + 3, th = ok(i, j);
+        if (th === null) { i++; continue; }
+        while (j + 1 < n) { const t = ok(i, j + 1); if (t === null) break; j++; th = t; }
+        bg[i] = Math.tan(th / 4); for (let k = i + 1; k < j; k++) bg[k] = null; i = j;
+      }
+      return bg; };
+    // đa giác kín: bắt đầu ở góc gãy nhất để cung không bị cắt đôi ở điểm đầu
+    const corner0 = P => { const t = k => { const a = P[(k + P.length - 1) % P.length], b = P[k], c = P[(k + 1) % P.length]; const v = Math.atan2(c[1] - b[1], c[0] - b[0]) - Math.atan2(b[1] - a[1], b[0] - a[0]); return Math.abs(Math.atan2(Math.sin(v), Math.cos(v))); };
+      let m = 0; P.forEach((_, k) => { if (t(k) > t(m)) m = k; }); return P.slice(m).concat(P.slice(0, m)); };
     const bbP = P => [Math.min(...P.map(q => q[0])), Math.min(...P.map(q => q[1])), Math.max(...P.map(q => q[0])), Math.max(...P.map(q => q[1]))];
     const area = P => Math.abs(P.reduce((s, q, i) => { const r = P[(i + 1) % P.length]; return s + q[0] * r[1] - r[0] * q[1]; }, 0)) / 2;
     const convex = P => { let sg = 0; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], c = P[(i + 2) % P.length], z = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]); if (Math.abs(z) < 1e-6) continue; if (sg && Math.sign(z) !== sg) return false; sg = Math.sign(z); } return true; };
@@ -134,7 +157,7 @@
       else for (const q of subs(el, m)) {
         const R = hid(el, ei, bbP(q.p));
         if (la === 10 && q.p.length === 2) { A('E', la, ...q.p[0], ...q.p[1]); continue; }   // LED: PLINE rộng 25, không bị cánh che
-        if (!R.length) { if (q.p.length === 2 && !q.c) A('L', la, ...q.p[0], ...q.p[1]); else if (q.c ? q.p.length >= 3 : q.p.length >= 2) A('P', la, q.c, ...q.p.flat()); continue; }
+        if (!R.length) { if (q.p.length === 2 && !q.c) A('L', la, ...q.p[0], ...q.p[1]); else if (q.p.length >= 5 && (q.c && (q.p = corner0(q.p)), arcs(q.c ? [...q.p, q.p[0]] : q.p).some(b => b))) { const bg = arcs(q.c ? [...q.p, q.p[0]] : q.p), keep = q.p.map((_, i) => i === 0 || !q.c && i === q.p.length - 1 || bg[i] !== null); A('B', la, q.c, ...q.p.flatMap((p, i) => keep[i] ? [...p, bg[i] || 0] : [])); } else if (q.c ? q.p.length >= 3 : q.p.length >= 2) A('P', la, q.c, ...q.p.flat()); continue; }
         // bị che 1 phần: tách cạnh, bỏ đoạn khuất sau tấm vẽ sau
         q.p.forEach((a, k) => { if (k === q.p.length - 1 && !q.c) return; const b = q.p[(k + 1) % q.p.length]; cadClip([...a, ...b], R).forEach(sg => A('L', la, ...sg)); });
       }
@@ -149,9 +172,9 @@
     }
     // dời gốc về góc dưới-trái bản vẽ để đặt cạnh bản vẽ đang có
     const xs = [], ys = [];
-    items.forEach(it => { if (it.k === 'L' || it.k === 'D' || it.k === 'E') { xs.push(it.v[0], it.v[2]); ys.push(it.v[1], it.v[3]); } else if (it.k === 'P') it.v.slice(1).forEach((v, i) => (i % 2 ? ys : xs).push(v)); else { xs.push(it.v[0]); ys.push(it.v[1]); } });
+    items.forEach(it => { if (it.k === 'L' || it.k === 'D' || it.k === 'E') { xs.push(it.v[0], it.v[2]); ys.push(it.v[1], it.v[3]); } else if (it.k === 'P') it.v.slice(1).forEach((v, i) => (i % 2 ? ys : xs).push(v)); else if (it.k === 'B') it.v.slice(1).forEach((v, i) => i % 3 === 2 ? 0 : (i % 3 ? ys : xs).push(v)); else { xs.push(it.v[0]); ys.push(it.v[1]); } });
     const mx = o.org ? o.org[0] : Math.min(...xs), my = o.org ? -o.org[1] : Math.min(...ys), W = Math.max(...xs) - mx, Hh = Math.max(...ys) - my;
-    const sh = it => it.k === 'P' ? [it.v[0], ...it.v.slice(1).map((v, i) => v - (i % 2 ? my : mx))] : it.k === 'D' || it.k === 'L' || it.k === 'E' ? it.v.map((v, i) => i < 6 ? v - (i % 2 ? my : mx) : v) : it.v.map((v, i) => i === 0 ? v - mx : i === 1 ? v - my : v);
+    const sh = it => it.k === 'P' ? [it.v[0], ...it.v.slice(1).map((v, i) => v - (i % 2 ? my : mx))] : it.k === 'B' ? [it.v[0], ...it.v.slice(1).map((v, i) => i % 3 === 2 ? v : v - (i % 3 ? my : mx))] : it.k === 'D' || it.k === 'L' || it.k === 'E' ? it.v.map((v, i) => i < 6 ? v - (i % 2 ? my : mx) : v) : it.v.map((v, i) => i === 0 ? v - mx : i === 1 ? v - my : v);
     const VARS = '"OSMODE" "CMDECHO" "CLAYER" "DIMSCALE" "DIMTSZ" "DIMTAD" "DIMTIH" "DIMTOH" "DIMDEC" "DIMTXSTY" "DIMASZ" "DIMEXO" "DIMEXE" "DIMGAP"';
     const out = [
       '(progn (vl-load-com) (setq gdh-v (list ' + VARS + ') gdh-o (mapcar (quote getvar) gdh-v)) (setvar "CMDECHO" 0) (setvar "OSMODE" 0) (command "_.UNDO" "_BE")' +
@@ -168,11 +191,12 @@
         ' (defun gdh (k la r / ps c lt) (setq lt (= la 2) la (nth la gdh-ly)) (cond' +
         ' ((= k "L") (entmake (append (list (cons 0 "LINE") (cons 8 la)) (if lt (list (cons 48 100.0))) (list (cons 10 (gdh-p (nth 0 r) (nth 1 r))) (cons 11 (gdh-p (nth 2 r) (nth 3 r)))))))' +
         ' ((= k "P") (setq c (car r) r (cdr r)) (while r (setq ps (cons (cons 10 (gdh-q (car r) (cadr r))) ps) r (cddr r))) (entmake (append (list (cons 0 "LWPOLYLINE") (cons 100 "AcDbEntity") (cons 8 la)) (if lt (list (cons 48 100.0))) (list (cons 100 "AcDbPolyline") (cons 90 (length ps)) (cons 70 (if lt (+ c 128) c))) (reverse ps))))' +
+        ' ((= k "B") (setq c (car r) r (cdr r)) (while r (setq ps (cons (cons 42 (caddr r)) (cons (cons 10 (gdh-q (car r) (cadr r))) ps)) r (cdddr r))) (entmake (append (list (cons 0 "LWPOLYLINE") (cons 100 "AcDbEntity") (cons 8 la) (cons 100 "AcDbPolyline") (cons 90 (/ (length ps) 2)) (cons 70 c)) (reverse ps))))' +
         ' ((= k "E") (entmake (list (cons 0 "LWPOLYLINE") (cons 100 "AcDbEntity") (cons 8 la) (cons 48 5.0) (cons 100 "AcDbPolyline") (cons 90 2) (cons 70 0) (cons 43 25.0) (cons 10 (gdh-q (nth 0 r) (nth 1 r))) (cons 10 (gdh-q (nth 2 r) (nth 3 r))))))' +
         ' ((= k "C") (entmake (list (cons 0 "CIRCLE") (cons 8 la) (cons 10 (gdh-p (nth 0 r) (nth 1 r))) (cons 40 (nth 2 r)))))' +
         ' ((= k "T") (setq c (gdh-p (nth 0 r) (nth 1 r))) (entmake (list (cons 0 "TEXT") (cons 8 la) (cons 10 c) (cons 11 c) (cons 40 (nth 2 r)) (cons 50 (nth 3 r)) (cons 7 gdh-ts) (cons 72 (nth 4 r)) (cons 73 (nth 5 r)) (cons 1 (nth 6 r)))))' +
         ' ((= k "D") (setvar "CLAYER" la) (command "_.DIMLINEAR" (gdh-p (nth 0 r) (nth 1 r)) (gdh-p (nth 2 r) (nth 3 r)) (nth 6 r) (gdh-p (nth 4 r) (nth 5 r)))))) (princ))',
-      ...items.map(it => '(gdh "' + it.k + '" ' + it.la + ' (list ' + sh(it).map((v, i) => typeof v === 'string' ? str(v) : (it.k === 'P' && i === 0) || (it.k === 'T' && i >= 4) ? String(v) : num(v, it.k === 'T' && i === 3 ? 4 : 1)).join(' ') + '))'),
+      ...items.map(it => '(gdh "' + it.k + '" ' + it.la + ' (list ' + sh(it).map((v, i) => typeof v === 'string' ? str(v) : ((it.k === 'P' || it.k === 'B') && i === 0) || (it.k === 'T' && i >= 4) ? String(v) : num(v, it.k === 'T' && i === 3 || it.k === 'B' && i % 3 === 0 && i > 0 ? 5 : 1)).join(' ') + '))'),
       ...(o.tail ? [o.tail(str, num)] : []),
       '(progn (if (and (/= gdh-ds "' + DS + '") (tblsearch "DIMSTYLE" gdh-ds)) (command "_.-DIMSTYLE" "_R" gdh-ds)) (command "_.UNDO" "_E") (mapcar (quote setvar) gdh-v gdh-o) (command "_.ZOOM" "_W" (gdh-p -500.0 -500.0) (gdh-p ' + num(W + 500) + ' ' + num(Hh + 500) + ')) (princ "\\nGD HOME: da ve xong ban ve tu bep (lop -GD-*).") (princ))',
     ];
@@ -544,7 +568,8 @@
       let us = P.map(p => p[0]), isCut = t0 < cut - .01;
       // shortcut: đa giác lõm (tấm chữ L) cắt lấy [min, max] giao điểm – đủ cho tấm ván; cần chính xác hơn thì tách đoạn
       if (isCut) { us = []; P.forEach((p, i) => { const q = P[(i + 1) % P.length]; if ((p[1] - cut) * (q[1] - cut) <= 0 && p[1] !== q[1]) us.push(p[0] + (q[0] - p[0]) * (cut - p[1]) / (q[1] - p[1])); }); if (!us.length) continue; }
-      out.push({b, u: [Math.min(...us), Math.max(...us)], y: b.y, t: [t0, t1], cut: isCut ? 1 : 0});
+      const sp = b.sp && Math.abs(cam.d[0]) > .5 ? b.sp.map(([z, y]) => [(b.x[0] - cam.o[0]) * cam.a[0] + (z - cam.o[1]) * cam.a[1], y]) : null;   // tiết diện thật (cánh vát, hồi khấu) khi nhìn dọc trục x
+      out.push({b, u: [Math.min(...us), Math.max(...us)], y: b.y, t: [t0, t1], cut: isCut ? 1 : 0, ...(sp ? {sp} : {})});
     }
     // vẽ xa trước gần sau; khối thấy bị 1 khối gần hơn (không phải phụ kiện) che kín thì bỏ
     const seen = out.filter(q => !q.cut).sort((p, q) => p.t[0] - q.t[0]), cover = [], keep = [];
@@ -562,11 +587,13 @@
   function shapeV(q, Y, cls, ex = '') {
     const b = q.b, R = (x0, x1, t, u) => 'M' + n(x0) + ' ' + n(Y(u)) + 'L' + n(x1) + ' ' + n(Y(u)) + 'L' + n(x1) + ' ' + n(Y(t)) + 'L' + n(x0) + ' ' + n(Y(t)) + 'Z';
     const face = b.u && Math.abs((q.u[1] - q.u[0]) - Math.abs(b.u[1] - b.u[0])) < 1, s = face ? q.u[0] - Math.min(...b.u) : 0;   // s: dời hệ u của khối sang trục màn hình
+    if (q.sp) return '<path d="M' + q.sp.map(p => n2(p[0]) + ' ' + n2(Y(p[1]))).join('L') + 'Z" class="' + cls + '"' + ex + '/>';
     if (face && b.fp) return '<path d="M' + b.fp.u.map(p => n(p[0] + s) + ' ' + n(Y(p[1]))).join('L') + 'Z" class="' + cls + '"' + ex + '/>';
     if (face && b.fh) return '<path fill-rule="evenodd" d="' + R(q.u[0], q.u[1], q.y[1], q.y[0]) + R(b.fh.u[0] + s, b.fh.u[1] + s, b.fh.y[1], b.fh.y[0]) + '" class="' + cls + '"' + ex + '/>';
     return '<rect x="' + n(q.u[0]) + '" y="' + n(Y(q.y[1])) + '" width="' + n(q.u[1] - q.u[0]) + '" height="' + n(q.y[1] - q.y[0]) + '"' + (b.hk === 'cup' || b.rd ? ' rx="' + n((q.y[1] - q.y[0]) / 2) + '"' : '') + ' class="' + cls + '"' + ex + '/>';
   }
-  const shapeP = (q, cls, ex = '') => '<path d="M' + q.P.map(p => n(p[0]) + ' ' + n(p[1])).join('L') + 'Z" class="' + cls + '"' + ex + '/>';
+  const n2 = v => +v.toFixed(2);   // hình cong (bo, vát): giữ lẻ để Copy AutoCAD nhận ra cung
+  const shapeP = (q, cls, ex = '') => '<path d="M' + q.P.map(p => (q.b.pl ? n2 : n)(p[0]) + ' ' + (q.b.pl ? n2 : n)(p[1])).join('L') + 'Z" class="' + cls + '"' + ex + '/>';
   // kí hiệu mặt cắt (nét cắt + chữ + mũi tên hướng nhìn): từ p0 tới p1 (toạ độ màn hình), nhìn về phía vector dv
   function cutMark(p0, p1, dv, lb, ex = '') {
     const L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1, tx = (p1[0] - p0[0]) / L, ty = (p1[1] - p0[1]) / L;
@@ -612,7 +639,7 @@
       if (KH && e !== 'b' && e !== 'n') {
         // nẹp chặn sau khe giữa 2 cánh / ngăn kéo: không nhìn thẳng vào lòng thùng; sát nóc / giằng / đợt cố định thì đã kín
         // rail: thùng có giằng trước / tấm ngang ở đỉnh ô cánh (sau lưng cánh) – khe sát đỉnh đã kín; không có thì nẹp sát dưới tấm trên
-        if (!near(z1) && !onA(z1, kt)) { if (y1 - q1 > 60) B(xa, xb, CB - K, CB, q1 - 10 - 30, q1 - 10 + 30, 'plinth', 'Nẹp chặn khe móc'); else if (!c.rail && !c.isApp && !/^Mặt máy/.test(nm)) B(xa, xb, CB - K, CB, q1 - 30, y1, 'plinth', 'Nẹp chặn khe móc'); }   // từ dưới khe 10 tới tấm trên (lọt hồi: khe lùi IN dưới đỉnh)
+        if (!near(z1) && !onA(z1, kt)) { if (y1 - q1 > 60) B(xa, xb, CB - K, CB, q1 - 10 - 30, q1 - 10 + 30, 'plinth', 'Nẹp chặn khe móc'); else if (!c.rail && !c.isApp && !/^Mặt máy/.test(nm)) B(xa, xb, CB - K, CB, Math.min(q1 - 40, y1 - 40), y1, 'plinth', 'Nẹp chặn khe móc'); }   // nẹp chặn: 1 cánh 40 (khe 20 + 20 sau lưng cánh), 2 cánh chung khe 60 – nhánh trên; từ dưới khe 20 tới tấm trên (lọt hồi: khe lùi IN dưới đỉnh)
         q1 -= 20; cf.push(['y', 1]); kt.push(z1); gaps.push(['y', q1, q1 + 20]);
       }
       if (KH && onA(z0, kt) && !cf.some(q => q[0] === 'y' && !q[1])) cf.push(['y', 0]);

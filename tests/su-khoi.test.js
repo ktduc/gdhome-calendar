@@ -117,3 +117,30 @@ test('khoi.js: hậu 6 lùi 10, chân lùi 18 sau cánh, nẹp trương 50, lọ
   assert.ok(tr.parts.filter(p => p.cf).every(p => p.cf.includes('b')));   // tủ trên: vát mép dưới
   assert.match(K.plan([0, 0, 0, 900, 600, 1100], {t: 'thap'}).warns[0], /> 1000/);
 });
+
+test('khoi.js: chân phủ (hồi khấu), bo 2 bên R100 khối bao trùng cung, cảnh báo sâu; thùng ngăn kéo ≤ 350', () => {
+  const r = K.plan([0, 0, 0, 1200, 600, 850], {t: 'thap', bo: 'lr', cp: true});
+  assert.deepEqual(r.warns, []);
+  const hb = r.parts.filter(p => p.n === 'Hồi bo'); assert.equal(hb.length, 2);
+  assert.equal(hb[0].p[3] - hb[0].p[0], 100);   // R mặc định 100
+  const key = q => q.join();
+  assert.ok(hb[0].pl.filter(q => r.bao.some(b => key(b) === key(q))).length >= 25);   // khối bao trùng đoạn cung
+  const ht = r.parts.find(p => p.n === 'Hồi trái'), ch = r.parts.find(p => p.n === 'Chân');
+  assert.ok(ht.pf && ht.p[2] === 0); assert.equal(ch.p[3] - ch.p[0], 1000);   // chân phủ hết rộng thân
+  assert.match(K.plan([0, 0, 0, 900, 650, 850], {t: 'thap'}).warns[0], /> 600/);
+  assert.match(K.plan([0, 0, 0, 900, 300, 850], {t: 'thap'}).warns[0], /< 350/);
+  const G = require('../sketchup/gd_tu/khoang.js');
+  const P = L => L.map(p => ({n: p.n, k: p.k, loai: p.loai, w: {min: p.p.slice(0, 3), max: p.p.slice(3)}}));
+  const t = P(K.plan([0, 0, 0, 900, 600, 850], {t: 'thap'}).parts), n = G.fill(G.find(t)[0], t, {t: 'nk', n: 1});
+  for (const p of n.parts.filter(p => p.n === 'Hồi ngăn kéo')) assert.ok(p.p[5] - p.p[2] <= 350);
+});
+test('GD Soát hở: tủ dựng chuẩn kín; bỏ cánh / bỏ nẹp chặn khe thì báo hở mặt trước', () => {
+  const Q = require('../sketchup/gd_tu/su-soat.js');
+  const mk = (e, c) => K.plan(e, c).parts.map((p, i) => ({i, n: p.n, k: p.k, loai: p.loai, cab: 0, w: {min: p.p.slice(0, 3), max: p.p.slice(3)}}));
+  for (const t of ['thap', 'cao', 'treo']) for (const c of [{}, {khe: true}, {lot: true}, {lot: true, khe: true}, {nk: 3}, {bo: 'lr', cp: true}]) {
+    assert.deepEqual(Q.gaps(mk([0, 0, 0, 1200, t === 'treo' ? 350 : 600, t === 'cao' ? 2700 : t === 'treo' ? 700 : 850], {t, ...c})), [], t + JSON.stringify(c));
+  }
+  const nk = mk([0, 0, 0, 900, 600, 850], {t: 'thap', khe: true, nk: 3}).filter(p => !/Nẹp chặn/.test(p.n));
+  assert.equal(Q.gaps(nk).filter(g => /trước: 864 × 20/.test(g.msg)).length, 3);
+  assert.match(Q.gaps(mk([0, 0, 0, 900, 600, 850], {t: 'thap'}).filter(p => p.k !== 'front'))[0].msg, /Hở mặt trước: 864 × 734/);
+});

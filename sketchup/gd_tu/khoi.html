@@ -45,10 +45,10 @@
   <label><input type="radio" name="t" value="thap"> Tủ thấp</label>
   <label><input type="radio" name="t" value="treo"> Tủ treo</label>
 </section>
-<section><h3>Tuỳ chọn</h3>
+<section><h3>Tuỳ chọn <small style="text-transform:none;color:#888">(mm)</small></h3>
   <div class="grp"><b>Cánh</b><div class="row">
     <label title="Cánh nằm giữa 2 hồi, mặt cánh bằng mặt thùng (tủ cao có trương: cánh phủ cả nóc)"><input type="checkbox" id="lot"> Lọt hồi</label>
-    <label title="Không tay nắm: cánh hụt 20 ở mép, vát 13 mặt sau, nẹp chặn che lòng tủ"><input type="checkbox" id="khe"> Khe móc</label></div>
+    <label title="Không tay nắm: cánh hụt 20 ở mép, vát 13 mặt sau, nẹp chặn che lòng tủ (1 cánh 40, 2 cánh chung khe 60). Cánh dài đứng (tủ áo) tự dùng tay nắm"><input type="checkbox" id="khe"> Khe móc</label></div>
     <label>Ô dưới <select id="nk"><option value="0">Cánh mở (tự động)</option>
     <option value="1">1 ngăn kéo</option><option value="2">2 ngăn kéo</option><option value="3">3 ngăn kéo</option><option value="4">4 ngăn kéo</option></select></label></div>
   <div class="grp"><b>Cao độ</b><div class="row">
@@ -57,12 +57,13 @@
     <label data-t="cao">Cao trương <input type="number" id="trh" min="0" max="600" step="5" placeholder="40" class="num"></label></div>
     <div class="row" data-t="cao thap"><label><input type="checkbox" id="chan" checked> Có chân</label>
     <label data-dep="chan">Cao <input type="number" id="ch" min="0" max="300" step="5" placeholder="80" class="num"></label>
-    <label data-dep="chan" title="Mặt trước chân lùi sau mặt cánh (mặc định 1 thân hồi 18)">Lùi <input type="number" id="cl" min="0" max="200" step="1" placeholder="18" class="num"></label></div></div>
+    <label data-dep="chan" title="Mặt trước chân lùi sau mặt cánh (mặc định 1 thân hồi 18)">Lùi <input type="number" id="cl" min="0" max="200" step="1" placeholder="18" class="num"></label>
+    <label data-dep="chan" title="Chân chạy hết rộng tủ, phủ 2 đầu hồi; hồi đứng trên chân, khấu phần sau chân xuống sàn"><input type="checkbox" id="cp"> Chân phủ</label></div></div>
   <div class="grp"><b>Thân</b><div class="row">
     <label data-t="cao"><input type="checkbox" id="kho" checked> Có kho</label>
     <label data-t="thap"><input type="checkbox" id="da"> Mặt đá</label>
-    <label>Bo góc <select id="bo"><option value="">Không</option><option value="l">Trái</option><option value="r">Phải</option></select></label>
-    <label data-dep="bo" title="Bán kính bo góc trước; thân tủ thụt vào đúng bằng R">R <input type="number" id="bor" min="50" max="1000" step="10" placeholder="300" class="num"></label></div>
+    <label>Bo góc <select id="bo"><option value="">Không</option><option value="l">Trái</option><option value="r">Phải</option><option value="lr">2 bên</option></select></label>
+    <label data-dep="bo" title="Bán kính bo góc trước; thân tủ thụt vào đúng bằng R">R <input type="number" id="bor" min="50" max="1000" step="10" placeholder="100" class="num"> mm</label></div>
     <div class="hint">Hậu 6 lùi 10 · nẹp gia cố trương 50 · đợt, tấm tính khít.</div></div>
 </section>
 <section><button id="go" disabled>Dựng tủ</button></section>
@@ -73,7 +74,9 @@
   <div class="row"><label><input type="radio" name="kt" value="dot" checked> Đợt</label><label><input type="radio" name="kt" value="nk"> Ngăn kéo</label>
     <label>Số <input id="kn" class="num" type="number" min="1" max="12" value="2" style="width:48px"></label>
     <label data-kt="dot" title="Đợt cố định: kín lòng, bắt vít hồi"><input id="kcd" type="checkbox"> Cố định</label>
-    <label data-kt="nk" title="Bỏ cánh đang che khoang, mặt ngăn kéo thay vào. Không tick: giữ cánh mở, ngăn kéo bên trong (thùng phụ 2 bên, mặt cách mặt cánh 80)"><input id="kthay" type="checkbox"> Thay cánh</label></div>
+    </div>
+  <div class="row" data-kt="nk"><label title="Giữ cánh mở; ngăn kéo nằm trong, mở cánh ra mới kéo được (thùng phụ 2 bên, mặt ngăn kéo cách mặt cánh 80)"><input type="radio" name="kmode" value="trong" checked> Trong cánh</label>
+    <label title="Bỏ cánh đang che khoang; mặt ngăn kéo ra ngoài, phẳng mặt cánh bên cạnh"><input type="radio" name="kmode" value="thay"> Ra ngoài (thay cánh)</label></div>
   <div class="two" style="margin-top:6px"><button id="kadd" disabled>Thêm vào khoang</button><button id="kclr" class="alt" title="Xoá mọi đợt / ngăn kéo đã thêm bằng bảng này trong khối (cánh đã thay: bấm Dựng lại để lấy lại)">Xoá đồ đã thêm</button></div>
 </section>
 <div id="draw"></div>
@@ -87,28 +90,27 @@
 <script>
   const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
   let S = {items: [], loose: 0}, pending = false;
-  const cfg = () => ({t: document.querySelector('[name=t]:checked').value, lot: $('lot').checked, khe: $('khe').checked, chan: $('chan').checked, kho: $('kho').checked, da: $('da').checked, nk: +$('nk').value, ch: $('ch').value, trh: $('trh').value, cl: $('cl').value, tran: $('tran').value, cs: $('cs').value, bo: $('bo').value, bor: $('bor').value});
+  const cfg = () => ({t: document.querySelector('[name=t]:checked').value, lot: $('lot').checked, khe: $('khe').checked, chan: $('chan').checked, kho: $('kho').checked, da: $('da').checked, nk: +$('nk').value, ch: $('ch').value, trh: $('trh').value, cl: $('cl').value, tran: $('tran').value, cs: $('cs').value, bo: $('bo').value, bor: $('bor').value, cp: $('cp').checked});
   // tuỳ chọn theo loại tủ: không dùng thì ẩn; phụ thuộc ô khác thì mờ
   function vis() { const t = document.querySelector('[name=t]:checked').value;
     document.querySelectorAll('[data-t]').forEach(e => { e.hidden = !e.dataset.t.split(' ').includes(t); });
     const off = (id, on) => { const e = $(id).closest('label'); e.classList.toggle('off', on); };
-    off('khe', $('lot').checked); off('lot', $('khe').checked);
     document.querySelectorAll('[data-dep]').forEach(e => e.classList.toggle('off', e.dataset.dep === 'chan' ? !$('chan').checked : !$('bo').value));
     const kt = document.querySelector('[name=kt]:checked').value; document.querySelectorAll('[data-kt]').forEach(e => { e.hidden = e.dataset.kt !== kt; }); }
   document.addEventListener('change', vis);
   const setCfg = c => { if (!c) return; const r = document.querySelector('[name=t][value="' + c.t + '"]'); if (r) r.checked = true;
-    for (const k of ['lot', 'khe', 'da']) $(k).checked = !!c[k]; for (const k of ['chan', 'kho']) $(k).checked = c[k] !== false; $('nk').value = c.nk || 0; for (const k of ['ch', 'trh', 'cl', 'tran', 'cs', 'bor']) $(k).value = c[k] ?? ''; $('bo').value = c.bo || ''; vis(); };
+    for (const k of ['lot', 'khe', 'da']) $(k).checked = !!c[k]; for (const k of ['chan', 'kho']) $(k).checked = c[k] !== false; $('nk').value = c.nk || 0; for (const k of ['ch', 'trh', 'cl', 'tran', 'cs', 'bor']) $(k).value = c[k] ?? ''; $('bo').value = c.bo || ''; $('cp').checked = !!c.cp; vis(); };
   function build() {
     const c = cfg(), out = [], warns = [];
     for (const it of S.items) { const env = it.env.slice(), zw = it.zw || 0;
       if (c.t === 'cao' && +c.tran > 0) env[5] = env[2] + (+c.tran - zw);   // đỉnh trương chạm trần
       const dz = c.t === 'treo' && c.cs !== '' ? +c.cs - zw : 0;
-      const r = GDKhoi.plan(env, c, {zw: zw + dz}); out.push({i: it.i, env, dz, cfg: c, name: r.name, parts: r.parts}); for (const w of r.warns) warns.push((it.name || r.name) + ': ' + w); }
+      const r = GDKhoi.plan(env, c, {zw: zw + dz}); out.push({i: it.i, env, dz, cfg: c, name: r.name, parts: r.parts, bao: r.bao}); for (const w of r.warns) warns.push((it.name || r.name) + ': ' + w); }
     $('msg').innerHTML = 'Đang dựng ' + out.length + ' khối…' + (warns.length ? '<div class="warn">' + warns.map(esc).join('<br>') + '</div>' : '');
     sketchup.build(JSON.stringify(out));
   }
   let KH = [], KS = null;   // KS: [khối, khoang] đang chọn trên hình
-  const kopt = () => ({t: document.querySelector('[name=kt]:checked').value, n: +$('kn').value, cd: $('kcd').checked, thay: $('kthay').checked});
+  const kopt = () => ({t: document.querySelector('[name=kt]:checked').value, n: +$('kn').value, cd: $('kcd').checked, thay: document.querySelector('[name=kmode]:checked').value === 'thay'});
   function kmap() {
     const sv = $('kmap'), L = [];
     if (!KH.length) { sv.innerHTML = ''; return; }

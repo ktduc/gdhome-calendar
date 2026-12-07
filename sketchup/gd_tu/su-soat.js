@@ -50,7 +50,55 @@
     return {warns, unk, stats: {total: panels.length, ok: ok.length, unk: unk.length, noMat, noName, noLoai,
       kinds: boxes.reduce((o, b) => (o[b.k] = (o[b.k] || 0) + 1, o), {})}};
   }
-  const api = {check, kind};
+  // soát hở: nhìn vào từng khối tủ từ 6 phía (trước, sau, trái, phải, trên, dưới), có chỗ nào nhìn xuyên vào lòng tủ không bị tấm nào che.
+  // Lưới cắt đúng theo mép hình chiếu các tấm (bắt được khe 20 khe móc thiếu nẹp chặn); vùng hở liền nhau gộp 1, bỏ khe < 4 mm (khe cánh 1,5–3).
+  // Kệ để hở có chủ ý (đợt bo, ô hở) cũng hiện ra – để anh tự xác nhận.
+  const SIDES = [['trước', 1, 0, 2], ['sau', 1, 0, 2], ['trái', 0, 1, 2], ['phải', 0, 1, 2], ['trên', 2, 0, 1], ['dưới', 2, 0, 1]];
+  function gaps(panels, min = 4) {
+    const out = [], all = panels.filter(p => p.w && p.k !== 'acc' && p.k !== 'app' && p.loai !== 'tay_nam' && p.loai !== 'ban_le' && !/^nk_/.test(p.loai || ''));   // thùng ngăn kéo hở trên là đúng
+    // tủ = cụm tấm chạm nhau (1 group có thể chứa nhiều tủ)
+    const P = all.map((_, i) => i), up = i => P[i] === i ? i : (P[i] = up(P[i])), touch = (p, q) => [0, 1, 2].every(a => p.w.min[a] <= q.w.max[a] + 3 && q.w.min[a] <= p.w.max[a] + 3);   // cánh lọt cách thùng 2 mm vẫn cùng tủ
+    for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) if (all[i].cab === all[j].cab && touch(all[i], all[j])) P[up(i)] = up(j);
+    const cl = new Map(); all.forEach((p, i) => { const r = up(i); if (!cl.has(r)) cl.set(r, []); cl.get(r).push(p); });
+    for (const L of cl.values()) {
+      const body = L.filter(p => kind(p) === 'body');
+      if (L.length < 4 || body.length < 3) continue;
+      // chỉ xét vùng của thùng (tấm thùng), bỏ hốc chân / phần cánh nhô trước thùng
+      const lo = [0, 1, 2].map(a => Math.min(...body.map(p => p.w.min[a]))), hi = [0, 1, 2].map(a => Math.max(...body.map(p => p.w.max[a])));
+      for (const [nm, , a, b] of SIDES) {
+        if (nm === 'dưới' && lo[2] < 1) continue;   // tủ đứng sàn: mặt dưới tựa sàn
+        if (nm === 'sau') continue;   // lưng tủ áp tường; hậu thiếu đã có luật khác
+        const cut = ax => [...new Set([lo[ax], hi[ax], ...L.flatMap(p => [p.w.min[ax], p.w.max[ax]])].map(v => Math.round(v * 10) / 10))].filter(v => v >= lo[ax] && v <= hi[ax]).sort((x, y) => x - y);
+        // tấm che phía nhìn: nằm trong 1/4 ngoài cùng của khối theo hướng nhìn (hậu / hồi phía xa không tính là che mặt này)
+        const v = 3 - a - b, z4 = (hi[v] - lo[v]) / 4, near = ['trước', 'trái', 'dưới'].includes(nm) ? p => p.w.min[v] <= lo[v] + z4 : p => p.w.max[v] >= hi[v] - z4, Ln = L.filter(near);
+        const A = cut(a), B = cut(b), open = [];
+        for (let i = 0; i + 1 < A.length; i++) for (let j = 0; j + 1 < B.length; j++) {
+          const ca = (A[i] + A[i + 1]) / 2, cb = (B[j] + B[j + 1]) / 2;
+          if (!Ln.some(p => p.w.min[a] <= ca && ca <= p.w.max[a] && p.w.min[b] <= cb && cb <= p.w.max[b])) open.push([i, j]);
+        }
+        // gộp ô hở liền nhau (4 hướng) thành vùng
+        const key = (i, j) => i + ',' + j, set = new Set(open.map(q => key(...q))), seen = new Set();
+        for (const [i0, j0] of open) {
+          if (seen.has(key(i0, j0))) continue;
+          const st = [[i0, j0]], r = [Infinity, -Infinity, Infinity, -Infinity]; let fat = false; seen.add(key(i0, j0));
+          while (st.length) { const [i, j] = st.pop(); fat = fat || Math.min(A[i + 1] - A[i], B[j + 1] - B[j]) >= min; r[0] = Math.min(r[0], A[i]); r[1] = Math.max(r[1], A[i + 1]); r[2] = Math.min(r[2], B[j]); r[3] = Math.max(r[3], B[j + 1]);
+            for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = key(i + di, j + dj); if (set.has(k) && !seen.has(k)) { seen.add(k); st.push([i + di, j + dj]); } } }
+          const w = r[1] - r[0], h = r[3] - r[2];
+          if (Math.min(w, h) < min || !fat) continue;
+          if (nm !== 'trước' && (a === 1 ? r[1] : r[3]) <= lo[1] + 20) continue;   // nhìn cạnh thấy khe móc / hốc trong lớp dày cánh: không phải hở vào thùng   // khe khít 2–3 mm quanh cánh lọt nối thành khung mảnh: không tính
+          // chỉ tính khi nhìn qua chỗ hở thấy lòng tủ: có điểm trên tia mà 4 phía vuông góc đều có tấm bao (hốc chân, phần dưới cánh nhô… không tính)
+          const ca = (r[0] + r[1]) / 2, cb = (r[2] + r[3]) / 2;
+          const hit = (q, ax, sg) => L.some(p => { const o = [0, 1, 2].filter(k => k !== ax); return o.every(k => p.w.min[k] <= q[k] && q[k] <= p.w.max[k]) && (sg > 0 ? p.w.max[ax] > q[ax] : p.w.min[ax] < q[ax]); });
+          const inside = [.1, .3, .5, .7, .9].some(t => { const q = []; q[a] = ca; q[b] = cb; q[v] = lo[v] + (hi[v] - lo[v]) * t; return [a, b].every(ax => hit(q, ax, 1) && hit(q, ax, -1)); });
+          if (!inside) continue;
+          const ids = L.filter(p => p.w.max[a] >= r[0] - 1 && p.w.min[a] <= r[1] + 1 && p.w.max[b] >= r[2] - 1 && p.w.min[b] <= r[3] + 1).map(p => p.i).slice(0, 8);
+          out.push({msg: 'Hở mặt ' + nm + ': ' + Math.round(w) + ' × ' + Math.round(h) + ' (tại ' + 'xyz'[a] + ' ' + Math.round(r[0]) + ', ' + 'xyz'[b] + ' ' + Math.round(r[2]) + ')', ids});
+        }
+      }
+    }
+    return out;
+  }
+  const api = {check, kind, gaps};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GDSoat = api;
 })(typeof window !== 'undefined' ? window : globalThis);
