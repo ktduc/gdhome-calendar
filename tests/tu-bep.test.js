@@ -430,7 +430,12 @@ test('tủ bếp: 3D theo tuỳ chọn – lọt hồi, huỳnh pano, khe móc /
   assert.ok(run({khe: true}).some(x => x.cf && x.cf.some(c => c.a === 'y' && !c.end) && x.m[1] === 'up'), 'hàng kho tủ trên: mép dưới cánh vát');
   const hoi = m => Math.max(...m.filter(x => /^(Hồi|Nẹp hồi)/.test(x.n) && x.m[0] === 0 && x.m[1] === 'lo' && x.m[2] === 1).map(x => x.z[1]));
   assert.equal(hoi(b) - hoi(a), 18, 'lọt: hồi + nẹp hồi ra tới mặt cánh');
-  assert.ok(b.some(x => x.n === 'Nẹp hồi' && x.bo) && b.some(x => x.n === 'Đáy' && x.bo && x.m[1] === 'lo'), 'lọt, thùng khác màu cánh: nẹp hồi + đáy tủ dưới màu cánh');
+  assert.ok(b.some(x => x.n === 'Nẹp hồi' && x.bo), 'lọt, thùng khác màu cánh: nẹp hồi màu cánh');
+  // tấm ngang lộ mép (đáy dưới + trên, nóc, đợt cố định): thùng lùi 18, nẹp 18 màu cánh phẳng mặt cánh; giằng trước màu cánh; lòng tủ giữ màu thùng
+  const bl = run({lot: true});
+  for (const [n, r] of [['đáy', 'lo'], ['đáy', 'up'], ['nóc', 'up'], ['đợt cố định', 'up']]) assert.ok(bl.some(x => x.n === 'Nẹp ' + n && x.bo && x.m[1] === r && x.v[1] - x.v[0] === 18), 'nẹp ' + n + ' ' + r);
+  assert.ok(bl.filter(x => /^(Đáy|Nóc|Đợt cố định)$/.test(x.n) && x.m[1] !== 'lo' || x.n === 'Đáy' && x.m[1] === 'lo').every(x => !x.bo), 'tấm thùng không tô màu cánh');
+  assert.ok(bl.filter(x => x.n === 'Giằng trước').every(x => x.bo));
   const sm = K.normalize(Object.assign(K.sampleL(), {opt: {lot: true}, mat: {lf: {n: 'A'}, lb: {n: 'A'}}}));
   assert.ok(!K.model(sm).some(x => x.n === 'Nẹp hồi' && x.m[1] === 'lo'), 'cùng vật liệu: không nẹp hồi');
   const tr = K.model(K.normalize(K.sampleL())).filter(x => x.n === 'Hồi' && x.m[1] === 'up' && x.y[1] >= 2700);

@@ -1092,7 +1092,7 @@
   // k: wall tường · body thùng (hồi / đáy / nóc / hậu / giằng / ván che góc / nẹp) · front cánh, mặt ngăn kéo · stone đá · plinth chân · app thiết bị · cap trương
   // Cấu tạo theo hình 2D: ván 18, hậu 8 lùi 12; tủ dưới thùng 564 + cánh 18, đá 600; tủ trên thùng 332 + cánh 18; khe cánh 3
   function model(st) {
-    const V = lv(st), K = H.panel, O = st.opt || {}, O0 = O, out = [], syms = [];
+    const V = lv(st), K = H.panel, O = st.opt || {}, O0 = O, out = [], syms = [], NHC = new Map();
     out.syms = syms;   // kí hiệu mở cánh (bản lề / kéo / nâng) để bản vẽ trích ra – không phải khối
     const box = (f, u0, u1, v0, v1, y0, y1, k, nm, mm) => {
       if (u1 - u0 <= 0 || v1 - v0 <= 0 || y1 - y0 <= 0) return;
@@ -1206,6 +1206,7 @@
         // có trương: hồi giữa 2 tủ cùng đỉnh (tủ trên / tủ cao kề nhau) dừng ở nóc để trương chạy liền; chỉ hồi đầu dãy lên trần
         // lọt hồi, thùng khác màu cánh: trước hồi ghép nẹp 18 × 18 màu cánh (không lộ cạnh thùng khác màu); tủ dưới đáy cũng màu cánh
         const rw = up ? 'u' : 'l', NH = O.lot && !tall && !(st.mat?.[rw + 'f']?.n && st.mat[rw + 'f'].n === st.mat[rw + 'b']?.n);
+        if (NH) NHC.set(String(mm), [CZ, f]);
         const trIn = d => st.ceil - V.top > 30 && ['up', 'lo'].some(rr => spans(w[rr] || []).some(q => !q.p && (rr === 'up' ? TYPES[q.t].g !== 'gap' : TYPES[q.t].g === 'tall') && Math.abs(d < 0 ? q.x + q.w - x : q.x - x1) < 1));
         const hoi = (u, ex, lp, yb = 0, cn = 0) => { const ya = ex ? 0 : Math.max(yd, yb), n0 = out.length; /* hút mùi: hồi bắt đầu trên mặt hút, không thò tai */
           const yt = (up || tall) && trIn(u < (x + x1) / 2 ? -1 : 1) ? y1 : yh;
@@ -1228,7 +1229,6 @@
           for (let i = 0; i < PC.length; i++) for (let j = i + 1; j < PC.length; j++) { const p = PC[i], q = PC[j]; if (p[4] === q[4] && Math.abs(p[0] - q[0]) < .5 && Math.abs(p[1] - q[1]) < .5 && Math.abs(p[3] - q[2]) < .5) { p[3] = q[3]; PC.splice(j, 1); j = i; } }
           for (const [u0, u1, v0, v1, g] of PC) B(u0, u1, v0, v1, bt + (g ? LD : 0), bt + K, 'body', 'Đáy'); }
         else B(xa, xb, 0, CZ, bt, bt + K, 'body', fr ? 'Đợt trên tủ lạnh' : hd ? 'Đáy gỗ lắp hút mùi' : 'Đáy');
-        if (NH && !up && out.at(-1)?.n === 'Đáy') out.at(-1).bo = 1;
         if (up || tall) B(xa, xb, 0, CZ, y1 - K, y1, 'body', 'Nóc');
         else { if (O.lot) B(xa, xb, CB, FV, y1 - K, y1 + 20, 'body', 'Giằng trước'); else B(kh ? x : xa, kh ? x1 : xb, CB - K, CB, y1 - 50, y1 + 20, 'body', 'Giằng trước'); B(xa, xb, 20, 20 + K, y1 - 50, y1 + 20, 'body', 'Giằng sau'); }   // giằng đứng 70 nhô 20 trên thùng, đỡ sát đáy đá
         B(xa, xb, M0.back.inset, M0.back.inset + M0.back.t, bt + K, y1 - (up || tall ? K : 0), 'body', 'Hậu');
@@ -1348,10 +1348,18 @@
       if (hb !== bx[0]) continue;
       for (const p of out) if (p.w === hb.w && String(p.m) === String(hb.m) && /^(Nóc|Đợt cố định)$/.test(p.n) && p.y[0] < hb.y[1] && p.y[1] > hb.y[0] && p.x[0] < X[1] && p.x[1] > X[0] && p.z[0] < Z[1] && p.z[1] > Z[0]) (p.ho ||= []).push([[X[0], Z[0]], [X[1], Z[0]], [X[1], Z[1]], [X[0], Z[1]]]);
     }
+    // lọt hồi, thùng khác màu cánh: tấm ngang lộ mép trước (đáy, nóc, đợt cố định) lùi 18 + nẹp 18 màu cánh phẳng mặt cánh (như nẹp hồi); giằng trước lọt đã là thanh mặt -> màu cánh
+    for (const p of [...out]) { const h = p.k === 'body' && NHC.get(String(p.m)); if (!h) continue; const [CZ, f] = h;
+      if (p.n === 'Giằng trước') { p.bo = 1; continue; }
+      if (!/^(Đáy|Đáy gỗ lắp hút mùi|Nóc|Đợt cố định)$/.test(p.n) || p.v[1] < CZ - .5 || p.v[0] > CZ - K - .5) continue;
+      const i = Math.abs(f.d[0]) > .5 ? 0 : 1, a = i ? 'z' : 'x', c = f.o[i] + (CZ - K) * f.d[i], q = {...p, x: [...p.x], y: [...p.y], z: [...p.z], u: [...p.u], v: [CZ - K, p.v[1]], n: 'Nẹp ' + p.n.toLowerCase(), nb: p.n, bo: 1};
+      delete q.ho; delete q.pvc;
+      if (f.d[i] > 0) { p[a][1] = c; q[a][0] = c; } else { p[a][0] = c; q[a][1] = c; }
+      p.v = [p.v[0], CZ - K]; out.push(q); }
     // lọt hồi: thùng tủ góc dài tới mặt cánh nên ván che / nẹp góc (nằm ở mặt cánh) lọt giữa hồi, đáy, giằng, nóc, đợt: cắt bớt phần chồng
     if ((st.opt || {}).lot) for (let QL = out.filter(b => /^(Ván che góc|Nẹp góc)$/.test(b.n)), qi = 0; qi < QL.length; qi++) { const q = QL[qi];
       for (const p of out) {
-        if (p.k !== 'body' || p.w !== q.w || String(p.m) !== String(q.m) || !/^(Hồi|Nẹp hồi|Đáy|Giằng trước|Nóc|Đợt cố định)$/.test(p.n)) continue;
+        if (p.k !== 'body' || p.w !== q.w || String(p.m) !== String(q.m) || !/^(Hồi|Nẹp hồi|Đáy|Giằng trước|Nóc|Đợt cố định)$/.test(p.nb || p.n)) continue;
         const o = ['x', 'y', 'z'].map(a => Math.min(p[a][1], q[a][1]) - Math.max(p[a][0], q[a][0])); if (o.some(v => v <= .5)) continue;
         const qt = ['x', 'y', 'z'].reduce((m, a) => q[a][1] - q[a][0] < q[m][1] - q[m][0] ? a : m, 'x'), ax = ['x', 'y', 'z'].filter(a => a !== qt).reduce((m, a) => p[a][1] - p[a][0] < p[m][1] - p[m][0] ? a : m);   // cắt theo cạnh mỏng của tấm kia (trừ chiều dày của chính ván che)
         if (p[ax][0] > q[ax][0] + 1 && p[ax][1] < q[ax][1] - 1) { const q2 = {...q, x: [...q.x], y: [...q.y], z: [...q.z]}; q2[ax][0] = p[ax][1]; q[ax][1] = p[ax][0]; out.push(q2); QL.push(q2); }   // tấm kia nằm giữa: tách 2 đoạn
@@ -1434,7 +1442,7 @@
   let SHOW_HL = true;   // nút "Bản lề": vẽ / ẩn bản lề (2D + 3D), thống kê vẫn đếm
   const FACE = /^(Ván che góc|Nẹp góc|Nẹp chèn|Đợt ngang)$/, FACEC = /^(Nẹp góc|Nẹp chèn|Đợt ngang)$/;   // FACEC: tô màu cánh (ván che góc màu thùng)
   const PCLS = b => (Math.abs(b.u[1] - b.u[0]) > b.y[1] - b.y[0] ? 'kb-gh ' : '') + PCLS0(b);
-  const PCLS0 = b => b.pvc ? 'kb-pvc' : b.bo ? 'kb-door' + (b.m ? ' kb-r-' + b.m[1] : '') : FACEC.test(b.n) ? 'kb-door' + (b.m ? ' kb-r-' + b.m[1] : '') : b.glass ? 'kb-gl' : b.k === 'front' ? (/lõi pano/.test(b.n) ? 'kb-door kb-pano' : 'kb-door') + (b.m ? ' kb-r-' + b.m[1] : '') : /^(Chân|Nẹp chặn khe móc)$/.test(b.n) ? 'kb-plinth' + (b.m ? ' kb-r-' + b.m[1] : '') : b.n === 'Khe móc' ? 'kb-khe' : b.n === 'Ván che góc' ? 'kb-blind' : b.n === 'Chân tăng' ? 'kb-acc kb-leg' : ({body: 'kb-panel', acc: 'kb-acc', app: 'kb-app', stone: 'kb-top', plinth: 'kb-plinth', cap: 'kb-cap', splash: 'kb-splash', led: 'kb-led'}[b.k] || 'kb-panel') + (b.k === 'body' && b.m ? ' kb-r-' + b.m[1] : '');
+  const PCLS0 = b => b.pvc && !b.bo ? 'kb-pvc' : b.bo ? 'kb-door' + (b.m ? ' kb-r-' + b.m[1] : '') : FACEC.test(b.n) ? 'kb-door' + (b.m ? ' kb-r-' + b.m[1] : '') : b.glass ? 'kb-gl' : b.k === 'front' ? (/lõi pano/.test(b.n) ? 'kb-door kb-pano' : 'kb-door') + (b.m ? ' kb-r-' + b.m[1] : '') : /^(Chân|Nẹp chặn khe móc)$/.test(b.n) ? 'kb-plinth' + (b.m ? ' kb-r-' + b.m[1] : '') : b.n === 'Khe móc' ? 'kb-khe' : b.n === 'Ván che góc' ? 'kb-blind' : b.n === 'Chân tăng' ? 'kb-acc kb-leg' : ({body: 'kb-panel', acc: 'kb-acc', app: 'kb-app', stone: 'kb-top', plinth: 'kb-plinth', cap: 'kb-cap', splash: 'kb-splash', led: 'kb-led'}[b.k] || 'kb-panel') + (b.k === 'body' && b.m ? ' kb-r-' + b.m[1] : '');
   // chiếu mặt đứng qua lõi chung C.view (viewV: bỏ khối bị che, xa trước gần sau; shapeV: hình 2D theo cờ fp / fh / rd / cup); camera = khung tường nhìn vào tường
   const camW = (st, wi) => { const f = frame(st, wi); return {o: f.o, a: f.a, d: [-f.d[0], -f.d[1]]}; };
   function proj(M, pick, Y, bare, cam) {
@@ -1457,7 +1465,7 @@
   // vật liệu cho mặt cắt (khi Hiện vật liệu): cùng khoá map như mặt đứng, tấm đứng xoay vân; matDefs có luật tô + tối hơn 1 tông cho mặt bị cắt
   const mvc = (b, tall) => {
     const rw = b.m && b.m[1] === 'up' ? 'u' : 'l', pl = b.k === 'plinth' && /^(Chân|Nẹp chặn khe móc)$/.test(b.n) || !!b.bo;
-    const key = b.pvc ? '' : b.k === 'stone' && b.n === 'Đá' ? 'st' : b.k === 'splash' ? 'bs' : b.m && (b.k === 'front' || pl || FACEC.test(b.n)) ? rw + 'f' : b.m && b.k === 'body' ? rw + 'b' : '';
+    const key = b.pvc && !b.bo ? '' : b.k === 'stone' && b.n === 'Đá' ? 'st' : b.k === 'splash' ? 'bs' : b.m && (b.k === 'front' || pl || FACEC.test(b.n)) ? rw + 'f' : b.m && b.k === 'body' ? rw + 'b' : '';
     return key ? ' kb-mv-' + key + (tall && key !== 'st' && key !== 'bs' ? '-v' : '-h') : '';
   };
   function slice(M, wi, uc, x0, k, Y, wall) {
@@ -1648,7 +1656,7 @@
         const onM = b.m && b.k !== 'stone' && (msel.length ? msel : sel ? [sel] : []).some(s => b.m[0] === s.wi && b.m[1] === s.row && b.m[2] === s.i), on = iso ? !!pan && onM && b.ek === pan : onM;
         // chân tủ + nẹp khe móc cùng vật liệu / màu với cánh
         if (b.glass) return on ? {...b, on: 1} : {...b, col: 'glass'};
-        if (b.pvc) { const tw = b.m && st.mat[(b.m[1] === 'up' ? 'u' : 'l') + 'b']; return on ? {...b, on: 1} : tw ? {...b, tex: tw, dark: 1} : {...b, col: 'pvc'}; }   // thùng tủ chậu PVC: cùng vân gỗ thùng nhưng tối hẳn để phân biệt (sau này ghi chú vật liệu riêng)
+        if (b.pvc && !b.bo) { const tw = b.m && st.mat[(b.m[1] === 'up' ? 'u' : 'l') + 'b']; return on ? {...b, on: 1} : tw ? {...b, tex: tw, dark: 1} : {...b, col: 'pvc'}; }   // thùng tủ chậu PVC: cùng vân gỗ thùng nhưng tối hẳn để phân biệt (sau này ghi chú vật liệu riêng)
         if (b.k === 'splash' && st.bs.k === 1 && !bsTex(st, b)) return on ? {...b, on: 1} : {...b, col: 'stone'};   // ốp đá chưa chọn vật liệu: cùng màu đá mặt bếp
         const pl = b.k === 'plinth' && /^(Chân|Nẹp chặn khe móc)$/.test(b.n) || !!b.bo, fr = b.k === 'front' || pl || FACEC.test(b.n), key = b.m && (b.k === 'body' || b.k === 'front' || pl) ? (b.m[1] === 'up' ? 'u' : 'l') + (fr ? 'f' : 'b') : '', tex = key && st.mat[key];
         const tx = tex || bsTex(st, b);
@@ -2258,15 +2266,15 @@
         const CB = Math.min(...D.map(b => b.v[0])), FV = Math.max(...D.map(b => b.v[1])), R = row[D[0].w + '|' + D[0].m[1]];
         for (const b of g) if (/^(Hồi|Nóc|Đáy|Giằng trước)$/.test(b.n) && b.k === 'body') {
           if ((!lot || tl(b)) && b.v[1] > CB + .5 && !(b.n === 'Hồi' && !D.some(q => Math.min(q.u[1], b.u[1]) - Math.max(q.u[0], b.u[0]) > .5))) say('Phủ: ' + tag(b) + ' nhô trước mặt sau cánh (v=' + b.v[1] + ' > ' + CB + ')');
-          if (lot && !tl(b) && b.v[1] < FV - .5 && !g.some(q => (q.n === b.n || b.n === 'Hồi' && q.n === 'Nẹp hồi' && Math.abs(q.u[0] - b.u[0]) < .5) && q.v[1] >= FV - .5 && q.y[0] < b.y[1] + .5 && q.y[1] > b.y[0] - .5)) say('Lọt: ' + tag(b) + ' lùi sau mặt cánh (v=' + b.v[1] + ' < ' + FV + ')'); }
+          if (lot && !tl(b) && b.v[1] < FV - .5 && !g.some(q => (q.n === b.n || q.nb === b.n || b.n === 'Hồi' && q.n === 'Nẹp hồi' && Math.abs(q.u[0] - b.u[0]) < .5) && q.v[1] >= FV - .5 && q.y[0] < b.y[1] + .5 && q.y[1] > b.y[0] - .5)) say('Lọt: ' + tag(b) + ' lùi sau mặt cánh (v=' + b.v[1] + ' < ' + FV + ')'); }
         for (const h of g) if (h.hoi && !lot && h.v[1] <= CB + .5) {   // hồi phủ: bề ngang hồi phải nằm sau cánh / lợi gỗ / ván che / nẹp (chừa khe ≤ 3)
           const cv = R.filter(q => q.m && q.v[0] >= h.v[1] - .5 && q.v[1] > h.v[1] && ov(h, q) >= 50 && (q.k === 'front' && /^(Cánh|Mặt|Ván bù)/.test(q.n) || /^(Lợi gỗ|Ván che góc|Nẹp góc|Nẹp giáp tường)$/.test(q.n))).map(q => [mn(q) - 2, mx(q) + 2]).sort((p, q) => p[0] - q[0]);
           for (const q of R) if (q.n === 'Lợi gỗ' && q.m && q.m[2] !== h.m[2] && (Math.abs(mx(q) - mn(h)) < 40 || Math.abs(mn(q) - mx(h)) < 40) && ov(h, q) >= 50) say('Phủ: lợi gỗ chen giữa 2 tủ kề, cánh phải phủ hồi ' + tag(h));
           let at = mn(h); for (const [a, b] of cv) if (b > at && a <= at + .01) at = b;
           if (at < mx(h) - .5 && cv.length) say('Phủ: hồi lộ trước cánh ' + tag(h) + ' u ' + Math.round(at) + '–' + Math.round(mx(h))); }
-        if (lot) for (const d of D.filter(d => !tl(d))) for (const p of g) if (/^(Đáy|Đáy gỗ lắp hút mùi|Nóc|Giằng trước|Đợt cố định)$/.test(p.n) && p.k === 'body' && p.v[1] > d.v[0] + .5 && mn(p) < mx(d) - 1 && mx(p) > mn(d) + 1) {   // lọt: cánh không đè đáy / nóc / giằng / đợt, khe tới tấm ≤ 3
+        if (lot) for (const d of D.filter(d => !tl(d))) for (const p of g) if (/^(Đáy|Đáy gỗ lắp hút mùi|Nóc|Giằng trước|Đợt cố định)$/.test(p.nb || p.n) && p.k === 'body' && p.v[1] > d.v[0] + .5 && mn(p) < mx(d) - 1 && mx(p) > mn(d) + 1) {   // lọt: cánh không đè đáy / nóc / giằng / đợt, khe tới tấm ≤ 3
           const ga = d.y[0] - p.y[1], gb = p.y[0] - d.y[1];
-          if (Math.min(d.y[1], p.y[1]) - Math.max(d.y[0], p.y[0]) > .5) say('Lọt: cánh đè lên ' + p.n.toLowerCase() + ' ' + tag(d)); else if (!st.opt?.khe && (ga > 3.5 && ga <= 22 && p.n !== 'Nóc' || gb > 3.5 && gb <= 22 && p.n !== 'Đáy')) say('Lọt: khe cánh – ' + p.n.toLowerCase() + ' quá rộng ' + tag(d) + ' (' + Math.round(Math.max(ga, gb) * 10) / 10 + ')'); }
+          if (Math.min(d.y[1], p.y[1]) - Math.max(d.y[0], p.y[0]) > .5) say('Lọt: cánh đè lên ' + p.n.toLowerCase() + ' ' + tag(d)); else if (!st.opt?.khe && (ga > 3.5 && ga <= 22 && (p.nb || p.n) !== 'Nóc' || gb > 3.5 && gb <= 22 && (p.nb || p.n) !== 'Đáy')) say('Lọt: khe cánh – ' + p.n.toLowerCase() + ' quá rộng ' + tag(d) + ' (' + Math.round(Math.max(ga, gb) * 10) / 10 + ')'); }
         if (lot) for (const d of D.filter(d => !tl(d))) { const H2 = R.filter(h => h.hoi && ov(d, h) >= 50), L = H2.filter(h => mx(h) <= mn(d) + .5), Rr = H2.filter(h => mn(h) >= mx(d) - .5), lim = st.opt?.khe ? 12 : 22;   // lọt: cánh không đè hồi, khe tới hồi gần nhất ≤ 3
           const gl = L.length ? mn(d) - Math.max(...L.map(mx)) : 0, gr = Rr.length ? Math.min(...Rr.map(mn)) - mx(d) : 0;
           if (H2.some(h => mn(d) < mx(h) - .5 && mx(d) > mn(h) + .5)) say('Lọt: cánh đè lên hồi ' + tag(d)); else if (gl > 3.5 && gl <= lim || gr > 3.5 && gr <= lim) say('Lọt: khe cánh – hồi quá rộng ' + tag(d) + ' (' + Math.round(Math.max(gl, gr) * 10) / 10 + ')'); }
