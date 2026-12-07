@@ -364,3 +364,8 @@ body.kb-page main { box-sizing: border-box; max-width: 2400px; margin: 0 auto; p
 
 .kb-tile { fill: none; stroke: #9fb0b6; stroke-width: 2; pointer-events: none; }   /* lưới mạch ốp gạch (mặt đứng) */
 .kb-tnw td:nth-child(n+3) { white-space: nowrap; }   /* số đo / số lượng không gãy dòng */
+/* Công cụ 3D kiểu SketchUp (tu-3d.js): thanh công cụ góc trên trái, ô số đo (VCB) giữa đáy */
+.gd3d-tools { position: absolute; top: 6px; left: 6px; z-index: 2; display: flex; gap: 3px; }
+.gd3d-tools button { min-width: 30px; font-size: 15px; }
+.gd3d-vcb { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 3; max-width: calc(100% - 24px); padding: 4px 12px; border: 1px solid var(--gd-overlay-border); border-radius: 8px; background: rgba(255,255,255,.92); color: var(--gd-ink); font: 13px/1.4 system-ui, sans-serif; pointer-events: none; text-align: center; }
+.gd3d-tape { background: #1f4f8a; }

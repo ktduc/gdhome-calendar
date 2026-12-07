@@ -1658,6 +1658,15 @@
       push: (b, ai, sg, v) => { if (!sel || !pan || b.ek !== pan || String(b.m) !== String([sel.wi, sel.row, sel.i])) return; const f = frame(st, b.w), it = st.walls[sel.wi][sel.row][sel.i];
         let a = 'y', loc = sg; if (ai !== 1) { const c = ai ? 1 : 0; if (Math.abs(f.a[c]) > .5) { a = 'u'; loc = sg * f.a[c]; } else { a = 'v'; loc = sg * f.d[c]; } }
         edAdd(st, it, pan, a, loc > 0 ? 1 : 0, v); commit(); },
+      // công cụ kiểu SketchUp trong 3D: m = [tường, hàng, i]; di chuyển = đổi chỗ dọc tường như kéo 2D (tủ trên gắn đi theo), đẩy / kéo = đổi rộng như ô Rộng
+      axis3: ([wi, row, i]) => { const it = st.walls[wi]?.[row]?.[i]; if (!it || it.p || (row === 'lo' && ((cs(st, wi) && i === 0) || (cE(st, wi) && i === st.walls[wi].lo.length - 1)))) return null; return {h: frame(st, wi).a, v: false}; },
+      move3: ([wi, row, i], d, v) => { if (d !== 'h') return; const s = spans(st.walls[wi][row])[i]; msel = []; cur = wi; sel = {wi, row, i: relocate(st, wi, row, i, wi, s.x + s.w / 2 + v)}; commit(); },
+      size3: ([wi, row, i], ai, sg, v) => { const it = st.walls[wi]?.[row]?.[i]; if (!it) return; sel = {wi, row, i}; msel = []; cur = wi;
+        if (ai === 1) { if (it.t === 'tl' && sg > 0) { it.h = clamp(it.h + v, 1200, 2300); return commit(); } render(); return 'Cao tủ theo quy chuẩn chung (chân 100, mặt bếp 850, trần) – đổi ở Thiết lập'; }
+        const f = frame(st, wi), c = ai ? 1 : 0;
+        if (Math.abs(f.a[c]) > .5) { const ask = it.w + v, [, want] = setW(ask, sg * f.a[c] < 0); return want !== ask ? 'Rộng theo nấc / giới hạn: ' + want + ' mm' : undefined; }
+        if (it.t === 'tl') { it.d = clamp(it.d + v, 400, 1000); return commit(); }
+        render(); return 'Sâu tủ theo quy chuẩn (tủ dưới 600, tủ trên 350)'; },
       reset: () => { st = normalize(Object.assign(sample(), {opt: st.opt, bs: st.bs})); sel = null; commit(); },
     });
     st = U.initial() || sample(); st.bs ||= BS0(); st.ct ||= {j: [[], [], [], []]};

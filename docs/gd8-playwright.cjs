@@ -6798,6 +6798,31 @@ cases['tu-bep'] = async page => {
   await page.locator('[data-v3="1"]').click();
   await page.locator('.kb-3d canvas').waitFor({timeout: 20000});
   assert.ok(await page.locator('.kb-draw').isHidden(), '3D thay hình 2D');
+  // công cụ kiểu SketchUp: P đẩy mép phải tủ dưới #2 gõ 100 + Enter; M dời tủ +1200 đổi chỗ; T thước 2 điểm
+  await page.waitForFunction(() => document.querySelector('.kb-3d canvas')?.gd3d?.bbox([0, 'lo', 1]));
+  const g3 = (fn, ...a) => page.evaluate(([f, a]) => { const H = document.querySelector('.kb-3d canvas').gd3d; return H[f](...a); }, [fn, a]);
+  const wOf = async m => { const b = await g3('bbox', m); return Math.round(b[1][0] - b[0][0]); };
+  const w3a = await wOf([0, 'lo', 1]);
+  await page.evaluate(() => document.activeElement?.blur());   // phím tắt không ăn khi đang gõ trong ô nhập
+  await page.keyboard.press('p');
+  const bb3 = await g3('bbox', [0, 'lo', 1]);   // bấm gần mép phải mặt trước = kéo mặt phải (đổi rộng)
+  let pt = await g3('at', [bb3[1][0] - (bb3[1][0] - bb3[0][0]) * .08, 400, bb3[1][2]]); await page.mouse.click(pt.x, pt.y);
+  await page.keyboard.type('100'); await page.keyboard.press('Enter');
+  await page.waitForFunction(w => { const b = document.querySelector('.kb-3d canvas').gd3d.bbox([0, 'lo', 1]); return Math.round(b[1][0] - b[0][0]) === w; }, w3a + 100);
+  const w3b = await wOf([0, 'lo', 2]);
+  await page.keyboard.press('m');
+  pt = await g3('face', [0, 'lo', 1], 2, 1); await page.mouse.click(pt.x, pt.y);
+  const far = await g3('at', [3500, 400, 600]); await page.mouse.move(far.x, far.y);
+  assert.match(await page.locator('.gd3d-vcb').textContent(), /Dọc tường/);
+  await page.keyboard.type('1500'); await page.keyboard.press('Enter');
+  await page.waitForFunction(w => { const b = document.querySelector('.kb-3d canvas').gd3d.bbox([0, 'lo', 1]); return Math.round(b[1][0] - b[0][0]) === w; }, w3b);
+  await page.keyboard.press('t');
+  const b0 = await g3('bbox', [0, 'lo', 0]), ta = await g3('at', [b0[0][0] + 200, 400, b0[1][2]]), tb = await g3('at', [b0[1][0] - 200, 400, b0[1][2]]);
+  await page.mouse.click(ta.x, ta.y); await page.mouse.click(tb.x, tb.y);
+  assert.match(await page.locator('.gd3d-tape').textContent(), /^\d+ mm/);
+  await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+  assert.ok(await page.locator('.gd3d-tape').isHidden(), 'Esc xoá thước');
+  await page.locator('[data-act=reset]').click();
   await page.locator('[data-v3="0"]').click();
   assert.ok(await page.locator('.kb-draw svg').isVisible(), 'Về 2D');
   // chọn nhiều tủ (Ctrl) -> Dàn kín tường: phần trống của hàng chia vào các tủ chọn
@@ -6945,6 +6970,24 @@ cases['tu-mod'] = async page => {
     assert.equal(await page.locator(R + '[data-layer=secn]').count(), 0, 'Bỏ mặt cắt ngang');
     if (process.env.GD8_SHOTS) await page.screenshot({path:path.join(process.env.GD8_SHOTS,'tu-mod-' + width + '.png')});
   }
+  // 3D kiểu SketchUp: tủ treo tường 2 – P kéo mặt trên +100 (cao), M dời lên +50 (cao treo)
+  await page.locator('#bv-tool [data-v3="1"]').click();
+  await page.waitForFunction(() => document.querySelector('#bv-tool .kb-3d canvas')?.gd3d?.bbox([1, 0]));
+  const g3 = (fn, ...a) => page.evaluate(([f, a]) => document.querySelector('#bv-tool .kb-3d canvas').gd3d[f](...a), [fn, a]);
+  const top = () => g3('bbox', [1, 0]).then(b => [Math.round(b[0][1]), Math.round(b[1][1])]);
+  const [y0, y1] = await top();
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.keyboard.press('p');
+  let p3 = await g3('face', [1, 0], 1, 1); await page.mouse.click(p3.x, p3.y); await page.keyboard.type('100'); await page.keyboard.press('Enter');
+  await page.waitForFunction(y => Math.round(document.querySelector('#bv-tool .kb-3d canvas').gd3d.bbox([1, 0])[1][1]) === y, y1 + 100);
+  await page.keyboard.press('m');
+  p3 = await g3('face', [1, 0], 1, 1); await page.mouse.click(p3.x, p3.y);
+  const up = await g3('at', [0, y1 + 900, 2850]); await page.mouse.move(up.x, up.y);
+  assert.match(await page.locator('#bv-tool .gd3d-vcb').textContent(), /Lên \/ xuống/);
+  await page.keyboard.type('50'); await page.keyboard.press('Enter');
+  await page.waitForFunction(y => Math.round(document.querySelector('#bv-tool .kb-3d canvas').gd3d.bbox([1, 0])[0][1]) === y, y0 + 50);
+  await page.keyboard.press('Escape');
+  await page.locator('#bv-tool [data-v3="0"]').click();
 };
 
 cases['tool-nho'] = async page => {

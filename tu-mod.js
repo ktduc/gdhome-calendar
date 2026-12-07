@@ -482,6 +482,18 @@
       model: () => model(st).filter(b => showHL || b.n !== 'Bản lề').map(b => { const sl = b.k !== 'wall' && [sel, ...multi].some(s => s && mKey(b.m) === mKey(s)), tx = matOf(b);
         return sl ? {...b, on: 1} : b.glass ? {...b, col: 'glass'} : tx ? {...b, tex: tx} : b; }),
       name3: m => m?.[0] === 'c' ? 'Khối góc' : (st.walls[m[0]]?.mods[m[1]] ? WN(m[0]) + ' #' + (m[1] + 1) + ' ' + TYPES[st.walls[m[0]].mods[m[1]].t].s : ''),
+      // công cụ kiểu SketchUp trong 3D: m = [tường, i]; dọc tường = đổi thứ tự như kéo 2D, tủ treo (có cao treo e) dời lên xuống; đẩy / kéo = rộng / cao / sâu
+      axis3: m => { const x = m?.[0] !== 'c' && st.walls[m[0]]?.mods[m[1]]; return x ? {h: frame(st, m[0]).a, v: x.e != null} : null; },
+      move3: ([wi, i], d, v) => { const l = st.walls[wi].mods, x = l[i]; multi = []; cur = wi;
+        if (d === 'v') { x.e = clamp(x.e + v, 0, 2400); sel = [wi, i]; return commit(); }
+        const to = idxAt(wi, xs(st, wi)[i] + x.w / 2 + v, i); l.splice(i, 1); l.splice(Math.min(to, l.length), 0, x); sel = [wi, l.indexOf(x)]; commit(); },
+      size3: (m, ai, sg, v) => { if (m?.[0] === 'c') { render(); return 'Khối góc: sửa kích thước ở bảng bên'; } const [wi, i] = m, x = st.walls[wi]?.mods[i]; if (!x) return; sel = [wi, i]; multi = []; cur = wi;
+        if (ai === 1) { if (x.h == null) { render(); return 'Module này không có cao riêng'; }
+          if (sg > 0) x.h = clamp(x.h + v, 100, 2600); else if (x.e != null) { const e = clamp(x.e - v, 0, 2400); x.h = clamp(x.h + x.e - e, 100, 2600); x.e = e; } else { render(); return 'Tủ đứng sàn: kéo mặt trên để đổi cao'; }
+          return commit(); }
+        const f = frame(st, wi), c = ai ? 1 : 0;
+        if (Math.abs(f.a[c]) > .5) x.w = clamp(x.w + v, x.t === 'bo' ? 50 : 150, 3000); else if (x.d != null) x.d = clamp(x.d + v, 150, 1200); else { render(); return 'Module này không có sâu riêng'; }
+        commit(); },
       pick: m => { sel = m && (m[0] === 'c' || st.walls[m[0]]?.mods[m[1]]) ? (m[0] === 'c' ? ['c'] : [m[0], m[1]]) : null; if (sel && sel[0] !== 'c') cur = sel[0]; render(); },
     });
     st = U.initial() || normalize(sample());

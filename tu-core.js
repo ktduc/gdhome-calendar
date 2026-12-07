@@ -233,7 +233,7 @@
       '<p class="kb-hint">' + o.hint + ' · Ctrl + bấm chọn nhiều để chia đều / dàn kín / xoá · bấm đúp phóng to, giữ chuột giữa để kéo · chuột phải đổi nhanh · Delete xoá · Ctrl+Z / Ctrl+Y hoàn tác / làm lại · số đo mm' +
       (client ? '' : ' · link gửi khách giữ nguyên phương án, khách chỉnh xong bấm Chốt sẽ gửi lại link mới') + '</p></div><div class="kb-views"><div class="kb-insp"></div>' +
       '<section class="kb-card kb-drawcard"><h3>' + o.title + '<small class="kb-info"></small>' +
-      (o.model ? '<span class="kb-seg kb-vw" role="group" aria-label="Kiểu xem"><button type="button" data-v3="0">2D</button><button type="button" data-v3="1" title="Xem khối 3D: kéo chuột trái xoay, chuột phải kéo, lăn phóng to, bấm tủ để chọn">3D</button></span><button type="button" class="btn btn-outline btn-sm kb-nodoor" data-nodoor hidden title="Ẩn cánh, mặt ngăn kéo, tay nắm để xem ruột tủ trong 3D">Ẩn cánh</button>' : '') +
+      (o.model ? '<span class="kb-seg kb-vw" role="group" aria-label="Kiểu xem"><button type="button" data-v3="0">2D</button><button type="button" data-v3="1" title="Xem khối 3D: chuột trái / giữa xoay, chuột phải hoặc Shift + giữa kéo, lăn phóng to, bấm tủ để chọn. Công cụ kiểu SketchUp: Space chọn, M di chuyển, P đẩy / kéo, T thước, Shift+Z xem hết; gõ số mm + Enter">3D</button></span><button type="button" class="btn btn-outline btn-sm kb-nodoor" data-nodoor hidden title="Ẩn cánh, mặt ngăn kéo, tay nắm để xem ruột tủ trong 3D">Ẩn cánh</button>' : '') +
       '</h3><div class="kb-draw"></div><div class="kb-3d" hidden></div>' +
       '<div class="kb-zbar" role="group" aria-label="Tỉ lệ xem bản vẽ"><button type="button" data-zb="0.8" title="Thu nhỏ">−</button><span>100%</span><button type="button" data-zb="1.25" title="Phóng to (hoặc bấm đúp vào hình)">+</button><button type="button" data-zb="0" title="Về vừa khung">Vừa khung</button></div>' +
       '<details class="kb-warnbox"><summary></summary><ul class="kb-warn"></ul></details><button type="button" class="btn btn-primary btn-sm kb-fitbtn" data-act="fit" hidden></button></section></div>' +
@@ -258,7 +258,9 @@
     // xem 3D (o.model() trả danh sách khối, o.pick(m) chọn tủ khi bấm trong 3D); nhớ kiểu xem trên máy này
     const V3 = 'gd-kb-3d', box3 = q('.kb-3d');
     let v3 = null, on3 = false;
-    const show3 = () => { if (!on3 || !o.model) return; if (!v3) v3 = root.GD3D.view(box3, (m, e, b) => o.pick?.(m, e, b), o.name3, o.texUrl, (b, ai, sg, v) => o.push?.(b, ai, sg, v)); v3.update(o.model()).catch(() => say('Không tải được thư viện 3D – kiểm tra mạng')); };
+    // o.axis3 / move3 / size3: công cụ kiểu SketchUp trong 3D (di chuyển, đẩy / kéo) – xem tu-3d.js
+    const show3 = () => { if (!on3 || !o.model) return; if (!v3) v3 = root.GD3D.view(box3, (m, e, b) => o.pick?.(m, e, b), o.name3, o.texUrl, (b, ai, sg, v) => o.push?.(b, ai, sg, v),
+      o.move3 ? {axis: m => o.axis3(m), move: (m, d, v) => o.move3(m, d, v), size: (m, ai, sg, v) => o.size3(m, ai, sg, v)} : {}); v3.update(o.model()).catch(() => say('Không tải được thư viện 3D – kiểm tra mạng')); };
     function set3(v) {
       on3 = !!(v && o.model && root.GD3D);
       draw.hidden = on3; box3.hidden = !on3; if (q('[data-nodoor]')) q('[data-nodoor]').hidden = !on3;

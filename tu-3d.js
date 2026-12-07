@@ -1,5 +1,6 @@
 // Xem 3D các khối tủ (tủ bếp / tủ áo…): nhận danh sách khối {x, y, z: [a, b] mm, k: loại, n: tên, m: mã tủ, on: đang chọn}
-// three.js nạp từ CDN lúc bật 3D lần đầu. Kéo chuột trái xoay, chuột phải / giữa kéo, lăn phóng to; bấm 1 tủ để chọn (gọi onPick(m)).
+// three.js nạp từ CDN lúc bật 3D lần đầu. Chuột trái / giữa xoay (Shift + giữa: kéo), chuột phải kéo, lăn phóng to vào chỗ con trỏ; bấm 1 tủ để chọn (gọi onPick(m)).
+// Công cụ kiểu SketchUp (T): Space chọn · M di chuyển · P đẩy/kéo · T thước đo · Shift+Z xem hết; đang thao tác gõ số mm + Enter, Esc huỷ.
 (function (root) {
   const CDN = 'https://cdn.jsdelivr.net/npm/three@0.170.0';
   let lib = null;
@@ -27,7 +28,7 @@
 
   // el: khung chứa; onPick(m) chọn tủ; nameOf(m) tên tủ cho chế độ R&D. Trả về {update(boxes), fit()}
   // texUrl(tex) -> URL (hoặc Promise) ảnh map vật liệu của khối có b.tex {a, h}; map gỗ thật 1220 × 2440, vân dọc cạnh dài
-  function view(el, onPick, nameOf, texUrl, onPush) {
+  function view(el, onPick, nameOf, texUrl, onPush, T = {}) {
     let api = null, boxes = [], fitted = false, noDoor = false, lastK = null;
     const ready = load().then(({THREE, OrbitControls}) => {
       const renderer = new THREE.WebGLRenderer({antialias: true, preserveDrawingBuffer: true});
@@ -42,7 +43,8 @@
       scene.add(new THREE.HemisphereLight(0xffffff, 0xb8ab98, 2.2));
       const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(4000, 9000, 7000); scene.add(sun);
       const ctl = new OrbitControls(cam, renderer.domElement);
-      ctl.enableDamping = false; ctl.screenSpacePanning = true;
+      ctl.enableDamping = false; ctl.screenSpacePanning = true; ctl.zoomToCursor = true;
+      ctl.mouseButtons = {LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN};   // như SketchUp: giữa xoay, Shift + giữa kéo
       const group = new THREE.Group(); scene.add(group);
       const geo = new THREE.BoxGeometry(1, 1, 1), edgeGeo = new THREE.EdgesGeometry(geo), lineMat = new THREE.LineBasicMaterial({color: 0x4a4036});
       const mats = {}, mat = (k, on) => mats[k + on] || (mats[k + on] = new THREE.MeshLambertMaterial({color: on ? 0xe8b4a8 : COLOR[k] || 0xdddddd, transparent: k === 'wall' || k === 'acc' || k === 'glass', opacity: k === 'wall' ? .55 : k === 'acc' ? .5 : k === 'glass' ? .5 : 1, depthWrite: k !== 'acc'}));   // phụ kiện trong ruột tủ: mờ 50%
@@ -80,7 +82,8 @@
       // khối đùn từ đa giác: UV theo mm, vân (chiều 2440 của ảnh) chạy theo cạnh dài của hình (khung đứng ghép chéo / hồi cao: vân dọc)
       const uvFit = (g, P) => { const e = i => Math.max(...P.map(p => p[i])) - Math.min(...P.map(p => p[i])), sw = e(1) > e(0), uv = g.attributes.uv;
         for (let i = 0; i < uv.count; i++) { const p = uv.getX(i), q = uv.getY(i); if (sw) uv.setXY(i, q / SHEET[0], p / SHEET[1]); else uv.setXY(i, p / SHEET[0], q / SHEET[1]); } };
-      const draw = () => renderer.render(scene, cam);
+      const draw = () => { renderer.render(scene, cam); placeTape(); };
+      let tool = 'sel', op = null, typed = '', tape = null;   // công cụ kiểu SketchUp (dưới)
       ctl.addEventListener('change', draw);
       function size() {
         const w = el.clientWidth || 600, h = el.clientHeight || 400;
@@ -195,14 +198,14 @@
       const along = (e, p0, n) => { const R = ray(e), w = p0.clone().sub(R.origin), b = n.dot(R.direction), q = 1 - b * b; return q < 1e-3 ? null : (b * R.direction.dot(w) - n.dot(w)) / q; };
       const preview = (o, v) => { for (const m of [o.mesh, o.mesh.userData.e].filter(Boolean)) { const k = ['x', 'y', 'z'][o.ai], i = m === o.mesh ? 0 : 1; m.scale[k] = o.s0[i] * (o.d0 + v) / o.d0; m.position[k] = o.p0[k] + o.sg * v / 2; } draw(); };
       renderer.domElement.addEventListener('pointerdown', e => {
-        if (!onPush || e.button !== 0) return; const h = hitAt(e); if (!h?.object.userData.b?.grip || !h.face) return;
+        if (!onPush || e.button !== 0 || tool !== 'sel') return; const h = hitAt(e); if (!h?.object.userData.b?.grip || !h.face) return;
         const n = h.face.normal.clone().transformDirection(h.object.matrixWorld), ai = [0, 1, 2].reduce((p, i) => Math.abs(n.getComponent(i)) > Math.abs(n.getComponent(p)) ? i : p, 0), sg = Math.sign(n.getComponent(ai)) || 1;
         const N = new THREE.Vector3().setComponent(ai, sg), b = h.object.userData.b, d0 = [b.x, b.y, b.z][ai][1] - [b.x, b.y, b.z][ai][0];
         pz = {mesh: h.object, b, ai, sg, N, hp: h.point.clone(), d0, v: 0, p0: h.object.position.clone(), s0: [h.object.scale.getComponent(ai), h.object.userData.e?.scale.getComponent(ai) ?? 1]};
         ctl.enabled = false; renderer.domElement.setPointerCapture?.(e.pointerId); e.stopImmediatePropagation();
       }, true);
       renderer.domElement.addEventListener('pointermove', e => {
-        if (!pz) { if (onPush && !e.buttons) renderer.domElement.style.cursor = hitAt(e)?.object.userData.b?.grip ? 'move' : ''; return; }
+        if (!pz) { if (onPush && !e.buttons && tool === 'sel') renderer.domElement.style.cursor = hitAt(e)?.object.userData.b?.grip ? 'move' : ''; return; }
         const t = along(e, pz.hp, pz.N); if (t == null) return; const st = e.shiftKey ? 10 : 1; pz.v = Math.max(-pz.d0 + 1, Math.round(t / st) * st);
         preview(pz, pz.v); const r = renderer.domElement.getBoundingClientRect(); tip.hidden = false; tip.textContent = (pz.v > 0 ? '+' : '') + pz.v + ' mm → ' + Math.round(pz.d0 + pz.v);
         tip.style.left = (e.clientX - r.left + 14) + 'px'; tip.style.top = (e.clientY - r.top + 14) + 'px';
@@ -217,6 +220,117 @@
         const hit = hitAt(e);
         if (onPick) onPick(hit?.object.userData.m || null, e, hit?.object.userData.b || null);   // e: Ctrl / Shift chọn nhiều; null = bấm khoảng trống -> bỏ chọn
       });
+      // ---------- công cụ kiểu SketchUp ----------
+      // T.axis(m) -> {h: [ax, az] hướng dọc tường (thế giới), v: dời đứng được} | null (đứng yên) · T.move(m, 'h'|'v', mm) · T.size(m, ai, sg, mm)
+      // trả về chuỗi = lời nhắn (không làm được / vì sao). Bấm – rê – bấm hoặc kéo thả; đang thao tác gõ số mm + Enter là đúng số
+      const TOOLS = [['sel', '⬚', 'Chọn (Space)'], ...(T.move ? [['move', '✥', 'Di chuyển dọc tường / lên xuống (M)']] : []), ...(T.size ? [['push', '⇕', 'Đẩy / kéo mặt tủ: đổi rộng, cao, sâu (P)']] : []), ['tape', '📏', 'Thước đo: bấm 2 điểm, hít góc / giữa cạnh (T)']];
+      const vcb = document.createElement('div'); vcb.className = 'gd3d-vcb'; vcb.hidden = true; el.appendChild(vcb);
+      const say = t => { vcb.hidden = !t; vcb.textContent = t || ''; };
+      const HINT = {move: 'Di chuyển: bấm tủ, rê dọc tường (tủ treo: lên xuống), bấm lần 2 hoặc thả chuột · gõ số mm + Enter',
+        push: 'Đẩy / kéo: bấm mép trái / phải mặt tủ = rộng, giữa mặt = sâu, mặt trên / dưới = cao · rê hoặc gõ số mm + Enter (âm = thu vào)', tape: 'Thước: bấm điểm đầu, bấm điểm cuối · Esc xoá'};
+      const tb = document.createElement('div'); tb.className = 'kb-3dbar gd3d-tools';
+      tb.innerHTML = TOOLS.map(([k, i, t]) => '<button type="button" data-tool="' + k + '" title="' + t + '" aria-label="' + t + '">' + i + '</button>').join('') + '<button type="button" data-tool="fit" title="Xem hết (Shift+Z)" aria-label="Xem hết">⤢</button>';
+      tb.addEventListener('click', e => { const b = e.target.closest('[data-tool]'); if (b) b.dataset.tool === 'fit' ? fit(lastV) : setTool(b.dataset.tool); });
+      tb.addEventListener('pointerdown', e => e.stopPropagation()); tb.addEventListener('pointerup', e => e.stopPropagation());
+      el.appendChild(tb);
+      function setTool(k) {
+        if (!TOOLS.some(t => t[0] === k)) return; cancel(); tool = k;
+        tb.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('is-on', b.dataset.tool === k));
+        renderer.domElement.style.cursor = k === 'sel' ? '' : 'crosshair'; say(HINT[k] || '');
+      }
+      // khung bao 1 tủ (mọi tấm cùng mã, trừ tường / đá / ốp)
+      const mk = m => JSON.stringify(m), bboxOf = m => { const L = boxes.filter(b => b.m && mk(b.m) === mk(m) && !/^(wall|stone|splash)$/.test(b.k)); if (!L.length) return null;
+        return [[0, 1, 2].map(i => Math.min(...L.map(b => [b.x, b.y, b.z][i][0]))), [0, 1, 2].map(i => Math.max(...L.map(b => [b.x, b.y, b.z][i][1])))]; };
+      const gm = new THREE.MeshBasicMaterial({color: 0x7d2025, transparent: true, opacity: .16, depthWrite: false}), ghost = new THREE.Mesh(geo, gm), ghostE = new THREE.LineSegments(edgeGeo, new THREE.LineBasicMaterial({color: 0x7d2025, depthTest: false}));
+      ghost.visible = ghostE.visible = false; ghost.renderOrder = ghostE.renderOrder = 9; scene.add(ghost, ghostE);
+      const setGhost = (lo, hi) => { for (const o of [ghost, ghostE]) { o.visible = true; o.scale.set(...[0, 1, 2].map(i => Math.max(1, hi[i] - lo[i]))); o.position.set(...[0, 1, 2].map(i => (lo[i] + hi[i]) / 2)); } draw(); };
+      const Y = new THREE.Vector3(0, 1, 0);
+      const num = () => { const v = parseFloat(typed.replace(',', '.')); return isFinite(v) ? Math.round(v) : null; };
+      function tpv(e) {
+        const st = e?.shiftKey ? 1 : 10;
+        if (op.k === 'move') {
+          if (e) { const th = along(e, op.hp, op.H), tv = op.V ? along(e, op.hp, Y) : null;
+            if (tv != null && (th == null || Math.abs(tv) > Math.abs(th))) { op.dir = 'v'; op.v = Math.round(tv / st) * st; } else if (th != null) { op.dir = 'h'; op.v = Math.round(th / st) * st; } }
+          const t = num() != null ? Math.sign(op.v || 1) * Math.abs(num()) : op.v, D = op.dir === 'v' ? Y : op.H;
+          setGhost(op.lo.map((v, i) => v + D.getComponent(i) * t), op.hi.map((v, i) => v + D.getComponent(i) * t));
+          say((op.dir === 'v' ? 'Lên / xuống ' : 'Dọc tường ') + (t > 0 ? '+' : '') + t + ' mm' + (typed ? ' (gõ ' + typed + ')' : '') + ' · Enter / bấm để đặt, Esc huỷ'); return t;
+        }
+        if (op.k === 'push') {
+          if (e) { const t = along(e, op.hp, op.N); if (t != null) op.v = Math.max(-(op.hi[op.ai] - op.lo[op.ai]) + 1, Math.round(t / st) * st); }
+          const v = num() ?? op.v, lo = [...op.lo], hi = [...op.hi]; if (op.sg > 0) hi[op.ai] += v; else lo[op.ai] -= v;
+          setGhost(lo, hi); say(['Rộng / dài', 'Cao', 'Sâu / dài'][op.ai] + ' ' + Math.round(op.hi[op.ai] - op.lo[op.ai]) + ' → ' + Math.round(hi[op.ai] - lo[op.ai]) + ' mm (' + (v > 0 ? '+' : '') + v + ')' + (typed ? ' · gõ ' + typed : '') + ' · Enter / bấm để đặt'); return v;
+        }
+      }
+      function finish() {
+        const o = op; if (!o) return; const v = tpv(null); op = null; typed = ''; ghost.visible = ghostE.visible = false; ctl.enabled = true;
+        const r = v ? (o.k === 'move' ? T.move(o.m, o.dir, v) : T.size(o.m, o.ai, o.sg, v)) : null;
+        draw(); say(typeof r === 'string' ? r : HINT[tool]);
+      }
+      function cancel() { if (op?.k === 'tape') { tape = null; } op = null; typed = ''; ghost.visible = ghostE.visible = false; ctl.enabled = true; tape = tape && tape.b ? tape : null; draw(); }
+      // thước: hít góc / giữa cạnh của tấm gần con trỏ (≤ 14 px), không thì điểm trên mặt
+      const toScreen = p => { const r = renderer.domElement.getBoundingClientRect(), v = p.clone().project(cam); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; };
+      function snapAt(e) {
+        const r = renderer.domElement.getBoundingClientRect(), c = new THREE.Raycaster(); c.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), cam);
+        const h = c.intersectObjects(group.children.filter(o => o.isMesh && o.userData.b))[0]; if (!h) return null;
+        const b = h.object.userData.b, X = [b.x, b.y, b.z], P = [];
+        for (let i = 0; i < 8; i++) P.push([X[0][i & 1], X[1][i >> 1 & 1], X[2][i >> 2 & 1]]);
+        for (let a = 0; a < 3; a++) for (let i = 0; i < 4; i++) { const q = [0, 1, 2].filter(k => k !== a), p = []; p[a] = (X[a][0] + X[a][1]) / 2; p[q[0]] = X[q[0]][i & 1]; p[q[1]] = X[q[1]][i >> 1]; P.push(p); }
+        let best = null, bd = 14; P.forEach((p, i) => { const v = new THREE.Vector3(...p), [sx, sy] = toScreen(v), d = Math.hypot(sx - e.clientX, sy - e.clientY); if (d < bd) { bd = d; best = {p: v, s: i < 8 ? 'góc' : 'giữa cạnh'}; } });
+        return best || {p: h.point.clone(), s: 'mặt'};
+      }
+      const tl = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({color: 0xb0412e, depthTest: false}));
+      tl.renderOrder = 10; tl.visible = false; scene.add(tl);
+      const tlab = document.createElement('div'); tlab.className = 'gd3d-tip gd3d-tape'; tlab.hidden = true; el.appendChild(tlab);
+      function placeTape() {
+        if (!tape) { tl.visible = false; tlab.hidden = true; return; }
+        const a = tape.a, b = tape.b || tape.c; if (!b) { tl.visible = false; tlab.hidden = true; return; }
+        tl.geometry.setFromPoints([a, b]); tl.visible = true;
+        const d = b.clone().sub(a), r = renderer.domElement.getBoundingClientRect(), [sx, sy] = toScreen(a.clone().add(b).multiplyScalar(.5));
+        tlab.hidden = false; tlab.textContent = Math.round(d.length()) + ' mm' + ' (ngang ' + Math.round(Math.hypot(d.x, d.z)) + ' · đứng ' + Math.round(Math.abs(d.y)) + ')';
+        tlab.style.left = (sx - r.left + 8) + 'px'; tlab.style.top = (sy - r.top + 8) + 'px';
+      }
+      // bắt trước OrbitControls + chọn (capture): công cụ đang bật thì chuột trái là của công cụ
+      renderer.domElement.addEventListener('pointerdown', e => {
+        if (tool === 'sel' || e.button !== 0) return;
+        if (tool === 'tape') { const s = snapAt(e); if (!s) return; e.stopImmediatePropagation();
+          if (!op) { op = {k: 'tape'}; tape = {a: s.p, c: null}; say('Điểm đầu: ' + s.s + ' · bấm điểm cuối'); } else { tape.b = s.p; op = null; say('Đo xong · bấm tiếp để đo lại, Esc xoá'); } draw(); return; }
+        if (op) { e.stopImmediatePropagation(); finish(); return; }   // bấm lần 2: đặt
+        const h = hitAt(e), m = h?.object.userData.m; if (!m) return;
+        const bb = bboxOf(m); if (!bb) return;
+        e.stopImmediatePropagation();
+        if (tool === 'move') { const ax = T.axis?.(m); if (!ax) { say('Tủ này đứng cố định (tủ góc / ô khoá)'); return; }
+          op = {k: 'move', m, lo: bb[0], hi: bb[1], hp: h.point.clone(), H: new THREE.Vector3(ax.h[0], 0, ax.h[1]).normalize(), V: !!ax.v, dir: 'h', v: 0}; }
+        else { if (!h.face) return; const n = h.face.normal.clone().transformDirection(h.object.matrixWorld), ai0 = [0, 1, 2].reduce((p, i) => Math.abs(n.getComponent(i)) > Math.abs(n.getComponent(p)) ? i : p, 0);
+          // mặt trước / sau: bấm gần mép trái / phải (1/5 bề rộng) = kéo mặt bên đó (mặt bên thường bị tủ cạnh che), giữa mặt = sâu
+          const ax = T.axis?.(m), wa = ax ? (Math.abs(ax.h[0]) > .5 ? 0 : 2) : -1, fr = wa >= 0 && ai0 !== 1 && ai0 !== wa ? (h.point.getComponent(wa) - bb[0][wa]) / (bb[1][wa] - bb[0][wa]) : .5;
+          const ai = fr < .2 || fr > .8 ? wa : ai0, sg = ai === ai0 ? Math.sign(n.getComponent(ai)) || 1 : fr > .5 ? 1 : -1;
+          op = {k: 'push', m, lo: bb[0], hi: bb[1], hp: new THREE.Vector3(...[0, 1, 2].map(i => i === ai ? (sg > 0 ? bb[1][i] : bb[0][i]) : h.point.getComponent(i))), N: new THREE.Vector3().setComponent(ai, sg), ai, sg, v: 0}; }
+        op.x = e.clientX; op.y = e.clientY; op.held = true; ctl.enabled = false; renderer.domElement.setPointerCapture?.(e.pointerId); tpv(e);
+      }, true);
+      renderer.domElement.addEventListener('pointermove', e => {
+        if (tool === 'tape') { if (op && tape) { const s = snapAt(e); if (s) { tape.c = s.p; say('Điểm cuối: ' + s.s); draw(); } } return; }
+        if (op) { if (op.held && Math.hypot(e.clientX - op.x, e.clientY - op.y) > 6) op.drag = true; if (!typed) tpv(e); }
+      });
+      renderer.domElement.addEventListener('pointerup', e => {
+        if (!op || op.k === 'tape' || e.button !== 0) return; e.stopImmediatePropagation(); op.held = false;
+        if (op.drag) finish(); else ctl.enabled = true;   // bấm không kéo: chờ bấm lần 2 (giữa chừng vẫn xoay bằng chuột giữa)
+      }, true);
+      // phím tắt khi khung 3D đang hiện, không gõ trong ô nhập
+      addEventListener('keydown', e => {
+        if (!el.isConnected || el.offsetParent === null || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input,textarea,select,[contenteditable]')) return;
+        const k = e.key, eat = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+        if (op && op.k !== 'tape' && /^[0-9.,-]$/.test(k)) { typed += k; tpv(null); return eat(); }
+        if (op && k === 'Backspace') { typed = typed.slice(0, -1); tpv(null); return eat(); }
+        if (op && k === 'Enter') { finish(); return eat(); }
+        if (k === 'Escape' && (op || tape || tool !== 'sel')) { if (op || tape) { op = null; tape = null; cancel(); } else setTool('sel'); return eat(); }
+        if (k === 'Z' && e.shiftKey) { fit(lastV); return eat(); }
+        const t = {' ': 'sel', m: 'move', p: 'push', t: 'tape'}[k.toLowerCase()];
+        if (t && TOOLS.some(x => x[0] === t)) { setTool(t); eat(); }
+      }, true);
+      setTool('sel'); say('');
+      // móc cho test: toạ độ màn hình của tâm mặt khung bao tủ m (ai trục, sg chiều) / của điểm
+      renderer.domElement.gd3d = {tool: setTool, face: (m, ai, sg) => { const b = bboxOf(m); if (!b) return null; const p = [0, 1, 2].map(i => i === ai ? (sg > 0 ? b[1][i] - 1 : b[0][i] + 1) : (b[0][i] + b[1][i]) / 2); const [x, y] = toScreen(new THREE.Vector3(...p)); return {x, y}; },
+        at: p => { const [x, y] = toScreen(new THREE.Vector3(...p)); return {x, y}; }, bbox: bboxOf};
       if (typeof ResizeObserver !== 'undefined') new ResizeObserver(size).observe(el);
       api = {
         update() { build(); size(); if (!fitted) { fitted = true; fit(); } else draw(); },
