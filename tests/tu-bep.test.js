@@ -994,3 +994,12 @@ test('Cao / sâu riêng từng tủ trên / tủ cao: giữ qua link, dựng 3D 
   assert.equal(Math.max(...mine.filter(b => b.k === 'front').map(b => b.v[1])), 420, 'Mặt cánh ở sâu riêng');
   assert.deepEqual(K.audit(s2), []);
 });
+
+test('trương 2 tủ kề khác sâu: tự bít bậc bằng trương hồi màu cánh', () => {
+  const tr = st => K.model(st).filter(b => b.n === 'Trương hồi');
+  const a = tr(K.normalize(K.sampleL()));
+  assert.ok(a.some(b => b.bo && b.v[0] === 350 && b.v[1] === 600), 'tủ kho sâu 600 cạnh tủ trên 350');
+  const st = K.normalize(K.sampleL()); st.walls[0].up[2].d = 450; const s2 = K.normalize(st);
+  assert.equal(tr(s2).filter(b => b.m.join() === '0,up,2').length, 2, 'tủ trên sâu riêng: 2 đầu');
+  assert.deepEqual(K.audit(s2), []);
+});
