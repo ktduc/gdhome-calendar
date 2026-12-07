@@ -1207,7 +1207,7 @@
         // lọt hồi, thùng khác màu cánh: trước hồi ghép nẹp 18 × 18 màu cánh (không lộ cạnh thùng khác màu); tủ dưới đáy cũng màu cánh
         const rw = up ? 'u' : 'l', NH = O.lot && !tall && !(st.mat?.[rw + 'f']?.n && st.mat[rw + 'f'].n === st.mat[rw + 'b']?.n);
         if (NH) NHC.set(String(mm), [CZ, f]);
-        const trIn = d => st.ceil - V.top > 30 && ['up', 'lo'].some(rr => spans(w[rr] || []).some(q => !q.p && (rr === 'up' ? TYPES[q.t].g !== 'gap' : TYPES[q.t].g === 'tall') && Math.abs(d < 0 ? q.x + q.w - x : q.x - x1) < 1));
+        const trIn = d => st.ceil - V.top > 30 && ['up', 'lo'].some(rr => spans(w[rr] || []).some(q => !q.p && (rr === 'up' ? TYPES[q.t].g !== 'gap' : TYPES[q.t].g === 'tall') && Math.abs(d < 0 ? q.x + q.w - x : q.x - x1) < 1 && fvOf(st, q) >= fvOf(st, s) - 1));   // tủ kề nông hơn: hồi lộ phi thẳng lên trần (bít bậc trương)
         const hoi = (u, ex, lp, yb = 0, cn = 0) => { const ya = ex ? 0 : Math.max(yd, yb), n0 = out.length; /* hút mùi: hồi bắt đầu trên mặt hút, không thò tai */
           const yt = (up || tall) && trIn(u < (x + x1) / 2 ? -1 : 1) ? y1 : yh;
           B(u, u + K, 0, CZ - (NH ? K : 0), ya, yt, 'body', 'Hồi'); const hb = out.length > n0 ? out.at(-1) : null;
@@ -1414,14 +1414,6 @@
         uv(p); uv(q);
       }
     // trương + thanh liên kết chạy liền theo dãy (không ngắt ở hồi), chia theo khổ ván – lõi C.joinRun
-    // 2 tủ kề khác sâu (tủ cao ↔ tủ trên, tủ trên sâu riêng): bậc giữa 2 trương hở -> trương hồi 18 màu cánh trên hồi tủ sâu, từ mặt trương nông tới sau trương sâu
-    const TRG = out.filter(b => b.n === 'Trương' && b.m);
-    for (const p of TRG) for (const q of TRG) { if (p.w !== q.w || q.v[0] < p.v[1] + 1 || q.y[0] > p.y[1] || p.y[0] > q.y[1]) continue;   // p nông, q sâu
-      const e = Math.abs(p.u[1] - q.u[0]) <= 2 * K + 1 ? q.u[0] : Math.abs(q.u[1] - p.u[0]) <= 2 * K + 1 ? q.u[1] : null; if (e == null) continue;
-      const hb = out.filter(h => h.n === 'Hồi' && String(h.m) === String(q.m) && Math.abs((h.u[0] + h.u[1]) / 2 - e) <= K + 1).sort((h, g) => g.y[1] - h.y[1])[0];
-      if (hb && hb.y[1] > q.y[0] + .5) continue;   // hồi tủ sâu đã lên trần: tự bít
-      const [u0, u1] = hb ? hb.u : e === q.u[0] ? [e - K, e] : [e, e + K], n0 = out.length; CW = q.w;
-      box(frame(st, q.w), u0, u1, p.v[1], q.v[0], q.y[0], q.y[1], 'cap', 'Trương hồi', q.m); if (out.length > n0) out.at(-1).bo = 1; }
     const RUN = /^(Trương|Thanh liên kết trương)$/; C.joinRun(out, RUN); for (const b of out) if (RUN.test(b.n) && b.w != null) uv(b);
     applyEd(st, out, box);
     return out;

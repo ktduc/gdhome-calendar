@@ -995,11 +995,12 @@ test('Cao / sâu riêng từng tủ trên / tủ cao: giữ qua link, dựng 3D 
   assert.deepEqual(K.audit(s2), []);
 });
 
-test('trương 2 tủ kề khác sâu: tự bít bậc bằng trương hồi màu cánh', () => {
-  const tr = st => K.model(st).filter(b => b.n === 'Trương hồi');
-  const a = tr(K.normalize(K.sampleL()));
-  assert.ok(a.some(b => b.bo && b.v[0] === 350 && b.v[1] === 600), 'tủ kho sâu 600 cạnh tủ trên 350');
+test('2 tủ kề khác sâu: hồi tủ sâu phi thẳng lên trần bít bậc trương', () => {
+  const up = (st, m, u) => K.model(st).filter(b => b.n === 'Hồi' && b.m.join() === m && Math.abs(b.u[0] - u) < 1)[0].y[1];
+  const s1 = K.normalize(K.sampleL());
+  assert.equal(up(s1, '1,lo,1', 1308), s1.ceil, 'tủ kho sâu cạnh tủ trên');
+  assert.ok(up(s1, '1,up,1', 1326) < s1.ceil, 'tủ trên nông dừng ở nóc');
   const st = K.normalize(K.sampleL()); st.walls[0].up[2].d = 450; const s2 = K.normalize(st);
-  assert.equal(tr(s2).filter(b => b.m.join() === '0,up,2').length, 2, 'tủ trên sâu riêng: 2 đầu');
+  assert.equal(up(s2, '0,up,2', 1875), s2.ceil); assert.equal(up(s2, '0,up,2', 2482), s2.ceil);
   assert.deepEqual(K.audit(s2), []);
 });
