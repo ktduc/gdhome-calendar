@@ -174,6 +174,36 @@ module GDHome
       items.sum { |it| it['ks'].size }
     end
 
+    # đợt / ngăn kéo vào khoang (khoang.js fill): d = {i, parts, del, yf}; del = vùng cánh [x0, x1, z0, z1] thay bằng mặt ngăn kéo; clear = xoá đồ đã thêm
+    def self.fill_khoang(d)
+      e = @ksel[d['i']]
+      return 0 unless e&.valid?
+      m = Sketchup.active_model
+      op('GD: đợt / ngăn kéo') do
+        e.make_unique
+        ents = e.definition.entities
+        old = ents.select { |x| x.is_a?(Sketchup::Group) && (x.get_attribute(DICT, 'kh_for') == 'khoang' || (d['clear'] && x.get_attribute(DICT, 'in_k'))) }
+        if (r = d['del'])
+          old += ents.select do |x|
+            next false unless inst?(x) && %w[canh_mo canh_lat canh_lua ban_le tay_nam].include?(loai_of(x))
+            c = x.bounds.center.to_a.map { |v| v * MM }
+            c[0].between?(r[0], r[1]) && c[2].between?(r[2], r[3]) && c[1] <= d['yf'] + 1
+          end
+        end
+        ents.erase_entities(old.uniq) unless old.empty?
+        (d['parts'] || []).each do |p|
+          g = ents.add_group
+          next g.erase! unless solid(g.entities, p['p'])
+          g.name = p['n']
+          set_loai(g, p['loai']) if LOAI[p['loai']]
+          g.set_attribute(DICT, 'in_k', 1)
+        end
+        e.delete_attribute(DICT, 'khoang')
+        ky_hieu([e], m.active_entities, m.edit_transform, nil, { canh: 0, bl: 0, mo: 0 })
+      end
+      (d['parts'] || []).size
+    end
+
     class SelObs < Sketchup::SelectionObserver
       def onSelectionBulkChange(_s)
         GDHome::Tu.push_sel
@@ -212,6 +242,7 @@ module GDHome
       @kdlg.add_action_callback('canh') { |_c| @kdlg.execute_script("GDKhoiUI.canh(#{toggle_canh})") }
       @kdlg.add_action_callback('khoang') { |_c| @kdlg.execute_script(khoang_off ? 'GDKhoiUI.khoangOff()' : "GDKhoiUI.khoang(#{khoang_data.to_json})") }
       @kdlg.add_action_callback('khoang_draw') { |_c, s| @kdlg.execute_script("GDKhoiUI.khoangDone(#{draw_khoang(JSON.parse(s))})") }
+      @kdlg.add_action_callback('fill') { |_c, s| @kdlg.execute_script("GDKhoiUI.filled(#{fill_khoang(JSON.parse(s))})") }
       @kdlg.add_action_callback('clip') { |_c, s| clip(s) }
       @sobs ||= SelObs.new
       Sketchup.active_model.selection.add_observer(@sobs)

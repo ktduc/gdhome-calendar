@@ -48,7 +48,41 @@
     }
     return out.sort((a, b) => a.z[0] - b.z[0] || a.x[0] - b.x[0]);
   }
-  const api = {find};
+  // đồ trong khoang k (từ find): o = {t: 'dot' | 'nk', n, cd (đợt cố định), h (cao mỗi ngăn kéo, trống = chia đều), mat (có mặt ngăn kéo)}.
+  // Ra {parts: [{n, k, loai, p: [x0, y0, z0, x1, y1, z1]}], del: [x0, x1, z0, z1] | null (vùng cánh cần bỏ để thay bằng mặt ngăn kéo)}.
+  // Cấu tạo như engine web (tu-mod dbox): ray bi 13 mỗi bên, thùng gỗ 18 (hồi, đầu, hậu), đáy 9 cao 10 từ mép dưới thùng, thùng từ mép ô +20 tới -50, ray dài bội 50 ≥ 250.
+  const T = 18;
+  function fill(k, panels, o) {
+    const [x0, x1] = k.x, [z0, z1] = k.z, [yf, yr] = k.y, n = Math.max(1, Math.min(12, o.n | 0)), out = [];
+    const P = (nm, kk, loai, p) => out.push({n: nm, k: kk, loai, p: p.map(v => Math.round(v * 10) / 10)});
+    if (o.t === 'dot') {
+      const g = (z1 - z0 - n * T) / (n + 1);
+      if (g < 60) return {parts: [], del: null, err: 'Khoang thấp, không đủ chỗ cho ' + n + ' đợt'};
+      for (let i = 0; i < n; i++) { const zb = z0 + g * (i + 1) + T * i;
+        if (o.cd) P('Đợt cố định', 'body', 'dot_cd', [x0, yf, zb, x1, yr, zb + T]); else P('Đợt', 'body', 'dot_dd', [x0 + 1, yf + 20, zb, x1 - 1, yr, zb + T]); }
+      return {parts: out, del: null};
+    }
+    const hh = +o.h > 0 ? +o.h : (z1 - z0) / n, top = Math.min(z1, z0 + n * hh), shelf = top < z1 - T - 60;
+    if ((top - z0) / n < 130) return {parts: [], del: null, err: 'Ngăn kéo thấp hơn 130'};
+    // mặt: thay cánh đang che khoang (vùng bao các cánh có tâm trong khoang); không có cánh thì mặt lọt trong khoang
+    const F = panels.filter(p => p.w && p.k === 'front').map(p => ({x: [p.w.min[0], p.w.max[0]], y: [p.w.min[1], p.w.max[1]], z: [p.w.min[2], p.w.max[2]]}))
+      .filter(b => (b.x[0] + b.x[1]) / 2 > x0 && (b.x[0] + b.x[1]) / 2 < x1 && (b.z[0] + b.z[1]) / 2 > z0 && (b.z[0] + b.z[1]) / 2 < z1 && b.y[1] <= yf + 1);
+    const lot = o.mat && !F.length, R = F.length ? {x: [Math.min(...F.map(b => b.x[0])), Math.max(...F.map(b => b.x[1]))], y: [Math.min(...F.map(b => b.y[0])), Math.max(...F.map(b => b.y[1]))], z: [Math.min(...F.map(b => b.z[0])), Math.max(...F.map(b => b.z[1]))]}
+      : {x: [x0 + 2, x1 - 2], y: [yf, yf + T], z: [z0 + 2, z1 - 2]};
+    const Y0 = yf + (lot ? T : 0) + 2, RL = Math.max(250, Math.floor((yr - Y0 - 40) / 50) * 50), Y1 = Math.min(yr, Y0 + RL), a = x0 + 13, b = x1 - 13;
+    for (let i = 0; i < n; i++) {
+      const s0 = z0 + i * hh, s1 = i === n - 1 ? top : z0 + (i + 1) * hh, s = s0 + 20, e = s1 - 50;
+      if (o.mat) { const m0 = i === 0 ? R.z[0] : s0 + 1.5, m1 = i === n - 1 ? (shelf ? top - 1.5 : R.z[1]) : s1 - 1.5; P('Mặt ngăn kéo', 'front', 'mat_nk', [R.x[0], R.y[0], m0, R.x[1], R.y[1], m1]); }
+      if (e - s < 60) continue;
+      P('Ray bi', 'acc', 'ray', [x0, Y0, s + 30, a, Y1, s + 45]); P('Ray bi', 'acc', 'ray', [b, Y0, s + 30, x1, Y1, s + 45]);
+      P('Hồi ngăn kéo', 'body', 'nk_thanh', [a, Y0, s, a + T, Y1, e]); P('Hồi ngăn kéo', 'body', 'nk_thanh', [b - T, Y0, s, b, Y1, e]);
+      P('Đầu ngăn kéo', 'body', 'nk_thanh', [a + T, Y0, s, b - T, Y0 + T, e]); P('Hậu ngăn kéo', 'body', 'nk_thanh', [a + T, Y1 - T, s + 19, b - T, Y1, e]);
+      P('Đáy ngăn kéo', 'body', 'nk_day', [a + T, Y0 + T, s + 10, b - T, Y1, s + 19]);
+    }
+    if (shelf) P('Đợt trên ngăn kéo', 'body', 'dot_cd', [x0, yf + (lot ? T : 0), top, x1, yr, top + T]);
+    return {parts: out, del: o.mat && F.length ? [R.x[0], R.x[1], R.z[0], R.z[1]] : null};
+  }
+  const api = {find, fill};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GDKhoang = api;
 })(typeof window !== 'undefined' ? window : globalThis);

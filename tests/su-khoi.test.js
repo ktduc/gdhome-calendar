@@ -65,3 +65,18 @@ test('khoang.js: nhận diện khoang trống trong thùng', () => {
   assert.equal(k3.length, 3);
   assert.ok(k3.some(([w, h]) => w === 473 && h === 482));   // ô phải dưới
 });
+
+test('khoang.js: đặt đợt / ngăn kéo vào khoang', () => {
+  const G = require('../sketchup/gd_tu/khoang.js');
+  const P = r => r.map(p => ({n: p.n, k: p.k, loai: p.loai, w: {min: p.p.slice(0, 3), max: p.p.slice(3)}}));
+  const cao = P(K.plan([0, 0, 0, 1200, 600, 2700], {t: 'cao'}).parts), k = G.find(cao)[0];
+  const d = G.fill(k, cao, {t: 'dot', n: 3});
+  assert.equal(d.parts.length, 3); assert.equal(d.del, null);
+  assert.equal(G.find(cao.concat(P(d.parts))).length, 5);   // thân chia 4 + kho
+  const thap = P(K.plan([0, 0, 0, 900, 600, 850], {t: 'thap'}).parts), kt = G.find(thap)[0];
+  const n = G.fill(kt, thap, {t: 'nk', n: 3, mat: true});
+  assert.equal(n.parts.filter(p => p.loai === 'mat_nk').length, 3);
+  assert.ok(n.del);   // thay cánh bằng mặt ngăn kéo
+  for (const p of n.parts.filter(p => p.k !== 'front')) assert.ok(p.p[0] >= kt.x[0] - .1 && p.p[3] <= kt.x[1] + .1 && p.p[1] >= kt.y[0] && p.p[4] <= kt.y[1] + .1, p.n + ' ra ngoài khoang');
+  assert.ok(G.fill(kt, thap, {t: 'nk', n: 6}).err);   // 6 ngăn trong ~ 700 < 130 mỗi ngăn
+});
