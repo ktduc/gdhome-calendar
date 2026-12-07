@@ -74,9 +74,46 @@ test('khoang.js: đặt đợt / ngăn kéo vào khoang', () => {
   assert.equal(d.parts.length, 3); assert.equal(d.del, null);
   assert.equal(G.find(cao.concat(P(d.parts))).length, 5);   // thân chia 4 + kho
   const thap = P(K.plan([0, 0, 0, 900, 600, 850], {t: 'thap'}).parts), kt = G.find(thap)[0];
-  const n = G.fill(kt, thap, {t: 'nk', n: 3, mat: true});
+  const n = G.fill(kt, thap, {t: 'nk', n: 3, thay: true});
   assert.equal(n.parts.filter(p => p.loai === 'mat_nk').length, 3);
   assert.ok(n.del);   // thay cánh bằng mặt ngăn kéo
   for (const p of n.parts.filter(p => p.k !== 'front')) assert.ok(p.p[0] >= kt.x[0] - .1 && p.p[3] <= kt.x[1] + .1 && p.p[1] >= kt.y[0] && p.p[4] <= kt.y[1] + .1, p.n + ' ra ngoài khoang');
   assert.ok(G.fill(kt, thap, {t: 'nk', n: 6}).err);   // 6 ngăn trong ~ 700 < 130 mỗi ngăn
+  // sau cánh mở: giữ cánh, thùng phụ 2 bên, mặt ngăn kéo cách mặt cánh 80; ray theo cỡ thị trường
+  const tr = G.fill(kt, thap, {t: 'nk', n: 2});
+  assert.equal(tr.mode, 'trong'); assert.equal(tr.del, null);
+  assert.equal(tr.parts.filter(p => p.n === 'Thùng phụ ngăn kéo').length, 2);
+  const door = Math.min(...thap.filter(p => p.k === 'front').map(p => p.w.min[1]));
+  assert.equal(tr.parts.find(p => p.loai === 'mat_nk').p[1] - door, 80);
+  assert.ok([200, 250, 300, 350, 400, 450, 500, 550, 600].includes(tr.rl));
+  // kho tủ cao (trên 1300): không đặt ngăn kéo
+  const kc = G.find(cao);
+  assert.ok(G.fill(kc[1], cao, {t: 'nk', n: 1}).err);
+  // ray ngắn + rộng: bôi đỏ
+  const nong = [{n: 'HT', loai: 'hoi', w: {min: [0, 0, 0], max: [18, 300, 800]}}, {n: 'HP', loai: 'hoi', w: {min: [782, 0, 0], max: [800, 300, 800]}}, {n: 'Đáy', loai: 'day', w: {min: [18, 0, 0], max: [782, 300, 18]}}, {n: 'Nóc', loai: 'noc', w: {min: [18, 0, 782], max: [782, 300, 800]}}];
+  const rn = G.fill(G.find(nong)[0], nong, {t: 'nk', n: 2});
+  assert.ok(rn.red && rn.parts.some(p => p.warn));
+  // đợt khít 2 hồi
+  assert.deepEqual([d.parts[0].p[0], d.parts[0].p[3]], k.x);
+});
+
+test('khoi.js: hậu 6 lùi 10, chân lùi 18 sau cánh, nẹp trương 50, lọt hồi cánh phủ nóc, bo góc, khe móc gộp 1 cánh vát', () => {
+  const P = (env, c, o) => K.plan(env, c, o).parts, f = (L, n) => L.filter(p => p.n === n);
+  const c = P([0, 0, 0, 1200, 600, 2700], {t: 'cao'});
+  const hau = f(c, 'Hậu')[0];
+  assert.deepEqual([hau.p[4] - hau.p[1], 600 - hau.p[4]], [6, 10]);
+  const cmin = Math.min(...c.filter(p => p.k === 'front').map(p => p.p[1]));
+  assert.equal(f(c, 'Chân')[0].p[1] - cmin, 18);
+  const tl = f(c, 'Thanh liên kết trương')[0]; assert.equal(tl.p[4] - tl.p[1], 50);
+  const l = P([0, 0, 0, 1200, 600, 2700], {t: 'cao', lot: true}), noc = f(l, 'Nóc')[0], top = Math.max(...f(l, 'Cánh').map(p => p.p[5]));
+  assert.ok(top >= noc.p[5] - 2 && noc.p[1] >= 18, 'cánh lọt phủ nóc, nóc sau lưng cánh');
+  const bo = P([0, 0, 0, 1200, 600, 850], {t: 'thap', bo: 'r', bor: 300});
+  assert.ok(bo.some(p => p.pl && /bo/.test(p.n)));
+  assert.ok(Math.max(...f(bo, 'Hồi phải').map(p => p.p[3])) <= 900.5);   // thân thụt R
+  const k = P([0, 0, 0, 900, 600, 850], {t: 'thap', khe: true});
+  assert.equal(f(k, 'Cánh').length, 2);   // 2 cánh, không tách lớp
+  for (const d of f(k, 'Cánh')) { assert.equal(d.p[4] - d.p[1], 18); assert.deepEqual(d.cf, ['t']); }
+  const tr = K.plan([0, 0, 0, 1200, 350, 600], {t: 'treo', khe: true}, {zw: 1500});
+  assert.ok(tr.parts.filter(p => p.cf).every(p => p.cf.includes('b')));   // tủ trên: vát mép dưới
+  assert.match(K.plan([0, 0, 0, 900, 600, 1100], {t: 'thap'}).warns[0], /> 1000/);
 });

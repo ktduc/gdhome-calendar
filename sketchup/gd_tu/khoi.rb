@@ -13,6 +13,30 @@ module GDHome
       f
     end
 
+    # tấm theo dữ liệu khoi.js / khoang.js: hộp, đa giác mặt bằng đùn theo cao (pl: tấm bo), hộp vát 13 × 13 mép trên / dưới mặt sau (cf: khe móc)
+    def self.part(ents, p)
+      x0, y0, z0, x1, y1, z1 = p['p'].map { |v| v.to_f / MM }
+      if p['pl']
+        pl = p['pl'].chunk_while { |u, v| (u[0] - v[0]).abs < 0.05 && (u[1] - v[1]).abs < 0.05 }.map(&:first)
+        pl.pop if pl.size > 3 && (pl[0][0] - pl[-1][0]).abs < 0.05 && (pl[0][1] - pl[-1][1]).abs < 0.05
+        pts = pl.map { |x, y| Geom::Point3d.new(x / MM, y / MM, z0) }
+        f = ents.add_face(pts)
+        f.reverse! if f.normal.z > 0
+        f.pushpull(-(z1 - z0))
+        return f
+      end
+      cf = p['cf'] || []
+      return solid(ents, p['p']) if cf.empty? || z1 - z0 < 0.6 || y1 - y0 < 0.004
+      c = [13 / MM, y1 - y0].min   # vát 45° ở mép sau (y lớn, phía thùng)
+      b = cf.include?('b') ? c : 0
+      t = cf.include?('t') ? c : 0
+      pts = [[y0, z0], [y1 - b, z0], [y1, z0 + b], [y1, z1 - t], [y1 - t, z1], [y0, z1]].chunk_while { |u, v| (u[0] - v[0]).abs < 1e-4 && (u[1] - v[1]).abs < 1e-4 }.map(&:first)
+      f = ents.add_face(pts.map { |y, z| [x0, y, z] })
+      f.reverse! if f.normal.x > 0
+      f.pushpull(-(x1 - x0))
+      f
+    end
+
     # khối bao (mm, trong group, đã nhân tỉ lệ kéo giãn)
     def self.env_of(e)
       s = scale3(e.transformation)
@@ -22,6 +46,12 @@ module GDHome
         env = (b.min.to_a + b.max.to_a).map { |v| v * MM }
       end
       env.each_with_index.map { |v, i| (v * s[i % 3]).round(1) }
+    end
+
+    # cao độ mặt dưới khối bao so với gốc vùng đang mở (mm) – cho cách sàn tủ treo / trần tủ cao
+    def self.zw_of(e)
+      v = env_of(e)
+      (e.transformation.origin.z * MM + v[2]).round(1)
     end
 
     def self.cfg_of(e)
@@ -41,7 +71,7 @@ module GDHome
 
     def self.sel_info
       @ksel = ksel
-      { items: @ksel.each_with_index.map { |e, i| { i: i, name: label(e), env: env_of(e), cfg: cfg_of(e) } }, loose: loose_solids.size, loai: SCHEMA }
+      { items: @ksel.each_with_index.map { |e, i| { i: i, name: label(e), env: env_of(e), cfg: cfg_of(e), zw: zw_of(e) } }, loose: loose_solids.size, loai: SCHEMA }
     end
 
     # khối vẽ rời (mặt chưa group): mỗi cụm mặt liền nhau thành 1 group khối bao
@@ -55,6 +85,7 @@ module GDHome
 
     def self.build_one(e, it)
       e.make_unique
+      e.transform!(Geom::Transformation.translation([0, 0, it['dz'].to_f / MM])) if it['dz'].to_f.abs > 0.05   # tủ treo: dời tới cách sàn
       t = e.transformation
       if scale3(t).any? { |v| (v - 1).abs > 1e-6 } # kéo giãn: bỏ tỉ lệ, kích thước đã nằm trong env
         e.transformation = Geom::Transformation.axes(t.origin, t.xaxis.normalize, t.yaxis.normalize, t.zaxis.normalize)
@@ -69,7 +100,7 @@ module GDHome
       bx.hidden = true
       it['parts'].each do |p|
         g = ents.add_group
-        unless solid(g.entities, p['p'])
+        unless part(g.entities, p)
           g.erase!
           next
         end
@@ -132,24 +163,66 @@ module GDHome
       end
     end
 
-    # bấm lần 2 = tắt: khối đang chọn (không chọn = cả vùng đang mở) đã có khoang thì xoá mặt khoang
-    def self.khoang_off
-      m = Sketchup.active_model
-      list = ksel
-      list = m.active_entities.select { |e| inst?(e) } if list.empty?
-      gs = list.flat_map { |e| e.definition.entities.select { |x| x.is_a?(Sketchup::Group) && x.get_attribute(DICT, 'kh_for') == 'khoang' } }
-      return false if gs.empty?
-      op('GD: tắt khoang trống') { gs.each { |g| g.erase! if g.valid? } }
-      true
+    # khoang bật / tắt: bật = luôn hiện khoang của khối đang chọn, tự tìm lại khi đổi chọn / sửa model; tắt = xoá mọi mặt khoang trong model
+    @kon = false
+    def self.khoang_groups(d)
+      d.entities.select { |x| x.is_a?(Sketchup::Group) && x.get_attribute(DICT, 'kh_for') == 'khoang' }
+    end
+
+    def self.khoang_toggle
+      @kon = !@kon
+      unless @kon
+        m = Sketchup.active_model
+        gs = m.definitions.flat_map { |d| khoang_groups(d) }
+        quiet { op('GD: tắt khoang trống') { m.definitions.each { |d| d.entities.erase_entities(khoang_groups(d)) unless khoang_groups(d).empty? } } } unless gs.empty?
+      end
+      @kon
+    end
+
+    def self.quiet
+      @kbusy = true
+      yield
+    ensure
+      UI.start_timer(0.3, false) { @kbusy = false }
+    end
+
+    def self.khoang_refresh
+      return unless @kon && @kdlg&.visible? && !@kbusy
+      @kdlg.execute_script("GDKhoiUI.khoang(#{khoang_data.to_json})")
+    end
+
+    class TxObs < Sketchup::ModelObserver
+      def onTransactionCommit(_m)
+        GDHome::Tu.khoang_later
+      end
+
+      def onTransactionUndo(_m)
+        GDHome::Tu.khoang_later
+      end
+
+      def onTransactionRedo(_m)
+        GDHome::Tu.khoang_later
+      end
+    end
+
+    def self.khoang_later
+      return unless @kon && !@kbusy && !@kwait
+      @kwait = true
+      UI.start_timer(0.4, false) { @kwait = false; khoang_refresh }
     end
 
     def self.draw_khoang(items)
       m = Sketchup.active_model
       mat = m.materials['GD Khoang'] || m.materials.add('GD Khoang').tap { |x| x.color = Sketchup::Color.new(60, 170, 90); x.alpha = 0.3 }
-      op('GD: khoang trống') do
-        items.each do |it|
+      todo = items.select do |it|
+        e = @ksel[it['i']]
+        e&.valid? && (e.get_attribute(DICT, 'khoang') != it['ks'].to_json || khoang_groups(e.definition).empty? != it['ks'].empty?)
+      end
+      return items.sum { |it| it['ks'].size } if todo.empty?
+      quiet do
+        m.start_operation('GD: khoang trống', true, false, true)   # gộp vào thao tác trước: Ctrl+Z không vướng bước vẽ khoang
+        todo.each do |it|
           e = @ksel[it['i']]
-          next unless e&.valid?
           e.make_unique
           ents = e.definition.entities
           ents.select { |x| x.is_a?(Sketchup::Group) && x.get_attribute(DICT, 'kh_for') == 'khoang' }.each(&:erase!)
@@ -170,6 +243,7 @@ module GDHome
             g.entities.add_text("K#{j + 1}#{k['nk'] ? ' NK' : ''} · #{k['w']}×#{k['h']}×#{k['d']}", Geom::Point3d.new((x0 + x1) / 2, y, (z0 + z1) / 2))
           end
         end
+        m.commit_operation
       end
       items.sum { |it| it['ks'].size }
     end
@@ -182,7 +256,12 @@ module GDHome
       op('GD: đợt / ngăn kéo') do
         e.make_unique
         ents = e.definition.entities
-        old = ents.select { |x| x.is_a?(Sketchup::Group) && (x.get_attribute(DICT, 'kh_for') == 'khoang' || (d['clear'] && x.get_attribute(DICT, 'in_k'))) }
+        kx = d['k']   # [x0, x1, z0, z1] khoang đang đặt: đồ đã thêm trước đó trong khoang này bị thay (không chồng 2 lần)
+        inside = lambda do |x|
+          c = x.bounds.center.to_a.map { |v| v * MM }
+          kx && c[0].between?(kx[0], kx[1]) && c[2].between?(kx[2], kx[3])
+        end
+        old = ents.select { |x| x.is_a?(Sketchup::Group) && (x.get_attribute(DICT, 'kh_for') == 'khoang' || (x.get_attribute(DICT, 'in_k') && (d['clear'] || inside.call(x)))) }
         if (r = d['del'])
           old += ents.select do |x|
             next false unless inst?(x) && %w[canh_mo canh_lat canh_lua ban_le tay_nam].include?(loai_of(x))
@@ -193,8 +272,9 @@ module GDHome
         ents.erase_entities(old.uniq) unless old.empty?
         (d['parts'] || []).each do |p|
           g = ents.add_group
-          next g.erase! unless solid(g.entities, p['p'])
+          next g.erase! unless part(g.entities, p)
           g.name = p['n']
+          g.material = warn_mat if p['warn']
           set_loai(g, p['loai']) if LOAI[p['loai']]
           g.set_attribute(DICT, 'in_k', 1)
         end
@@ -202,6 +282,11 @@ module GDHome
         ky_hieu([e], m.active_entities, m.edit_transform, nil, { canh: 0, bl: 0, mo: 0 })
       end
       (d['parts'] || []).size
+    end
+
+    def self.warn_mat
+      m = Sketchup.active_model.materials
+      m['GD Cảnh báo'] || m.add('GD Cảnh báo').tap { |x| x.color = Sketchup::Color.new(220, 40, 40) }
     end
 
     class SelObs < Sketchup::SelectionObserver
@@ -223,7 +308,9 @@ module GDHome
     end
 
     def self.push_sel
-      @kdlg&.visible? && @kdlg.execute_script("GDKhoiUI.sel(#{sel_info.to_json})")
+      return unless @kdlg&.visible?
+      @kdlg.execute_script("GDKhoiUI.sel(#{sel_info.to_json})")
+      khoang_later
     end
 
     def self.show_khoi
@@ -240,12 +327,16 @@ module GDHome
       end
       @kdlg.add_action_callback('cad') { |_c| @kdlg.execute_script("GDKhoiUI.cad(#{cad_data.to_json})") }
       @kdlg.add_action_callback('canh') { |_c| @kdlg.execute_script("GDKhoiUI.canh(#{toggle_canh})") }
-      @kdlg.add_action_callback('khoang') { |_c| @kdlg.execute_script(khoang_off ? 'GDKhoiUI.khoangOff()' : "GDKhoiUI.khoang(#{khoang_data.to_json})") }
+      @kdlg.add_action_callback('khoang') { |_c| khoang_toggle ? khoang_refresh : @kdlg.execute_script('GDKhoiUI.khoangOff()') }
       @kdlg.add_action_callback('khoang_draw') { |_c, s| @kdlg.execute_script("GDKhoiUI.khoangDone(#{draw_khoang(JSON.parse(s))})") }
       @kdlg.add_action_callback('fill') { |_c, s| @kdlg.execute_script("GDKhoiUI.filled(#{fill_khoang(JSON.parse(s))})") }
       @kdlg.add_action_callback('clip') { |_c, s| clip(s) }
       @sobs ||= SelObs.new
       Sketchup.active_model.selection.add_observer(@sobs)
+      @tobs ||= TxObs.new
+      Sketchup.active_model.remove_observer(@tobs)
+      Sketchup.active_model.add_observer(@tobs)
+      @kdlg.set_on_closed { @kon = false }
       @kdlg.set_on_closed { Sketchup.active_model.selection.remove_observer(@sobs) }
       @kdlg.show
     end

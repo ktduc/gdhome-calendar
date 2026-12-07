@@ -487,7 +487,7 @@
       if (same.length === 2) { const ax = A.find(x => !same.includes(x)); if (Math.max(a[ax][1], b[ax][1]) - Math.min(a[ax][0], b[ax][0]) > 2440) return; /* dài hơn khổ ván: phải chia */ if (Math.abs(a[ax][1] - b[ax][0]) <= T || Math.abs(b[ax][1] - a[ax][0]) <= T) say('Mảnh thừa (gộp được 1 tấm): ' + nm(a) + ' + ' + nm(b)); }
     });
     // trương (nẹp lên trần) phải bắt vào thùng qua thanh liên kết trương nằm trên nóc
-    const TL = boxes.filter(b => b.n === 'Thanh liên kết trương');
+    const TL = boxes.filter(b => /^Thanh liên kết trương/.test(b.n || ''));   // plugin thêm ' #i' sau tên
     for (const t of boxes.filter(b => b.k === 'cap' && /^Trương/.test(b.n || ''))) if (!TL.some(l => A.every(a => ov(t, l, a) >= -T) && A.filter(a => ov(t, l, a) > T).length >= 2)) say('Trương không có thanh liên kết vào thùng: ' + nm(t));
     for (const m of rules(boxes)) say(m);
     return out;

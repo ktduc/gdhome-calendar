@@ -27,7 +27,7 @@
     const ok = [];
     for (const p of panels) {
       if (p.k === 'acc' || p.k === 'app') continue;   // bản lề, ray, tay nắm, thiết bị: không phải tấm ván
-      if (p.f !== 6 || !p.ax || !(p.t > 0.5)) { unk.push(p.i); continue; }   // không phải khối hộp vuông trục: chưa nhận diện
+      if (!(p.f === 6 || p.k === 'front' && p.f <= 8) || !p.ax || !(p.t > 0.5)) { unk.push(p.i); continue; }   // cánh khe móc vát mép: 7–8 mặt, vẫn soát theo hộp bao   // không phải khối hộp vuông trục: chưa nhận diện
       ok.push(p);
     }
     const boxes = ok.map(p => box(p, kind(p)));

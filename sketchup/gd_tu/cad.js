@@ -5,7 +5,7 @@
    Vào: danh sách tấm của soat.rb walk {n, cab, k, loai, mo, w: {min, max}} (mm, trục SketchUp, z đứng). */
 (function (root) {
   const C = root.GDCabinet, V = C.view, n = C.n;
-  const SCALES = [10, 15, 18, 20, 25, 30, 40, 50, 75, 100];
+  const SCALES = [5, 10, 15, 20, 25, 30, 40, 50];   // thường 1/5 – 1/25, ít khi 1/30; lớn hơn chỉ khi khối quá to
   const A3 = [420, 297], AREA = [10, 10, 355, 272];   // vùng vẽ trên tờ (mm giấy): trừ dải khung tên bên phải + dòng tên tờ dưới
   const CLS = b => b.loai === 'tay_nam' ? 'kb-knob' : {front: 'kb-door', cap: 'kb-cap', plinth: 'kb-plinth', stone: 'kb-top', acc: 'kb-acc', app: 'kb-app'}[b.k] || 'kb-panel';
   // trục SketchUp -> trục bản vẽ web: x dọc, y đứng, z sâu (mặt trước SketchUp là -Y -> z lớn)

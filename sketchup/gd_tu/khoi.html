@@ -17,6 +17,17 @@
   .warn { color: #a5521b; }
   .num { width: 62px; }
   .two { display: flex; gap: 8px; }
+  .grp { margin: 4px 0 8px; } .grp > b { font-size: 12px; color: #555; }
+  .row label { display: inline-block; }
+  [hidden] { display: none !important; }
+  .off { opacity: .4; pointer-events: none; }
+  .hint { color: #888; font-size: 11px; }
+  #kmap { width: 100%; height: 220px; background: #fafafa; border: 1px solid #eee; margin: 6px 0; }
+  #kmap .kp { fill: #ddd; stroke: #999; stroke-width: 1; vector-effect: non-scaling-stroke; }
+  #kmap .kh { fill: rgba(60,170,90,.25); stroke: #3caa5a; stroke-width: 1.5; vector-effect: non-scaling-stroke; cursor: pointer; }
+  #kmap .kh.sel { fill: rgba(122,31,43,.35); stroke: #7a1f2b; stroke-width: 2.5; }
+  #kmap .kh.nonk { stroke-dasharray: 4 3; }
+  #kmap text { font: 11px Segoe UI, sans-serif; fill: #333; pointer-events: none; }
   button.alt { background: #fff; color: #7a1f2b; border: 1px solid #7a1f2b; }
   /* bản vẽ ẩn ngoài màn hình (cadScript cần SVG đã dựng để đọc toạ độ + nét) */
   #draw { position: absolute; left: -20000px; top: 0; }
@@ -35,27 +46,35 @@
   <label><input type="radio" name="t" value="treo"> Tủ treo</label>
 </section>
 <section><h3>Tuỳ chọn</h3>
-  <div class="row">
-    <label><input type="checkbox" id="lot"> Lọt hồi</label>
-    <label><input type="checkbox" id="khe"> Khe móc</label>
-    <label><input type="checkbox" id="chan" checked> Có chân</label>
-    <label><input type="checkbox" id="kho" checked> Có kho (tủ cao)</label>
-    <label><input type="checkbox" id="da"> Mặt đá (tủ thấp)</label>
-  </div>
-  <div class="row">
-    <label>Cao chân <input type="number" id="ch" min="0" max="300" step="5" placeholder="80" class="num"></label>
-    <label>Cao trương <input type="number" id="trh" min="0" max="600" step="5" placeholder="40" class="num"></label>
-  </div>
-  <label>Ô dưới: <select id="nk"><option value="0">Cánh mở (tự động)</option>
-    <option value="1">1 ngăn kéo</option><option value="2">2 ngăn kéo</option><option value="3">3 ngăn kéo</option><option value="4">4 ngăn kéo</option></select></label>
+  <div class="grp"><b>Cánh</b><div class="row">
+    <label title="Cánh nằm giữa 2 hồi, mặt cánh bằng mặt thùng (tủ cao có trương: cánh phủ cả nóc)"><input type="checkbox" id="lot"> Lọt hồi</label>
+    <label title="Không tay nắm: cánh hụt 20 ở mép, vát 13 mặt sau, nẹp chặn che lòng tủ"><input type="checkbox" id="khe"> Khe móc</label></div>
+    <label>Ô dưới <select id="nk"><option value="0">Cánh mở (tự động)</option>
+    <option value="1">1 ngăn kéo</option><option value="2">2 ngăn kéo</option><option value="3">3 ngăn kéo</option><option value="4">4 ngăn kéo</option></select></label></div>
+  <div class="grp"><b>Cao độ</b><div class="row">
+    <label data-t="cao" title="Đỉnh trương chạm trần (tính từ gốc vùng đang mở); trống = giữ cao khối">Trần <input type="number" id="tran" min="1500" max="6000" step="10" class="num"></label>
+    <label data-t="treo" title="Đáy tủ treo cách sàn; trống = giữ chỗ khối">Cách sàn <input type="number" id="cs" min="0" max="3000" step="10" class="num"></label>
+    <label data-t="cao">Cao trương <input type="number" id="trh" min="0" max="600" step="5" placeholder="40" class="num"></label></div>
+    <div class="row" data-t="cao thap"><label><input type="checkbox" id="chan" checked> Có chân</label>
+    <label data-dep="chan">Cao <input type="number" id="ch" min="0" max="300" step="5" placeholder="80" class="num"></label>
+    <label data-dep="chan" title="Mặt trước chân lùi sau mặt cánh (mặc định 1 thân hồi 18)">Lùi <input type="number" id="cl" min="0" max="200" step="1" placeholder="18" class="num"></label></div></div>
+  <div class="grp"><b>Thân</b><div class="row">
+    <label data-t="cao"><input type="checkbox" id="kho" checked> Có kho</label>
+    <label data-t="thap"><input type="checkbox" id="da"> Mặt đá</label>
+    <label>Bo góc <select id="bo"><option value="">Không</option><option value="l">Trái</option><option value="r">Phải</option></select></label>
+    <label data-dep="bo" title="Bán kính bo góc trước; thân tủ thụt vào đúng bằng R">R <input type="number" id="bor" min="50" max="1000" step="10" placeholder="300" class="num"></label></div>
+    <div class="hint">Hậu 6 lùi 10 · nẹp gia cố trương 50 · đợt, tấm tính khít.</div></div>
 </section>
 <section><button id="go" disabled>Dựng tủ</button></section>
-<section class="two"><button id="khoang" class="alt" title="Tìm khoang trống trong thùng các khối đang chọn (giữa hồi, chia hồi, nóc, đáy, đợt) – vẽ mặt xanh + kích thước trên tag GD-Khoang">Khoang trống</button><button id="hide" class="alt" title="Ẩn / hiện tất cả cánh, mặt ngăn kéo + tay nắm để nhìn vào lòng thùng">Ẩn cánh</button><button id="cad" class="alt" title="Mặt đứng + mặt bằng của khối đang chọn (không chọn = cả model), lớp -GD-*, dim thật. Trong AutoCAD bấm ô Command rồi Ctrl+V">⧉ Copy AutoCAD</button></section>
+<section class="two"><button id="khoang" class="alt" title="Bật: luôn hiện khoang trống của khối đang chọn, tự cập nhật khi sửa. Bấm lần nữa để tắt">Khoang: tắt</button><button id="hide" class="alt" title="Ẩn / hiện tất cả cánh, mặt ngăn kéo + tay nắm để nhìn vào lòng thùng">Ẩn cánh</button><button id="cad" class="alt" title="Mặt đứng + mặt bằng của khối đang chọn (không chọn = cả model), lớp -GD-*, dim thật. Trong AutoCAD bấm ô Command rồi Ctrl+V">⧉ Copy AutoCAD</button></section>
 <section id="kfill" hidden><h3 style="margin:0 0 6px">Đợt / ngăn kéo vào khoang</h3>
-  <label>Khoang <select id="kk"></select></label>
-  <div class="two" style="margin:6px 0"><label><input type="radio" name="kt" value="dot" checked> Đợt</label><label><input type="radio" name="kt" value="nk"> Ngăn kéo</label>
-    <label>Số <input id="kn" class="num" type="number" min="1" max="12" value="2" style="width:48px"></label><label title="Đợt cố định: kín lòng, bắt vít hồi"><input id="kcd" type="checkbox"> Cố định</label></div>
-  <div class="two"><button id="kadd">Thêm vào khoang</button><button id="kclr" class="alt" title="Xoá mọi đợt / ngăn kéo đã thêm bằng bảng này trong khối (cánh đã thay: bấm Dựng lại để lấy lại)">Xoá đồ đã thêm</button></div>
+  <div class="hint">Bấm chọn khoang trên hình (nhìn mặt trước). Nét đứt: trên 1300 – không đặt ngăn kéo.</div>
+  <svg id="kmap"></svg>
+  <div class="row"><label><input type="radio" name="kt" value="dot" checked> Đợt</label><label><input type="radio" name="kt" value="nk"> Ngăn kéo</label>
+    <label>Số <input id="kn" class="num" type="number" min="1" max="12" value="2" style="width:48px"></label>
+    <label data-kt="dot" title="Đợt cố định: kín lòng, bắt vít hồi"><input id="kcd" type="checkbox"> Cố định</label>
+    <label data-kt="nk" title="Bỏ cánh đang che khoang, mặt ngăn kéo thay vào. Không tick: giữ cánh mở, ngăn kéo bên trong (thùng phụ 2 bên, mặt cách mặt cánh 80)"><input id="kthay" type="checkbox"> Thay cánh</label></div>
+  <div class="two" style="margin-top:6px"><button id="kadd" disabled>Thêm vào khoang</button><button id="kclr" class="alt" title="Xoá mọi đợt / ngăn kéo đã thêm bằng bảng này trong khối (cánh đã thay: bấm Dựng lại để lấy lại)">Xoá đồ đã thêm</button></div>
 </section>
 <div id="draw"></div>
 <div id="msg"></div>
@@ -68,22 +87,53 @@
 <script>
   const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
   let S = {items: [], loose: 0}, pending = false;
-  const cfg = () => ({t: document.querySelector('[name=t]:checked').value, lot: $('lot').checked, khe: $('khe').checked, chan: $('chan').checked, kho: $('kho').checked, da: $('da').checked, nk: +$('nk').value, ch: $('ch').value, trh: $('trh').value});
+  const cfg = () => ({t: document.querySelector('[name=t]:checked').value, lot: $('lot').checked, khe: $('khe').checked, chan: $('chan').checked, kho: $('kho').checked, da: $('da').checked, nk: +$('nk').value, ch: $('ch').value, trh: $('trh').value, cl: $('cl').value, tran: $('tran').value, cs: $('cs').value, bo: $('bo').value, bor: $('bor').value});
+  // tuỳ chọn theo loại tủ: không dùng thì ẩn; phụ thuộc ô khác thì mờ
+  function vis() { const t = document.querySelector('[name=t]:checked').value;
+    document.querySelectorAll('[data-t]').forEach(e => { e.hidden = !e.dataset.t.split(' ').includes(t); });
+    const off = (id, on) => { const e = $(id).closest('label'); e.classList.toggle('off', on); };
+    off('khe', $('lot').checked); off('lot', $('khe').checked);
+    document.querySelectorAll('[data-dep]').forEach(e => e.classList.toggle('off', e.dataset.dep === 'chan' ? !$('chan').checked : !$('bo').value));
+    const kt = document.querySelector('[name=kt]:checked').value; document.querySelectorAll('[data-kt]').forEach(e => { e.hidden = e.dataset.kt !== kt; }); }
+  document.addEventListener('change', vis);
   const setCfg = c => { if (!c) return; const r = document.querySelector('[name=t][value="' + c.t + '"]'); if (r) r.checked = true;
-    for (const k of ['lot', 'khe', 'da']) $(k).checked = !!c[k]; for (const k of ['chan', 'kho']) $(k).checked = c[k] !== false; $('nk').value = c.nk || 0; $('ch').value = c.ch ?? ''; $('trh').value = c.trh ?? ''; };
+    for (const k of ['lot', 'khe', 'da']) $(k).checked = !!c[k]; for (const k of ['chan', 'kho']) $(k).checked = c[k] !== false; $('nk').value = c.nk || 0; for (const k of ['ch', 'trh', 'cl', 'tran', 'cs', 'bor']) $(k).value = c[k] ?? ''; $('bo').value = c.bo || ''; vis(); };
   function build() {
     const c = cfg(), out = [], warns = [];
-    for (const it of S.items) { const r = GDKhoi.plan(it.env, c); out.push({i: it.i, env: it.env, cfg: c, name: r.name, parts: r.parts}); for (const w of r.warns) warns.push((it.name || r.name) + ': ' + w); }
+    for (const it of S.items) { const env = it.env.slice(), zw = it.zw || 0;
+      if (c.t === 'cao' && +c.tran > 0) env[5] = env[2] + (+c.tran - zw);   // đỉnh trương chạm trần
+      const dz = c.t === 'treo' && c.cs !== '' ? +c.cs - zw : 0;
+      const r = GDKhoi.plan(env, c, {zw: zw + dz}); out.push({i: it.i, env, dz, cfg: c, name: r.name, parts: r.parts}); for (const w of r.warns) warns.push((it.name || r.name) + ': ' + w); }
     $('msg').innerHTML = 'Đang dựng ' + out.length + ' khối…' + (warns.length ? '<div class="warn">' + warns.map(esc).join('<br>') + '</div>' : '');
     sketchup.build(JSON.stringify(out));
   }
-  let KH = [];
-  const fillGo = clear => { const v = $('kk').value.split(':'), it = KH[+v[0]];
+  let KH = [], KS = null;   // KS: [khối, khoang] đang chọn trên hình
+  const kopt = () => ({t: document.querySelector('[name=kt]:checked').value, n: +$('kn').value, cd: $('kcd').checked, thay: $('kthay').checked});
+  function kmap() {
+    const sv = $('kmap'), L = [];
+    if (!KH.length) { sv.innerHTML = ''; return; }
+    // các khối xếp ngang, nhìn mặt trước (x, z); khoang bấm chọn được
+    let ox = 0; const H = Math.max(...KH.map(it => Math.max(1, ...it.panels.filter(p => p.w).map(p => p.w.max[2]))));
+    KH.forEach((it, a) => { const P = it.panels.filter(p => p.w && p.k !== 'front' && p.k !== 'acc' && !/^GD /.test(p.n || '')), x0 = Math.min(...P.map(p => p.w.min[0])), x1 = Math.max(...P.map(p => p.w.max[0]));
+      const X = v => ox + v - x0, Y = v => H - v, zw = (S.items[it.i] || {}).zw || 0;
+      for (const p of P) L.push('<rect class="kp" x="' + X(p.w.min[0]) + '" y="' + Y(p.w.max[2]) + '" width="' + (p.w.max[0] - p.w.min[0]) + '" height="' + (p.w.max[2] - p.w.min[2]) + '"/>');
+      it.ks.forEach((k, b) => { const sel = KS && KS[0] === a && KS[1] === b, hi = zw + k.z[0] + 130 > 1300;
+        L.push('<rect class="kh' + (sel ? ' sel' : '') + (hi ? ' nonk' : '') + '" data-k="' + a + ':' + b + '" x="' + X(k.x[0]) + '" y="' + Y(k.z[1]) + '" width="' + k.w + '" height="' + k.h + '"><title>K' + (b + 1) + ' · ' + k.w + '×' + k.h + '×' + k.d + '</title></rect>');
+        L.push('<text x="' + X((k.x[0] + k.x[1]) / 2) + '" y="' + Y((k.z[0] + k.z[1]) / 2) + '" text-anchor="middle" style="font-size:' + Math.max(40, H / 14) + 'px">K' + (b + 1) + ' ' + k.w + '×' + k.h + '</text>'); });
+      ox += x1 - x0 + 200; });
+    sv.setAttribute('viewBox', '-20 -20 ' + (ox - 160) + ' ' + (H + 40)); sv.innerHTML = L.join('');
+    $('kadd').disabled = !KS;
+  }
+  $('kmap').onclick = e => { const k = e.target.dataset && e.target.dataset.k; if (!k) return; KS = k.split(':').map(Number); kmap();
+    const it = KH[KS[0]], q = it.ks[KS[1]]; $('msg').textContent = 'K' + (KS[1] + 1) + ': rộng ' + q.w + ' × cao ' + q.h + ' × sâu ' + q.d + (q.nk ? ' (đang có ngăn kéo)' : ''); };
+  const fillGo = clear => { const it = KS && KH[KS[0]];
+    if (clear) { const j = it ? it.i : (KH[0] || {}).i; if (j != null) sketchup.fill(JSON.stringify({i: j, clear: true})); return; }
     if (!it) return;
-    if (clear) return sketchup.fill(JSON.stringify({i: it.i, clear: true}));
-    const k = it.ks[+v[1]], r = GDKhoang.fill(k, it.panels, {t: document.querySelector('[name=kt]:checked').value, n: +$('kn').value, cd: $('kcd').checked, mat: true});
+    const k = it.ks[KS[1]], r = GDKhoang.fill(k, it.panels, {...kopt(), zw: (S.items[it.i] || {}).zw || 0});
     if (r.err) { $('msg').textContent = r.err; return; }
-    sketchup.fill(JSON.stringify({i: it.i, parts: r.parts, del: r.del, yf: k.y[0]})); };
+    $('msg').textContent = (r.rl ? 'Ray ' + r.rl + (r.mode === 'trong' ? ' · ngăn kéo trong cánh (thùng phụ 2 bên, mặt cách mặt cánh 80)' : r.mode === 'thay' ? ' · thay cánh' : '') + (r.red ? ' · CẢNH BÁO: ray ≤ 250 mà rộng > 600 (bôi đỏ)' : '') : 'Đã thêm đợt');
+    KS = null;
+    sketchup.fill(JSON.stringify({i: it.i, parts: r.parts, del: r.del, yf: k.y[0], k: [k.x[0], k.x[1], k.z[0], k.z[1]]})); };
   $('kadd').onclick = () => fillGo(false);
   $('kclr').onclick = () => fillGo(true);
   $('khoang').onclick = () => sketchup.khoang();
@@ -103,7 +153,7 @@
     },
     cad(d) {
       const panels = d.panels, r = GDCad.svg(panels, d.cabs.length === 1 ? d.cabs[0] : 'tủ');
-      if (!r) { $('msg').textContent = panels.length ? 'Khối quá lớn, không vừa tờ A3 tỉ lệ 1/100.' : 'Không có tấm nào để vẽ.'; return; }
+      if (!r) { $('msg').textContent = panels.length ? 'Khối quá lớn, không vừa tờ A3 tỉ lệ 1/50.' : 'Không có tấm nào để vẽ.'; return; }
       $('draw').innerHTML = r.svg;
       const cmd = GDCabinet.cadScript($('draw').querySelector('svg'), GDCad.opts(r));
       $('draw').innerHTML = '';
@@ -112,15 +162,16 @@
     },
     khoang(list) {
       KH = list.map(it => ({i: it.i, panels: it.panels, ks: GDKhoang.find(it.panels)}));
-      $('kk').innerHTML = KH.flatMap((it, a) => it.ks.map((k, b) => '<option value="' + a + ':' + b + '">' + esc((S.items[it.i] || {}).name || 'Khối') + ' – K' + (b + 1) + (k.nk ? ' NK' : '') + ' · ' + k.w + '×' + k.h + '</option>')).join('');
-      $('kfill').hidden = !$('kk').options.length;
+      if (KS && !(KH[KS[0]] && KH[KS[0]].ks[KS[1]])) KS = null;
+      $('kfill').hidden = false; $('khoang').textContent = 'Khoang: bật'; kmap();
       sketchup.khoang_draw(JSON.stringify(KH.map(it => ({i: it.i, ks: it.ks})))); },
-    filled(n) { $('msg').textContent = n ? 'Đã thêm ' + n + ' tấm. Khoang tìm lại theo đợt mới.' : 'Đã xoá đồ đã thêm.'; sketchup.khoang(); },
-    khoangDone(n) { $('msg').textContent = 'Tìm được ' + n + ' khoang trống (mặt xanh, bấm Khoang trống lần nữa để tắt). Kích thước = rộng × cao × sâu lòng thùng.'; },
-    khoangOff() { $('kfill').hidden = true; KH = []; $('msg').textContent = 'Đã tắt khoang trống. Bấm lại để tìm lại.'; },
+    khoangDone(n) {},
+    filled(n) { if (!n) $('msg').textContent = 'Đã xoá đồ đã thêm.'; },
+    khoangOff() { $('kfill').hidden = true; KH = []; KS = null; $('khoang').textContent = 'Khoang: tắt'; $('msg').textContent = 'Đã tắt khoang trống.'; },
     canh(on) { $('hide').textContent = on ? 'Ẩn cánh' : 'Hiện cánh'; },
     done(n) { $('msg').innerHTML = 'Đã dựng ' + n + ' tủ. Muốn đổi loại: chọn lại khối, tick loại khác, bấm Dựng.' + ($('msg').querySelector('.warn') ? $('msg').querySelector('.warn').outerHTML : ''); }
   };
+  vis();
   window.onload = () => window.sketchup && sketchup.sel();
 </script>
 </body>
