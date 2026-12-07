@@ -1,3 +1,18 @@
+// Nạp thư viện nặng khi cần (bấm xuất), không nạp lúc mở trang
+const gdScriptOnce = {};
+function loadScriptOnce(src) {
+  return gdScriptOnce[src] ||= new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = src; s.onload = resolve;
+    s.onerror = () => { delete gdScriptOnce[src]; reject(new Error('Không tải được ' + src.split('/').pop() + ', thử lại sau.')); };
+    document.head.append(s);
+  });
+}
+// html2canvas(...) gọi lần đầu sẽ tự tải /vendor/html2canvas.min.js (bản thật ghi đè hàm tạm này)
+if (typeof window !== 'undefined' && !window.html2canvas) {
+  window.html2canvas = (...args) => loadScriptOnce('/vendor/html2canvas.min.js').then(() => window.html2canvas(...args));
+}
+
 // opts.alpha / opts.lineWidth: trang cần sọc rõ hơn (nền xám, ảnh chụp ×2) truyền vào; mặc định giữ như Chốt mã
 function applyAntiEditWatermark(canvas, enabled = true, opts = {}) {
   if (!canvas || canvas.__gdWatermarked) return canvas;

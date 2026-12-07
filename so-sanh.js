@@ -440,7 +440,6 @@
   const watermarkOn = () => { try { return localStorage.getItem(WM_KEY) !== '0'; } catch { return true; } };
   // perPage: PDF chụp từng tờ; không thì chụp cả bộ tờ ghép cạnh nhau (Copy ảnh / PNG)
   async function renderCanvas(b, perPage = false) {
-    if (!window.html2canvas) throw new Error('Chưa tải được công cụ xuất ảnh, thử lại sau.');
     const box = Object.assign(document.createElement('div'), {className: 'cs-offscreen', innerHTML: sheetHtml(b)});
     const root = box.firstElementChild;
     root.removeAttribute('id');
@@ -471,7 +470,7 @@
   }
   // PDF: mỗi tờ 1 trang, mọi trang cùng chiều rộng 210 mm (tờ dọc cao 262,5, tờ ngang cao ~180) nên cuộn đọc đều nhau
   async function exportPdf(list, name) {
-    if (!window.jspdf) throw new Error('Chưa tải được công cụ PDF, thử lại sau.');
+    await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
     if (!list.length) throw new Error('Chưa có bảng nào để xuất.');
     let pdf = null;
     for (const [i, b] of list.entries()) {

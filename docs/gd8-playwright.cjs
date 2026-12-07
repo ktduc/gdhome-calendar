@@ -540,7 +540,7 @@ cases['so-sanh'] = async page => {
     assert.ok(await page.locator('#cs-sheet .cs-logo img[src="/gdhome-logo-sq.png"]').count());
     await page.locator('#cmp-image-actions summary').click();
     // Thay hàm lưu file của jsPDF để đọc số trang / khổ trang (trình duyệt test không nhận tải về)
-    await page.waitForFunction(() => window.jspdf);
+    await page.evaluate(() => loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'));   // jsPDF nạp lười khi bấm PDF
     await page.evaluate(() => { window.jspdf.jsPDF.API.save = function (name) {
       window.__pdf = {name, sizes: Array.from({length: this.getNumberOfPages()}, (_, i) => { this.setPage(i + 1); return [this.getPageWidth(), Math.round(this.getPageHeight())]; })};
     }; });
