@@ -37,3 +37,10 @@ test('cad.js: mặt đứng + mặt bằng từ tấm SketchUp, đủ ký hiệu
   assert.match(s, /MẶT BẰNG/);
   assert.match(s, /data-d="0 \d+ 900 \d+ \d+ h"/);   // dim tổng rộng 900
 });
+
+test('khoi.js: cao chân / cao trương theo thông số', () => {
+  const r = K.plan([0, 0, 0, 1200, 600, 2700], {t: 'cao', ch: 150, trh: 120});
+  const h = n => r.parts.filter(p => p.n === n).map(p => p.p[5] - p.p[2]);
+  assert.deepEqual(h('Chân'), [150]);
+  assert.deepEqual(h('Trương'), [120]);
+});

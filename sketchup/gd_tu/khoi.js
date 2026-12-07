@@ -16,6 +16,8 @@
     if (t !== 'cao') m.h = H + adj.h;
     if (t === 'treo') m.e = 0;
     if (t === 'thap' && cfg.da) m.da = 1;
+    if (cfg.ch != null && cfg.ch !== '') m.ch = +cfg.ch;
+    if (cfg.trh != null && cfg.trh !== '') m.trh = +cfg.trh;
     if (cfg.nk > 0) m.fc = {'0,0': 'n' + Math.min(6, cfg.nk | 0)};
     return T.normalize({shape: 'I', ceil: t === 'cao' ? H + adj.h : 2700, opt: {lot: !!cfg.lot, khe: !!cfg.khe}, walls: [{len: W, mods: [m]}]});
   }

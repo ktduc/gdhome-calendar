@@ -103,6 +103,18 @@ module GDHome
       IO.popen('clip', 'w') { |f| f.write(s) }
     end
 
+    # ẩn / hiện cánh: tắt tag GD-Canh (cánh, mặt ngăn kéo, ký hiệu bên trong) + ẩn tay nắm (tag phụ kiện dùng chung với ray, bản lề nên ẩn theo khối)
+    def self.toggle_canh
+      m = Sketchup.active_model
+      t = tag('canh')
+      on = !t.visible?
+      op('GD: ẩn / hiện cánh') do
+        t.visible = on
+        m.definitions.each { |d| d.entities.each { |e| e.hidden = !on if inst?(e) && loai_of(e) == 'tay_nam' } }
+      end
+      on
+    end
+
     class SelObs < Sketchup::SelectionObserver
       def onSelectionBulkChange(_s)
         GDHome::Tu.push_sel
@@ -138,6 +150,7 @@ module GDHome
         push_sel
       end
       @kdlg.add_action_callback('cad') { |_c| @kdlg.execute_script("GDKhoiUI.cad(#{cad_data.to_json})") }
+      @kdlg.add_action_callback('canh') { |_c| @kdlg.execute_script("GDKhoiUI.canh(#{toggle_canh})") }
       @kdlg.add_action_callback('clip') { |_c, s| clip(s) }
       @sobs ||= SelObs.new
       Sketchup.active_model.selection.add_observer(@sobs)

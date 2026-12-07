@@ -38,6 +38,8 @@
     // fc: kiểu từng ô cánh 'hàng,cột' (hàng 0 dưới / 1 kho; cột theo chia hồi người đặt): c cánh mở · n1..n6 ngăn kéo · h để hở; không có = tự động
     if (x.fc && typeof x.fc === 'object') { const fc = {}; for (const [k, v] of Object.entries(x.fc).slice(0, 40)) if (/^[01],\d$/.test(k) && /^(c|h|n[1-6])$/.test(v)) fc[k] = v; if (Object.keys(fc).length) o.fc = fc; }
     if (x.da && t === 'thap') o.da = 1;
+    if (x.ch != null) o.ch = clamp(x.ch, 0, 300);   // cao chân riêng (mặc định S.chan)
+    if (x.trh != null) o.trh = clamp(x.trh, 0, 600);   // cao trương riêng (mặc định S.tr) – phào cổ trần
     return o;
   };
   function normalize(raw) {
@@ -71,8 +73,8 @@
   const host = (mods, i) => { for (const j of [i - 1, i + 1, i - 2, i + 2]) if (mods[j] && mods[j].t !== 'bo') return mods[j]; return mod('thap'); };
   // hình học tủ (cao độ): y0 đáy cả khối (sàn / đáy tủ treo), yb mặt dưới đáy thùng, top đỉnh thùng, kho mặt dưới đợt kho
   function lv(st, m) {
-    const k = m.t, y0 = k === 'treo' ? m.e : 0, top = k === 'cao' ? st.ceil - (on(m, 'tr') ? S.tr : 0) : y0 + m.h;
-    const yb = y0 + (k !== 'treo' && on(m, 'chan') ? S.chan : 0), kho = k === 'cao' && on(m, 'kho') ? top - S.kho : null;
+    const k = m.t, y0 = k === 'treo' ? m.e : 0, top = k === 'cao' ? st.ceil - (on(m, 'tr') ? m.trh ?? S.tr : 0) : y0 + m.h;
+    const yb = y0 + (k !== 'treo' && on(m, 'chan') ? m.ch ?? S.chan : 0), kho = k === 'cao' && on(m, 'kho') ? top - S.kho : null;
     return {y0, yb, top, kho};
   }
   // đầu dãy mỗi tường: góc trái do khối góc / tường giữ góc (own[0]) quyết định – tường kia dừng trước (tường 2) hoặc bắt đầu sau (tường 1) sâu dãy giữ góc;

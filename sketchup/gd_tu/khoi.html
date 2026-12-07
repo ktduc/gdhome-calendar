@@ -15,6 +15,8 @@
   button:disabled { background: #bbb; cursor: default; }
   #msg { padding: 8px 12px; color: #555; white-space: pre-line; }
   .warn { color: #a5521b; }
+  .num { width: 62px; }
+  .two { display: flex; gap: 8px; }
   button.alt { background: #fff; color: #7a1f2b; border: 1px solid #7a1f2b; }
   /* bản vẽ ẩn ngoài màn hình (cadScript cần SVG đã dựng để đọc toạ độ + nét) */
   #draw { position: absolute; left: -20000px; top: 0; }
@@ -39,11 +41,15 @@
     <label><input type="checkbox" id="kho" checked> Có kho (tủ cao)</label>
     <label><input type="checkbox" id="da"> Mặt đá (tủ thấp)</label>
   </div>
+  <div class="row">
+    <label>Cao chân <input type="number" id="ch" min="0" max="300" step="5" placeholder="80" class="num"></label>
+    <label>Cao trương <input type="number" id="trh" min="0" max="600" step="5" placeholder="40" class="num"></label>
+  </div>
   <label>Ô dưới: <select id="nk"><option value="0">Cánh mở (tự động)</option>
     <option value="1">1 ngăn kéo</option><option value="2">2 ngăn kéo</option><option value="3">3 ngăn kéo</option><option value="4">4 ngăn kéo</option></select></label>
 </section>
 <section><button id="go" disabled>Dựng tủ</button></section>
-<section><button id="cad" class="alt" title="Mặt đứng + mặt bằng của khối đang chọn (không chọn = cả model), lớp -GD-*, dim thật. Trong AutoCAD bấm ô Command rồi Ctrl+V">⧉ Copy AutoCAD</button></section>
+<section class="two"><button id="hide" class="alt" title="Ẩn / hiện tất cả cánh, mặt ngăn kéo + tay nắm để nhìn vào lòng thùng">Ẩn cánh</button><button id="cad" class="alt" title="Mặt đứng + mặt bằng của khối đang chọn (không chọn = cả model), lớp -GD-*, dim thật. Trong AutoCAD bấm ô Command rồi Ctrl+V">⧉ Copy AutoCAD</button></section>
 <div id="draw"></div>
 <div id="msg"></div>
 <script>/* SketchUp 2020-2023 chạy Chromium cũ: thiếu Object.hasOwn, Array/String.at */ Object.hasOwn = Object.hasOwn || ((o, k) => Object.prototype.hasOwnProperty.call(o, k)); for (const C of [Array, String]) C.prototype.at = C.prototype.at || function (i) { i = Math.trunc(i) || 0; return this[i < 0 ? this.length + i : i]; };</script>
@@ -54,15 +60,16 @@
 <script>
   const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
   let S = {items: [], loose: 0}, pending = false;
-  const cfg = () => ({t: document.querySelector('[name=t]:checked').value, lot: $('lot').checked, khe: $('khe').checked, chan: $('chan').checked, kho: $('kho').checked, da: $('da').checked, nk: +$('nk').value});
+  const cfg = () => ({t: document.querySelector('[name=t]:checked').value, lot: $('lot').checked, khe: $('khe').checked, chan: $('chan').checked, kho: $('kho').checked, da: $('da').checked, nk: +$('nk').value, ch: $('ch').value, trh: $('trh').value});
   const setCfg = c => { if (!c) return; const r = document.querySelector('[name=t][value="' + c.t + '"]'); if (r) r.checked = true;
-    for (const k of ['lot', 'khe', 'da']) $(k).checked = !!c[k]; for (const k of ['chan', 'kho']) $(k).checked = c[k] !== false; $('nk').value = c.nk || 0; };
+    for (const k of ['lot', 'khe', 'da']) $(k).checked = !!c[k]; for (const k of ['chan', 'kho']) $(k).checked = c[k] !== false; $('nk').value = c.nk || 0; $('ch').value = c.ch ?? ''; $('trh').value = c.trh ?? ''; };
   function build() {
     const c = cfg(), out = [], warns = [];
     for (const it of S.items) { const r = GDKhoi.plan(it.env, c); out.push({i: it.i, env: it.env, cfg: c, name: r.name, parts: r.parts}); for (const w of r.warns) warns.push((it.name || r.name) + ': ' + w); }
     $('msg').innerHTML = 'Đang dựng ' + out.length + ' khối…' + (warns.length ? '<div class="warn">' + warns.map(esc).join('<br>') + '</div>' : '');
     sketchup.build(JSON.stringify(out));
   }
+  $('hide').onclick = () => sketchup.canh();
   $('cad').onclick = () => { $('msg').textContent = 'Đang vẽ…'; sketchup.cad(); };
   $('go').onclick = () => { if (S.loose) { pending = true; sketchup.prep(); } else build(); };
   window.GDKhoiUI = {
@@ -85,6 +92,7 @@
       sketchup.clip(cmd);
       $('msg').textContent = 'Đã copy lệnh vẽ ' + panels.length + ' tấm (mặt đứng + mặt bằng). Trong AutoCAD bấm ô Command rồi Ctrl+V.';
     },
+    canh(on) { $('hide').textContent = on ? 'Ẩn cánh' : 'Hiện cánh'; },
     done(n) { $('msg').innerHTML = 'Đã dựng ' + n + ' tủ. Muốn đổi loại: chọn lại khối, tick loại khác, bấm Dựng.' + ($('msg').querySelector('.warn') ? $('msg').querySelector('.warn').outerHTML : ''); }
   };
   window.onload = () => window.sketchup && sketchup.sel();
