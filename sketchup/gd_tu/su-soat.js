@@ -8,13 +8,14 @@
   const low = s => String(s || '').toLowerCase().normalize('NFC');
   // loại cấu kiện theo tên (tên Việt có / không dấu); không khớp thì là tấm thùng
   function kind(p) {
+    if (p.k) return p.k;   // đã gán thẻ GD (loai.json)
     const s = low(p.n);
     if (/c[aá]nh|m[aặ]t\s*(nk|ng[aă]n k[eé]o)/.test(s)) return 'front';
     if (/^ch[aâ]n|len ch[aâ]n/.test(s)) return 'plinth';
     if (/tr[aá]n|tr[uư][oơ]ng|n[eẹ]p/.test(s)) return 'cap';
     return 'body';
   }
-  const isNK = p => /nk|ng[aă]n k[eé]o/.test(low(p.n));
+  const isNK = p => p.loai ? p.loai === 'mat_nk' : /nk|ng[aă]n k[eé]o/.test(low(p.n));
   // trục SketchUp (x, y, z đứng) -> trục luật tủ (x dọc tường, y đứng, z sâu)
   const box = (p, k) => ({x: [p.w.min[0], p.w.max[0]], y: [p.w.min[2], p.w.max[2]], z: [p.w.min[1], p.w.max[1]], k, n: (p.n || 'Tấm') + ' #' + p.i});
   const ids = s => [...String(s).matchAll(/#(\d+)/g)].map(m => +m[1]);
@@ -25,6 +26,7 @@
     const add = (msg, I) => warns.push({msg: clean(msg), ids: I});
     const ok = [];
     for (const p of panels) {
+      if (p.k === 'acc' || p.k === 'app') continue;   // bản lề, ray, tay nắm, thiết bị: không phải tấm ván
       if (p.f !== 6 || !p.ax || !(p.t > 0.5)) { unk.push(p.i); continue; }   // không phải khối hộp vuông trục: chưa nhận diện
       ok.push(p);
     }
@@ -44,8 +46,8 @@
         else if (wdt > 650) add('Cánh mở rộng > 650: ' + p.n + ' ' + Math.round(wdt) + ' × ' + Math.round(v), [p.i]);
       }
     }
-    const noMat = ok.filter(p => !p.mat).length, noName = ok.filter(p => !p.n).length;
-    return {warns, unk, stats: {total: panels.length, ok: ok.length, unk: unk.length, noMat, noName,
+    const noMat = ok.filter(p => !p.mat).length, noName = ok.filter(p => !p.n).length, noLoai = ok.filter(p => !p.loai).length;
+    return {warns, unk, stats: {total: panels.length, ok: ok.length, unk: unk.length, noMat, noName, noLoai,
       kinds: boxes.reduce((o, b) => (o[b.k] = (o[b.k] || 0) + 1, o), {})}};
   }
   const api = {check, kind};

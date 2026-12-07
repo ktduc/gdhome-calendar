@@ -1,0 +1,41 @@
+{
+  "_": "Bộ loại cấu kiện GD HOME dùng chung cho plugin SketchUp (Ruby đọc) và bộ soát (JS). nhom -> tag + vật liệu; k = loại trong luật vật lí web (tu-core physics); doan = mẫu tên để tự phân loại (không dấu, chữ thường); mo = các hướng mở.",
+  "nhom": {
+    "thung": {"ten": "Thùng", "tag": "GD-Thung", "mau": [196,160,110]},
+    "hau": {"ten": "Hậu", "tag": "GD-Hau", "mau": [150,120,90]},
+    "canh": {"ten": "Cánh", "tag": "GD-Canh", "mau": [122,31,43]},
+    "nep": {"ten": "Chân · trương · nẹp", "tag": "GD-Nep", "mau": [70,70,70]},
+    "nk": {"ten": "Ngăn kéo", "tag": "GD-Ngan keo", "mau": [230,200,150]},
+    "pk": {"ten": "Phụ kiện", "tag": "GD-Phu kien", "mau": [40,120,200]},
+    "tb": {"ten": "Thiết bị", "tag": "GD-Thiet bi", "mau": [160,160,170]},
+    "da": {"ten": "Đá · ốp", "tag": "GD-Da", "mau": [230,230,225]},
+    "kh": {"ten": "Ký hiệu", "tag": "GD-Ky hieu", "mau": [0,0,0]}
+  },
+  "loai": [
+    {"id": "chia_hoi", "ten": "Chia hồi", "nhom": "thung", "k": "body", "doan": "chia hoi|hoi ?giua"},
+    {"id": "dot_cd", "ten": "Đợt cố định", "nhom": "thung", "k": "body", "doan": "dot co dinh"},
+    {"id": "tay_moc", "ten": "Thanh che khe móc", "nhom": "thung", "k": "body", "doan": "tay moc|thanh chan|che khe"},
+    {"id": "mat_nk", "ten": "Mặt ngăn kéo", "nhom": "canh", "k": "front", "doan": "canh nk|mat nk|mat ngan keo"},
+    {"id": "canh_lat", "ten": "Cánh lật", "nhom": "canh", "k": "front", "doan": "canh lat", "mo": ["len", "xuong"]},
+    {"id": "canh_lua", "ten": "Cánh lùa", "nhom": "canh", "k": "front", "doan": "canh lua"},
+    {"id": "van_mat", "ten": "Ván mặt cố định", "nhom": "canh", "k": "front", "doan": "van mat|op mat"},
+    {"id": "nk_thanh", "ten": "Thành ngăn kéo", "nhom": "nk", "k": "body", "doan": "^n\\.? ?keo|thanh nk|hoi ngan keo"},
+    {"id": "nk_day", "ten": "Đáy ngăn kéo", "nhom": "nk", "k": "body", "doan": "day nk|day ngan keo"},
+    {"id": "hoi", "ten": "Hồi", "nhom": "thung", "k": "body", "doan": "^hoi"},
+    {"id": "noc", "ten": "Nóc", "nhom": "thung", "k": "body", "doan": "^noc"},
+    {"id": "day", "ten": "Đáy", "nhom": "thung", "k": "body", "doan": "^day"},
+    {"id": "dot_dd", "ten": "Đợt di động", "nhom": "thung", "k": "body", "doan": "^dot"},
+    {"id": "giang", "ten": "Giằng · xà", "nhom": "thung", "k": "body", "doan": "giang|^xa\\b|^thanh$"},
+    {"id": "hau", "ten": "Hậu", "nhom": "hau", "k": "body", "doan": "^hau"},
+    {"id": "canh_mo", "ten": "Cánh mở", "nhom": "canh", "k": "front", "doan": "^canh", "mo": ["trai", "phai"]},
+    {"id": "chan", "ten": "Chân · len chân", "nhom": "nep", "k": "plinth", "doan": "^chan|len chan"},
+    {"id": "truong", "ten": "Trương", "nhom": "nep", "k": "cap", "doan": "truong"},
+    {"id": "tran", "ten": "Trán", "nhom": "nep", "k": "cap", "doan": "^tran"},
+    {"id": "nep", "ten": "Nẹp", "nhom": "nep", "k": "cap", "doan": "^nep"},
+    {"id": "ban_le", "ten": "Bản lề", "nhom": "pk", "k": "acc", "doan": "ban le"},
+    {"id": "ray", "ten": "Ray", "nhom": "pk", "k": "acc", "doan": "^ray"},
+    {"id": "tay_nam", "ten": "Tay nắm · núm", "nhom": "pk", "k": "app", "doan": "tay nam|num"},
+    {"id": "thiet_bi", "ten": "Thiết bị", "nhom": "tb", "k": "app", "doan": "tu lanh|bep tu|lo nuong|may rua|hut mui|chau"},
+    {"id": "da", "ten": "Đá · ốp", "nhom": "da", "k": "stone", "doan": "^da\\b|op tuong"}
+  ]
+}

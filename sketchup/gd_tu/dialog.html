@@ -31,7 +31,7 @@
     for (const w of r.warns) { const k = w.msg.split(':')[0].replace(/ [\d.]+ mm$/, ''); if (!G.has(k)) G.set(k, []); G.get(k).push(w); }   // "Lấn 18 mm" / "Lấn 9 mm" chung nhóm "Lấn"
     if (r.unk.length) G.set('Chưa nhận diện (không phải khối hộp vuông trục)', [{msg: 'Chọn tất cả ' + r.unk.length + ' khối', ids: r.unk}]);
     $('st').innerHTML = s.ok + ' tấm nhận diện / ' + s.total + ' · ' + Object.entries(s.kinds).map(([k, v]) => ({body: 'thùng', front: 'cánh', cap: 'trán/nẹp', plinth: 'chân'}[k] || k) + ' ' + v).join(', ') +
-      (s.noMat ? '<br>' + s.noMat + ' tấm chưa gán vật liệu · ' : '<br>') + (s.noName ? s.noName + ' tấm chưa đặt tên' : '');
+      (s.noMat ? '<br>' + s.noMat + ' tấm chưa gán vật liệu · ' : '<br>') + (s.noLoai ? s.noLoai + ' tấm chưa phân loại' : '');
     const W = [];
     $('out').innerHTML = G.size ? [...G].map(([k, L]) => '<details' + (G.size < 4 ? ' open' : '') + '><summary>' + esc(k) + ' <b>' + L.length + '</b></summary><ul>' +
       L.map(w => '<li data-w="' + (W.push(w.ids) - 1) + '">' + esc(w.msg.startsWith(k + ':') ? w.msg.slice(k.length + 1).trim() : w.msg) + '</li>').join('') + '</ul></details>').join('') : '<div class="ok">Không có lỗi.</div>';

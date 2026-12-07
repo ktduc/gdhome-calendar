@@ -9,5 +9,5 @@ assets/
 docs/gd21/local/
 
 docs/gd23/local/
-sketchup/gd_soat/tu-core.js
+sketchup/gd_tu/tu-core.js
 sketchup/*.rbz

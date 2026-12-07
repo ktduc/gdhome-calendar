@@ -1,0 +1,123 @@
+# GD Tủ – lõi chung: bộ loại (loai.json), thẻ GD trên khối, tag chuẩn, menu.
+require 'json'
+
+module GDHome
+  module Tu
+    DIR = File.dirname(__FILE__)
+    MM = 25.4
+    DICT = 'GD'
+    SCHEMA = JSON.parse(File.read(File.join(DIR, 'loai.json'), encoding: 'UTF-8'))
+    LOAI = SCHEMA['loai'].map { |o| [o['id'], o] }.to_h
+    MO_TEN = { 'trai' => 'trái', 'phai' => 'phải', 'len' => 'lên', 'xuong' => 'xuống' }.freeze
+
+    # bỏ dấu tiếng Việt, chữ thường: "Hồi Trái" -> "hoi trai"
+    def self.norm(s)
+      s.to_s.unicode_normalize(:nfd).gsub(/\p{Mn}/, '').tr('đĐ', 'dD').downcase.strip
+    end
+
+    def self.inst?(e)
+      e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)
+    end
+
+    def self.label(e)
+      return e.name unless e.name.empty?
+      e.is_a?(Sketchup::ComponentInstance) ? e.definition.name.sub(/#\d+\z/, '') : ''
+    end
+
+    def self.loai_of(e)
+      e.get_attribute(DICT, 'loai')
+    end
+
+    # tag của nhóm: tạo nếu chưa có (màu theo nhóm, ký hiệu nét đứt), gom vào thư mục tag "GD" (SketchUp 2021+)
+    def self.tag(nhom)
+      model = Sketchup.active_model
+      g = SCHEMA['nhom'][nhom]
+      t = model.layers[g['tag']]
+      return t if t
+      t = model.layers.add(g['tag'])
+      t.color = Sketchup::Color.new(*g['mau'])
+      begin
+        t.line_style = model.line_styles['Dash'] if nhom == 'kh'
+      rescue StandardError
+        nil
+      end
+      begin
+        f = model.layers.folders.find { |x| x.name == 'GD' } || model.layers.add_folder('GD')
+        f.add_layer(t)
+      rescue StandardError
+        nil
+      end
+      t
+    end
+
+    def self.set_loai(e, id, mo = nil)
+      o = LOAI[id] or return
+      e.set_attribute(DICT, 'loai', id)
+      if mo then e.set_attribute(DICT, 'mo', mo) else e.delete_attribute(DICT, 'mo') end
+      e.layer = tag(o['nhom'])
+    end
+
+    def self.clear_loai(e)
+      e.attribute_dictionaries&.delete(DICT)
+      e.layer = Sketchup.active_model.layers[0] if e.layer.name.start_with?('GD-')
+    end
+
+    def self.op(name)
+      model = Sketchup.active_model
+      model.start_operation(name, true)
+      r = yield
+      model.commit_operation
+      r
+    rescue StandardError => ex
+      model.abort_operation
+      UI.messagebox("#{name}: lỗi #{ex.message}")
+      nil
+    end
+
+    def self.sel
+      Sketchup.active_model.selection.select { |e| inst?(e) }
+    end
+  end
+end
+
+%w[loai kyhieu soat].each { |f| require File.join(GDHome::Tu::DIR, f) }
+
+module GDHome
+  module Tu
+    unless file_loaded?(__FILE__)
+      # chuột phải: GD Tủ > Gán loại (theo nhóm) / tự phân loại / ký hiệu
+      UI.add_context_menu_handler do |menu|
+        next if sel.empty?
+        m = menu.add_submenu('GD Tủ')
+        g = m.add_submenu('Gán loại')
+        SCHEMA['nhom'].each do |nk, nv|
+          ls = SCHEMA['loai'].select { |o| o['nhom'] == nk }
+          next if ls.empty?
+          sm = g.add_submenu(nv['ten'])
+          ls.each do |o|
+            if o['mo']
+              o['mo'].each { |mo| sm.add_item("#{o['ten']} #{MO_TEN[mo]}") { op('GD: gán loại') { sel.each { |e| set_loai(e, o['id'], mo) } } } }
+            else
+              sm.add_item(o['ten']) { op('GD: gán loại') { sel.each { |e| set_loai(e, o['id']) } } }
+            end
+          end
+        end
+        m.add_item('Tự phân loại (chỗ chưa gán)') { auto_report(sel) }
+        m.add_item('Vẽ ký hiệu cánh + bản lề') { ky_hieu_report(sel) }
+        m.add_item('Bỏ phân loại') { op('GD: bỏ phân loại') { sel.each { |e| clear_loai(e) } } }
+      end
+      mm = UI.menu('Extensions').add_submenu('GD Tủ')
+      mm.add_item('Soát model') { show }
+      mm.add_item('Tự phân loại cả model') { auto_report(Sketchup.active_model.entities.select { |e| inst?(e) }) }
+      mm.add_item('Vẽ ký hiệu cánh + bản lề cả model') { ky_hieu_report(Sketchup.active_model.entities.select { |e| inst?(e) }) }
+      mm.add_item('Xem màu theo loại (bật / tắt)') { toggle_color }
+      tb = UI::Toolbar.new('GD Tủ')
+      cmd = UI::Command.new('GD Soát tủ') { show }
+      cmd.tooltip = 'Soát tủ theo luật GD HOME'
+      cmd.small_icon = cmd.large_icon = File.join(DIR, 'icon.svg')
+      tb.add_item(cmd)
+      tb.restore
+      file_loaded(__FILE__)
+    end
+  end
+end

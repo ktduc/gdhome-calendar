@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 globalThis.GDCabinet = require('../tu-core.js');
-const S = require('../sketchup/gd_soat/su-soat.js');
+const S = require('../sketchup/gd_tu/su-soat.js');
 
 // tấm hộp vuông trục, toạ độ SketchUp (z đứng), mm
 let id = 0;
@@ -38,4 +38,16 @@ test('GD Soát: khổ ván, cánh rộng, ngăn kéo rộng, khối lạ', () =>
   assert.equal(r.unk.length, 1);
   assert.equal(S.kind({n: 'Chân'}), 'plinth');
   assert.equal(S.kind({n: 'Trán 1'}), 'cap');
+});
+
+// bộ loại dùng chung (Ruby đọc): mỗi loại có nhóm + k hợp lệ, mẫu tên đoán đúng các tên hay gặp (file mẫu DC + web)
+test('GD Tủ loai.json: nhóm, k, mẫu tên', () => {
+  const J = require('../sketchup/gd_tu/loai.json');
+  const K = new Set(['body', 'front', 'cap', 'plinth', 'acc', 'app', 'stone']);
+  for (const o of J.loai) { assert.ok(J.nhom[o.nhom], o.id); assert.ok(K.has(o.k), o.id); new RegExp(o.doan); }
+  const norm = s => s.normalize('NFD').replace(/\p{Mn}/gu, '').replace(/[đĐ]/g, 'd').toLowerCase().trim().replace(/[#\d]+$/, '').trim();
+  const guess = s => (J.loai.find(o => new RegExp(o.doan).test(norm(s))) || {}).id;
+  const cases = {'Hồi Trái': 'hoi', 'hồi phải': 'hoi', 'HoiGiua1': 'chia_hoi', 'Nóc': 'noc', 'đáy': 'day', 'Hậu': 'hau', 'Cánh 1': 'canh_mo', 'Cánh NK': 'mat_nk',
+    'N.kéo': 'nk_thanh', 'Tay Móc Dưới': 'tay_moc', 'Thanh chắn': 'tay_moc', 'Chân': 'chan', 'Trán 2': 'tran', 'Trương': 'truong', 'xà': 'giang', 'Nẹp': 'nep', 'Đợt cố định': 'dot_cd', 'Đáy ngăn kéo': 'nk_day'};
+  for (const [n, id] of Object.entries(cases)) assert.equal(guess(n), id, n);
 });
