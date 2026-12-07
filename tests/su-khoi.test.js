@@ -1,0 +1,27 @@
+const test = require('node:test');
+const assert = require('node:assert');
+globalThis.GDCabinet = require('../tu-core.js');
+globalThis.GDModule = require('../tu-mod.js');
+globalThis.GDLoai = require('../sketchup/gd_tu/loai.json');
+const K = require('../sketchup/gd_tu/khoi.js');
+
+// khối bao đặt lệch gốc để kiểm dịch toạ độ
+const ENV = {cao: [100, 200, 0, 1300, 800, 2700], thap: [0, 0, 0, 900, 600, 850], treo: [0, 0, 1500, 800, 350, 1900]};
+for (const t of Object.keys(ENV)) for (const cfg of [{}, {lot: true}, {khe: true}, {nk: 3}, {lot: true, khe: true, da: true}]) {
+  test('GD Khối: ' + t + ' ' + JSON.stringify(cfg) + ' vừa khít khối bao, đủ loại, cánh có chiều mở', () => {
+    const e = ENV[t], r = K.plan(e, {t, ...cfg});
+    assert.ok(r.parts.length > 5);
+    const body = r.parts.filter(p => p.k !== 'app');   // tay nắm nhô trước mặt cánh, ngoài khối bao
+    for (const p of body) for (let a = 0; a < 3; a++) {
+      assert.ok(p.p[a] >= e[a] - 0.6 && p.p[a + 3] <= e[a + 3] + 0.6, p.n + ' ra ngoài khối bao trục ' + a + ': ' + p.p);
+      assert.ok(p.p[a + 3] > p.p[a], p.n + ' kích thước ≤ 0');
+    }
+    const mx = a => Math.max(...body.map(p => p.p[a + 3])), mn = a => Math.min(...body.map(p => p.p[a]));
+    assert.ok(Math.abs(mn(1) - e[1]) < 0.6, 'mặt trước chạm mặt -Y khối bao');
+    assert.ok(Math.abs(mx(2) - e[5]) < 0.6, 'đỉnh chạm nóc khối bao');
+    for (const p of r.parts) assert.ok(p.loai, 'chưa có loại: ' + p.n);
+    for (const p of r.parts.filter(p => p.loai === 'canh_mo')) assert.ok(['trai', 'phai'].includes(p.mo), 'cánh thiếu chiều mở');
+    if (cfg.nk) assert.ok(r.parts.some(p => p.loai === 'mat_nk'));
+    assert.ok(!r.parts.some(p => p.n === 'Bản lề'));
+  });
+}

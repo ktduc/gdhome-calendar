@@ -80,15 +80,17 @@ module GDHome
   end
 end
 
-%w[loai kyhieu soat].each { |f| require File.join(GDHome::Tu::DIR, f) }
+%w[loai kyhieu soat khoi].each { |f| require File.join(GDHome::Tu::DIR, f) }
 
 module GDHome
   module Tu
     unless file_loaded?(__FILE__)
       # chuột phải: GD Tủ > Gán loại (theo nhóm) / tự phân loại / ký hiệu
       UI.add_context_menu_handler do |menu|
-        next if sel.empty?
+        next if Sketchup.active_model.selection.empty?
         m = menu.add_submenu('GD Tủ')
+        m.add_item('Dựng / đổi loại tủ (bảng GD Khối)…') { show_khoi }
+        next if sel.empty?
         g = m.add_submenu('Gán loại')
         SCHEMA['nhom'].each do |nk, nv|
           ls = SCHEMA['loai'].select { |o| o['nhom'] == nk }
@@ -107,6 +109,7 @@ module GDHome
         m.add_item('Bỏ phân loại') { op('GD: bỏ phân loại') { sel.each { |e| clear_loai(e) } } }
       end
       mm = UI.menu('Extensions').add_submenu('GD Tủ')
+      mm.add_item('Khối tủ (bảng GD Khối)') { show_khoi }
       mm.add_item('Soát model') { show }
       mm.add_item('Tự phân loại cả model') { auto_report(Sketchup.active_model.entities.select { |e| inst?(e) }) }
       mm.add_item('Vẽ ký hiệu cánh + bản lề cả model') { ky_hieu_report(Sketchup.active_model.entities.select { |e| inst?(e) }) }
@@ -116,6 +119,10 @@ module GDHome
       cmd.tooltip = 'Soát tủ theo luật GD HOME'
       cmd.small_icon = cmd.large_icon = File.join(DIR, 'icon.svg')
       tb.add_item(cmd)
+      ck = UI::Command.new('GD Khối tủ') { show_khoi }
+      ck.tooltip = 'Chọn khối hộp, tick loại tủ, dựng tủ trong khối bao'
+      ck.small_icon = ck.large_icon = File.join(DIR, 'icon-khoi.svg')
+      tb.add_item(ck)
       tb.restore
       file_loaded(__FILE__)
     end

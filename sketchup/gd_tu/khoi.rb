@@ -1,0 +1,130 @@
+# GD Tủ – khối bao: mỗi tủ là 1 group có khối hộp vô hình bao trọn (GD.env, mm, toạ độ trong group). Chọn nhiều khối, tick loại tủ -> dựng tủ
+# bên trong theo engine tủ module của web (khoi.js chạy trong hộp thoại). Đổi loại / kéo giãn khối rồi Dựng lại = thay khối nhanh, giữ nguyên khối bao.
+module GDHome
+  module Tu
+    @ksel = []
+
+    def self.solid(ents, p)
+      x0, y0, z0, x1, y1, z1 = p.map { |v| v.to_f / MM }
+      return nil if x1 - x0 < 0.004 || y1 - y0 < 0.004 || z1 - z0 < 0.004
+      f = ents.add_face([x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0])
+      f.reverse! if f.normal.z > 0
+      f.pushpull(-(z1 - z0))
+      f
+    end
+
+    # khối bao (mm, trong group, đã nhân tỉ lệ kéo giãn)
+    def self.env_of(e)
+      s = scale3(e.transformation)
+      env = e.get_attribute(DICT, 'env')
+      unless env
+        b = e.definition.bounds
+        env = (b.min.to_a + b.max.to_a).map { |v| v * MM }
+      end
+      env.each_with_index.map { |v, i| (v * s[i % 3]).round(1) }
+    end
+
+    def self.cfg_of(e)
+      JSON.parse(e.get_attribute(DICT, 'khoi') || 'null')
+    rescue StandardError
+      nil
+    end
+
+    def self.loose_solids
+      Sketchup.active_model.selection.grep(Sketchup::Face).map(&:all_connected).uniq { |c| c.map(&:entityID).min }
+    end
+
+    def self.sel_info
+      @ksel = sel
+      { items: @ksel.each_with_index.map { |e, i| { i: i, name: label(e), env: env_of(e), cfg: cfg_of(e) } }, loose: loose_solids.size, loai: SCHEMA }
+    end
+
+    # khối vẽ rời (mặt chưa group): mỗi cụm mặt liền nhau thành 1 group khối bao
+    def self.prep
+      op('GD: gom khối bao') do
+        model = Sketchup.active_model
+        gs = loose_solids.map { |c| model.active_entities.add_group(c) }
+        model.selection.add(gs)
+      end
+    end
+
+    def self.build_one(e, it)
+      e.make_unique
+      t = e.transformation
+      if scale3(t).any? { |v| (v - 1).abs > 1e-6 } # kéo giãn: bỏ tỉ lệ, kích thước đã nằm trong env
+        e.transformation = Geom::Transformation.axes(t.origin, t.xaxis.normalize, t.yaxis.normalize, t.zaxis.normalize)
+      end
+      ents = e.definition.entities
+      ents.clear!
+      env = it['env']
+      bx = ents.add_group
+      solid(bx.entities, env)
+      bx.name = 'GD Khối bao'
+      bx.set_attribute(DICT, 'bao', 1)
+      bx.hidden = true
+      it['parts'].each do |p|
+        g = ents.add_group
+        unless solid(g.entities, p['p'])
+          g.erase!
+          next
+        end
+        g.name = p['n']
+        set_loai(g, p['loai'], p['mo']) if p['loai'] && LOAI[p['loai']]
+      end
+      e.name = it['name']
+      e.set_attribute(DICT, 'khoi', it['cfg'].to_json)
+      e.set_attribute(DICT, 'env', env)
+      e.layer = Sketchup.active_model.layers[0]
+    end
+
+    def self.build(items)
+      model = Sketchup.active_model
+      list = items.map { |it| [@ksel[it['i']], it] }.select { |e, _| e&.valid? }
+      op('GD: dựng tủ') do
+        list.each { |e, it| build_one(e, it) }
+        ky_hieu(list.map(&:first), model.active_entities, model.edit_transform, nil, { canh: 0, bl: 0, mo: 0 })
+      end
+      list.size
+    end
+
+    class SelObs < Sketchup::SelectionObserver
+      def onSelectionBulkChange(_s)
+        GDHome::Tu.push_sel
+      end
+
+      def onSelectionCleared(_s)
+        GDHome::Tu.push_sel
+      end
+
+      def onSelectionAdded(_s, _e)
+        GDHome::Tu.push_sel
+      end
+
+      def onSelectionRemoved(_s, _e)
+        GDHome::Tu.push_sel
+      end
+    end
+
+    def self.push_sel
+      @kdlg&.visible? && @kdlg.execute_script("GDKhoiUI.sel(#{sel_info.to_json})")
+    end
+
+    def self.show_khoi
+      return @kdlg.bring_to_front if @kdlg&.visible?
+      @kdlg = UI::HtmlDialog.new(dialog_title: 'GD Khối tủ', preferences_key: 'GDHome.Khoi', width: 380, height: 640,
+                                 style: UI::HtmlDialog::STYLE_DIALOG)
+      @kdlg.set_file(File.join(DIR, 'khoi.html'))
+      @kdlg.add_action_callback('sel') { |_c| push_sel }
+      @kdlg.add_action_callback('prep') { |_c| prep; push_sel }
+      @kdlg.add_action_callback('build') do |_c, s|
+        n = build(JSON.parse(s))
+        @kdlg.execute_script("GDKhoiUI.done(#{n})")
+        push_sel
+      end
+      @sobs ||= SelObs.new
+      Sketchup.active_model.selection.add_observer(@sobs)
+      @kdlg.set_on_closed { Sketchup.active_model.selection.remove_observer(@sobs) }
+      @kdlg.show
+    end
+  end
+end

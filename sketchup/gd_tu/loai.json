@@ -13,19 +13,19 @@
   },
   "loai": [
     {"id": "chia_hoi", "ten": "Chia hồi", "nhom": "thung", "k": "body", "doan": "chia hoi|hoi ?giua"},
-    {"id": "dot_cd", "ten": "Đợt cố định", "nhom": "thung", "k": "body", "doan": "dot co dinh"},
-    {"id": "tay_moc", "ten": "Thanh che khe móc", "nhom": "thung", "k": "body", "doan": "tay moc|thanh chan|che khe"},
+    {"id": "dot_cd", "ten": "Đợt cố định", "nhom": "thung", "k": "body", "doan": "dot co dinh|dot tren ngan keo|noc thung duoi"},
+    {"id": "tay_moc", "ten": "Thanh che khe móc", "nhom": "thung", "k": "body", "doan": "tay moc|thanh chan|che khe|chan khe"},
     {"id": "mat_nk", "ten": "Mặt ngăn kéo", "nhom": "canh", "k": "front", "doan": "canh nk|mat nk|mat ngan keo"},
     {"id": "canh_lat", "ten": "Cánh lật", "nhom": "canh", "k": "front", "doan": "canh lat", "mo": ["len", "xuong"]},
     {"id": "canh_lua", "ten": "Cánh lùa", "nhom": "canh", "k": "front", "doan": "canh lua"},
     {"id": "van_mat", "ten": "Ván mặt cố định", "nhom": "canh", "k": "front", "doan": "van mat|op mat"},
-    {"id": "nk_thanh", "ten": "Thành ngăn kéo", "nhom": "nk", "k": "body", "doan": "^n\\.? ?keo|thanh nk|hoi ngan keo"},
+    {"id": "nk_thanh", "ten": "Thành ngăn kéo", "nhom": "nk", "k": "body", "doan": "^n\\.? ?keo|thanh nk|(hoi|dau|hau) ngan keo"},
     {"id": "nk_day", "ten": "Đáy ngăn kéo", "nhom": "nk", "k": "body", "doan": "day nk|day ngan keo"},
     {"id": "hoi", "ten": "Hồi", "nhom": "thung", "k": "body", "doan": "^hoi"},
-    {"id": "noc", "ten": "Nóc", "nhom": "thung", "k": "body", "doan": "^noc"},
+    {"id": "noc", "ten": "Nóc", "nhom": "thung", "k": "body", "doan": "^noc|^mat tren"},
     {"id": "day", "ten": "Đáy", "nhom": "thung", "k": "body", "doan": "^day"},
     {"id": "dot_dd", "ten": "Đợt di động", "nhom": "thung", "k": "body", "doan": "^dot"},
-    {"id": "giang", "ten": "Giằng · xà", "nhom": "thung", "k": "body", "doan": "giang|^xa\\b|^thanh$"},
+    {"id": "giang", "ten": "Giằng · xà", "nhom": "thung", "k": "body", "doan": "giang|^xa\\b|^thanh$|lien ket"},
     {"id": "hau", "ten": "Hậu", "nhom": "hau", "k": "body", "doan": "^hau"},
     {"id": "canh_mo", "ten": "Cánh mở", "nhom": "canh", "k": "front", "doan": "^canh", "mo": ["trai", "phai"]},
     {"id": "chan", "ten": "Chân · len chân", "nhom": "nep", "k": "plinth", "doan": "^chan|len chan"},
@@ -36,6 +36,6 @@
     {"id": "ray", "ten": "Ray", "nhom": "pk", "k": "acc", "doan": "^ray"},
     {"id": "tay_nam", "ten": "Tay nắm · núm", "nhom": "pk", "k": "app", "doan": "tay nam|num"},
     {"id": "thiet_bi", "ten": "Thiết bị", "nhom": "tb", "k": "app", "doan": "tu lanh|bep tu|lo nuong|may rua|hut mui|chau"},
-    {"id": "da", "ten": "Đá · ốp", "nhom": "da", "k": "stone", "doan": "^da\\b|op tuong"}
+    {"id": "da", "ten": "Đá · ốp", "nhom": "da", "k": "stone", "doan": "^da\\b|mat da|op tuong"}
   ]
 }

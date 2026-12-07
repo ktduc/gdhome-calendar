@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>GD Khối tủ</title>
+<style>
+  body { font: 13px/1.45 "Segoe UI", Arial, sans-serif; margin: 0; color: #222; }
+  section { padding: 10px 12px; border-bottom: 1px solid #e5e5e5; }
+  h3 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; color: #7a1f2b; letter-spacing: .03em; }
+  label { display: block; padding: 2px 0; cursor: pointer; }
+  .row { display: flex; gap: 14px; flex-wrap: wrap; }
+  #list { max-height: 150px; overflow: auto; color: #444; }
+  #list div { padding: 1px 0; }
+  button { background: #7a1f2b; color: #fff; border: 0; border-radius: 4px; padding: 8px 14px; font: inherit; cursor: pointer; width: 100%; }
+  button:disabled { background: #bbb; cursor: default; }
+  #msg { padding: 8px 12px; color: #555; white-space: pre-line; }
+  .warn { color: #a5521b; }
+</style>
+</head>
+<body>
+<section><h3>Khối đang chọn</h3><div id="list">Chọn các khối hộp (group) trong SketchUp.</div></section>
+<section><h3>Loại tủ</h3>
+  <label><input type="radio" name="t" value="cao" checked> Tủ cao kịch trần</label>
+  <label><input type="radio" name="t" value="thap"> Tủ thấp</label>
+  <label><input type="radio" name="t" value="treo"> Tủ treo</label>
+</section>
+<section><h3>Tuỳ chọn</h3>
+  <div class="row">
+    <label><input type="checkbox" id="lot"> Lọt hồi</label>
+    <label><input type="checkbox" id="khe"> Khe móc</label>
+    <label><input type="checkbox" id="chan" checked> Có chân</label>
+    <label><input type="checkbox" id="kho" checked> Có kho (tủ cao)</label>
+    <label><input type="checkbox" id="da"> Mặt đá (tủ thấp)</label>
+  </div>
+  <label>Ô dưới: <select id="nk"><option value="0">Cánh mở (tự động)</option>
+    <option value="1">1 ngăn kéo</option><option value="2">2 ngăn kéo</option><option value="3">3 ngăn kéo</option><option value="4">4 ngăn kéo</option></select></label>
+</section>
+<section><button id="go" disabled>Dựng tủ</button></section>
+<div id="msg"></div>
+<script>/* SketchUp 2020-2023 chạy Chromium cũ: thiếu Object.hasOwn, Array/String.at */ Object.hasOwn = Object.hasOwn || ((o, k) => Object.prototype.hasOwnProperty.call(o, k)); for (const C of [Array, String]) C.prototype.at = C.prototype.at || function (i) { i = Math.trunc(i) || 0; return this[i < 0 ? this.length + i : i]; };</script>
+<script src="tu-core.js"></script>
+<script src="tu-mod.js"></script>
+<script src="khoi.js"></script>
+<script>
+  const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
+  let S = {items: [], loose: 0}, pending = false;
+  const cfg = () => ({t: document.querySelector('[name=t]:checked').value, lot: $('lot').checked, khe: $('khe').checked, chan: $('chan').checked, kho: $('kho').checked, da: $('da').checked, nk: +$('nk').value});
+  const setCfg = c => { if (!c) return; const r = document.querySelector('[name=t][value="' + c.t + '"]'); if (r) r.checked = true;
+    for (const k of ['lot', 'khe', 'da']) $(k).checked = !!c[k]; for (const k of ['chan', 'kho']) $(k).checked = c[k] !== false; $('nk').value = c.nk || 0; };
+  function build() {
+    const c = cfg(), out = [], warns = [];
+    for (const it of S.items) { const r = GDKhoi.plan(it.env, c); out.push({i: it.i, env: it.env, cfg: c, name: r.name, parts: r.parts}); for (const w of r.warns) warns.push((it.name || r.name) + ': ' + w); }
+    $('msg').innerHTML = 'Đang dựng ' + out.length + ' khối…' + (warns.length ? '<div class="warn">' + warns.map(esc).join('<br>') + '</div>' : '');
+    sketchup.build(JSON.stringify(out));
+  }
+  $('go').onclick = () => { if (S.loose) { pending = true; sketchup.prep(); } else build(); };
+  window.GDKhoiUI = {
+    sel(d) {
+      if (d.loai && !window.GDLoai) window.GDLoai = d.loai;
+      S = d;
+      const n = d.items.length + d.loose;
+      $('list').innerHTML = n ? d.items.map(it => { const e = it.env, w = [e[3] - e[0], e[4] - e[1], e[5] - e[2]].map(Math.round);
+        return '<div>' + esc(it.name || 'Khối') + ' · ' + w.join(' × ') + (it.cfg ? ' · đã dựng' : '') + '</div>'; }).join('') + (d.loose ? '<div>' + d.loose + ' khối vẽ rời (sẽ gom thành group)</div>' : '') : 'Chọn các khối hộp (group) trong SketchUp.';
+      $('go').disabled = !n; $('go').textContent = n ? 'Dựng tủ vào ' + n + ' khối' : 'Dựng tủ';
+      if (d.items.length === 1 && d.items[0].cfg) setCfg(d.items[0].cfg);
+      if (pending && !d.loose) { pending = false; build(); }
+    },
+    done(n) { $('msg').innerHTML = 'Đã dựng ' + n + ' tủ. Muốn đổi loại: chọn lại khối, tick loại khác, bấm Dựng.' + ($('msg').querySelector('.warn') ? $('msg').querySelector('.warn').outerHTML : ''); }
+  };
+  window.onload = () => window.sketchup && sketchup.sel();
+</script>
+</body>
+</html>

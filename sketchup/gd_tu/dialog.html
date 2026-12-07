@@ -20,6 +20,7 @@
 <body>
 <header><button id="go">Soát model</button><div id="st">Bấm "Soát model" để đọc toàn bộ tấm đang hiện.</div></header>
 <main id="out"></main>
+<script>/* SketchUp 2020-2023 chạy Chromium cũ: thiếu Object.hasOwn, Array/String.at */ Object.hasOwn = Object.hasOwn || ((o, k) => Object.prototype.hasOwnProperty.call(o, k)); for (const C of [Array, String]) C.prototype.at = C.prototype.at || function (i) { i = Math.trunc(i) || 0; return this[i < 0 ? this.length + i : i]; };</script>
 <script src="tu-core.js"></script>
 <script src="su-soat.js"></script>
 <script>
