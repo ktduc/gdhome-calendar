@@ -102,6 +102,7 @@ module GDHome
 
     def self.show_bep(kind = 'bep')
       web_wake
+      styles_off
       t = bep_sel || (kind == 'mod' ? box_sel : nil)
       @bkind = kind
       @bep_top = t if t

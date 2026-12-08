@@ -101,6 +101,7 @@ module GDHome
             (@link_pick if @link_pick&.valid? && @link_pick.get_attribute(DICT, 'web').to_s.then { |w| w.empty? || w == id })
         keep = @bep_top   # nhóm hộp thoại "Tủ (như web)" đang sửa: web dựng xong trả lại, không cướp
         @bep_top = t
+        styles_off
         n = bep_sync(d)
         @link_pick = nil
         @bep_top.set_attribute(DICT, 'web', id) if @bep_top&.valid? && !id.empty?

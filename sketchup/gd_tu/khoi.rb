@@ -13,6 +13,23 @@ module GDHome
       f
     end
 
+    # mặt cong (hồi bo, chân bo, đá bo…): cạnh giữa 2 mặt gần phẳng nhau làm mềm + mịn -> nhìn liền cung, không lộ từng đoạn
+    def self.smooth(ents)
+      ents.grep(Sketchup::Edge).each do |e|
+        fs = e.faces
+        next unless fs.size == 2
+        a = fs[0].normal.angle_between(fs[1].normal)
+        a = Math::PI - a if a > Math::PI / 2   # 2 mặt ngược hướng pháp tuyến
+        e.soft = e.smooth = true if a > 1e-3 && a < 25.degrees
+      end
+    end
+
+    # mô hình làm hồ sơ: tắt nét Profiles của style (nét viền đậm làm bẩn hình / bản vẽ) – chạy mỗi lần mở / dựng bằng plugin
+    def self.styles_off
+      ro = Sketchup.active_model.rendering_options
+      ro['DrawSilhouettes'] = false if ro['DrawSilhouettes']
+    end
+
     # tấm theo dữ liệu khoi.js / khoang.js: hộp, đa giác mặt bằng đùn theo cao (pl: tấm bo), hộp vát 13 × 13 mép trên / dưới mặt sau (cf: khe móc)
     def self.part(ents, p)
       if p['sub']   # cánh nhiều mảnh (khung huỳnh, lõi pano, ghép chéo): mỗi mảnh 1 group con, không dính mặt nhau
@@ -38,6 +55,7 @@ module GDHome
         f = ents.add_face(pts)
         f.reverse! if f.normal.z > 0
         f.pushpull(-(z1 - z0))
+        smooth(ents)
         return f
       end
       if p['pf']   # tiết diện (y, z) đùn theo x: hồi khấu chân
@@ -542,6 +560,7 @@ module GDHome
     end
 
     def self.show_khoi
+      styles_off
       return @kdlg.bring_to_front if @kdlg&.visible?
       @kdlg = UI::HtmlDialog.new(dialog_title: 'GD Khối tủ', preferences_key: 'GDHome.Khoi', width: 380, height: 640,
                                  style: UI::HtmlDialog::STYLE_DIALOG)

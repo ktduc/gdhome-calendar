@@ -614,7 +614,7 @@
   // Khối có thêm: fp (mảnh đa giác ghép chéo), fh (pano phẳng: lòng lõm), cr (lõi không bị che), glass, cf (vát), hl (loại bản lề), hk (tay nắm 'bar' | 'knob' | 'cup') – 2D vẽ theo các cờ này (view.shapeV).
   const atF = (f, u, v) => [f.o[0] + f.a[0] * u + f.d[0] * v, f.o[1] + f.a[1] * u + f.d[1] * v];
   function doorKit(c) {
-    const K = METHOD.panel, {P, f, O, CB, a, b, yd, y1, xa, xb, up} = c, FV = CB + K, INL = c.INL || 0, INR = c.INR || 0, G = ((c.hingeLot ?? O.lot) ? Math.max(3, O.gap | 0) : O.gap | 0) / 2, IN = O.lot ? K : 0, fix = [], nb = [], kt = [], kb = [], CF = 13;
+    const K = METHOD.panel, {P, f, O, CB, a, b, yd, y1, xa, xb, up} = c, FV = CB + K, INL = c.INL || 0, INR = c.INR || 0, G = (O.gap | 0) / 2,   /* khe cánh: đúng số người chọn, mặc định 0 – mô hình hồ sơ, không tự thêm khe kể cả lọt hồi (anh Đức 08/12/2026) */ IN = O.lot ? K : 0, fix = [], nb = [], kt = [], kb = [], CF = 13;
     const near = z => fix.some(v => Math.abs(v - z) < 1), fin = {}, addFix = (z, below, above) => { fix.push(z); fin[z] = [below, above]; }, fi = (z, i) => O.lot ? (fin[fix.find(v => Math.abs(v - z) < 1)] ?? [IN, IN])[i] : 0;   // lọt: cánh lùi theo tấm ngang kề nó
     const onA = (z, L) => L.some(v => Math.abs(v - z) < 1);
     const cfw = (ax, end) => { const ux = Math.abs(f.a[0]) > .5, dx = Math.abs(f.d[0]) > .5;

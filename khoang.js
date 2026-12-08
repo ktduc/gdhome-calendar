@@ -90,7 +90,9 @@
     }
     const NK_MAX = num(o.nkmax, 1300), NW = num(o.nw, 45), MAT = num(o.mat, 70), zw = +o.zw || 0, room = NK_MAX - zw - z0;
     if (room < NK_MIN) return no('Khoang này cao ' + Math.round(zw + z0) + ' so với sàn – ngăn kéo chỉ đặt thấp hơn ' + NK_MAX);
-    const top = Math.min(z1, z0 + room), hh = (top - z0) / n;
+    let top = Math.min(z1, z0 + room);
+    if (z1 - top < T + 60) top = z1;   // ngăn kéo luôn có tấm che bên trên: sát nóc thì nóc che, còn chỗ thì đợt trên ngăn kéo
+    const hh = (top - z0) / n;
     if (hh < NK_MIN) return no('Mỗi ngăn kéo ' + Math.round(hh) + ' < ' + NK_MIN + (top < z1 ? ' (đỉnh ngăn kéo ≤ ' + NK_MAX + ' so với sàn)' : ''));
     const mode = !F.length ? 'ngoai' : o.thay ? 'thay' : 'trong', shelf = top < z1 - T - 60;
     const Fy0 = Math.min(...F.map(b => b.y[0])), Rg = F.length && {x: [Math.min(...F.map(b => b.x[0])), Math.max(...F.map(b => b.x[1]))], y: [Fy0, Math.max(...F.map(b => b.y[1]))], z: [Math.min(...F.map(b => b.z[0])), Math.max(...F.map(b => b.z[1]))]};

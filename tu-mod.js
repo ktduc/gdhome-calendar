@@ -176,7 +176,7 @@
       if (on(m, 'day')) put(f, ua, ub, vn, d, L.yb, L.yb + K, 'body', 'Đáy', id);
       if (on(m, 'noc') && !cut?.noc) { if (cover) put(f, u0, u1, 0, dF, L.top - K, L.top, 'body', 'Mặt trên', id); else put(f, ua, ub, vn, TL ? fv : d, L.top - K, L.top, 'body', 'Nóc', id); }   // lọt hồi tủ cao có trương: cánh phủ cả nóc, nóc dừng sau lưng cánh
       const hK = bv ? K : 0;   // hậu lọt: nằm giữa đáy và nóc
-      if (Kz != null) { put(f, ua, ub, vn, d, Kz - K, Kz, 'body', 'Nóc thùng dưới', id); put(f, ua, ub, vn, d, Kz, Kz + K, 'body', 'Đáy kho', id); if (vb) { put(f, ua, ub, bv, bv + bt, L.yb + hK, Kz - hK, 'body', 'Hậu', id); put(f, ua, ub, bv, bv + bt, Kz + hK, L.top - hK, 'body', 'Hậu kho', id); } }
+      if (Kz != null) { put(f, ua, ub, vn, LOT ? d - K - (st.opt.khe ? K : 0) : d, Kz - K, Kz, 'body', 'Nóc thùng dưới', id); put(f, ua, ub, vn, LOT ? d - K - (st.opt.khe ? K : 0) : d, Kz, Kz + K, 'body', 'Đáy kho', id);   /* lọt hồi: tấm giữa 2 hàng cánh lùi sau cánh – chỉ hồi / đáy / nóc ngoài lộ */ if (vb) { put(f, ua, ub, bv, bv + bt, L.yb + hK, Kz - hK, 'body', 'Hậu', id); put(f, ua, ub, bv, bv + bt, Kz + hK, L.top - hK, 'body', 'Hậu kho', id); } }
       else if (vb) put(f, ua, ub, bv, bv + bt, L.yb + hK, bv ? (cover ? yh : L.top - K) : yh, 'body', 'Hậu', id);
       if (m.t !== 'treo' && on(m, 'chan')) put(f, m.cp ? u0 : ua, m.cp ? u1 : ub, cv - K, cv, 0, L.yb, 'body', 'Chân', id);   // chân cùng vật liệu thùng, thụt 18 sau thùng (hoặc m.cl sau mặt cánh)
       if (tall && on(m, 'tr')) { put(f, Math.max(nb.t0 ?? -1e9, dF - K < d - .5 && hl && !nb.l ? ua : u0), dF - K < d - .5 && hr && !nb.r ? ub : u1, dF - K, dF, L.top, st.ceil, 'cap', 'Trương', id); put(f, Math.max(nb.t0 ?? -1e9, ua), ub, dF - K - 50, dF - K, L.top, L.top + K, 'body', 'Thanh liên kết trương', id); }   // nẹp gia cố rộng 50   // thanh nằm trên nóc bắt vít trương
@@ -192,14 +192,14 @@
         put(f, a2 + K, b2 - K, v0, v1 - K, z0 + 10, z0 + 19, 'body', 'Đáy ngăn kéo', id); };
       const nk = m.ins.find(i => i.t === 'nk'), nkN = nk ? nk.at : 0, yz = nk ? Math.min(yF + nkN * nk.h, y1) : yF;
       if (nk) {
-        const hh = (yz - yF) / nkN, NK = kit(f, id, id.cw ?? id[0], {CB: fv, a: fu0, b: fu1, yd: yF, y1: LOT && yz < y1 - K ? yz - K : yz, xa: ua, xb: ub, rail: !LOT && yz < y1 - K}), a2 = ua + 13, b2 = ub - 13, RL = Math.max(250, Math.floor((fv - vb - 40) / 50) * 50), v1 = fv - 2, v0 = v1 - RL;
+        const hh = (yz - yF) / nkN, NK = kit(f, id, id.cw ?? id[0], {CB: fv, a: fu0, b: fu1, yd: yF, y1: yz, xa: ua, xb: ub, rail: !LOT && yz < y1 - K}), a2 = ua + 13, b2 = ub - 13, RL = Math.max(250, Math.floor((fv - vb - 40) / 50) * 50), v1 = fv - 2, v0 = v1 - RL;
         for (let i = 0; i < nkN; i++) {
           const z0 = Math.max(yF + i * hh, L.yb + K) + 20, z1 = yF + (i + 1) * hh - 50;
-          NK.door(fu0, fu1, yF + i * hh, LOT && i === nkN - 1 && yz < y1 - K ? yz - K : yF + (i + 1) * hh, 'Mặt ngăn kéo', 't', 'r', true);   // lọt hồi: mặt trên cùng dừng dưới đợt trên ngăn kéo
+          NK.door(fu0, fu1, yF + i * hh, yF + (i + 1) * hh, 'Mặt ngăn kéo', 't', 'r', true);   // mặt ngăn kéo liền cánh trên (khe 0), đợt trên ngăn kéo lùi sau mặt
           if (z1 - z0 < 60) continue;
           dbox(z0, z1);
         }
-        if (yz < y1 - K) put(f, ua, ub, vb, d, yz - K, yz, 'body', 'Đợt trên ngăn kéo', id);
+        if (yz < y1 - K) put(f, ua, ub, vb, fv - (LOT && st.opt.khe ? K : 0), yz - K, yz, 'body', 'Đợt trên ngăn kéo', id);   // che ngăn kéo + để đồ, không lộ ra ngoài mặt cánh
       }
       const yA = nk ? yz : L.yb + K;
       const cs = m.ins.filter(i => i.t === 'chia').map(i => u0 + i.at).filter(u => u > ua + K && u < ub - K).sort((a, b) => a - b);
@@ -208,7 +208,7 @@
       const dn = m.dn || DK[id.join()] || 0, dk = on(m, 'canh') ? dn || Math.max(1, Math.ceil((fu1 - fu0) / qv.door)) : 1;
       // chia hồi dừng sau lưng cánh (lọt hồi: cánh nằm trong thùng) và sau nẹp chặn khe móc
       const ve = fv - (st.opt.khe ? K : 0);
-      const top = cover || LOT && !TL ? L.top - K : L.top, kl = LOT ? K : 0, dz = nk ? yz : yF;   // dz: mép dưới ô cánh phía trên ngăn kéo
+      const top = cover || LOT && !TL ? L.top - K : L.top, kl = 0, dz = nk ? yz : yF;   // dz: mép dưới ô cánh phía trên ngăn kéo
       const rt = !(cover || LOT) && on(m, 'noc');   // đỉnh ô cánh có nóc sau lưng cánh
       // cánh ngang dẹt (rộng 1 cánh / cao > 2) mặc định = ngăn kéo phủ cả ô; ô dưới có chia / đợt người đặt thì giữ cánh
       const flat = (a, b) => on(m, 'canh') && b - a > 100 && (fu1 - fu0) / dk / (b - a) > 2;
@@ -218,7 +218,7 @@
       const csU = [...cs], CR = new Map(), cellKind = (r, c, fa, fb, y0, y1) => { const v = m.fc?.[r + ',' + c]; if (v) return v; const kc = Math.max(1, Math.ceil((fb - fa) / qv.door)); return (fb - fa) / kc / (y1 - y0) > 2 ? 'n1' : 'c'; };
       if (on(m, 'canh') && m.fc) for (const [y0, y1r, r, c0, c1] of L.kho != null ? [[dz, L.kho - kl, 0, yA, y1], [L.kho + kl, top, 1, Kz + K, L.top - K]] : [[dz, top, 0, yA, y1]]) {
         if (y1r - y0 <= 100 || !Object.keys(m.fc).some(k => +k[0] === r)) continue;
-        const cells = csU.concat([null]).map((u, c) => { const a = c ? csU[c - 1] + K / 2 : ua, b = u != null ? u - K / 2 : ub, fa = LOT ? a : c ? csU[c - 1] : fu0, fb = LOT ? b : u != null ? u : fu1; return {c, a, b, fa, fb, y0, y1: y1r, kind: cellKind(r, c, fa, fb, y0, y1r)}; });
+        const cells = csU.concat([null]).map((u, c) => { const a = c ? csU[c - 1] + K / 2 : ua, b = u != null ? u - K / 2 : ub, fa = c ? csU[c - 1] : fu0, fb = u != null ? u : fu1; /* lọt hồi cũng vậy: cánh giáp nhau giữa chia hồi, chia hồi lùi sau cánh */ return {c, a, b, fa, fb, y0, y1: y1r, kind: cellKind(r, c, fa, fb, y0, y1r)}; });
         CR.set(r, cells);
         if (r === 1) csU.forEach(u => put(f, u - K / 2, u + K / 2, vb, ve, c0, c1, 'body', 'Chia hồi', id));   // hàng kho chia theo ô
         for (const q of cells) if (q.kind === 'c') for (const u of C.hingeEdges(q.fa, q.fb, Math.max(1, Math.ceil((q.fb - q.fa) / qv.door)))) { if (r === 0) cs.push(u); else put(f, u - K / 2, u + K / 2, vb, ve, c0, c1, 'body', 'Chia hồi', id); }

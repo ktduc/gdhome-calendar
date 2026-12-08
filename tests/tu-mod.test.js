@@ -142,7 +142,7 @@ test('mặt đá chia tấm ≤ 2400 / theo mạch tự đặt; ốp tường d�
 
 test('cánh: lọt hồi nằm trong lòng, khe móc không tay nắm, huỳnh pano khung + lõi; tủ treo hàng trên', () => {
   const lot = one({t: 'thap', w: 600}, {opt: {lot: 1}}), d = parts(lot, 'Cánh')[0];
-  assert.equal(d.x[0], 19.5); assert.equal(d.x[1], 580.5, 'lọt: khe 1,5 tới hồi để cánh mở được'); assert.equal(d.z[1], 400, 'mặt cánh bằng mặt thùng');
+  assert.equal(d.x[0], 18); assert.equal(d.x[1], 582, 'lọt: khe 0 – mô hình hồ sơ, không tự thêm khe (08/12/2026)'); assert.equal(d.z[1], 400, 'mặt cánh bằng mặt thùng');
   const khe = one({t: 'thap', w: 600}, {opt: {khe: 1}});
   assert.equal(parts(khe, 'Tay nắm').length, 0); assert.equal(parts(khe, 'Cánh')[0].y[1], 850 - 18 - 20, 'hụt 20 dưới mặt trên');
   const pano = T.model(one({t: 'thap', w: 600}, {opt: {pano: 1, hs: 0}}));
@@ -266,4 +266,12 @@ test('tủ module: chia đợt chỉnh thông thủy từng ô, ô trên lấy p
   const L = M.lv(st, cab); assert.equal(Math.round(dots[0] - (L.yb + 18)), 200);
   cab.ins[0].g = [900, 900]; assert.ok(M.warnings(st).some(w => /chia đợt/.test(w)), 'ô quá thấp thì cảnh báo');
   assert.deepEqual(M.normalize({walls: [{mods: [{t: 'cao', fx: ['w', 'x'], mn: 'A'}]}]}).walls[0].mods[0].fx, ['w']);
+});
+test('lọt hồi: chỉ hồi / đáy / nóc ngoài lộ – tấm giữa hàng cánh và đợt trên ngăn kéo lùi sau mặt cánh, khe 0', () => {
+  for (const khe of [false, true]) for (const t of ['cao', 'thap']) {
+    const st = T.normalize({shape: 'I', ceil: 2700, opt: {lot: true, khe}, walls: [{len: 1200, mods: [{t, w: 1200, ins: [{t: 'nk', at: 2, h: 200}]}]}]});
+    const M = T.model(st), F = M.filter(b => b.k === 'front'), zF = Math.min(...F.map(b => b.z[0]));
+    for (const b of M.filter(b => /Đợt trên ngăn kéo|Nóc thùng dưới|Đáy kho/.test(b.n))) assert.ok(b.z[1] <= zF + .01, t + ' ' + b.n + ' lộ ra trước mặt cánh');
+    for (const d of F.filter(b => !b.n.includes('–'))) assert.ok(d.x[0] >= 18 - .01 && (d.x[0] - 18) % 1 === 0, 'khe 0');
+  }
 });
