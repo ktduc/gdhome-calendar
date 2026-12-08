@@ -58,7 +58,8 @@
   // Ra {parts: [{n, k, loai, p, warn}], del: vùng cánh bỏ [x0, x1, z0, z1] | null, err, rl (ray), mode: 'trong' | 'thay' | 'ngoai'}.
   // Ngăn kéo: ray bi 13 mỗi bên theo cỡ ray thị trường 200–600 (bội 50), thùng gỗ 18 (hồi, đầu, hậu), đáy 9 cao 10, thùng từ mép ô +20 tới −50;
   //  đỉnh ngăn kéo ≤ 1300 so với sàn; ray ≤ 250 mà rộng > 600 thì bôi đỏ.
-  //  Sau cánh mở ('trong'): 2 bên có thùng phụ 18 lùi 45 sau mép trước (chừa đế bản lề), mặt ngăn kéo lùi 70 so với mặt cánh. Mặt ngăn kéo luôn có tay nắm ngang (lồi 30, phía trên mặt) hoặc khe móc (o.khe).
+  //  Sau cánh mở ('trong'): phía có bản lề làm nẹp: tấm chặn trước rộng nw 45 (40–50) lùi sau mép trước hồi 90 (cánh phủ) / 110 (cánh lọt) – chừa chỗ bắt đế bản lề –
+  //  rồi hồi phụ 18 phía sau tấm chặn; ray bắt vào hồi phụ. Phía không bản lề: ray bắt thẳng vào hồi. Mặt ngăn kéo (tấm phẳng) lùi 70 so với mặt cánh. Mặt ngăn kéo luôn có tay nắm ngang (lồi 30, phía trên mặt) hoặc khe móc (o.khe).
   //  Không cánh ('ngoai'): mặt ngăn kéo lọt trong khoang. Thay cánh ('thay'): bỏ cánh che khoang, mặt ngăn kéo chiếm đúng vùng cánh cũ.
   const T = 18, RAYS = [600, 550, 500, 450, 400, 350, 300, 250, 200], NK_MIN = 130, GMIN = 60;
   const num = (v, d) => v !== '' && v != null && isFinite(+v) ? +v : d;
@@ -71,7 +72,7 @@
     if (bad < 0) return {g};
     return {g, err: !n ? 'Khoang thấp' : bad === n ? 'Ô trên cùng còn ' + Math.round(g[n]) + ' < ' + GMIN + ' – giảm các ô dưới' : 'Ô ' + (bad + 1) + ' cao ' + Math.round(g[bad]) + ' < ' + GMIN};
   }
-  const doorsOf = (k, panels) => panels.filter(p => p.w && p.k === 'front').map(p => ({x: [p.w.min[0], p.w.max[0]], y: [p.w.min[1], p.w.max[1]], z: [p.w.min[2], p.w.max[2]]}))
+  const doorsOf = (k, panels) => panels.filter(p => p.w && p.k === 'front').map(p => ({x: [p.w.min[0], p.w.max[0]], y: [p.w.min[1], p.w.max[1]], z: [p.w.min[2], p.w.max[2]], mo: p.mo}))
     .filter(b => (b.x[0] + b.x[1]) / 2 > k.x[0] && (b.x[0] + b.x[1]) / 2 < k.x[1] && (b.z[0] + b.z[1]) / 2 > k.z[0] && (b.z[0] + b.z[1]) / 2 < k.z[1] && b.y[0] < k.y[0] + T + 1);
   function fill(k, panels, o) {
     const [x0, x1] = k.x, [z0, z1] = k.z, yr = k.y[1], n = Math.max(1, Math.min(12, o.n | 0)), out = [], F = doorsOf(k, panels);
@@ -87,19 +88,25 @@
         zb += T; }
       return {parts: out, del: null};
     }
-    const NK_MAX = num(o.nkmax, 1300), TP = num(o.tp, 45), MAT = num(o.mat, 70), zw = +o.zw || 0, room = NK_MAX - zw - z0;
+    const NK_MAX = num(o.nkmax, 1300), NW = num(o.nw, 45), MAT = num(o.mat, 70), zw = +o.zw || 0, room = NK_MAX - zw - z0;
     if (room < NK_MIN) return no('Khoang này cao ' + Math.round(zw + z0) + ' so với sàn – ngăn kéo chỉ đặt thấp hơn ' + NK_MAX);
     const top = Math.min(z1, z0 + room), hh = (top - z0) / n;
     if (hh < NK_MIN) return no('Mỗi ngăn kéo ' + Math.round(hh) + ' < ' + NK_MIN + (top < z1 ? ' (đỉnh ngăn kéo ≤ ' + NK_MAX + ' so với sàn)' : ''));
     const mode = !F.length ? 'ngoai' : o.thay ? 'thay' : 'trong', shelf = top < z1 - T - 60;
     const Fy0 = Math.min(...F.map(b => b.y[0])), Rg = F.length && {x: [Math.min(...F.map(b => b.x[0])), Math.max(...F.map(b => b.x[1]))], y: [Fy0, Math.max(...F.map(b => b.y[1]))], z: [Math.min(...F.map(b => b.z[0])), Math.max(...F.map(b => b.z[1]))]};
-    const xa = mode === 'trong' ? x0 + T : x0, xb = mode === 'trong' ? x1 - T : x1;
+    // trong cánh: cánh lọt (nằm giữa 2 hồi) hay phủ; phía có bản lề (mo 'trai' = bản lề trái, không rõ = cả 2 bên)
+    const lot = F.length && F.every(b => b.x[0] >= x0 - 1 && b.x[1] <= x1 + 1), ref = lot ? Fy0 : Math.max(...F.map(b => b.y[1] || 0)), SB = lot ? num(o.bll, 110) : num(o.blp, 90);
+    const known = F.some(b => b.mo === 'trai' || b.mo === 'phai'), hl = mode === 'trong' && (!known || F.some(b => b.mo === 'trai' && b.x[0] < x0 + 100)), hr = mode === 'trong' && (!known || F.some(b => b.mo === 'phai' && b.x[1] > x1 - 100));
+    const xa = hl ? x0 + NW : x0, xb = hr ? x1 - NW : x1, yS = ref + SB;
     const yM = mode === 'trong' ? Fy0 + MAT : mode === 'ngoai' ? yf : null, Y0 = mode === 'thay' ? yf : yM + T;
     const rl = RAYS.find(r => r <= yr - Y0 - 10);
     if (!rl) return no('Khoang sâu ' + Math.round(yr - Y0) + ' sau mặt ngăn kéo – không đủ ray 200');
-    if (mode === 'trong' && yf + TP >= yr - 50) return no('Khoang quá nông cho thùng phụ');
+    if ((hl || hr) && yS + T >= yr - 50) return no('Khoang quá nông cho nẹp bản lề (tấm chặn lùi ' + SB + ')');
     const Y1 = Y0 + rl, a = xa + 13, b = xb - 13, red = rl <= 250 && xb - xa > 600;
-    if (mode === 'trong') for (const [u0, u1] of [[x0, x0 + T], [x1 - T, x1]]) P('Thùng phụ ngăn kéo', 'body', 'nk_thanh', [u0, yf + TP, z0, u1, yr, top]);
+    for (const [on, u0, u1, h0, h1] of [[hl, x0, x0 + NW, x0 + NW - T, x0 + NW], [hr, x1 - NW, x1, x1 - NW, x1 - NW + T]]) if (on) {
+      P('Tấm chặn bản lề', 'body', 'nk_thanh', [u0, yS, z0, u1, yS + T, top]);
+      P('Hồi phụ ngăn kéo', 'body', 'nk_thanh', [h0, yS + T, z0, h1, yr, top]);
+    }
     for (let i = 0; i < n; i++) {
       const s0 = z0 + i * hh, s1 = z0 + (i + 1) * hh, s = s0 + 20, e = Math.min(s1 - 50, s + 350);   // thùng ngăn kéo cao ≤ 350
       const [fx0, fx1, fy, fb, f0, f1] = mode === 'thay' ? [Rg.x[0], Rg.x[1], Rg.y[0], Rg.y[1], i === 0 ? Rg.z[0] : s0, i === n - 1 && !shelf ? Rg.z[1] : s1] : [xa, xb, yM, yM + T, s0, s1];

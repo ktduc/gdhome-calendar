@@ -68,7 +68,7 @@ test('khoang.js: nhận diện khoang trống trong thùng', () => {
 
 test('khoang.js: đặt đợt / ngăn kéo vào khoang', () => {
   const G = require('../sketchup/gd_tu/khoang.js');
-  const P = r => r.map(p => ({n: p.n, k: p.k, loai: p.loai, w: {min: p.p.slice(0, 3), max: p.p.slice(3)}}));
+  const P = r => r.map(p => ({n: p.n, k: p.k, loai: p.loai, mo: p.mo, w: {min: p.p.slice(0, 3), max: p.p.slice(3)}}));
   const cao = P(K.plan([0, 0, 0, 1200, 600, 2700], {t: 'cao'}).parts), k = G.find(cao)[0];
   const d = G.fill(k, cao, {t: 'dot', n: 3});
   assert.equal(d.parts.length, 3); assert.equal(d.del, null);
@@ -82,8 +82,18 @@ test('khoang.js: đặt đợt / ngăn kéo vào khoang', () => {
   // sau cánh mở: giữ cánh, thùng phụ 2 bên, mặt ngăn kéo lùi 70 so với mặt cánh; ray theo cỡ thị trường
   const tr = G.fill(kt, thap, {t: 'nk', n: 2});
   assert.equal(tr.mode, 'trong'); assert.equal(tr.del, null);
-  assert.equal(tr.parts.filter(p => p.n === 'Thùng phụ ngăn kéo').length, 2);
-  const door = Math.min(...thap.filter(p => p.k === 'front').map(p => p.w.min[1]));
+  // phía bản lề (2 cánh: bản lề 2 bên): tấm chặn rộng 45 lùi 90 sau mép hồi (cánh phủ) + hồi phụ 18 phía sau; ray bắt vào hồi phụ
+  const door = Math.min(...thap.filter(p => p.k === 'front').map(p => p.w.min[1])), hoiF = door + 18;
+  const ch = tr.parts.filter(p => p.n === 'Tấm chặn bản lề'), hp = tr.parts.filter(p => p.n === 'Hồi phụ ngăn kéo');
+  assert.equal(ch.length, 2); assert.equal(hp.length, 2);
+  for (const c of ch) { assert.equal(c.p[3] - c.p[0], 45); assert.equal(c.p[1] - hoiF, 90); }
+  assert.equal(Math.min(...tr.parts.filter(p => p.loai === 'ray').map(p => p.p[0])), kt.x[0] + 45);
+  // 1 cánh: chỉ phía có bản lề; cánh lọt: lùi 110
+  const mot = P(K.plan([0, 0, 0, 450, 600, 850], {t: 'thap'}).parts), t1 = G.fill(G.find(mot)[0], mot, {t: 'nk', n: 2});
+  assert.equal(t1.parts.filter(p => p.n === 'Tấm chặn bản lề').length, 1);
+  const lot = P(K.plan([0, 0, 0, 900, 600, 850], {t: 'thap', lot: true}).parts), tl = G.fill(G.find(lot)[0], lot, {t: 'nk', n: 2});
+  const dl = Math.min(...lot.filter(p => p.k === 'front').map(p => p.w.min[1]));
+  assert.ok(tl.parts.filter(p => p.n === 'Tấm chặn bản lề').every(c => c.p[1] - dl === 110), 'cánh lọt lùi 110');
   assert.equal(tr.parts.find(p => p.loai === 'mat_nk').p[1] - door, 70);
   assert.equal(tr.parts.filter(p => p.loai === 'tay_nam').length, 2);   // mỗi ngăn kéo 1 tay nắm
   assert.ok([200, 250, 300, 350, 400, 450, 500, 550, 600].includes(tr.rl));

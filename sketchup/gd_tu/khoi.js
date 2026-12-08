@@ -160,7 +160,8 @@
   function bep(text) {
     const Kc = root.GDKitchen, code = (String(text).match(/[#&?]p=([A-Za-z0-9_-]+)/) || [])[1] || String(text).trim();
     const st = Kc && code ? Kc.decode(code) : null;
-    if (!st) return {err: 'Không đọc được link / mã bếp (cần link trang Tủ bếp có #p=…).'};
+    // link thanh địa chỉ của Bản vẽ tủ theo dự án (/ban-ve-tu?du-an=…) không chứa phương án – phải lấy link từ nút "Link gửi khách"
+    if (!st) return {err: /ban-ve-tu|du-an=/.test(text) ? 'Link trang Bản vẽ tủ (dự án) không chứa phương án. Trên trang đó bấm nút 🔗 "Link gửi khách" rồi dán link vừa copy vào đây.' : 'Không đọc được link / mã bếp: trên trang Tủ bếp bấm 🔗 "Link gửi khách" (link có #p=…) rồi dán vào đây.'};
     const M = Kc.model(st), parts = conv(M, st.opt.pano, (x, y, z) => [x, -z, y]);   // SketchUp: mặt trước -Y, gốc = đầu trái tường 1, sàn z 0
     const by = new Map();
     for (const p of parts) { const k = p.m ? p.m.join(',') : 'chung'; if (!by.has(k)) by.set(k, []); by.get(k).push(p); delete p.m; }

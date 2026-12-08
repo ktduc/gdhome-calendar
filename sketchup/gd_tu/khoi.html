@@ -109,7 +109,7 @@
     <label data-kt="dot" title="Đợt cố định: kín lòng, bắt vít hồi"><input id="kcd" type="checkbox"> Cố định</label>
     </div>
   <div id="kgap" data-kt="dot"></div>
-  <div class="row" data-kt="nk"><label title="Giữ cánh mở; ngăn kéo nằm trong, mở cánh ra mới kéo được (nẹp / thùng phụ 2 bên lùi 45 né đế bản lề, mặt ngăn kéo lùi 70 so với mặt cánh)"><input type="radio" name="kmode" value="trong" checked> Trong cánh</label>
+  <div class="row" data-kt="nk"><label title="Giữ cánh mở; ngăn kéo nằm trong, mở cánh ra mới kéo được (phía bản lề: tấm chặn rộng 45 lùi 90 cánh phủ / 110 cánh lọt + hồi phụ 18 phía sau; mặt ngăn kéo phẳng lùi 70 so với mặt cánh)"><input type="radio" name="kmode" value="trong" checked> Trong cánh</label>
     <label title="Bỏ cánh đang che khoang; mặt ngăn kéo ra ngoài, phẳng mặt cánh bên cạnh"><input type="radio" name="kmode" value="thay"> Ra ngoài (thay cánh)</label></div>
   <div class="two" style="margin-top:6px"><button id="kadd" disabled>Thêm vào khoang</button><button id="kclr" class="alt" title="Xoá mọi đợt / ngăn kéo đã thêm bằng bảng này trong khối (cánh đã thay: bấm Dựng lại để lấy lại)">Xoá đồ đã thêm</button></div>
 </section>
@@ -135,7 +135,7 @@
   <div class="hint">Áp cho mọi lần Dựng / Thêm vào khoang trên máy này. Ô trống = chuẩn GD (số mờ). Ô ở tab Dựng tủ nhập riêng thì ưu tiên ô đó.</div>
   <div id="quy" style="margin-top:6px"></div>
   <div class="two" style="margin-top:8px"><button id="qsave">Lưu cài đặt</button><button id="qreset" class="alt" style="width:auto">Về chuẩn GD</button></div></section>
-<section><h3>Nguyên tắc cố định</h3><div class="hint">Mặt ngăn kéo trong cánh luôn là tấm phẳng (không huỳnh / pano) · ngăn kéo trong cánh có nẹp / thùng phụ 2 bên né đế bản lề · ngăn kéo luôn có tay nắm hoặc khe móc · ván tính khít, không chừa khe.</div></section>
+<section><h3>Nguyên tắc cố định</h3><div class="hint">Mặt ngăn kéo trong cánh luôn là tấm phẳng (không huỳnh / pano) · phía có bản lề làm tấm chặn 40–50 lùi 90 (phủ) / 110 (lọt) + hồi phụ để bắt được đế bản lề · ngăn kéo luôn có tay nắm hoặc khe móc · ván tính khít, không chừa khe.</div></section>
 </div>
 <div id="draw"></div>
 <div id="msg"></div>
@@ -174,7 +174,7 @@
     sketchup.build(JSON.stringify(out));
   }
   let KH = [], KS = null;   // KS: [khối, khoang] đang chọn trên hình
-  const kopt = () => ({t: document.querySelector('[name=kt]:checked').value, n: +$('kn').value, cd: $('kcd').checked, thay: document.querySelector('[name=kmode]:checked').value === 'thay', khe: $('khe').checked, gaps: GW, mat: QU.mat, tp: QU.tp, nkmax: QU.nkmax, dl: QU.dl});
+  const kopt = () => ({t: document.querySelector('[name=kt]:checked').value, n: +$('kn').value, cd: $('kcd').checked, thay: document.querySelector('[name=kmode]:checked').value === 'thay', khe: $('khe').checked, gaps: GW, mat: QU.mat, nw: QU.nw, blp: QU.blp, bll: QU.bll, nkmax: QU.nkmax, dl: QU.dl});
   function kmap() {
     const sv = $('kmap'), L = [];
     if (!KH.length) { sv.innerHTML = ''; return; }
@@ -214,7 +214,7 @@
     if (!it) return;
     const k = it.ks[KS[1]], r = GDKhoang.fill(k, it.panels, {...kopt(), zw: (S.items[it.i] || {}).zw || 0});
     if (r.err) { $('msg').textContent = r.err; return; }
-    $('msg').textContent = (r.rl ? 'Ray ' + r.rl + (r.mode === 'trong' ? ' · ngăn kéo trong cánh (nẹp né bản lề 2 bên, mặt lùi 70)' : r.mode === 'thay' ? ' · thay cánh' : '') + (r.red ? ' · CẢNH BÁO: ray ≤ 250 mà rộng > 600 (bôi đỏ)' : '') : 'Đã thêm đợt');
+    $('msg').textContent = (r.rl ? 'Ray ' + r.rl + (r.mode === 'trong' ? ' · ngăn kéo trong cánh (nẹp bản lề phía có bản lề, mặt phẳng lùi 70)' : r.mode === 'thay' ? ' · thay cánh' : '') + (r.red ? ' · CẢNH BÁO: ray ≤ 250 mà rộng > 600 (bôi đỏ)' : '') : 'Đã thêm đợt');
     KS = null; GW = [];
     sketchup.fill(JSON.stringify({i: it.i, parts: r.parts, del: r.del, yf: k.y[0], k: [k.x[0], k.x[1], k.z[0], k.z[1]]})); };
   $('kadd').onclick = () => fillGo(false);
@@ -305,7 +305,7 @@
     if (r.err) { $('msg').textContent = r.err; return; } $('msg').textContent = 'Đang dựng…'; sketchup.mau_build(JSON.stringify({id: m.id, size, boxes: r.boxes})); };
   // ---- tab Cài đặt: thông số quy ước (trống = chuẩn GD)
   const QDEF = [['ch', 'Cao chân', 80], ['cl', 'Chân lùi sau mặt cánh', 18], ['trh', 'Cao trương tủ cao', 40], ['hd', 'Hậu dày', 6], ['hl', 'Hậu lùi so với lưng thùng', 10],
-    ['tgn', 'Nẹp bù sát tường', 50], ['loh', 'Cao mặt ngăn kéo lộ', 200], ['mat', 'Ngăn kéo trong cánh: mặt lùi sau mặt cánh', 70], ['tp', 'Nẹp / thùng phụ né bản lề lùi', 45],
+    ['tgn', 'Nẹp bù sát tường', 50], ['loh', 'Cao mặt ngăn kéo lộ', 200], ['mat', 'Ngăn kéo trong cánh: mặt lùi sau mặt cánh', 70], ['nw', 'Nẹp bản lề (tấm chặn) rộng', 45], ['blp', 'Tấm chặn lùi sau mép hồi – cánh phủ', 90], ['bll', 'Tấm chặn lùi sau mép hồi – cánh lọt', 110],
     ['nkmax', 'Đỉnh ngăn kéo cao nhất so với sàn', 1300], ['dl', 'Đợt di động lùi sau mép trước', 20], ['auto', 'Mẫu tủ: chiều ≤ số này tự cố định', 100]];
   let QU = {};
   function quyShow() {
