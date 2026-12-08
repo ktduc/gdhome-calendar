@@ -77,14 +77,15 @@ test('khoang.js: đặt đợt / ngăn kéo vào khoang', () => {
   const n = G.fill(kt, thap, {t: 'nk', n: 3, thay: true});
   assert.equal(n.parts.filter(p => p.loai === 'mat_nk').length, 3);
   assert.ok(n.del);   // thay cánh bằng mặt ngăn kéo
-  for (const p of n.parts.filter(p => p.k !== 'front')) assert.ok(p.p[0] >= kt.x[0] - .1 && p.p[3] <= kt.x[1] + .1 && p.p[1] >= kt.y[0] && p.p[4] <= kt.y[1] + .1, p.n + ' ra ngoài khoang');
+  for (const p of n.parts.filter(p => p.k !== 'front' && p.loai !== 'tay_nam')) assert.ok(p.p[0] >= kt.x[0] - .1 && p.p[3] <= kt.x[1] + .1 && p.p[1] >= kt.y[0] && p.p[4] <= kt.y[1] + .1, p.n + ' ra ngoài khoang');
   assert.ok(G.fill(kt, thap, {t: 'nk', n: 6}).err);   // 6 ngăn trong ~ 700 < 130 mỗi ngăn
-  // sau cánh mở: giữ cánh, thùng phụ 2 bên, mặt ngăn kéo cách mặt cánh 80; ray theo cỡ thị trường
+  // sau cánh mở: giữ cánh, thùng phụ 2 bên, mặt ngăn kéo lùi 70 so với mặt cánh; ray theo cỡ thị trường
   const tr = G.fill(kt, thap, {t: 'nk', n: 2});
   assert.equal(tr.mode, 'trong'); assert.equal(tr.del, null);
   assert.equal(tr.parts.filter(p => p.n === 'Thùng phụ ngăn kéo').length, 2);
   const door = Math.min(...thap.filter(p => p.k === 'front').map(p => p.w.min[1]));
-  assert.equal(tr.parts.find(p => p.loai === 'mat_nk').p[1] - door, 80);
+  assert.equal(tr.parts.find(p => p.loai === 'mat_nk').p[1] - door, 70);
+  assert.equal(tr.parts.filter(p => p.loai === 'tay_nam').length, 2);   // mỗi ngăn kéo 1 tay nắm
   assert.ok([200, 250, 300, 350, 400, 450, 500, 550, 600].includes(tr.rl));
   // kho tủ cao (trên 1300): không đặt ngăn kéo
   const kc = G.find(cao);
