@@ -6,6 +6,7 @@
 (function (root) {
   const C = root.GDCabinet || (typeof require !== 'undefined' ? require('./tu-core.js') : null);
   const {n, clamp, mmList, mmGroups, dim, chainH, chainV, uniq, cadScript, zoomPan, physics} = C, M0 = C.method, methodOf = C.methodOf;   // M0: luật sản xuất chung (tu-core.js METHOD), methodOf(st): + ghi đè st.opt
+  const n2 = v => +v.toFixed(2);   // hình cong (đá bo, chân bo): giữ lẻ để Copy AutoCAD nhận ra cung (làm tròn 1 mm làm gãy cung nhỏ)
   const ST = M0.stone, AP = M0.apron;
   // Cao độ chuẩn GD HOME (mm): chân 100, đá dày 40, mặt bếp 850 (có máy rửa bát âm: 860 tháo nắp / 890 giữ nắp),
   // hở giữa bếp dưới và tủ trên luôn 600, trương 40 trên đỉnh tủ trên / tủ cao đến trần (trần nhập được, mặc định 2700)
@@ -955,7 +956,7 @@
     const o = [], A = act(st), pb = planBox(st);
     const box = (f, u, w, v0, v1, cls) => { const [ax, ay] = at(f, u, v0), [bx, by] = at(f, u + w, v1);
       return '<rect x="' + n(Math.min(ax, bx)) + '" y="' + n(Math.min(ay, by)) + '" width="' + n(Math.abs(bx - ax)) + '" height="' + n(Math.abs(by - ay)) + '" class="' + cls + '"/>'; };
-    const path = (f, P, cls) => '<path d="M' + P.map(([u, v]) => at(f, u, v).map(n).join(' ')).join('L') + 'Z" class="' + cls + '"/>';
+    const path = (f, P, cls) => '<path d="M' + P.map(([u, v]) => at(f, u, v).map(n2).join(' ')).join('L') + 'Z" class="' + cls + '"/>';
     // khoang bo góc trên mặt bằng: cung bán kính = rộng, mặt trước ở F
     const rpl = (f, s, F, cls) => { const sg = s.i === 0 && s.x === 0 ? -1 : 1, cu = sg > 0 ? s.x : s.x + s.w; return path(f, regP(cu, F - s.w, s.w, sg), cls); };
     const ln = (f, u1, v1, u2, v2, cls) => { const [a, b] = at(f, u1, v1), [c, d] = at(f, u2, v2); return '<line x1="' + n(a) + '" y1="' + n(b) + '" x2="' + n(c) + '" y2="' + n(d) + '" class="' + cls + '"/>'; };
@@ -989,7 +990,7 @@
         o.push('<text x="' + n(tx) + '" y="' + n(ty) + '" class="kb-t" style="font-size:' + n(Math.min(t.top ? 60 : 90, s.w / 4)) + 'px">' + t.s + '</text></g>');
       });
       // viền mặt đá: vẽ từ chính các tấm Đá của khối 3D (đa giác bo góc, đảo đá đua), không dựng riêng từ danh sách tủ
-      for (const b of M.filter(b => b.w === wi && b.n === 'Đá' && b.k === 'stone')) o.push(b.pl ? '<path d="M' + b.pl.map(p => n(p[0]) + ' ' + n(p[1])).join('L') + 'Z" class="kb-ctop"/>' : '<rect x="' + n(b.x[0]) + '" y="' + n(b.z[0]) + '" width="' + n(b.x[1] - b.x[0]) + '" height="' + n(b.z[1] - b.z[0]) + '" class="kb-ctop"/>');
+      for (const b of M.filter(b => b.w === wi && b.n === 'Đá' && b.k === 'stone')) o.push(b.pl ? '<path d="M' + b.pl.map(p => n2(p[0]) + ' ' + n2(p[1])).join('L') + 'Z" class="kb-ctop"/>' : '<rect x="' + n(b.x[0]) + '" y="' + n(b.z[0]) + '" width="' + n(b.x[1] - b.x[0]) + '" height="' + n(b.z[1] - b.z[0]) + '" class="kb-ctop"/>');
       // mạch ghép mặt đá (cùng vị trí với 3D / thống kê)
       { let ji = 0; for (const r of ctRuns(st, wi)) for (const j of ctJoints(st, wi, r)) o.push(ctHandle(f, wi, ji++, j, isl ? -300 : 0, DLo(st))); }   // kéo được như mạch ốp
       spans(w.up).forEach(s => { if (TYPES[s.t].g === 'gap') return;
@@ -1012,7 +1013,7 @@
   // Cấu tạo: hồi 18, hậu 8 lùi 12, cánh 18 (tủ dưới thùng 564 + cánh 18, tủ trên 332 + 18); cánh mở vẽ cung mở 90°, ngăn kéo vẽ hộc nét đứt
   function cutPlan(st, low, M = model(st)) {
     const o = [], V = lv(st), K = H.panel, pb = planBox(st);
-    const path = (f, pts, cls) => '<path class="' + cls + '" d="' + pts.map(([u, v], i) => (i ? 'L' : 'M') + at(f, u, v).map(n).join(' ')).join('') + '"/>';
+    const path = (f, pts, cls) => '<path class="' + cls + '" d="' + pts.map(([u, v], i) => (i ? 'L' : 'M') + at(f, u, v).map(n2).join(' ')).join('') + '"/>';
     const dimU = (f, u1, u2, v, lv) => { const [x1, y1] = at(f, u1, v), [x2, y2] = at(f, u2, v), [lx, ly] = at(f, u1, lv); return f.a[0] ? dim(x1, y1, x2, y2, 'h', ly) : dim(x1, y1, x2, y2, 'v', lx); };
     const dimV = (f, v1, v2, u, lu) => { const [x1, y1] = at(f, u, v1), [x2, y2] = at(f, u, v2), [lx, ly] = at(f, lu, v1); return f.a[0] ? dim(x1, y1, x2, y2, 'v', lx) : dim(x1, y1, x2, y2, 'h', ly); };
     const cut = low ? 500 : Math.round((V.upB + V.top) / 2);
@@ -1480,7 +1481,7 @@
   }
   // mặt bằng cắt ngang trích từ 3D tại cao y = cut: tấm bị cắt tô, tấm thấp hơn (từ lo trở lên) nét thấy; toạ độ mặt bằng = (x, z) mô hình
   function hslice(M, cut, lo, keep) {
-    const R = (b, cls) => { const c = cls + (/^kb-sv/.test(cls) ? '' : mvc(b, false)); return b.pl ? '<path d="M' + b.pl.map(p => n(p[0]) + ' ' + n(p[1])).join('L') + 'Z" class="' + c + '"/>' : '<rect x="' + n(b.x[0]) + '" y="' + n(b.z[0]) + '" width="' + n(b.x[1] - b.x[0]) + '" height="' + n(b.z[1] - b.z[0]) + '" class="' + c + '"/>'; };
+    const R = (b, cls) => { const c = cls + (/^kb-sv/.test(cls) ? '' : mvc(b, false)); return b.pl ? '<path d="M' + b.pl.map(p => n2(p[0]) + ' ' + n2(p[1])).join('L') + 'Z" class="' + c + '"/>' : '<rect x="' + n(b.x[0]) + '" y="' + n(b.z[0]) + '" width="' + n(b.x[1] - b.x[0]) + '" height="' + n(b.z[1] - b.z[0]) + '" class="' + c + '"/>'; };
     const L = M.filter(keep), seen = L.filter(b => b.k !== 'wall' && b.k !== 'stone' && b.y[1] < cut && b.y[0] >= lo).sort((p, q) => p.y[1] - q.y[1]);
     return seen.map(b => R(b, b.k === 'plinth' || b.n === 'Chân tăng' ? 'kb-sv kb-leg' : 'kb-sv')).join('')   /* chân, chân tăng thấy dưới mặt cắt: lớp MO 50% */ + L.filter(b => b.y[0] < cut && cut < b.y[1]).map(b => R(b, /ngăn kéo/.test(b.n) ? 'kb-panel' : CCLS(b))).join('');   // ngăn kéo: nét đồ nội thất, không tô cắt
   }
@@ -1538,7 +1539,7 @@
     }
     const da = M.filter(b => b.n === 'Đá'), z0 = Math.min(...da.map(b => b.z[0])), yTop = y + 450;   // 450: chỗ cho 3 hàng dim (bước 120) phía sau dãy tường 1
     y = yTop;
-    const stoneD = b => b.pl ? '<path d="M' + b.pl.map(p => n(p[0]) + ' ' + n(y + p[1] - z0)).join('L') + 'Z" class="kb-qstone"/>' : R(b.x[0], y + b.z[0] - z0, b.x[1] - b.x[0], b.z[1] - b.z[0], 'kb-qstone');
+    const stoneD = b => b.pl ? '<path d="M' + b.pl.map(p => n2(p[0]) + ' ' + n2(y + p[1] - z0)).join('L') + 'Z" class="kb-qstone"/>' : R(b.x[0], y + b.z[0] - z0, b.x[1] - b.x[0], b.z[1] - b.z[0], 'kb-qstone');
     o.push(...da.map(stoneD), ...da.flatMap(b => (b.ho || []).map(h => '<path d="M' + h.map(p => n(p[0]) + ' ' + n(y + p[1] - z0)).join('L') + 'Z" class="kb-hole"/>')));   // lỗ khoét chậu / bếp
     // tay kéo mạch (kéo được ngay trên bản vẽ thống kê: cùng toạ độ mặt bằng, dời theo y)
     for (const c of Q.ct) { const f = frame(st, c.wi), Q2 = (u, v) => [f.o[0] + u * f.a[0] + v * f.d[0], f.o[1] + u * f.a[1] + v * f.d[1]], P2 = (u, v, k) => Q2(u, v)[k]; let ji = 0, hh = '';
