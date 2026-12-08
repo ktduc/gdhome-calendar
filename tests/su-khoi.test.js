@@ -135,6 +135,26 @@ test('khoi.js: chân phủ (hồi khấu), bo 2 bên R100 khối bao trùng cung
   const t = P(K.plan([0, 0, 0, 900, 600, 850], {t: 'thap'}).parts), n = G.fill(G.find(t)[0], t, {t: 'nk', n: 1});
   for (const p of n.parts.filter(p => p.n === 'Hồi ngăn kéo')) assert.ok(p.p[5] - p.p[2] <= 350);
 });
+test('khoang.js: ngăn kéo khe móc – mặt hụt 20 vát, không tay nắm, nẹp chặn sau khe; soát kín, không lấn', () => {
+  const G = require('../sketchup/gd_tu/khoang.js'), Q = require('../sketchup/gd_tu/su-soat.js');
+  const P = r => r.map(p => ({n: p.n, k: p.k, loai: p.loai, cab: 0, w: {min: p.p.slice(0, 3), max: p.p.slice(3)}}));
+  const ov = (a, b) => [0, 1, 2].every(j => Math.min(a.w.max[j], b.w.max[j]) - Math.max(a.w.min[j], b.w.min[j]) > .5);
+  for (const thay of [false, true]) for (const n of [1, 2, 3]) {
+    const pl = P(K.plan([0, 0, 0, 900, 600, 850], {t: 'thap', khe: true}).parts), k = G.find(pl)[0];
+    const r = G.fill(k, pl, {t: 'nk', n, thay, khe: true});
+    assert.ok(!r.err, r.err);
+    const f = r.parts.filter(p => p.loai === 'mat_nk');
+    assert.equal(f.length, n); assert.ok(f.every(p => p.cf && p.cf[0] === 't'));
+    assert.ok(!r.parts.some(p => p.loai === 'tay_nam'));
+    const keep = r.del ? pl.filter(p => !(['canh_mo', 'ban_le', 'tay_nam'].includes(p.loai) && (p.w.min[0] + p.w.max[0]) / 2 > r.del[0] && (p.w.min[0] + p.w.max[0]) / 2 < r.del[1])) : pl;
+    const all = keep.concat(P(r.parts)).map((p, i) => ({...p, i}));
+    if (thay) assert.deepEqual(Q.gaps(all), [], 'hở n=' + n);
+    if (thay) assert.equal(Math.max(...f.map(p => p.p[5])), Math.max(...pl.filter(p => p.loai === 'canh_mo').map(p => p.w.max[2])), 'ngăn trên cùng giữ mép cánh cũ');
+    if (!thay) assert.ok(!r.parts.some(p => /Nẹp chặn/.test(p.n)), 'trong cánh: không nẹp chặn');
+    const add = P(r.parts).filter(p => p.k !== 'acc');
+    for (const a of add) for (const b of keep.filter(p => p.k !== 'acc')) assert.ok(!ov(a, b), a.n + ' lấn ' + b.n + ' n=' + n + ' thay=' + thay);
+  }
+});
 test('GD Soát hở: tủ dựng chuẩn kín; bỏ cánh / bỏ nẹp chặn khe thì báo hở mặt trước', () => {
   const Q = require('../sketchup/gd_tu/su-soat.js');
   const mk = (e, c) => K.plan(e, c).parts.map((p, i) => ({i, n: p.n, k: p.k, loai: p.loai, cab: 0, w: {min: p.p.slice(0, 3), max: p.p.slice(3)}}));

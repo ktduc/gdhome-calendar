@@ -131,7 +131,7 @@
     sketchup.build(JSON.stringify(out));
   }
   let KH = [], KS = null;   // KS: [khối, khoang] đang chọn trên hình
-  const kopt = () => ({t: document.querySelector('[name=kt]:checked').value, n: +$('kn').value, cd: $('kcd').checked, thay: document.querySelector('[name=kmode]:checked').value === 'thay'});
+  const kopt = () => ({t: document.querySelector('[name=kt]:checked').value, n: +$('kn').value, cd: $('kcd').checked, thay: document.querySelector('[name=kmode]:checked').value === 'thay', khe: $('khe').checked});
   function kmap() {
     const sv = $('kmap'), L = [];
     if (!KH.length) { sv.innerHTML = ''; return; }

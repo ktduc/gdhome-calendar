@@ -536,7 +536,15 @@ module GDHome
       @kdlg.add_action_callback('canh') { |_c| @kdlg.execute_script("GDKhoiUI.canh(#{toggle_canh})") }
       @kdlg.add_action_callback('khoang') { |_c| khoang_toggle ? khoang_refresh : @kdlg.execute_script('GDKhoiUI.khoangOff()') }
       @kdlg.add_action_callback('khoang_draw') { |_c, s| @kdlg.execute_script("GDKhoiUI.khoangDone(#{draw_khoang(JSON.parse(s))})") }
-      @kdlg.add_action_callback('fill') { |_c, s| @kdlg.execute_script("GDKhoiUI.filled(#{fill_khoang(JSON.parse(s))})") }
+      @kdlg.add_action_callback('fill') do |_c, s|
+        if Sketchup.active_model.definitions.any? { |d| d.entities.any? { |g| g.is_a?(Sketchup::Group) && g.get_attribute(DICT, 't0') } }   # đang mô phỏng: khoang đọc theo cánh đang mở → đóng rồi đọc lại
+          sim_reset
+          khoang_refresh if @kon
+          @kdlg.execute_script("$('sim').value = 0; $('msg').textContent = 'Đã đóng mô phỏng (cánh về vị trí) – chọn khoang và bấm Thêm lại.'")
+        else
+          @kdlg.execute_script("GDKhoiUI.filled(#{fill_khoang(JSON.parse(s))})")
+        end
+      end
       @kdlg.add_action_callback('clip') { |_c, s| clip(s) }
       @kdlg.add_action_callback('mats') { |_c| @kdlg.execute_script("GDKhoiUI.mats(#{mat_names.to_json})") }
       @kdlg.add_action_callback('paint') { |_c, s| @kdlg.execute_script("GDKhoiUI.painted(#{paint(JSON.parse(s))})") }
