@@ -1,0 +1,37 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const M = require('../sketchup/gd_tu/mau.js');
+
+// tủ 600 × 350 × 800: 2 hồi, nóc, đáy, đợt giữa, hậu 6, cánh, tay nắm 160 gắn nhãn cố định
+const tu = () => ({size: [600, 350, 800], boxes: [
+  {n: 'Hồi trái', b: [0, 0, 0, 18, 332, 800]}, {n: 'Hồi phải', b: [582, 0, 0, 600, 332, 800]},
+  {n: 'Nóc', b: [18, 0, 782, 582, 332, 800]}, {n: 'Đáy', b: [18, 0, 0, 582, 332, 18]},
+  {n: 'Đợt', b: [18, 0, 391, 582, 320, 409]}, {n: 'Hậu', b: [18, 320, 18, 582, 326, 782]},
+  {n: 'Cánh', b: [0, -18, 0, 600, 0, 800].map((v, i) => i === 1 ? 332 : i === 4 ? 350 : v)},
+  {n: 'Tay nắm', b: [220, 332, 700, 380, 350, 712], g: {x: 'c'}}]});
+
+test('mau.js: co giãn theo nhãn – tấm dày giữ dày, cố định giữ cỡ', () => {
+  const m = tu(), r = M.fit(m, [900, 350, 1000]);
+  assert.ok(!r.err, r.err);
+  const B = Object.fromEntries(m.boxes.map((b, i) => [b.n, r.boxes[i]]));
+  assert.deepEqual(B['Hồi trái'], [0, 0, 0, 18, 332, 1000]);
+  assert.deepEqual(B['Hồi phải'].slice(0, 1).concat(B['Hồi phải'][3]), [882, 900]);
+  assert.deepEqual([B['Nóc'][0], B['Nóc'][3], B['Nóc'][5] - B['Nóc'][2]], [18, 882, 18]);   // nóc giãn rộng, giữ dày, sát đỉnh
+  assert.equal(B['Nóc'][5], 1000);
+  assert.equal(B['Đợt'][5] - B['Đợt'][2], 18);
+  assert.equal(B['Tay nắm'][3] - B['Tay nắm'][0], 160);   // tay nắm giữ dài
+  assert.equal(B['Cánh'][3], 900);
+  for (const b of r.boxes) for (let a = 0; a < 3; a++) assert.ok(b[a] >= 0 && b[a + 3] <= [900, 350, 1000][a] + 1e-9);
+  // co nhỏ lại vẫn khít, giữ nguyên = không đổi
+  assert.deepEqual(M.fit(m, m.size).boxes, m.boxes.map(b => b.b));
+});
+
+test('mau.js: chiều toàn tấm cố định thì khoá, nhỏ hơn phần cố định thì báo', () => {
+  const m = tu();
+  m.boxes.forEach(b => { b.g = {...b.g, y: 'c'}; });
+  assert.ok(M.info(m)[1].lock);
+  assert.match(M.fit(m, [600, 400, 800]).err, /Sâu cố định/);
+  assert.ok(!M.fit(m, [700, 350, 800]).err);
+  assert.match(M.fit(tu(), [150, 350, 800]).err, /Rộng phải lớn hơn 196/);   // 18 + 160 + 18
+  assert.match(M.fit(tu(), ['', 350, 800]).err, /chưa nhập/);
+});

@@ -103,7 +103,7 @@ module GDHome
 
     def self.sel_info
       @ksel = ksel
-      { items: @ksel.each_with_index.map { |e, i| { i: i, name: label(e), env: env_of(e), cfg: cfg_of(e), zw: zw_of(e) } }, loose: loose_solids.size, loai: SCHEMA }
+      { items: @ksel.each_with_index.map { |e, i| { i: i, name: label(e), env: env_of(e), cfg: cfg_of(e), zw: zw_of(e) } }, loose: loose_solids.size, loai: SCHEMA, mau: mau_sel }
     end
 
     # khối vẽ rời (mặt chưa group): mỗi cụm mặt liền nhau thành 1 group khối bao
@@ -549,6 +549,20 @@ module GDHome
       @kdlg.add_action_callback('mats') { |_c| @kdlg.execute_script("GDKhoiUI.mats(#{mat_names.to_json})") }
       @kdlg.add_action_callback('paint') { |_c, s| @kdlg.execute_script("GDKhoiUI.painted(#{paint(JSON.parse(s))})") }
       @kdlg.add_action_callback('bep') { |_c, s| @kdlg.execute_script("GDKhoiUI.bepDone(#{build_bep(JSON.parse(s))})") }
+      # mẫu tủ (mau.rb)
+      @kdlg.add_action_callback('mau_list') { |_c| @kdlg.execute_script("GDKhoiUI.mauList(#{mau_list.to_json})") }
+      @kdlg.add_action_callback('mau_tag') { |_c, s| q = JSON.parse(s); mau_tag(q['ax'], q['v']); push_sel }
+      @kdlg.add_action_callback('mau_save') do |_c, s|
+        q = JSON.parse(s)
+        err = mau_save(q['name'], q['nhom'])
+        @kdlg.execute_script("GDKhoiUI.mauSaved(#{err.to_json}, #{mau_list.to_json})")
+      end
+      @kdlg.add_action_callback('mau_del') { |_c, id| mau_del(id); @kdlg.execute_script("GDKhoiUI.mauList(#{mau_list.to_json})") }
+      @kdlg.add_action_callback('mau_build') do |_c, s|
+        n = mau_build(JSON.parse(s))
+        @kdlg.execute_script("GDKhoiUI.mauDone(#{n.to_i})")
+        push_sel
+      end
       @kdlg.add_action_callback('sim') { |_c, v| v.to_f <= 0 ? sim_reset : sim(v.to_f / 100) }
       @sobs ||= SelObs.new
       Sketchup.active_model.selection.add_observer(@sobs)

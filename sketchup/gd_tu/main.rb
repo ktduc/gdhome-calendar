@@ -80,7 +80,7 @@ module GDHome
   end
 end
 
-%w[loai kyhieu soat khoi].each { |f| require File.join(GDHome::Tu::DIR, f) }
+%w[loai kyhieu soat khoi mau].each { |f| require File.join(GDHome::Tu::DIR, f) }
 
 module GDHome
   module Tu
