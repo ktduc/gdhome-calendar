@@ -81,7 +81,9 @@
     const parts = B.map(b => {
       const loai = guess(b.n), o = {n: b.n, k: b.k, loai, p: box(b), ...(b.m ? {m: b.m} : {})};
       if (b.pl) o.pl = b.pl.map(([x, z]) => { const q = P(x, 0, z); return [r1(q[0]), r1(q[1])]; });   // tấm bo: đa giác mặt bằng (SketchUp x, y), đùn theo cao
-      if (b.sub) o.sub = b.sub.map(q => ({n: q.n, p: box(q), ...(q.fp ? {pv: q.fp.w.map(([x, y]) => { const r = P(x, y, 0); return [r1(r[0]), r1(r[2])]; })} : {}), ...(q.glass ? {gl: 1} : {})}));   // pv: mảnh ghép chéo, đa giác (x, z) đùn theo sâu
+      // mảnh ghép chéo: cánh quay mặt trục x engine (tường 1) -> pv đa giác (x, z) đùn theo sâu y; cánh tường bên (ax 'z') -> pf tiết diện (y, z) đùn theo x
+      const fpo = q => !q.fp ? {} : q.fp.ax === 'z' ? {pf: q.fp.w.map(([u, y]) => { const r = P(0, y, u); return [r1(r[1]), r1(r[2])]; })} : {pv: q.fp.w.map(([x, y]) => { const r = P(x, y, 0); return [r1(r[0]), r1(r[2])]; })};
+      if (b.sub) o.sub = b.sub.map(q => ({n: q.n, p: box(q), ...fpo(q), ...(q.glass ? {gl: 1} : {})}));
       if (b.ho && b.u && b.u[0] === b.x[0] && b.u[1] === b.x[1]) o.ho = b.ho.map(L => L.map(([u, v]) => { const q = P(u, 0, v); return [r1(q[0]), r1(q[1])]; }));   // lỗ khoét mặt đá (chậu, bếp) – tường 1
       const thinY = o.p[4] - o.p[1] < o.p[3] - o.p[0];
       if (b.cf && thinY) o.cf = b.cf.filter(c => c.a === 'y').map(c => c.end ? 't' : 'b');   // khe móc: vát 13 × 13 mép trên / dưới ở mặt sau cánh (cánh quay mặt trục y)

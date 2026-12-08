@@ -51,3 +51,19 @@ test('khoang.js: đợt chỉnh thông thủy từng ô, quy ước chỉnh đư
   assert.equal(n.mode, 'trong');
   assert.ok(f.length === 2 && f.every(p => !p.sub && !p.pv && p.p[1] === 80));
 });
+
+test('khoi.js bếp từ web: pano ghép chéo ở tường bên – mảnh chéo nằm trong hộp của mảnh (không chĩa ra)', () => {
+  globalThis.GDCabinet = require('../tu-core.js'); globalThis.GDKitchen = require('../tu-bep.js'); globalThis.GDLoai = require('../sketchup/gd_tu/loai.json');
+  globalThis.GDTuMod = require('../tu-mod.js');
+  const K = require('../sketchup/gd_tu/khoi.js'), Kc = globalThis.GDKitchen;
+  const st = Kc.sampleU(); st.island = true; st.opt = {...st.opt, pano: true, hs: 6};
+  const r = K.bep('#p=' + Kc.encode(Kc.normalize(st)));
+  assert.ok(!r.err, r.err);
+  const subs = r.mods.flatMap(m => m.parts).flatMap(p => p.sub || []), near = (a, b) => Math.abs(a - b) < 1;
+  const pf = subs.filter(q => q.pf), pv = subs.filter(q => q.pv);
+  assert.ok(pf.length > 0 && pv.length > 0, 'có mảnh chéo cả tường 1 lẫn tường bên');
+  for (const q of pf) { const ys = q.pf.map(v => v[0]), zs = q.pf.map(v => v[1]);
+    assert.ok(near(Math.min(...ys), q.p[1]) && near(Math.max(...ys), q.p[4]) && near(Math.min(...zs), q.p[2]) && near(Math.max(...zs), q.p[5]), q.n + ' pf lệch hộp'); }
+  for (const q of pv) { const xs = q.pv.map(v => v[0]), zs = q.pv.map(v => v[1]);
+    assert.ok(near(Math.min(...xs), q.p[0]) && near(Math.max(...xs), q.p[3]) && near(Math.min(...zs), q.p[2]) && near(Math.max(...zs), q.p[5]), q.n + ' pv lệch hộp'); }
+});
