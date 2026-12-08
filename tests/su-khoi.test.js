@@ -49,7 +49,7 @@ test('khoi.js: cao chân / cao trương theo thông số', () => {
 });
 
 test('khoang.js: nhận diện khoang trống trong thùng', () => {
-  const G = require('../sketchup/gd_tu/khoang.js');
+  const G = require('../khoang.js');
   const P = r => r.parts.map(p => ({n: p.n, k: p.k, loai: p.loai, w: {min: p.p.slice(0, 3), max: p.p.slice(3)}}));
   const cao = G.find(P(K.plan([0, 0, 0, 1200, 600, 2700], {t: 'cao'})));
   assert.deepEqual(cao.map(k => [k.w, k.h]), [[1164, 2044], [1164, 464]]);   // thân + kho
@@ -67,7 +67,7 @@ test('khoang.js: nhận diện khoang trống trong thùng', () => {
 });
 
 test('khoang.js: đặt đợt / ngăn kéo vào khoang', () => {
-  const G = require('../sketchup/gd_tu/khoang.js');
+  const G = require('../khoang.js');
   const P = r => r.map(p => ({n: p.n, k: p.k, loai: p.loai, mo: p.mo, w: {min: p.p.slice(0, 3), max: p.p.slice(3)}}));
   const cao = P(K.plan([0, 0, 0, 1200, 600, 2700], {t: 'cao'}).parts), k = G.find(cao)[0];
   const d = G.fill(k, cao, {t: 'dot', n: 3});
@@ -140,13 +140,13 @@ test('khoi.js: chân phủ (hồi khấu), bo 2 bên R100 khối bao trùng cung
   assert.ok(ht.pf && ht.p[2] === 0); assert.equal(ch.p[3] - ch.p[0], 1000);   // chân phủ hết rộng thân
   assert.match(K.plan([0, 0, 0, 900, 650, 850], {t: 'thap'}).warns[0], /> 600/);
   assert.match(K.plan([0, 0, 0, 900, 300, 850], {t: 'thap'}).warns[0], /< 350/);
-  const G = require('../sketchup/gd_tu/khoang.js');
+  const G = require('../khoang.js');
   const P = L => L.map(p => ({n: p.n, k: p.k, loai: p.loai, w: {min: p.p.slice(0, 3), max: p.p.slice(3)}}));
   const t = P(K.plan([0, 0, 0, 900, 600, 850], {t: 'thap'}).parts), n = G.fill(G.find(t)[0], t, {t: 'nk', n: 1});
   for (const p of n.parts.filter(p => p.n === 'Hồi ngăn kéo')) assert.ok(p.p[5] - p.p[2] <= 350);
 });
 test('khoang.js: ngăn kéo khe móc – mặt hụt 20 vát, không tay nắm, nẹp chặn sau khe; soát kín, không lấn', () => {
-  const G = require('../sketchup/gd_tu/khoang.js'), Q = require('../sketchup/gd_tu/su-soat.js');
+  const G = require('../khoang.js'), Q = require('../sketchup/gd_tu/su-soat.js');
   const P = r => r.map(p => ({n: p.n, k: p.k, loai: p.loai, cab: 0, w: {min: p.p.slice(0, 3), max: p.p.slice(3)}}));
   const ov = (a, b) => [0, 1, 2].every(j => Math.min(a.w.max[j], b.w.max[j]) - Math.max(a.w.min[j], b.w.min[j]) > .5);
   for (const thay of [false, true]) for (const n of [1, 2, 3]) {

@@ -94,8 +94,8 @@
     if (hh < NK_MIN) return no('Mỗi ngăn kéo ' + Math.round(hh) + ' < ' + NK_MIN + (top < z1 ? ' (đỉnh ngăn kéo ≤ ' + NK_MAX + ' so với sàn)' : ''));
     const mode = !F.length ? 'ngoai' : o.thay ? 'thay' : 'trong', shelf = top < z1 - T - 60;
     const Fy0 = Math.min(...F.map(b => b.y[0])), Rg = F.length && {x: [Math.min(...F.map(b => b.x[0])), Math.max(...F.map(b => b.x[1]))], y: [Fy0, Math.max(...F.map(b => b.y[1]))], z: [Math.min(...F.map(b => b.z[0])), Math.max(...F.map(b => b.z[1]))]};
-    // trong cánh: cánh lọt (nằm giữa 2 hồi) hay phủ; phía có bản lề (mo 'trai' = bản lề trái, không rõ = cả 2 bên)
-    const lot = F.length && F.every(b => b.x[0] >= x0 - 1 && b.x[1] <= x1 + 1), ref = lot ? Fy0 : Math.max(...F.map(b => b.y[1] || 0)), SB = lot ? num(o.bll, 110) : num(o.blp, 90);
+    // trong cánh: cánh lọt (nằm giữa 2 hồi) hay phủ (o.lot nếu nơi gọi biết chắc – web tủ module); phía có bản lề (mo 'trai' = bản lề trái, không rõ = cả 2 bên)
+    const lot = o.lot != null ? F.length && !!o.lot : F.length && F.every(b => b.x[0] >= x0 - 1 && b.x[1] <= x1 + 1), ref = lot ? Fy0 : Math.max(...F.map(b => b.y[1] || 0)), SB = lot ? num(o.bll, 110) : num(o.blp, 90);
     const known = F.some(b => b.mo === 'trai' || b.mo === 'phai'), hl = mode === 'trong' && (!known || F.some(b => b.mo === 'trai' && b.x[0] < x0 + 100)), hr = mode === 'trong' && (!known || F.some(b => b.mo === 'phai' && b.x[1] > x1 - 100));
     const xa = hl ? x0 + NW : x0, xb = hr ? x1 - NW : x1, yS = ref + SB;
     const yM = mode === 'trong' ? Fy0 + MAT : mode === 'ngoai' ? yf : null, Y0 = mode === 'thay' ? yf : yM + T;

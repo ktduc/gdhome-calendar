@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const T = require('../tu-mod');
+const T = require('../tu-mod'), M = T;
 
 const one = (m, o = {}) => T.normalize({shape: 'I', ceil: 2700, walls: [{len: 3000, mods: [m]}], ...o});
 const parts = (st, nm) => T.model(st).filter(b => b.n === nm);
@@ -235,4 +235,35 @@ test('chọn kiểu từng ô cánh (fc): ngăn kéo / cánh mở / để hở t
     const st = T.normalize({shape: 'I', ceil: 2700, opt: {lot}, walls: [{len: 3000, mods: [{t, w: 800, ins: [{t: 'chia', at: 400}], fc: {'0,0': v, '0,1': 'n2', '1,0': v}}]}]});
     assert.deepEqual(T.warnings(st).filter(w => !/khe móc hợp/.test(w)), [], t + ' ' + v + (lot ? ' lọt' : ''));
   }
+});
+
+test('tủ module: ngăn kéo trong cánh – tấm chặn 45 phía bản lề, lùi 90 (phủ) / 110 (lọt), mặt phẳng lùi 70; quy ước chỉnh được', () => {
+  const st = M.normalize(M.sample()), cab = st.walls[0].mods[0];
+  cab.ins = [{t: 'nkt', at: 2}];
+  const mine = o => o.filter(b => b.m && b.m[0] === 0 && b.m[1] === 0), M1 = M.model(st);
+  const ch = mine(M1).filter(b => b.n === 'Tấm chặn bản lề'), face = mine(M1).filter(b => b.n === 'Mặt ngăn kéo');
+  assert.ok(ch.length >= 2 && face.length >= 2, 'có tấm chặn + mặt ngăn kéo');
+  for (const b of ch) { assert.equal(Math.round(b.x[1] - b.x[0]), 45); assert.equal(Math.round(b.z[1]), 600 - 90); }
+  for (const b of face) { assert.equal(Math.round(b.z[1]), 618 - 70); assert.ok(b.y[1] <= 1300 + .5, 'đỉnh ≤ 1300'); }
+  assert.ok(mine(M1).some(b => b.n === 'Hồi phụ ngăn kéo'));
+  assert.deepEqual(M1.errs, []);
+  st.opt.lot = true; for (const b of mine(M.model(st)).filter(b => b.n === 'Tấm chặn bản lề')) assert.equal(Math.round(b.z[1]), 600 - 110);
+  st.opt.lot = false; st.qu = {blp: 100, nw: 40, mat: 80};
+  const s2 = M.decode(M.encode(st)); assert.deepEqual(s2.qu, {blp: 100, nw: 40, mat: 80});
+  const M2 = mine(M.model(s2));
+  for (const b of M2.filter(b => b.n === 'Tấm chặn bản lề')) { assert.equal(Math.round(b.x[1] - b.x[0]), 40); assert.equal(Math.round(b.z[1]), 500); }
+  for (const b of M2.filter(b => b.n === 'Mặt ngăn kéo')) assert.equal(Math.round(b.z[1]), 538);
+  assert.equal(M.normalize({qu: {nw: 999, x: 5}}).qu.nw, 50, 'kẹp trong khoảng, bỏ khoá lạ');
+  assert.equal(M.normalize({qu: {x: 5}}).qu.x, undefined);
+});
+
+test('tủ module: chia đợt chỉnh thông thủy từng ô, ô trên lấy phần còn lại; chiều cố định theo mẫu', () => {
+  const st = M.normalize(M.sample()), cab = st.walls[0].mods[1];   // tủ thấp
+  cab.ins = [{t: 'cdot', at: 2, g: [200]}];
+  const o = M.model(st), G = o.gp['0,1'].g;
+  assert.equal(G[0], 200); assert.equal(G.length, 3);
+  const dots = o.filter(b => b.n === 'Đợt' && b.m[0] === 0 && b.m[1] === 1).map(b => b.y[0]).sort((a, b) => a - b);
+  const L = M.lv(st, cab); assert.equal(Math.round(dots[0] - (L.yb + 18)), 200);
+  cab.ins[0].g = [900, 900]; assert.ok(M.warnings(st).some(w => /chia đợt/.test(w)), 'ô quá thấp thì cảnh báo');
+  assert.deepEqual(M.normalize({walls: [{mods: [{t: 'cao', fx: ['w', 'x'], mn: 'A'}]}]}).walls[0].mods[0].fx, ['w']);
 });

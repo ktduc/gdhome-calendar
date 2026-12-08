@@ -37,7 +37,7 @@ test('mau.js: chiều toàn tấm cố định thì khoá, nhỏ hơn phần c�
 });
 
 test('khoang.js: đợt chỉnh thông thủy từng ô, quy ước chỉnh được, mặt ngăn kéo trong cánh phẳng', () => {
-  const G = require('../sketchup/gd_tu/khoang.js'), k = {x: [18, 782], z: [100, 1118], y: [20, 540], w: 764, h: 1018, d: 520};
+  const G = require('../khoang.js'), k = {x: [18, 782], z: [100, 1118], y: [20, 540], w: 764, h: 1018, d: 520};
   assert.deepEqual(G.gaps(k, 2).g, [327.3, 327.3, 327.3]);
   assert.deepEqual(G.gaps(k, 2, [300, 400]).g, [300, 400, 282]);
   assert.match(G.gaps(k, 2, [900]).err, /Ô 2/);
