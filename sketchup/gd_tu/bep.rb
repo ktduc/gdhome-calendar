@@ -20,9 +20,22 @@ module GDHome
           top.entities.clear!
           bep_fill(top, d)
           ky_hieu(top.entities.grep(Sketchup::Group), top.entities, m.edit_transform * top.transformation, nil, { canh: 0, bl: 0, mo: 0 })
+          bep_hinge(top, d['bl'] != false)
         end
       end
       d['mods'].size
+    end
+
+    # nút "Bản lề" của hộp thoại: ẩn / hiện các nhóm bản lề (cùng tag phụ kiện với tay nắm nên không tắt cả tag)
+    def self.bep_hinge(top, on)
+      top.set_attribute(DICT, 'bl_an', on ? nil : 1)
+      walk = lambda do |ents|
+        ents.each do |e|
+          next unless e.is_a?(Sketchup::Group)
+          if e.get_attribute(DICT, 'loai') == 'ban_le' then e.hidden = !on else walk.call(e.entities) end
+        end
+      end
+      walk.call(top.entities)
     end
 
     # bộ nhớ tạm Unicode (chữ Việt của Copy Excel): clip.exe tự nhận UTF-16LE (không BOM – BOM sẽ thành ký tự thừa)
@@ -63,6 +76,10 @@ module GDHome
       @bdlg.add_action_callback('fresh') { |_c| @bep_top = nil; @bdlg.set_file(File.join(DIR, 'bep.html')) }
       @bdlg.add_action_callback('ghost_clear') { |_c| ghost_clear }
       @bdlg.add_action_callback('clip') { |_c, s| clip_u(s) }
+      @bdlg.add_action_callback('hinge') do |_c, on|
+        top = @bep_top if @bep_top&.valid?
+        op('GD: bản lề') { bep_hinge(top, on) } if top
+      end
       @bdlg.show
     end
   end

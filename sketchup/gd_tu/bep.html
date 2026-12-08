@@ -42,9 +42,13 @@
     last = code;
     let r; try { r = GDKhoi.bep('#p=' + code); } catch (e) { r = {err: 'Lỗi: ' + e.message}; }
     if (r.err) { say(r.err); return; }
+    r.bl = hl();
     say('Đang dựng ' + r.mods.length + ' module…' + (r.warns.length ? ' (' + r.warns.length + ' lưu ý trên bản vẽ)' : ''));
     sketchup.sync(JSON.stringify(r));
   }
+  // nút "Bản lề" của web chỉ ẩn bản lề trên 2D/3D web -> đẩy sang SketchUp (ẩn / hiện nhóm bản lề, không dựng lại)
+  const hl = () => { try { return localStorage.getItem('gd-tu-bep-ban-le') !== '0'; } catch (e) { return true; } };
+  document.addEventListener('click', e => { if (window.sketchup && e.target.closest('[data-act=hinge]')) setTimeout(() => sketchup.hinge(hl()), 0); });
   const toast = s => { const t = $('kb-toast'); t.textContent = s; t.classList.add('is-on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('is-on'), 2500); };
   window.GDBepUI = {
     init(d) {

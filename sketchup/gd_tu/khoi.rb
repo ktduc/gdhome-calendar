@@ -368,6 +368,7 @@ module GDHome
         bep_fill(top, d)
         top.transform!(Geom::Transformation.translation([ox, 0, 0]))
         ky_hieu(top.entities.grep(Sketchup::Group), top.entities, top.transformation, nil, { canh: 0, bl: 0, mo: 0 })
+        bep_hinge(top, d['bl'] != false)
       end
       m.selection.clear
       m.selection.add(top) if top
