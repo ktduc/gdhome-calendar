@@ -370,7 +370,7 @@
       show3d: () => { if (!on3) set3(true); }, fit3: () => v3?.ready.then(() => v3.fit()),
       // phương án lúc mở: bản vẽ của dự án (o.plan, trang /ban-ve-tu) > link khách > nháp máy này > null (dùng mẫu)
       initial() {
-        if (o.plan) return o.plan.data ? o.normalize(o.plan.data) : null;
+        if (o.plan) { const s = o.plan.data ? o.normalize(o.plan.data) : null; if (s) try { history.replaceState(null, '', '#p=' + o.encode(s)); } catch { /* chỉ để copy link */ } return s; }
         const mt = client && /[#&]p=([\w-]+)/.exec(location.hash), fromHash = mt ? o.decode(mt[1]) : null;
         if (fromHash) return fromHash;
         try { const raw = localStorage.getItem(o.key); return raw ? o.normalize(JSON.parse(raw)) : null; } catch { return null; }
@@ -378,7 +378,7 @@
       save(st) {
         if (o.plan) o.plan.save(st);
         else try { localStorage.setItem(o.key, JSON.stringify(st)); } catch { /* bộ nhớ trình duyệt bị chặn: vẫn còn link */ }
-        if (client) history.replaceState(null, '', '#p=' + o.encode(st));
+        if (client || o.plan) history.replaceState(null, '', '#p=' + o.encode(st));   // bản vẽ dự án: thanh địa chỉ mang phương án (dán vào plugin SketchUp được)
         const s = JSON.stringify(st);
         if (restoring) { hist[pos] = s; return; }
         if (hist[pos] === s) return;
