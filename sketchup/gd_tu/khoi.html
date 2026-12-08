@@ -37,6 +37,10 @@
   #kmap .kh { fill: rgba(60,170,90,.25); stroke: #3caa5a; stroke-width: 1.5; vector-effect: non-scaling-stroke; cursor: pointer; }
   #kmap .kh.sel { fill: rgba(122,31,43,.35); stroke: #7a1f2b; stroke-width: 2.5; }
   #kmap .kh.nonk { stroke-dasharray: 4 3; }
+  #kmap .kd { fill: #7a1f2b; opacity: .7; }
+  #kmap .kdt { fill: #7a1f2b; font-weight: 600; }
+  #kgap input { width: 54px; } #kgap label { margin-right: 6px; }
+  #quy label { display: flex; justify-content: space-between; align-items: center; gap: 8px; } #quy input { width: 70px; }
   #kmap text { font: 11px Segoe UI, sans-serif; fill: #333; pointer-events: none; }
   button.alt { background: #fff; color: #7a1f2b; border: 1px solid #7a1f2b; }
   /* bản vẽ ẩn ngoài màn hình (cadScript cần SVG đã dựng để đọc toạ độ + nét) */
@@ -49,7 +53,7 @@
 </style>
 </head>
 <body>
-<div id="tabs"><button data-tab="dung" class="on">Dựng tủ</button><button data-tab="mau">Mẫu tủ của tôi</button></div>
+<div id="tabs"><button data-tab="dung" class="on">Dựng tủ</button><button data-tab="mau">Mẫu tủ của tôi</button><button data-tab="cai">Cài đặt</button></div>
 <div id="tab-dung">
 <section><h3>Khối đang chọn</h3><div id="list">Chọn các khối hộp (group) trong SketchUp.</div></section>
 <section><h3>Loại tủ</h3>
@@ -104,6 +108,7 @@
     <label>Số <input id="kn" class="num" type="number" min="1" max="12" value="2" style="width:48px"></label>
     <label data-kt="dot" title="Đợt cố định: kín lòng, bắt vít hồi"><input id="kcd" type="checkbox"> Cố định</label>
     </div>
+  <div id="kgap" data-kt="dot"></div>
   <div class="row" data-kt="nk"><label title="Giữ cánh mở; ngăn kéo nằm trong, mở cánh ra mới kéo được (nẹp / thùng phụ 2 bên lùi 45 né đế bản lề, mặt ngăn kéo lùi 70 so với mặt cánh)"><input type="radio" name="kmode" value="trong" checked> Trong cánh</label>
     <label title="Bỏ cánh đang che khoang; mặt ngăn kéo ra ngoài, phẳng mặt cánh bên cạnh"><input type="radio" name="kmode" value="thay"> Ra ngoài (thay cánh)</label></div>
   <div class="two" style="margin-top:6px"><button id="kadd" disabled>Thêm vào khoang</button><button id="kclr" class="alt" title="Xoá mọi đợt / ngăn kéo đã thêm bằng bảng này trong khối (cánh đã thay: bấm Dựng lại để lấy lại)">Xoá đồ đã thêm</button></div>
@@ -125,6 +130,13 @@
   <div class="two" style="margin-top:6px"><button id="mgo" disabled>Dựng mẫu</button><button id="mdel" class="alt" style="width:auto" disabled>Xoá mẫu</button></div>
   <div class="hint">Chọn khối hộp / tủ mẫu đã dựng: dựng vào đúng chỗ đó (kích thước tự lấy theo khối). Không chọn: tủ mới đặt cạnh phải model.</div></section>
 </div>
+<div id="tab-cai" hidden>
+<section><h3>Thông số quy ước (mm)</h3>
+  <div class="hint">Áp cho mọi lần Dựng / Thêm vào khoang trên máy này. Ô trống = chuẩn GD (số mờ). Ô ở tab Dựng tủ nhập riêng thì ưu tiên ô đó.</div>
+  <div id="quy" style="margin-top:6px"></div>
+  <div class="two" style="margin-top:8px"><button id="qsave">Lưu cài đặt</button><button id="qreset" class="alt" style="width:auto">Về chuẩn GD</button></div></section>
+<section><h3>Nguyên tắc cố định</h3><div class="hint">Mặt ngăn kéo trong cánh luôn là tấm phẳng (không huỳnh / pano) · ngăn kéo trong cánh có nẹp / thùng phụ 2 bên né đế bản lề · ngăn kéo luôn có tay nắm hoặc khe móc · ván tính khít, không chừa khe.</div></section>
+</div>
 <div id="draw"></div>
 <div id="msg"></div>
 <script>/* SketchUp 2020-2023 chạy Chromium cũ: thiếu Object.hasOwn, Array/String.at */ Object.hasOwn = Object.hasOwn || ((o, k) => Object.prototype.hasOwnProperty.call(o, k)); for (const C of [Array, String]) C.prototype.at = C.prototype.at || function (i) { i = Math.trunc(i) || 0; return this[i < 0 ? this.length + i : i]; }; Array.prototype.findLastIndex = Array.prototype.findLastIndex || function (f) { for (let i = this.length - 1; i >= 0; i--) if (f(this[i], i, this)) return i; return -1; };</script>
@@ -138,7 +150,8 @@
 <script>
   const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
   let S = {items: [], loose: 0}, pending = false;
-  const cfg = () => ({t: document.querySelector('[name=t]:checked').value, lot: $('lot').checked, khe: $('khe').checked, chan: $('chan').checked, kho: $('kho').checked, da: $('da').checked, nk: +$('nk').value, ch: $('ch').value, trh: $('trh').value, cl: $('cl').value, tran: $('tran').value, cs: $('cs').value, bo: $('bo').value, bor: $('bor').value, cp: $('cp').checked, hs: $('hs').value, lo: +$('lo').value, loh: $('loh').value, tg: $('tg').value, tgn: $('tgn').value, goc: $('goc').value, gd: $('gd').value, ...(MT ? {mat: MT} : {})});
+  const qv = (id, k) => $(id).value !== '' ? $(id).value : (QU[k] ?? '');   // ô trống: lấy quy ước tab Cài đặt
+  const cfg = () => ({hd: QU.hd ?? '', hl: QU.hl ?? '', t: document.querySelector('[name=t]:checked').value, lot: $('lot').checked, khe: $('khe').checked, chan: $('chan').checked, kho: $('kho').checked, da: $('da').checked, nk: +$('nk').value, ch: qv('ch', 'ch'), trh: qv('trh', 'trh'), cl: qv('cl', 'cl'), tran: $('tran').value, cs: $('cs').value, bo: $('bo').value, bor: $('bor').value, cp: $('cp').checked, hs: $('hs').value, lo: +$('lo').value, loh: qv('loh', 'loh'), tg: $('tg').value, tgn: qv('tgn', 'tgn'), goc: $('goc').value, gd: $('gd').value, ...(MT ? {mat: MT} : {})});
   let MT = null;   // vật liệu đã áp (Dựng lại giữ)
   // tuỳ chọn theo loại tủ: không dùng thì ẩn; phụ thuộc ô khác thì mờ
   function vis() { const t = document.querySelector('[name=t]:checked').value;
@@ -161,7 +174,7 @@
     sketchup.build(JSON.stringify(out));
   }
   let KH = [], KS = null;   // KS: [khối, khoang] đang chọn trên hình
-  const kopt = () => ({t: document.querySelector('[name=kt]:checked').value, n: +$('kn').value, cd: $('kcd').checked, thay: document.querySelector('[name=kmode]:checked').value === 'thay', khe: $('khe').checked});
+  const kopt = () => ({t: document.querySelector('[name=kt]:checked').value, n: +$('kn').value, cd: $('kcd').checked, thay: document.querySelector('[name=kmode]:checked').value === 'thay', khe: $('khe').checked, gaps: GW, mat: QU.mat, tp: QU.tp, nkmax: QU.nkmax, dl: QU.dl});
   function kmap() {
     const sv = $('kmap'), L = [];
     if (!KH.length) { sv.innerHTML = ''; return; }
@@ -172,12 +185,29 @@
       for (const p of P) L.push('<rect class="kp" x="' + X(p.w.min[0]) + '" y="' + Y(p.w.max[2]) + '" width="' + (p.w.max[0] - p.w.min[0]) + '" height="' + (p.w.max[2] - p.w.min[2]) + '"/>');
       it.ks.forEach((k, b) => { const sel = KS && KS[0] === a && KS[1] === b, hi = zw + k.z[0] + 130 > 1300;
         L.push('<rect class="kh' + (sel ? ' sel' : '') + (hi ? ' nonk' : '') + '" data-k="' + a + ':' + b + '" x="' + X(k.x[0]) + '" y="' + Y(k.z[1]) + '" width="' + k.w + '" height="' + k.h + '"><title>K' + (b + 1) + ' · ' + k.w + '×' + k.h + '×' + k.d + '</title></rect>');
-        L.push('<text x="' + X((k.x[0] + k.x[1]) / 2) + '" y="' + Y((k.z[0] + k.z[1]) / 2) + '" text-anchor="middle" style="font-size:' + Math.max(40, H / 14) + 'px">K' + (b + 1) + ' ' + k.w + '×' + k.h + '</text>'); });
+        const fs = Math.max(40, H / 14), G = sel && kt() === 'dot' ? GDKhoang.gaps(k, +$('kn').value || 1, GW) : null;
+        if (G) { let z = k.z[0];   // xem trước đợt + thông thủy từng ô
+          G.g.forEach((g, i) => { L.push('<text class="kdt" x="' + X((k.x[0] + k.x[1]) / 2) + '" y="' + Y(z + g / 2) + '" text-anchor="middle" dominant-baseline="middle" style="font-size:' + fs + 'px">' + Math.round(g) + '</text>'); z += g;
+            if (i < G.g.length - 1) { L.push('<rect class="kd" x="' + X(k.x[0]) + '" y="' + Y(z + 18) + '" width="' + k.w + '" height="18"/>'); z += 18; } }); }
+        else L.push('<text x="' + X((k.x[0] + k.x[1]) / 2) + '" y="' + Y((k.z[0] + k.z[1]) / 2) + '" text-anchor="middle" style="font-size:' + fs + 'px">K' + (b + 1) + ' ' + k.w + '×' + k.h + '</text>'); });
       ox += x1 - x0 + 200; });
     sv.setAttribute('viewBox', '-20 -20 ' + (ox - 160) + ' ' + (H + 40)); sv.innerHTML = L.join('');
     $('kadd').disabled = !KS;
+    kgap();
   }
-  $('kmap').onclick = e => { const k = e.target.dataset && e.target.dataset.k; if (!k) return; KS = k.split(':').map(Number); kmap();
+  // đợt: ô nhập thông thủy từng ô (từ dưới lên), ô trên cùng tự tính phần còn lại
+  const kt = () => document.querySelector('[name=kt]:checked').value;
+  let GW = [];
+  function kgap() {
+    const it = KS && KH[KS[0]], k = it && it.ks[KS[1]], el = $('kgap');
+    if (!k || kt() !== 'dot') { el.innerHTML = ''; return; }
+    const n = +$('kn').value || 1, G = GDKhoang.gaps(k, n, GW);
+    el.innerHTML = '<div class="hint" style="margin:4px 0 2px">Thông thủy từng ô, từ dưới lên (sửa số = khoá ô đó, ô trên cùng tự bù):</div>' + G.g.map((g, i) => '<label>Ô ' + (i + 1) + ' <input type="number" data-g="' + i + '" value="' + Math.round(g) + '"' + (i === n ? ' disabled' : '') + (GW[i] != null && i < n ? ' style="border-color:#7a1f2b"' : '') + '></label>').join('') + (G.err ? '<div class="warn">' + esc(G.err) + '</div>' : '');
+  }
+  $('kgap').onchange = e => { const i = e.target.dataset && e.target.dataset.g; if (i == null) return; GW[+i] = e.target.value === '' ? null : +e.target.value; kmap(); };
+  $('kn').addEventListener('change', () => { GW = []; kmap(); });
+  document.querySelectorAll('[name=kt]').forEach(r => r.addEventListener('change', () => kmap()));
+  $('kmap').onclick = e => { const k = e.target.dataset && e.target.dataset.k; if (!k) return; KS = k.split(':').map(Number); GW = []; kmap();
     const it = KH[KS[0]], q = it.ks[KS[1]]; $('msg').textContent = 'K' + (KS[1] + 1) + ': rộng ' + q.w + ' × cao ' + q.h + ' × sâu ' + q.d + (q.nk ? ' (đang có ngăn kéo)' : ''); };
   const fillGo = clear => { const it = KS && KH[KS[0]];
     if (clear) { const j = it ? it.i : (KH[0] || {}).i; if (j != null) sketchup.fill(JSON.stringify({i: j, clear: true})); return; }
@@ -185,7 +215,7 @@
     const k = it.ks[KS[1]], r = GDKhoang.fill(k, it.panels, {...kopt(), zw: (S.items[it.i] || {}).zw || 0});
     if (r.err) { $('msg').textContent = r.err; return; }
     $('msg').textContent = (r.rl ? 'Ray ' + r.rl + (r.mode === 'trong' ? ' · ngăn kéo trong cánh (nẹp né bản lề 2 bên, mặt lùi 70)' : r.mode === 'thay' ? ' · thay cánh' : '') + (r.red ? ' · CẢNH BÁO: ray ≤ 250 mà rộng > 600 (bôi đỏ)' : '') : 'Đã thêm đợt');
-    KS = null;
+    KS = null; GW = [];
     sketchup.fill(JSON.stringify({i: it.i, parts: r.parts, del: r.del, yf: k.y[0], k: [k.x[0], k.x[1], k.z[0], k.z[1]]})); };
   $('kadd').onclick = () => fillGo(false);
   $('kclr').onclick = () => fillGo(true);
@@ -240,7 +270,7 @@
   // ---- tab Mẫu tủ của tôi
   let ML = [], MSEL = null, MD = null, MBOX = null;   // MBOX: kích thước khối đang chọn (dựng vào đó)
   document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
-    $('tab-dung').hidden = b.dataset.tab !== 'dung'; $('tab-mau').hidden = b.dataset.tab !== 'mau'; $('msg').textContent = ''; });
+    for (const t of ['dung', 'mau', 'cai']) $('tab-' + t).hidden = b.dataset.tab !== t; $('msg').textContent = ''; });
   const AXN = [['x', 'Rộng'], ['y', 'Sâu'], ['z', 'Cao']], TV = [['', 'Tự động'], ['g', 'Giãn'], ['c', 'Cố định']];
   function mauSel(d) {
     MD = d.mau || {parts: [], n: 0}; const P = MD.parts;
@@ -263,7 +293,7 @@
   function mauPick() {
     const m = ML.find(x => x.id === MSEL); $('mgo').disabled = $('mdel').disabled = !m;
     if (!m) { $('minfo').textContent = ML.length ? 'Chọn 1 mẫu.' : 'Chưa có mẫu – làm bước 1, 2.'; return; }
-    const I = GDMau.info(m);
+    const I = GDMau.info({...m, auto: QU.auto});
     [$('mR'), $('mS'), $('mC')].forEach((x, a) => { x.disabled = I[a].lock; x.value = I[a].lock || !MBOX ? Math.round(m.size[a]) : MBOX[a]; });
     $('minfo').textContent = AXN.map(([, t], a) => t + (I[a].lock ? ' khoá ' + Math.round(m.size[a]) : ' ≥ ' + Math.ceil(I[a].fix + 1))).join(' · ') + ' · ' + m.boxes.length + ' tấm';
   }
@@ -271,10 +301,23 @@
   $('mtags').onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled) sketchup.mau_tag(JSON.stringify({ax: b.dataset.ax, v: b.dataset.v})); };
   $('msave').onclick = () => sketchup.mau_save(JSON.stringify({name: $('mname').value, nhom: $('mnhom').value}));
   $('mdel').onclick = () => { const m = ML.find(x => x.id === MSEL); if (m && confirm('Xoá mẫu "' + m.name + '"?')) { MSEL = null; sketchup.mau_del(m.id); } };
-  $('mgo').onclick = () => { const m = ML.find(x => x.id === MSEL); if (!m) return; const size = [$('mR'), $('mS'), $('mC')].map(x => +x.value), r = GDMau.fit(m, size);
+  $('mgo').onclick = () => { const m = ML.find(x => x.id === MSEL); if (!m) return; const size = [$('mR'), $('mS'), $('mC')].map(x => +x.value), r = GDMau.fit({...m, auto: QU.auto}, size);
     if (r.err) { $('msg').textContent = r.err; return; } $('msg').textContent = 'Đang dựng…'; sketchup.mau_build(JSON.stringify({id: m.id, size, boxes: r.boxes})); };
+  // ---- tab Cài đặt: thông số quy ước (trống = chuẩn GD)
+  const QDEF = [['ch', 'Cao chân', 80], ['cl', 'Chân lùi sau mặt cánh', 18], ['trh', 'Cao trương tủ cao', 40], ['hd', 'Hậu dày', 6], ['hl', 'Hậu lùi so với lưng thùng', 10],
+    ['tgn', 'Nẹp bù sát tường', 50], ['loh', 'Cao mặt ngăn kéo lộ', 200], ['mat', 'Ngăn kéo trong cánh: mặt lùi sau mặt cánh', 70], ['tp', 'Nẹp / thùng phụ né bản lề lùi', 45],
+    ['nkmax', 'Đỉnh ngăn kéo cao nhất so với sàn', 1300], ['dl', 'Đợt di động lùi sau mép trước', 20], ['auto', 'Mẫu tủ: chiều ≤ số này tự cố định', 100]];
+  let QU = {};
+  function quyShow() {
+    $('quy').innerHTML = QDEF.map(([k, t, d]) => '<label>' + t + ' <input type="number" data-q="' + k + '" placeholder="' + d + '" value="' + (QU[k] ?? '') + '"></label>').join('');
+    for (const k of ['ch', 'cl', 'trh', 'tgn', 'loh']) $(k).placeholder = QU[k] ?? QDEF.find(q => q[0] === k)[2];
+  }
+  $('qsave').onclick = () => { QU = {}; document.querySelectorAll('[data-q]').forEach(x => { if (x.value !== '' && isFinite(+x.value)) QU[x.dataset.q] = +x.value; }); sketchup.qu_set(JSON.stringify(QU)); quyShow(); $('msg').textContent = 'Đã lưu cài đặt (' + (Object.keys(QU).length || 'không') + ' thông số khác chuẩn GD).'; };
+  $('qreset').onclick = () => { document.querySelectorAll('[data-q]').forEach(x => { x.value = ''; }); };
+  GDKhoiUI.quy = s => { try { QU = JSON.parse(s) || {}; } catch (e) { QU = {}; } quyShow(); };
+  quyShow();
   vis();
-  window.onload = () => window.sketchup && (sketchup.sel(), sketchup.mats(), sketchup.mau_list());
+  window.onload = () => window.sketchup && (sketchup.sel(), sketchup.mats(), sketchup.mau_list(), sketchup.qu_get());
   document.addEventListener('focusin', e => { if (e.target.classList.contains('mat') && window.sketchup) sketchup.mats(); });   // vật liệu mới thêm trong model
 </script>
 </body>

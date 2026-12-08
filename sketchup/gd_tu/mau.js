@@ -4,11 +4,11 @@
    Vào: m = {size: [R, S, C], boxes: [{n, b: [x0, y0, z0, x1, y1, z1], g: {x, y, z}}]} (mm, gốc = góc nhỏ nhất của mẫu). */
 (function (root) {
   const AUTO = 100, AX = 'xyz';
-  const mode = (b, a) => (b.g && b.g[AX[a]]) || (b.b[a + 3] - b.b[a] <= AUTO ? 'c' : 'g');
+  const mode = (b, a, au = AUTO) => (b.g && b.g[AX[a]]) || (b.b[a + 3] - b.b[a] <= au ? 'c' : 'g');   // au: ngưỡng tự cố định (tab Cài đặt, m.auto)
   // đoạn cố định trên trục a (gộp chồng nhau) + tổng dài
   function axis(m, a) {
     const L = m.size[a], z = [];
-    for (const [p, q] of m.boxes.filter(b => mode(b, a) === 'c').map(b => [Math.max(0, b.b[a]), Math.min(L, b.b[a + 3])]).filter(([p, q]) => q > p).sort((u, v) => u[0] - v[0])) {
+    for (const [p, q] of m.boxes.filter(b => mode(b, a, +m.auto || AUTO) === 'c').map(b => [Math.max(0, b.b[a]), Math.min(L, b.b[a + 3])]).filter(([p, q]) => q > p).sort((u, v) => u[0] - v[0])) {
       const t = z[z.length - 1];
       if (t && p <= t[1]) t[1] = Math.max(t[1], q); else z.push([p, q]);
     }

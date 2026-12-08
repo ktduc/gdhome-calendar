@@ -24,10 +24,11 @@
   // tủ sát tường trái / phải: nẹp bù N (mặc định 50) để cánh mở qua tường, tay nắm không cấn tường
   const tgW = cfg => { const n = Math.max(20, Math.min(150, +cfg.tgn || 50)); return [/l/.test(cfg.tg || '') ? n : 0, /r/.test(cfg.tg || '') ? n : 0]; };
   // tủ góc chữ L (khối góc engine: thùng tường sau chạy kín góc + ván che góc + nẹp góc, thùng tường bên áp trước): khối bao W × D, tay sâu gd
+  const hb = cfg => [Math.max(3, Math.min(18, +cfg.hd || 6)), Math.max(0, Math.min(50, cfg.hl != null && cfg.hl !== '' ? +cfg.hl : 10))];
   const goc = cfg => cfg.goc === 'l' || cfg.goc === 'r';
   const gd = cfg => Math.max(250, Math.min(900, +cfg.gd || (cfg.t === 'treo' ? 350 : 600)));
   function stGoc(W, D, H, cfg, adj, E, t, off) {
-    const c = {k: t, a: W, b: D, d: gd(cfg), off, hb: [6, 10]};
+    const c = {k: t, a: W, b: D, d: gd(cfg), off, hb: hb(cfg)};
     if (t !== 'cao') c.h = H + adj.h;
     if (t === 'treo') c.e = E;
     if (cfg.ch != null && cfg.ch !== '') c.ch = +cfg.ch;
@@ -50,7 +51,7 @@
     if (cfg.nk > 0) m.fc = {'0,0': 'n' + Math.min(6, cfg.nk | 0)};
     if (cfg.lo > 0 && t !== 'treo') m.ins.push({t: 'nk', at: Math.min(8, cfg.lo | 0), h: +cfg.loh || 200});   // ngăn kéo lộ dưới cánh (tủ áo): mặt bằng mặt cánh, cánh bắt đầu trên ngăn kéo
     if (t !== 'treo') m.cl = cfg.cl != null && cfg.cl !== '' ? +cfg.cl : 18;   // chân lùi sau mặt cánh 1 thân hồi
-    m.hb = [6, 10];   // hậu 6 lùi 10 so với lưng thùng
+    m.hb = hb(cfg);   // hậu 6 lùi 10 so với lưng thùng (tab Cài đặt chỉnh được)
     if (cfg.cp && t !== 'treo') m.cp = 1;   // chân phủ 2 hồi
     // bo góc trái / phải: thân tủ thụt R, hồi bo R ở đầu đó
     const R = boR(cfg, W), mods = !R ? [m] : (m.w = W - R * (cfg.bo === 'lr' ? 2 : 1), cfg.bo === 'l' ? [{t: 'bo', w: R}, m] : cfg.bo === 'r' ? [m, {t: 'bo', w: R}] : [{t: 'bo', w: R}, m, {t: 'bo', w: R}]);

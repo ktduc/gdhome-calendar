@@ -35,3 +35,19 @@ test('mau.js: chiều toàn tấm cố định thì khoá, nhỏ hơn phần c�
   assert.match(M.fit(tu(), [150, 350, 800]).err, /Rộng phải lớn hơn 196/);   // 18 + 160 + 18
   assert.match(M.fit(tu(), ['', 350, 800]).err, /chưa nhập/);
 });
+
+test('khoang.js: đợt chỉnh thông thủy từng ô, quy ước chỉnh được, mặt ngăn kéo trong cánh phẳng', () => {
+  const G = require('../sketchup/gd_tu/khoang.js'), k = {x: [18, 782], z: [100, 1118], y: [20, 540], w: 764, h: 1018, d: 520};
+  assert.deepEqual(G.gaps(k, 2).g, [327.3, 327.3, 327.3]);
+  assert.deepEqual(G.gaps(k, 2, [300, 400]).g, [300, 400, 282]);
+  assert.match(G.gaps(k, 2, [900]).err, /Ô 2/);
+  const r = G.fill(k, [], {t: 'dot', n: 2, gaps: [300], dl: 30});
+  assert.deepEqual(r.parts.map(p => [p.p[2], p.p[1]]), [[400, 50], [759, 50]]);   // ô 1 = 300, ô 2 = ô 3 = 341; đợt lùi 30
+  assert.ok(G.fill(k, [], {t: 'dot', n: 2, gaps: [990]}).err);
+  // ngăn kéo trong cánh: mặt tấm phẳng (không mảnh huỳnh), lùi theo quy ước mat
+  const door = {k: 'front', n: 'Cánh', w: {min: [0, 0, 100], max: [800, 18, 1118]}};
+  const n = G.fill({...k, y: [18, 540]}, [door], {t: 'nk', n: 2, mat: 80});
+  const f = n.parts.filter(p => p.loai === 'mat_nk');
+  assert.equal(n.mode, 'trong');
+  assert.ok(f.length === 2 && f.every(p => !p.sub && !p.pv && p.p[1] === 80));
+});

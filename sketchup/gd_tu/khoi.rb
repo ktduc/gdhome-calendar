@@ -549,6 +549,9 @@ module GDHome
       @kdlg.add_action_callback('mats') { |_c| @kdlg.execute_script("GDKhoiUI.mats(#{mat_names.to_json})") }
       @kdlg.add_action_callback('paint') { |_c, s| @kdlg.execute_script("GDKhoiUI.painted(#{paint(JSON.parse(s))})") }
       @kdlg.add_action_callback('bep') { |_c, s| @kdlg.execute_script("GDKhoiUI.bepDone(#{build_bep(JSON.parse(s))})") }
+      # quy ước (tab Cài đặt): lưu trong SketchUp của máy này
+      @kdlg.add_action_callback('qu_get') { |_c| @kdlg.execute_script("GDKhoiUI.quy(#{(Sketchup.read_default('GDHome', 'quyuoc') || '{}').to_json})") }
+      @kdlg.add_action_callback('qu_set') { |_c, s| Sketchup.write_default('GDHome', 'quyuoc', s.to_s) }
       # mẫu tủ (mau.rb)
       @kdlg.add_action_callback('mau_list') { |_c| @kdlg.execute_script("GDKhoiUI.mauList(#{mau_list.to_json})") }
       @kdlg.add_action_callback('mau_tag') { |_c, s| q = JSON.parse(s); mau_tag(q['ax'], q['v']); push_sel }
