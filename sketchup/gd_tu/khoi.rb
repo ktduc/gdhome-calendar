@@ -158,9 +158,11 @@ module GDHome
         u['LengthFormat'] = 0
         u['LengthUnit'] = 2
       end
-      op('GD: dựng tủ') do
-        list.each { |e, it| build_one(e, it) }
-        ky_hieu(list.map(&:first), model.active_entities, model.edit_transform, nil, { canh: 0, bl: 0, mo: 0 })
+      with_ghost(list.map(&:first)) do   # nét xanh: tấm trước khi chỉnh đã đổi / bỏ
+        op('GD: dựng tủ') do
+          list.each { |e, it| build_one(e, it) }
+          ky_hieu(list.map(&:first), model.active_entities, model.edit_transform, nil, { canh: 0, bl: 0, mo: 0 })
+        end
       end
       list.size
     end
@@ -327,6 +329,25 @@ module GDHome
     end
 
     # bếp từ web: 1 group "Bếp …" (GD.bep = mã link) chứa mỗi module 1 group (GD.env), đặt cạnh phải model
+    # dựng các module bếp vào nhóm top (mới hoặc dựng lại tại chỗ – giữ vị trí nhóm)
+    def self.bep_fill(top, d)
+      top.name = d['name']
+      top.set_attribute(DICT, 'bep', d['code'])
+      d['mods'].each do |md|
+        g = top.entities.add_group
+        g.name = md['name']
+        g.set_attribute(DICT, 'env', md['env'])
+        md['parts'].each do |p|
+          q = g.entities.add_group
+          next q.erase! unless part(q.entities, p)
+          q.name = p['n']
+          set_loai(q, p['loai'], p['mo']) if p['loai'] && LOAI[p['loai']]
+          q.set_attribute(DICT, 'ao', 1) if p['ao']
+          q.set_attribute(DICT, 'ra', p['ra']) if p['ra']
+        end
+      end
+    end
+
     def self.build_bep(d)
       m = Sketchup.active_model
       top = nil
@@ -334,26 +355,13 @@ module GDHome
         bx = m.entities.to_a.empty? ? nil : m.bounds
         ox = bx ? bx.max.x + 1000 / MM : 0
         top = m.entities.add_group
-        top.name = d['name']
-        top.set_attribute(DICT, 'bep', d['code'])
-        d['mods'].each do |md|
-          g = top.entities.add_group
-          g.name = md['name']
-          g.set_attribute(DICT, 'env', md['env'])
-          md['parts'].each do |p|
-            q = g.entities.add_group
-            next q.erase! unless part(q.entities, p)
-            q.name = p['n']
-            set_loai(q, p['loai'], p['mo']) if p['loai'] && LOAI[p['loai']]
-            q.set_attribute(DICT, 'ao', 1) if p['ao']
-            q.set_attribute(DICT, 'ra', p['ra']) if p['ra']
-          end
-        end
+        bep_fill(top, d)
         top.transform!(Geom::Transformation.translation([ox, 0, 0]))
         ky_hieu(top.entities.grep(Sketchup::Group), top.entities, top.transformation, nil, { canh: 0, bl: 0, mo: 0 })
       end
       m.selection.clear
       m.selection.add(top) if top
+      @bep_top = top
       d['mods'].size
     end
 
@@ -552,6 +560,8 @@ module GDHome
       # quy ước (tab Cài đặt): lưu trong SketchUp của máy này
       @kdlg.add_action_callback('qu_get') { |_c| @kdlg.execute_script("GDKhoiUI.quy(#{(Sketchup.read_default('GDHome', 'quyuoc') || '{}').to_json})") }
       @kdlg.add_action_callback('qu_set') { |_c, s| Sketchup.write_default('GDHome', 'quyuoc', s.to_s) }
+      @kdlg.add_action_callback('ghost_clear') { |_c| ghost_clear }
+      @kdlg.add_action_callback('bep_ui') { |_c| show_bep }
       # mẫu tủ (mau.rb)
       @kdlg.add_action_callback('mau_list') { |_c| @kdlg.execute_script("GDKhoiUI.mauList(#{mau_list.to_json})") }
       @kdlg.add_action_callback('mau_tag') { |_c, s| q = JSON.parse(s); mau_tag(q['ax'], q['v']); push_sel }

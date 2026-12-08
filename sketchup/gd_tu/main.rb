@@ -80,7 +80,7 @@ module GDHome
   end
 end
 
-%w[loai kyhieu soat khoi mau].each { |f| require File.join(GDHome::Tu::DIR, f) }
+%w[loai kyhieu soat ghost khoi mau bep].each { |f| require File.join(GDHome::Tu::DIR, f) }
 
 module GDHome
   module Tu
@@ -90,6 +90,7 @@ module GDHome
         next if Sketchup.active_model.selection.empty?
         m = menu.add_submenu('GD Tủ')
         m.add_item('Dựng / đổi loại tủ (bảng GD Khối)…') { show_khoi }
+        m.add_item('Tủ bếp (như web)…') { show_bep }
         next if sel.empty?
         g = m.add_submenu('Gán loại')
         SCHEMA['nhom'].each do |nk, nv|
@@ -110,6 +111,7 @@ module GDHome
       end
       mm = UI.menu('Extensions').add_submenu('GD Tủ')
       mm.add_item('Khối tủ (bảng GD Khối)') { show_khoi }
+      mm.add_item('Tủ bếp (như web)') { show_bep }
       mm.add_item('Soát model') { show }
       mm.add_item('Tự phân loại cả model') { auto_report(Sketchup.active_model.entities.select { |e| inst?(e) }) }
       mm.add_item('Vẽ ký hiệu cánh + bản lề cả model') { ky_hieu_report(Sketchup.active_model.entities.select { |e| inst?(e) }) }
@@ -123,6 +125,10 @@ module GDHome
       ck.tooltip = 'Chọn khối hộp, tick loại tủ, dựng tủ trong khối bao'
       ck.small_icon = ck.large_icon = File.join(DIR, 'icon-khoi.svg')
       tb.add_item(ck)
+      cb = UI::Command.new('GD Tủ bếp') { show_bep }
+      cb.tooltip = 'Tủ bếp: trình sửa như web, chỉnh là dựng lại ngay trong SketchUp'
+      cb.small_icon = cb.large_icon = File.join(DIR, 'icon-khoi.svg')
+      tb.add_item(cb)
       tb.restore
       file_loaded(__FILE__)
     end

@@ -55,13 +55,16 @@
 <body>
 <div id="tabs"><button data-tab="dung" class="on">Dựng tủ</button><button data-tab="mau">Mẫu tủ của tôi</button><button data-tab="cai">Cài đặt</button></div>
 <div id="tab-dung">
-<section><h3>Khối đang chọn</h3><div id="list">Chọn các khối hộp (group) trong SketchUp.</div></section>
-<section><h3>Loại tủ</h3>
+<section><h3>Khối đang chọn</h3><div id="list">Chọn các khối hộp (group) trong SketchUp.</div>
+  <div id="ksz" class="row" hidden style="margin-top:4px"><label>Rộng <input id="sR" type="number" class="num" min="150" max="8000"></label><label>Sâu <input id="sS" type="number" class="num" min="150" max="1500"></label><label>Cao <input id="sC" type="number" class="num" min="150" max="6000"></label></div>
+  <div class="row" style="margin-top:4px"><label title="Tủ đã dựng: đổi kích thước / tuỳ chọn là dựng lại ngay; nét xanh mờ = tấm trước khi chỉnh đã đổi"><input type="checkbox" id="live" checked> Tự dựng lại khi chỉnh</label>
+    <a href="#" id="gclr" class="hint" title="Xoá nét xanh so sánh trước / sau">Bỏ nét so sánh</a></div></section>
+<section class="live"><h3>Loại tủ</h3>
   <label><input type="radio" name="t" value="cao" checked> Tủ cao kịch trần</label>
   <label><input type="radio" name="t" value="thap"> Tủ thấp</label>
   <label><input type="radio" name="t" value="treo"> Tủ treo</label>
 </section>
-<section><h3>Tuỳ chọn <small style="text-transform:none;color:#888">(mm)</small></h3>
+<section class="live"><h3>Tuỳ chọn <small style="text-transform:none;color:#888">(mm)</small></h3>
   <div class="grp"><b>Cánh</b><div class="row">
     <label title="Cánh nằm giữa 2 hồi, mặt cánh bằng mặt thùng (tủ cao có trương: cánh phủ cả nóc)"><input type="checkbox" id="lot"> Lọt hồi</label>
     <label title="Không tay nắm: cánh hụt 20 ở mép, vát 13 mặt sau, nẹp chặn che lòng tủ (1 cánh 40, 2 cánh chung khe 60). Cánh dài đứng (tủ áo) tự dùng tay nắm"><input type="checkbox" id="khe"> Khe móc</label></div>
@@ -92,6 +95,7 @@
 <section><button id="go" disabled>Dựng tủ</button></section>
 <section class="two"><button id="khoang" class="alt" title="Bật: luôn hiện khoang trống của khối đang chọn, tự cập nhật khi sửa. Bấm lần nữa để tắt">Khoang: tắt</button><button id="hide" class="alt" title="Ẩn / hiện tất cả cánh, mặt ngăn kéo + tay nắm để nhìn vào lòng thùng">Ẩn cánh</button><button id="cad" class="alt" title="Mặt đứng + mặt bằng của khối đang chọn (không chọn = cả model), lớp -GD-*, dim thật. Trong AutoCAD bấm ô Command rồi Ctrl+V">⧉ Copy AutoCAD</button></section>
 <section><h3>Bếp từ web</h3>
+  <button id="bepui" style="margin-bottom:6px" title="Mở trình sửa tủ bếp như trên web ngay trong SketchUp: chỉnh là dựng lại ngay, chọn nhóm bếp rồi mở = sửa tiếp">Tủ bếp (trình sửa như web)…</button>
   <div class="hint">Dán link trang Tủ bếp (…/tu-bep#p=…) hoặc mã: dựng cả bếp 3D cạnh phải model, mỗi module 1 group – soát, vật liệu, mô phỏng, Copy AutoCAD dùng được.</div>
   <div class="two" style="margin-top:4px"><input id="bepl" style="flex:1;min-width:0" placeholder="https://…/tu-bep#p=…"><button id="bepgo" class="alt" style="width:auto">Dựng bếp</button></div></section>
 <section><h3>Vật liệu <small style="text-transform:none;color:#888">(vật liệu có trong model, áp cho khối đang chọn)</small></h3>
@@ -166,7 +170,9 @@
     if (MT) { $('mc').value = MT.c || ''; $('ma').value = MT.a || ''; $('mt').value = MT.t || ''; } vis(); };
   function build() {
     const c = cfg(), out = [], warns = [];
+    const one = S.items.length === 1, sz = ['sR', 'sS', 'sC'].map(id => +$(id).value);
     for (const it of S.items) { const env = it.env.slice(), zw = it.zw || 0;
+      if (one && sz.every(v => v >= 150)) for (let a = 0; a < 3; a++) env[a + 3] = env[a] + sz[a];   // ô Rộng / Sâu / Cao: giữ góc trái – trước – dưới
       if (c.t === 'cao' && +c.tran > 0) env[5] = env[2] + (+c.tran - zw);   // đỉnh trương chạm trần
       const dz = c.t === 'treo' && c.cs !== '' ? +c.cs - zw : 0;
       const r = GDKhoi.plan(env, c, {zw: zw + dz}); out.push({i: it.i, env, dz, cfg: c, name: r.name, parts: r.parts, bao: r.bao}); for (const w of r.warns) warns.push((it.name || r.name) + ': ' + w); }
@@ -240,6 +246,9 @@
       if (d.items.length === 1 && d.items[0].cfg) setCfg(d.items[0].cfg);
       if (pending && !d.loose) { pending = false; build(); }
       mauSel(d);
+      const e1 = d.items.length === 1 && d.items[0].env;   // 1 khối: ô kích thước chỉnh được
+      $('ksz').hidden = !e1;
+      if (e1 && !$('ksz').contains(document.activeElement)) [$('sR').value, $('sS').value, $('sC').value] = [0, 1, 2].map(a => Math.round(e1[a + 3] - e1[a]));
     },
     cad(d) {
       const panels = d.panels, r = GDCad.svg(panels, d.cabs.length === 1 ? d.cabs[0] : 'tủ');
@@ -316,6 +325,12 @@
   $('qreset').onclick = () => { document.querySelectorAll('[data-q]').forEach(x => { x.value = ''; }); };
   GDKhoiUI.quy = s => { try { QU = JSON.parse(s) || {}; } catch (e) { QU = {}; } quyShow(); };
   quyShow();
+  // tự dựng lại: tủ đã dựng (có cấu hình) + đổi kích thước / tuỳ chọn -> dựng ngay (gom 350 ms)
+  let liveT = 0;
+  const liveGo = () => { if (!$('live').checked || !S.items.length || !S.items.every(it => it.cfg) || S.loose) return; clearTimeout(liveT); liveT = setTimeout(build, 350); };
+  document.addEventListener('change', e => { if (e.target.closest('#tab-dung .live') || e.target.closest('#ksz')) liveGo(); });
+  $('bepui').onclick = () => sketchup.bep_ui();
+  $('gclr').onclick = e => { e.preventDefault(); sketchup.ghost_clear(); };
   vis();
   window.onload = () => window.sketchup && (sketchup.sel(), sketchup.mats(), sketchup.mau_list(), sketchup.qu_get());
   document.addEventListener('focusin', e => { if (e.target.classList.contains('mat') && window.sketchup) sketchup.mats(); });   // vật liệu mới thêm trong model

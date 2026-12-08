@@ -12,3 +12,5 @@ docs/gd23/local/
 sketchup/gd_tu/tu-core.js
 sketchup/gd_tu/tu-mod.js
 sketchup/*.rbz
+sketchup/gd_tu/tu-bep.css
+sketchup/gd_tu/shell.css
