@@ -33,6 +33,8 @@
 <script>
   // trình sửa tủ bếp của web (GDKitchen.mount) – plan.save gọi mỗi lần chỉnh -> dựng lại bếp trong SketchUp (gom 600 ms)
   const $ = id => document.getElementById(id), K = window.GDKitchen;
+  // Copy AutoCAD / Copy Excel của web: trong SketchUp ghi bộ nhớ tạm qua Ruby (trình duyệt hộp thoại không cho navigator.clipboard)
+  if (window.sketchup) try { Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText: t => { sketchup.clip(String(t)); return Promise.resolve(); }}}); } catch (e) { /* giữ mặc định */ }
   let M = null, last = '', T = 0;
   const say = s => { $('smsg').textContent = s; };
   function send(st) {

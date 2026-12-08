@@ -25,6 +25,11 @@ module GDHome
       d['mods'].size
     end
 
+    # bộ nhớ tạm Unicode (chữ Việt của Copy Excel): clip.exe tự nhận UTF-16LE (không BOM – BOM sẽ thành ký tự thừa)
+    def self.clip_u(s)
+      IO.popen('clip', 'wb') { |f| f.write(s.encode('UTF-16LE')) }
+    end
+
     def self.bep_init_js
       top = @bep_top if @bep_top&.valid?
       { code: top&.get_attribute(DICT, 'bep'), name: top&.name, loai: SCHEMA }.to_json
@@ -57,6 +62,7 @@ module GDHome
       end
       @bdlg.add_action_callback('fresh') { |_c| @bep_top = nil; @bdlg.set_file(File.join(DIR, 'bep.html')) }
       @bdlg.add_action_callback('ghost_clear') { |_c| ghost_clear }
+      @bdlg.add_action_callback('clip') { |_c, s| clip_u(s) }
       @bdlg.show
     end
   end

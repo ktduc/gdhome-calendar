@@ -63,11 +63,16 @@
     // mặt cánh huỳnh / pano: các mảnh 1 cánh (khung, lõi, vát, chỉ) gộp 1 cánh nhiều mảnh (1 bộ bản lề, 1 ký hiệu); pano phẳng: tấm 12 + khung nổi 6 (lòng lõm)
     let B = M.filter(b => b.k !== 'wall' && b.n !== 'Bản lề');
     if (pano) {
+      const B0 = B;
       B = B.flatMap(b => {
         if (b.cr) return [];   // lõi của pano phẳng = chính tấm cánh
         if (!b.fh) return [b];
-        const [u0, u1] = b.fh.u, [v0, v1] = b.fh.y, zb = b.z[1] - 6, r = (x, y, z) => ({...b, fh: undefined, x, y, z});
-        return [r(b.x, b.y, [b.z[0], zb]), ...[[b.x, [b.y[0], v0]], [b.x, [v1, b.y[1]]], [[b.x[0], u0], [v0, v1]], [[u1, b.x[1]], [v0, v1]]].filter(([x, y]) => x[1] - x[0] > .5 && y[1] - y[0] > .5).map(([x, y]) => r(x, y, [zb, b.z[1]]))];
+        // mặt cánh theo trục F (fh.ax, toạ độ thế giới fh.a), dày theo trục A; phía sau = phía lõi nằm (tường 2 / 3 / đảo quay khác tường 1)
+        const F = b.fh.ax === 'z' ? 'z' : 'x', A = F === 'z' ? 'x' : 'z', [a0, a1] = b.fh.a || b.fh.u, [v0, v1] = b.fh.y;
+        const core = B0.find(q => q.cr && String(q.m) === String(b.m) && q[F][0] >= b[F][0] - .5 && q[F][1] <= b[F][1] + .5 && q.y[0] >= b.y[0] - .5 && q.y[1] <= b.y[1] + .5 && q[A][0] >= b[A][0] - .5 && q[A][1] <= b[A][1] + .5);
+        const hi = !core || Math.abs(core[A][0] - b[A][0]) < .5, [t0, t1] = b[A];   // hi: mặt trước ở phía toạ độ lớn
+        const back = hi ? [t0, t1 - 6] : [t0 + 6, t1], fr = hi ? [t1 - 6, t1] : [t0, t0 + 6], r = (fv, yv, av) => ({...b, fh: undefined, [F]: fv, y: yv, [A]: av});
+        return [r(b[F], b.y, back), ...[[b[F], [b.y[0], v0]], [b[F], [v1, b.y[1]]], [[b[F][0], a0], [v0, v1]], [[a1, b[F][1]], [v0, v1]]].filter(([f, y]) => f[1] - f[0] > .5 && y[1] - y[0] > .5).map(([f, y]) => r(f, y, fr))];
       });
       for (const q of syms.filter(q => q.box)) {
         const c = (b, a) => (b[a][0] + b[a][1]) / 2, Q = B.filter(b => b.k === 'front' && !b.sub && ['x', 'y', 'z'].every(a => c(b, a) > q.box[a][0] - 1 && c(b, a) < q.box[a][1] + 1));

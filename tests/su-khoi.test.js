@@ -241,3 +241,12 @@ test('GD Khối: bếp từ link – vật liệu theo link, lợi đá vát 45�
   assert.ok(zb < zi);
   for (const h of P.filter(p => p.hk)) assert.ok(Array.isArray(h.ra) && ['bar', 'knob', 'cup'].includes(h.hk));
 });
+test('GD Khối: bếp cánh pano phẳng – khung cánh tường 2 / 3 / đảo nằm trong cánh, mặt trước đúng phía', () => {
+  globalThis.GDKitchen = require('../tu-bep.js');
+  for (const smp of ['sampleU', 'sampleL']) {
+    const st = GDKitchen.normalize(GDKitchen[smp]()); st.opt.pano = true; st.opt.hs = 5; st.island = true;
+    const r = K.bep('#p=' + GDKitchen.encode(GDKitchen.normalize(st))), F = r.mods.flatMap(m => m.parts).filter(p => p.sub);
+    assert.ok(F.length > 4);
+    for (const d of F) for (const q of d.sub) assert.ok([0, 1, 2].every(i => q.p[i] >= d.p[i] - .5 && q.p[i + 3] <= d.p[i + 3] + .5), smp + ' ' + d.n + ' mảnh ra ngoài cánh');
+  }
+});
