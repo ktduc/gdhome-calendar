@@ -250,3 +250,13 @@ test('GD Khối: bếp cánh pano phẳng – khung cánh tường 2 / 3 / đả
     for (const d of F) for (const q of d.sub) assert.ok([0, 1, 2].every(i => q.p[i] >= d.p[i] - .5 && q.p[i + 3] <= d.p[i + 3] + .5), smp + ' ' + d.n + ' mảnh ra ngoài cánh');
   }
 });
+test('Tủ module như web: khối hộp -> tủ khít khối bao, phương án web -> nhóm theo module', () => {
+  for (const [W, D, H, E, cfg] of [[1200, 600, 850, 0], [800, 350, 700, 1450], [1000, 600, 2400, 0], [1200, 600, 850, 0, {t: 'thap', bo: 'l', bor: 300}]]) {
+    const r = K.mod(K.start(W, D, H, E, cfg)), P = r.mods.flatMap(m => m.parts).filter(p => p.k !== 'acc' && p.k !== 'app').map(p => p.p);
+    const bb = [0, 1, 2].map(i => Math.min(...P.map(p => p[i]))).concat([3, 4, 5].map(i => Math.max(...P.map(p => p[i])))).map(Math.round);
+    assert.deepEqual(bb, [0, -D, E, W, 0, E + H], W + '×' + D + '×' + H);
+  }
+  const T = require('../tu-mod.js'), r = K.mod(T.encode(T.normalize(T.sample())));
+  assert.ok(!r.err && r.mods.length > 1 && r.mods.every(m => m.name && m.parts.length));
+  assert.ok(K.mod('rác').err);
+});

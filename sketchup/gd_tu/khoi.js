@@ -196,21 +196,44 @@
     if (!st) return {err: /ban-ve-tu|du-an=/.test(text) ? 'Link trang Bản vẽ tủ (dự án) không chứa phương án. Trên trang đó bấm nút 🔗 "Link gửi khách" rồi dán link vừa copy vào đây.' : 'Không đọc được link / mã bếp: trên trang Tủ bếp bấm 🔗 "Link gửi khách" (link có #p=…) rồi dán vào đây.'};
     // vật liệu theo web: thùng / cánh dưới – trên (trên trống thì theo dưới), đá (mặt đá, kẹp lợi, ốp đá), ốp gạch / kính theo màu
     const up = b => b.m?.[1] === 'up', mk = b => b.k === 'stone' ? 'st' : b.k === 'splash' ? (st.bs?.k === 1 ? 'st' : 'bs') : /^(body|cap|plinth)$/.test(b.k) && b.m ? (up(b) ? 'ub' : 'lb') : b.k === 'front' && b.m ? (up(b) ? 'uf' : 'lf') : null;
+    const nm = k => { const [w, r, i] = k.split(','), x = st.walls[+w]?.[r]?.[+i]; return x && Kc.TYPES[x.t] ? Kc.TYPES[x.t].name : k === 'chung' ? 'Chung (đá, ốp, LED)' : +i < 0 ? 'Đầu dãy / nẹp góc' : 'Module ' + k; };
+    return {...pack(st, Kc.model(st), mk, nm), name: 'Bếp ' + (Kc.SHAPES[st.shape] || st.shape), code, warns: Kc.warnings(st).map(w => w.msg || w)};
+  }
+  // chung bếp / tủ module: vật liệu theo web, tấm SketchUp (mặt trước -Y, gốc = đầu trái tường 1, sàn z 0), gom theo module
+  function pack(st, M, mk, nm) {
     const mats = {}, Mt = st.mat || {}, put = (k, v) => { if (v && (v.n || v.h)) mats[k] = {n: v.n || '', h: v.h || ''}; };
     put('lb', Mt.lb); put('lf', Mt.lf); put('ub', Mt.ub || Mt.lb); put('uf', Mt.uf || Mt.lf); put('st', Mt.st); if (st.bs?.k > 1) put('bs', {n: 'Ốp ' + (st.bs.k === 2 ? 'gạch' : 'kính'), h: st.bs.c || (st.bs.k === 2 ? '#f2efe9' : '#d5dfe2')});   // màu mặc định như web
-    const M = Kc.model(st), parts = conv(M, st.opt.pano, (x, y, z) => [x, -z, y], mk);   // SketchUp: mặt trước -Y, gốc = đầu trái tường 1, sàn z 0
+    const parts = conv(M, st.opt.pano, (x, y, z) => [x, -z, y], mk);
     loi(parts);
     const by = new Map();
     for (const p of parts) { const k = p.m ? p.m.join(',') : 'chung'; if (!by.has(k)) by.set(k, []); by.get(k).push(p); delete p.m; }
-    const nm = k => { const [w, r, i] = k.split(','), x = st.walls[+w]?.[r]?.[+i]; return x && Kc.TYPES[x.t] ? Kc.TYPES[x.t].name : k === 'chung' ? 'Chung (đá, ốp, LED)' : +i < 0 ? 'Đầu dãy / nẹp góc' : 'Module ' + k; };
     const mods = [...by].map(([k, L]) => {
       for (const p of L) if (p.k === 'cap' || p.k === 'plinth' || ['chan', 'truong', 'nep'].includes(p.loai)) p.ao = 1;
       const env = [0, 1, 2].map(i => Math.min(...L.map(p => p.p[i]))).concat([3, 4, 5].map(i => Math.max(...L.map(p => p.p[i]))));
       return {key: k, name: nm(k), env, parts: L};
     });
-    return {mods, mats, name: 'Bếp ' + (Kc.SHAPES[st.shape] || st.shape), code, warns: Kc.warnings(st).map(w => w.msg || w)};
+    return {mods, mats};
   }
-  const api = {plan, bep, LOAI};
+  // tủ module của web (tu-mod: trang Bản vẽ tủ / hộp thoại plugin) -> tấm SketchUp, cùng khuôn với bếp
+  function mod(code) {
+    const st = T.decode(String(code || '').trim());
+    if (!st) return {err: 'Không đọc được mã tủ module.'};
+    const mk = b => b.k === 'stone' ? 'st' : b.k === 'splash' ? (st.bs?.k === 1 ? 'st' : 'bs') : /^(body|plinth)$/.test(b.k) ? (b.up ? 'ub' : 'lb') : b.k === 'front' || b.k === 'cap' ? (b.up ? 'uf' : 'lf') : null;
+    const nm = k => { if (k === 'chung') return 'Chung (đá, ốp)'; const [w, i] = k.split(','), x = w === 'c' ? null : st.walls[+w]?.mods?.[+i]; return w === 'c' ? 'Khối góc' : x && T.TYPES[x.t] ? T.TYPES[x.t].name + ' ' + x.w : 'Module ' + k; };
+    const r = pack(st, T.model(st), mk, nm), n = st.walls.reduce((s, w) => s + (w.mods?.length || 0), 0) + (st.corner ? 1 : 0);
+    return {...r, name: 'Tủ module (' + n + ')', code, warns: T.warnings(st).map(w => w.msg || w)};
+  }
+  // khối hộp vẽ trong SketchUp (W × D × H, đáy cách sàn E) -> phương án tủ module 1 tủ đúng cỡ: cfg của bảng GD Khối cũ (nếu có) hoặc tự đoán loại
+  function start(W, D, H, E, cfg) {
+    const c = cfg && typeof cfg === 'object' ? cfg : {t: H >= 1500 ? 'cao' : E >= 900 ? 'treo' : 'thap'};
+    const w = Math.round(W), d = Math.round(D), h = Math.round(H), e = c.t === 'treo' ? Math.round(E) : 0, adj = {d: 0, h: 0};
+    let s = st(w, d, h, c, adj, e);
+    const ext = a => Math.max(...T.model(s).filter(b => b.k !== 'wall' && b.k !== 'app' && b.k !== 'acc').map(b => b[a][1]));   // như plan(): nắn 1 lần cho khít khối bao
+    adj.d = d - ext('z'); adj.h = h - (ext('y') - e);
+    if (Math.abs(adj.d) > .5 || Math.abs(adj.h) > .5) s = st(w, d, h, c, adj, e);
+    return T.encode(s);
+  }
+  const api = {plan, bep, mod, start, LOAI};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GDKhoi = api;
 })(typeof window !== 'undefined' ? window : globalThis);

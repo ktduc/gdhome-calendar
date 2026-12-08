@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<title>GD Tủ bếp</title>
+<title>GD Tủ (như web)</title>
 <link rel="stylesheet" href="shell.css">
 <link rel="stylesheet" href="tu-bep.css">
 <style>
@@ -18,9 +18,10 @@
 </style>
 </head>
 <body class="kb-page">
-<div id="sb"><b>Tủ bếp → SketchUp</b><span id="bind">Bếp mới (chưa dựng)</span>
-  <label title="Mỗi lần chỉnh là dựng lại bếp trong SketchUp ngay; nét xanh mờ = tấm trước khi chỉnh đã đổi"><input type="checkbox" id="live" checked> Đồng bộ ngay</label>
-  <button id="go">Dựng / cập nhật</button><button id="pick" class="alt" title="Lấy nhóm bếp đang chọn trong SketchUp để sửa">Sửa bếp đang chọn</button><button id="fresh" class="alt">Bếp mới</button><button id="gclr" class="alt">Bỏ nét so sánh</button>
+<div id="sb"><b id="ttl">Tủ bếp → SketchUp</b><span id="bind">Mới (chưa dựng)</span>
+  <label title="Mỗi lần chỉnh là dựng lại trong SketchUp ngay; nét xanh mờ = tấm trước khi chỉnh đã đổi"><input type="checkbox" id="live" checked> Đồng bộ ngay</label>
+  <button id="go">Dựng / cập nhật</button><button id="pick" class="alt" title="Lấy nhóm đang chọn trong SketchUp để sửa (tủ module: cả khối hộp vẽ tay)">Sửa nhóm đang chọn</button><button id="fresh" class="alt">Mới</button><button id="gclr" class="alt">Bỏ nét so sánh</button>
+  <button id="tok" class="alt" title="Mẫu tủ của tôi lưu trên web: trên trang Bản vẽ tủ (tủ module) bấm ⧉ Mã cho SketchUp, rồi bấm đây và dán">🔑 Kết nối web</button>
   <span id="smsg"></span></div>
 <main><div id="kb-root"></div></main>
 <div class="kb-toast" id="kb-toast" role="status" aria-live="polite"></div>
@@ -31,8 +32,12 @@
 <script src="tu-bep.js"></script>
 <script src="khoi.js"></script>
 <script>
-  // trình sửa tủ bếp của web (GDKitchen.mount) – plan.save gọi mỗi lần chỉnh -> dựng lại bếp trong SketchUp (gom 600 ms)
-  const $ = id => document.getElementById(id), K = window.GDKitchen;
+  // trình sửa của web (tủ bếp GDKitchen / tủ module GDModule .mount) – plan.save gọi mỗi lần chỉnh -> dựng lại trong SketchUp (gom 600 ms)
+  const $ = id => document.getElementById(id);
+  let K = window.GDKitchen, KIND = 'bep';
+  // API web qua Ruby (hộp thoại là file trên máy, không có phiên đăng nhập) – tu-mod dùng cho "Mẫu tủ của tôi"
+  const AP = {}; let AN = 0;
+  if (window.sketchup) window.GDHomeShell = {api: (url, o = {}) => new Promise((ok, no) => { AP[++AN] = [ok, no]; sketchup.api(AN, url, o.method || 'GET', o.body ? JSON.stringify(o.body) : ''); })};
   // Copy AutoCAD / Copy Excel của web: trong SketchUp ghi bộ nhớ tạm qua Ruby (trình duyệt hộp thoại không cho navigator.clipboard)
   if (window.sketchup) try { Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText: t => { sketchup.clip(String(t)); return Promise.resolve(); }}}); } catch (e) { /* giữ mặc định */ }
   let M = null, last = '', T = 0;
@@ -40,29 +45,42 @@
   function send(st) {
     const code = K.encode(st);
     last = code;
-    let r; try { r = GDKhoi.bep('#p=' + code); } catch (e) { r = {err: 'Lỗi: ' + e.message}; }
+    let r; try { r = KIND === 'mod' ? GDKhoi.mod(code) : GDKhoi.bep('#p=' + code); } catch (e) { r = {err: 'Lỗi: ' + e.message}; }
     if (r.err) { say(r.err); return; }
-    r.bl = hl();
+    r.bl = hl(); r.kind = KIND;
     say('Đang dựng ' + r.mods.length + ' module…' + (r.warns.length ? ' (' + r.warns.length + ' lưu ý trên bản vẽ)' : ''));
     sketchup.sync(JSON.stringify(r));
   }
   // nút "Bản lề" của web chỉ ẩn bản lề trên 2D/3D web -> đẩy sang SketchUp (ẩn / hiện nhóm bản lề, không dựng lại)
-  const hl = () => { try { return localStorage.getItem('gd-tu-bep-ban-le') !== '0'; } catch (e) { return true; } };
+  const hl = () => { try { return localStorage.getItem((KIND === 'mod' ? 'gd-tu-module' : 'gd-tu-bep') + '-ban-le') !== '0'; } catch (e) { return true; } };
   document.addEventListener('click', e => { if (window.sketchup && e.target.closest('[data-act=hinge]')) setTimeout(() => sketchup.hinge(hl()), 0); });
   const toast = s => { const t = $('kb-toast'); t.textContent = s; t.classList.add('is-on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('is-on'), 2500); };
   window.GDBepUI = {
     init(d) {
       window.GDLoai = d.loai;
-      const data = d.code ? K.decode(d.code) : null;
-      if (d.code) { last = d.code; $('bind').textContent = 'Đang sửa: ' + (d.name || 'nhóm bếp'); }
+      if (d.kind === 'mod') { KIND = 'mod'; K = window.GDModule; $('ttl').textContent = 'Tủ module → SketchUp'; document.title = 'GD Tủ module (như web)'; }
+      $('tok').hidden = KIND !== 'mod'; $('tok').textContent = d.web ? '🔑 Đã kết nối web' : '🔑 Kết nối web';
+      // khối hộp vẽ tay: tủ đúng cỡ khối (cấu hình bảng GD Khối cũ nếu có), dựng ngay
+      const box = !d.code && d.box, code = d.code || (box ? GDKhoi.start(box[0], box[1], box[2], box[3], d.cfg) : null), data = code ? K.decode(code) : null;
+      if (d.code) { last = d.code; $('bind').textContent = 'Đang sửa: ' + (d.name || 'nhóm'); }
+      else if (box) $('bind').textContent = 'Khối hộp ' + box.slice(0, 3).join(' × ') + ' → tủ module';
       M = K.mount($('kb-root'), {toast, plan: {data, save: st => { if (!$('live').checked || K.encode(st) === last) return; clearTimeout(T); T = setTimeout(() => send(st), 600); }}});
+      if (box && window.sketchup) send(M.state);
+    },
+    apiDone(id, st, txt) {
+      const p = AP[id]; delete AP[id]; if (!p) return;
+      let d = null; try { d = JSON.parse(txt); } catch (e) { d = {message: 'Web trả lỗi ' + st}; }
+      if (st >= 200 && st < 300) return p[0](d);
+      const e = new Error(st === 401 ? 'Mã kết nối web hết hạn / sai: lấy mã mới trên web rồi bấm 🔑' : (d && d.message) || 'Lỗi ' + st); e.status = st; p[1](e);
+      if (st === 401 || st === 0) say(e.message);
     },
     done(n, name) { say('Đã dựng ' + n + ' module trong SketchUp.'); if (name) $('bind').textContent = 'Đang sửa: ' + name; },
     say
   };
   $('go').onclick = () => M && send(M.state);
   $('pick').onclick = () => sketchup.pick();
-  $('fresh').onclick = () => { if (confirm('Bắt đầu bếp mới? (bếp đang sửa trong SketchUp giữ nguyên)')) sketchup.fresh(); };
+  $('fresh').onclick = () => { if (confirm('Bắt đầu mới? (nhóm đang sửa trong SketchUp giữ nguyên)')) sketchup.fresh(); };
+  $('tok').onclick = () => { const t = prompt('Dán mã kết nối (trên web: Bản vẽ tủ → tủ module → ⧉ Mã cho SketchUp). Mã dùng được 30 ngày.'); if (t && t.trim()) sketchup.token(t.trim()); };
   $('gclr').onclick = () => sketchup.ghost_clear();
   window.onload = () => window.sketchup ? sketchup.ready() : GDBepUI.init({code: null, loai: null});
 </script>

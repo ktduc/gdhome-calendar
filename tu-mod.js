@@ -592,7 +592,7 @@
     function mauHtml() {
       if (!mdoc) return '';
       const P = mdoc.plans.filter(p => p.kind === 'mod' && p.data?.mods?.length), tags = [...new Set(P.map(p => p.data.tag || 'Chưa phân nhóm'))].sort();
-      return '<h4>Mẫu tủ của tôi</h4>' + (P.length ? '' : '<small class="kb-muted">Chọn tủ trên hình → Lưu mẫu (ô sửa phía trên)</small>') +
+      return '<h4>Mẫu tủ của tôi' + (root.sketchup ? '' : ' <button type="button" class="btn btn-outline btn-sm" data-sutok title="Copy mã kết nối để plugin SketchUp (Tủ module như web) dùng chung thư viện mẫu này – dùng được 30 ngày, không gửi mã cho người khác">⧉ Mã cho SketchUp</button>') + '</h4>' + (P.length ? '' : '<small class="kb-muted">Chọn tủ trên hình → Lưu mẫu (ô sửa phía trên)</small>') +
         tags.map(t => '<div class="kb-mtag">' + esc(t) + '</div><div class="kb-pal-list kb-pal-mau">' + P.filter(p => (p.data.tag || 'Chưa phân nhóm') === t).map(p =>
           '<button type="button" data-mau="' + esc(p.id) + '" title="Chèn vào ' + WN(cur).toLowerCase() + ' · ' + Object.entries(p.data.ax || {}).map(([a, v]) => AXN[a] + ' ' + (v === 'c' ? 'cố định' : 'nhập')).join(', ') + ' · chuột phải: xoá mẫu">' + esc(p.name || 'Mẫu') +
           '<small>' + mSize(p.data) + ' · ' + ['w', 'h', 'd'].map(a => p.data.ax?.[a] === 'c' ? '🔒' : '↔').join('') + '</small></button>').join('') + '</div>').join('') +
@@ -603,6 +603,11 @@
       ['w', 'h', 'd'].map(a => '<select data-max="' + a + '" aria-label="' + AXN[a] + '"><option value="g">' + AXN[a] + ' nhập</option><option value="c">' + AXN[a] + ' cố định</option></select>').join('') +
       '<button type="button" class="btn btn-outline btn-sm" data-msave>☆ Lưu mẫu</button></span>';
     rootEl.addEventListener('click', e => {
+      if (e.target.closest('[data-sutok]')) {   // phiên đăng nhập web (cùng chỗ shell.js đọc) -> plugin SketchUp gọi API mẫu tủ thay trình duyệt
+        let t = ''; try { t = localStorage.getItem('gdhome_token') || JSON.parse(localStorage.getItem('gdhome_session') || 'null')?.token || ''; } catch { /* không có phiên */ }
+        if (!t) return say('Cần đăng nhập web trước');
+        return navigator.clipboard.writeText(t).then(() => say('Đã copy mã – trong SketchUp: Tủ module (như web) → 🔑 Kết nối web → dán'), () => say('Không copy được mã'));
+      }
       const b = e.target.closest('[data-msave], [data-mau]'); if (!b || !mdoc) return;
       if (b.dataset.mau) { const p = mdoc.plans.find(x => x.id === b.dataset.mau); if (!p) return;
         const wi = sel && sel[0] !== 'c' ? sel[0] : cur, at = sel && sel[0] === wi ? sel[1] + 1 : st.walls[wi].mods.length, fx = ['w', 'h', 'd'].filter(a => p.data.ax?.[a] === 'c');

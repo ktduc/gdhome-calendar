@@ -96,6 +96,7 @@
 <section class="two"><button id="khoang" class="alt" title="Bật: luôn hiện khoang trống của khối đang chọn, tự cập nhật khi sửa. Bấm lần nữa để tắt">Khoang: tắt</button><button id="hide" class="alt" title="Ẩn / hiện tất cả cánh, mặt ngăn kéo + tay nắm để nhìn vào lòng thùng">Ẩn cánh</button><button id="cad" class="alt" title="Mặt đứng + mặt bằng của khối đang chọn (không chọn = cả model), lớp -GD-*, dim thật. Trong AutoCAD bấm ô Command rồi Ctrl+V">⧉ Copy AutoCAD</button></section>
 <section><h3>Bếp từ web</h3>
   <button id="bepui" style="margin-bottom:6px" title="Mở trình sửa tủ bếp như trên web ngay trong SketchUp: chỉnh là dựng lại ngay, chọn nhóm bếp rồi mở = sửa tiếp">Tủ bếp (trình sửa như web)…</button>
+  <button id="modui" style="margin-bottom:6px" title="Tủ module như web: chọn khối hộp (hoặc tủ đã dựng) rồi mở – chỉnh là dựng lại ngay, mẫu tủ lấy trên web">Tủ module (trình sửa như web)…</button>
   <div class="hint">Dán link trang Tủ bếp (…/tu-bep#p=…) hoặc mã: dựng cả bếp 3D cạnh phải model, mỗi module 1 group – soát, vật liệu, mô phỏng, Copy AutoCAD dùng được.</div>
   <div class="two" style="margin-top:4px"><input id="bepl" style="flex:1;min-width:0" placeholder="https://…/tu-bep#p=…"><button id="bepgo" class="alt" style="width:auto">Dựng bếp</button></div></section>
 <section><h3>Vật liệu <small style="text-transform:none;color:#888">(vật liệu có trong model, áp cho khối đang chọn)</small></h3>
@@ -330,6 +331,7 @@
   const liveGo = () => { if (!$('live').checked || !S.items.length || !S.items.every(it => it.cfg) || S.loose) return; clearTimeout(liveT); liveT = setTimeout(build, 350); };
   document.addEventListener('change', e => { if (e.target.closest('#tab-dung .live') || e.target.closest('#ksz')) liveGo(); });
   $('bepui').onclick = () => sketchup.bep_ui();
+  $('modui').onclick = () => sketchup.mod_ui();
   $('gclr').onclick = e => { e.preventDefault(); sketchup.ghost_clear(); };
   vis();
   window.onload = () => window.sketchup && (sketchup.sel(), sketchup.mats(), sketchup.mau_list(), sketchup.qu_get());

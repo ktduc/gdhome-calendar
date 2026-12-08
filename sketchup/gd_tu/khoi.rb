@@ -332,7 +332,9 @@ module GDHome
     # dựng các module bếp vào nhóm top (mới hoặc dựng lại tại chỗ – giữ vị trí nhóm)
     def self.bep_fill(top, d)
       top.name = d['name']
-      top.set_attribute(DICT, 'bep', d['code'])
+      k = d['kind'] == 'mod' ? 'mod' : 'bep'
+      top.set_attribute(DICT, k, d['code'])
+      top.delete_attribute(DICT, 'khoi')   # khối từ bảng GD Khối cũ chuyển sang tủ module
       over = (JSON.parse(top.get_attribute(DICT, 'tn') || '{}') rescue {})   # tay nắm đã đổi riêng lẻ (tn_swap)
       mats = d['mats'] || {}
       d['mods'].each do |md|
@@ -361,7 +363,7 @@ module GDHome
     def self.build_bep(d)
       m = Sketchup.active_model
       top = nil
-      op('GD: dựng bếp từ web') do
+      op('GD: dựng tủ từ web') do
         bx = m.entities.to_a.empty? ? nil : m.bounds
         ox = bx ? bx.max.x + 1000 / MM : 0
         top = m.entities.add_group
@@ -573,6 +575,7 @@ module GDHome
       @kdlg.add_action_callback('qu_set') { |_c, s| Sketchup.write_default('GDHome', 'quyuoc', s.to_s) }
       @kdlg.add_action_callback('ghost_clear') { |_c| ghost_clear }
       @kdlg.add_action_callback('bep_ui') { |_c| show_bep }
+      @kdlg.add_action_callback('mod_ui') { |_c| show_bep('mod') }
       # mẫu tủ (mau.rb)
       @kdlg.add_action_callback('mau_list') { |_c| @kdlg.execute_script("GDKhoiUI.mauList(#{mau_list.to_json})") }
       @kdlg.add_action_callback('mau_tag') { |_c, s| q = JSON.parse(s); mau_tag(q['ax'], q['v']); push_sel }

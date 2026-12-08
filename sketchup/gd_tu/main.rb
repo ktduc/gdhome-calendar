@@ -91,6 +91,7 @@ module GDHome
         m = menu.add_submenu('GD Tủ')
         m.add_item('Dựng / đổi loại tủ (bảng GD Khối)…') { show_khoi }
         m.add_item('Tủ bếp (như web)…') { show_bep }
+        m.add_item('Tủ module (như web)…') { show_bep('mod') }
         if (n = tn_find(sel).size) > 0
           t = m.add_submenu("Đổi tay nắm (#{n})")
           TN_TEN.each { |k, v| t.add_item(v) { tn_swap(k) } }
@@ -116,6 +117,7 @@ module GDHome
       mm = UI.menu('Extensions').add_submenu('GD Tủ')
       mm.add_item('Khối tủ (bảng GD Khối)') { show_khoi }
       mm.add_item('Tủ bếp (như web)') { show_bep }
+      mm.add_item('Tủ module (như web)') { show_bep('mod') }
       mm.add_item('Soát model') { show }
       mm.add_item('Tự phân loại cả model') { auto_report(Sketchup.active_model.entities.select { |e| inst?(e) }) }
       mm.add_item('Vẽ ký hiệu cánh + bản lề cả model') { ky_hieu_report(Sketchup.active_model.entities.select { |e| inst?(e) }) }
@@ -133,6 +135,10 @@ module GDHome
       cb.tooltip = 'Tủ bếp: trình sửa như web, chỉnh là dựng lại ngay trong SketchUp'
       cb.small_icon = cb.large_icon = File.join(DIR, 'icon-khoi.svg')
       tb.add_item(cb)
+      cm = UI::Command.new('GD Tủ module') { show_bep('mod') }
+      cm.tooltip = 'Tủ module như web: chọn khối hộp (hoặc tủ module đã dựng) rồi bấm – chỉnh là dựng lại ngay, mẫu tủ lấy trên web'
+      cm.small_icon = cm.large_icon = File.join(DIR, 'icon-khoi.svg')
+      tb.add_item(cm)
       tb.restore
       file_loaded(__FILE__)
     end
