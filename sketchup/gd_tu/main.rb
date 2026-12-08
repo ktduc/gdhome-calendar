@@ -80,7 +80,7 @@ module GDHome
   end
 end
 
-%w[loai kyhieu soat ghost khoi mau bep].each { |f| require File.join(GDHome::Tu::DIR, f) }
+%w[loai kyhieu soat ghost khoi mau bep tay].each { |f| require File.join(GDHome::Tu::DIR, f) }
 
 module GDHome
   module Tu
@@ -91,6 +91,10 @@ module GDHome
         m = menu.add_submenu('GD Tủ')
         m.add_item('Dựng / đổi loại tủ (bảng GD Khối)…') { show_khoi }
         m.add_item('Tủ bếp (như web)…') { show_bep }
+        if (n = tn_find(sel).size) > 0
+          t = m.add_submenu("Đổi tay nắm (#{n})")
+          TN_TEN.each { |k, v| t.add_item(v) { tn_swap(k) } }
+        end
         next if sel.empty?
         g = m.add_submenu('Gán loại')
         SCHEMA['nhom'].each do |nk, nv|

@@ -333,13 +333,23 @@ module GDHome
     def self.bep_fill(top, d)
       top.name = d['name']
       top.set_attribute(DICT, 'bep', d['code'])
+      over = (JSON.parse(top.get_attribute(DICT, 'tn') || '{}') rescue {})   # tay nắm đã đổi riêng lẻ (tn_swap)
+      mats = d['mats'] || {}
       d['mods'].each do |md|
         g = top.entities.add_group
         g.name = md['name']
         g.set_attribute(DICT, 'env', md['env'])
+        hi = -1
         md['parts'].each do |p|
+          if p['hk']   # tay nắm / núm: component
+            k = "#{md['key']}##{hi += 1}"
+            tn_put(g.entities, p, over[k], k)
+            next
+          end
           q = g.entities.add_group
           next q.erase! unless part(q.entities, p)
+          vat(q.entities, p) if p['vat']
+          q.material = web_mat(mats[p['mt']], p['mt']) if p['mt'] && mats[p['mt']]
           q.name = p['n']
           set_loai(q, p['loai'], p['mo']) if p['loai'] && LOAI[p['loai']]
           q.set_attribute(DICT, 'ao', 1) if p['ao']
@@ -424,13 +434,13 @@ module GDHome
     def self.sim_reset
       @sim_new = true
       m = Sketchup.active_model
-      gs = m.definitions.flat_map { |d| d.entities.select { |g| g.is_a?(Sketchup::Group) && g.get_attribute(DICT, 't0') } }
+      gs = m.definitions.flat_map { |d| d.entities.select { |g| inst?(g) && g.get_attribute(DICT, 't0') } }
       return if gs.empty?
       quiet { op('GD: đóng cánh') { gs.each { |g| g.transformation = Geom::Transformation.new(g.get_attribute(DICT, 't0')); g.delete_attribute(DICT, 't0') } } }
     end
 
     def self.sim_one(e, t)
-      gs = e.definition.entities.grep(Sketchup::Group)
+      gs = e.definition.entities.select { |g| inst?(g) }   # tay nắm là component
       t0 = ->(g) { a = g.get_attribute(DICT, 't0'); a ? Geom::Transformation.new(a) : g.transformation }
       bb = lambda do |g|   # hộp bao lúc đóng (toạ độ trong khối)
         b = Geom::BoundingBox.new

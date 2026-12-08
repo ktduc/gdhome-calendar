@@ -226,3 +226,18 @@ test('GD Khối: bếp từ link web – mỗi module 1 nhóm, đá khoét lỗ,
   }
   assert.ok(K.bep('rác').err);
 });
+test('GD Khối: bếp từ link – vật liệu theo link, lợi đá vát 45°, tay nắm có hướng (component)', () => {
+  globalThis.GDKitchen = require('../tu-bep.js');
+  const st = GDKitchen.normalize(GDKitchen.sample());
+  st.mat = {lb: {n: 'Gỗ sồi', h: '#c8a07a'}, st: {n: 'Đá trắng', h: '#eeeeee'}};
+  assert.equal(GDKitchen.decode(GDKitchen.encode(st)).mat.lb.n, 'Gỗ sồi', 'vật liệu đi theo link');
+  const r = K.bep('#p=' + GDKitchen.encode(st)), P = r.mods.flatMap(m => m.parts);
+  assert.deepEqual(r.mats.ub, {n: 'Gỗ sồi', h: '#c8a07a'}, 'thùng trên trống thì theo dưới');
+  assert.ok(P.some(p => p.mt === 'lb') && P.some(p => p.mt === 'st'));
+  const l = P.find(p => p.n === 'Kẹp lợi' && (p.pf || p.pv)), d = P.find(p => p.vat);
+  assert.ok(l && d, 'có lợi vát + đá vát');
+  const S = l.pf || l.pv, [o, zb] = S[0], [, zt] = S[1], [i, zi] = S[2];
+  assert.equal(zt, d.p[5]); assert.equal(Math.abs(o - i), zt - zi, '45°'); assert.equal(zi, d.p[2], 'đường vát chạm đáy đá');
+  assert.ok(zb < zi);
+  for (const h of P.filter(p => p.hk)) assert.ok(Array.isArray(h.ra) && ['bar', 'knob', 'cup'].includes(h.hk));
+});

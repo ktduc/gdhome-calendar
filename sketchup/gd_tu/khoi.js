@@ -58,7 +58,7 @@
     return T.normalize({shape: 'I', ceil: t === 'cao' ? H + adj.h : Math.max(2700, E + H + 100), opt: {lot: !!cfg.lot, khe: !!cfg.khe, pano: cfg.hs !== '' && cfg.hs != null && +cfg.hs !== 7, hs: +cfg.hs || 0}, walls: [{len: W, mods}]});
   }
   // khối engine (x dọc, y đứng, z sâu – mặt trước z lớn) -> tấm plugin qua P(x, y, z) = [x, y, z] SketchUp mm. Dùng chung tủ khối bao, tủ góc, bếp từ web.
-  function conv(M, pano, P) {
+  function conv(M, pano, P, mk) {   // mk(b): khoá vật liệu web của khối (bếp: lb lf ub uf st bs)
     const syms = M.syms || [], r1 = v => Math.round(v * 10) / 10;
     // mặt cánh huỳnh / pano: các mảnh 1 cánh (khung, lõi, vát, chỉ) gộp 1 cánh nhiều mảnh (1 bộ bản lề, 1 ký hiệu); pano phẳng: tấm 12 + khung nổi 6 (lòng lõm)
     let B = M.filter(b => b.k !== 'wall' && b.n !== 'Bản lề');
@@ -79,7 +79,9 @@
     const cc = q => [(q[0] + q[3]) / 2, (q[1] + q[4]) / 2];
     const box = b => { const a = P(b.x[0], b.y[0], b.z[0]), c = P(b.x[1], b.y[1], b.z[1]); return [0, 1, 2].map(i => Math.min(a[i], c[i])).concat([0, 1, 2].map(i => Math.max(a[i], c[i]))).map(r1); };
     const parts = B.map(b => {
-      const loai = guess(b.n), o = {n: b.n, k: b.k, loai, p: box(b), ...(b.m ? {m: b.m} : {})};
+      const loai = guess(b.n), o = {n: b.n, k: b.k, loai, p: box(b), ...(b.m ? {m: b.m} : {})}, mt = mk && mk(b.sub ? b.sub[0] : b);
+      if (mt) o.mt = mt;
+      if (b.hk && /^Tay nắm$/.test(b.n)) o.hk = b.hk;   // tay nắm / núm -> component (Ruby), hướng theo cánh nó gắn
       if (b.pl) o.pl = b.pl.map(([x, z]) => { const q = P(x, 0, z); return [r1(q[0]), r1(q[1])]; });   // tấm bo: đa giác mặt bằng (SketchUp x, y), đùn theo cao
       // mảnh ghép chéo: cánh quay mặt trục x engine (tường 1) -> pv đa giác (x, z) đùn theo sâu y; cánh tường bên (ax 'z') -> pf tiết diện (y, z) đùn theo x
       const fpo = q => !q.fp ? {} : q.fp.ax === 'z' ? {pf: q.fp.w.map(([u, y]) => { const r = P(0, y, u); return [r1(r[1]), r1(r[2])]; })} : {pv: q.fp.w.map(([x, y]) => { const r = P(x, y, 0); return [r1(r[0]), r1(r[2])]; })};
@@ -107,6 +109,12 @@
       const bc = body.length ? [0, 1].map(i => body.reduce((s, q) => s + cc(q.p)[i], 0) / body.length) : cc(o.p);
       n[t] = Math.sign(cc(o.p)[t] - bc[t]) || (t ? -1 : 1);
       o.ra = n;
+    }
+    // tay nắm: hướng ra = hướng ra của tấm mặt gần nhất cùng module (đặt component quay đúng mặt cánh)
+    for (const o of parts.filter(o => o.hk)) {
+      const c = cc(o.p), F = parts.filter(q => q.k === 'front' && q.ra && String(q.m || '') === String(o.m || ''));
+      const f = F.sort((a, b) => Math.hypot(cc(a.p)[0] - c[0], cc(a.p)[1] - c[1]) - Math.hypot(cc(b.p)[0] - c[0], cc(b.p)[1] - c[1]))[0];
+      o.ra = f ? f.ra : (o.p[4] - o.p[1] < o.p[3] - o.p[0] ? [0, -1] : [-1, 0]);
     }
     // cánh khe móc: engine tách lớp trước + lớp sau 13 (vát) -> gộp 1 cánh 18 vát mặt sau (1 bộ bản lề, 1 ký hiệu)
     for (const b of parts.filter(q => q.cf)) {
@@ -158,13 +166,35 @@
     }
     return {parts, warns, name: LOAI[cfg.t] || LOAI.cao, bao: baoPl(env, cfg, D)};
   }
+  // lợi đá ghép vát mòi 45°: kẹp lợi (dưới mép ngoài đá) nâng lên tới mặt đá, đầu trên vát 45° vào trong; tấm đá vát mép dưới phía ngoài (vat) khớp đúng đường vát
+  // -> mặt ngoài nhìn thấy 1 dải liền cao đá + lợi, đầu dãy thấy đường chéo. Chỉ kẹp lợi thẳng (tấm hộp) dày = dày đá; lợi cung (bo góc) giữ ghép thẳng
+  function loi(parts) {
+    const T = (q, i) => q.p[i + 3] - q.p[i];
+    for (const l of parts.filter(q => q.n === 'Kẹp lợi' && !q.pl && !q.pf && !q.pv)) {
+      const a = T(l, 0) < T(l, 1) ? 0 : 1, t = T(l, a);
+      const d = parts.find(q => q.n === 'Đá' && Math.abs(q.p[2] - l.p[5]) < .5 && [0, 1].every(i => q.p[i] <= l.p[i] + .5 && q.p[i + 3] >= l.p[i + 3] - .5));
+      if (!d || Math.abs(T(d, 2) - t) > .5) continue;
+      const sg = Math.abs(l.p[a + 3] - d.p[a + 3]) < .5 ? 1 : Math.abs(l.p[a] - d.p[a]) < .5 ? -1 : 0;
+      if (!sg) continue;
+      const o = sg > 0 ? l.p[a + 3] : l.p[a], i = o - sg * t, zb = l.p[2], zt = d.p[5];
+      const pts = [[o, zb], [o, zt], [i, zt - t], [i, zb]];
+      if (a === 1) l.pf = pts; else l.pv = pts;   // tiết diện (y, z) đùn theo x / (x, z) đùn theo y
+      l.p[5] = zt;
+      (d.vat ||= []).push([a, sg, t]);   // Ruby dời cạnh đáy phía ngoài vào trong t
+    }
+  }
   // bếp từ web (/tu-bep, link #p=… hoặc mã): dựng nguyên bếp theo engine tủ bếp (thiết bị, chậu, bếp, MRB, đá, góc…) -> mỗi module 1 nhóm tấm
   function bep(text) {
     const Kc = root.GDKitchen, code = (String(text).match(/[#&?]p=([A-Za-z0-9_-]+)/) || [])[1] || String(text).trim();
     const st = Kc && code ? Kc.decode(code) : null;
     // link thanh địa chỉ của Bản vẽ tủ theo dự án (/ban-ve-tu?du-an=…) không chứa phương án – phải lấy link từ nút "Link gửi khách"
     if (!st) return {err: /ban-ve-tu|du-an=/.test(text) ? 'Link trang Bản vẽ tủ (dự án) không chứa phương án. Trên trang đó bấm nút 🔗 "Link gửi khách" rồi dán link vừa copy vào đây.' : 'Không đọc được link / mã bếp: trên trang Tủ bếp bấm 🔗 "Link gửi khách" (link có #p=…) rồi dán vào đây.'};
-    const M = Kc.model(st), parts = conv(M, st.opt.pano, (x, y, z) => [x, -z, y]);   // SketchUp: mặt trước -Y, gốc = đầu trái tường 1, sàn z 0
+    // vật liệu theo web: thùng / cánh dưới – trên (trên trống thì theo dưới), đá (mặt đá, kẹp lợi, ốp đá), ốp gạch / kính theo màu
+    const up = b => b.m?.[1] === 'up', mk = b => b.k === 'stone' ? 'st' : b.k === 'splash' ? (st.bs?.k === 1 ? 'st' : 'bs') : /^(body|cap|plinth)$/.test(b.k) && b.m ? (up(b) ? 'ub' : 'lb') : b.k === 'front' && b.m ? (up(b) ? 'uf' : 'lf') : null;
+    const mats = {}, Mt = st.mat || {}, put = (k, v) => { if (v && (v.n || v.h)) mats[k] = {n: v.n || '', h: v.h || ''}; };
+    put('lb', Mt.lb); put('lf', Mt.lf); put('ub', Mt.ub || Mt.lb); put('uf', Mt.uf || Mt.lf); put('st', Mt.st); if (st.bs?.k > 1) put('bs', {n: 'Ốp ' + (st.bs.k === 2 ? 'gạch' : 'kính'), h: st.bs.c || (st.bs.k === 2 ? '#f2efe9' : '#d5dfe2')});   // màu mặc định như web
+    const M = Kc.model(st), parts = conv(M, st.opt.pano, (x, y, z) => [x, -z, y], mk);   // SketchUp: mặt trước -Y, gốc = đầu trái tường 1, sàn z 0
+    loi(parts);
     const by = new Map();
     for (const p of parts) { const k = p.m ? p.m.join(',') : 'chung'; if (!by.has(k)) by.set(k, []); by.get(k).push(p); delete p.m; }
     const nm = k => { const [w, r, i] = k.split(','), x = st.walls[+w]?.[r]?.[+i]; return x && Kc.TYPES[x.t] ? Kc.TYPES[x.t].name : k === 'chung' ? 'Chung (đá, ốp, LED)' : +i < 0 ? 'Đầu dãy / nẹp góc' : 'Module ' + k; };
@@ -173,7 +203,7 @@
       const env = [0, 1, 2].map(i => Math.min(...L.map(p => p.p[i]))).concat([3, 4, 5].map(i => Math.max(...L.map(p => p.p[i]))));
       return {key: k, name: nm(k), env, parts: L};
     });
-    return {mods, name: 'Bếp ' + (Kc.SHAPES[st.shape] || st.shape), code, warns: Kc.warnings(st).map(w => w.msg || w)};
+    return {mods, mats, name: 'Bếp ' + (Kc.SHAPES[st.shape] || st.shape), code, warns: Kc.warnings(st).map(w => w.msg || w)};
   }
   const api = {plan, bep, LOAI};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
