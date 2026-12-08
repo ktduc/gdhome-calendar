@@ -15,7 +15,7 @@
     cao: {name: 'Tủ cao kịch trần', s: 'Tủ cao', w: 1200, d: 600, parts: ['chan', 'hoiL', 'hoiR', 'noc', 'day', 'hau', 'tr', 'kho', 'canh']},
     thap: {name: 'Tủ thấp', s: 'Tủ thấp', w: 1200, d: 400, h: 850, parts: ['chan', 'hoiL', 'hoiR', 'noc', 'day', 'hau', 'canh', 'da']},
     treo: {name: 'Tủ treo (kệ tivi / bàn treo)', s: 'Tủ treo', w: 1200, d: 350, h: 300, e: 250, parts: ['hoiL', 'hoiR', 'noc', 'day', 'hau', 'canh']},
-    bo: {name: 'Hồi bo góc (R = rộng, theo tủ kề)', s: 'Bo góc', w: 300, parts: ['day', 'noc', 'hau']},
+    bo: {name: 'Hồi bo góc (R = rộng, theo tủ kề)', s: 'Bo góc', w: 100, parts: ['day', 'noc', 'hau']},
   };
   const PART = {chan: 'Chân', hoiL: 'Hồi trái', hoiR: 'Hồi phải', noc: 'Nóc / mặt trên', day: 'Đáy', hau: 'Hậu', tr: 'Trương', kho: 'Kho 500', canh: 'Cánh', da: 'Mặt đá'};   // da: tủ thấp có mặt đá (bật riêng, mặc định tắt – cờ m.da)
   const KINDS = ['cao', 'thap', 'treo'];
@@ -586,6 +586,7 @@
     const MURL = '/api/cabinet-plans/_mau-tu', SH = root.GDHomeShell;
     let mdoc = null;   // null: chưa có (trang khách / chưa đăng nhập)
     const mload = () => SH?.api && opts.plan ? SH.api(MURL).then(d => { mdoc = d; render(); }).catch(() => {}) : null;
+    root.addEventListener?.('gd-mau-reload', mload);   // plugin SketchUp: bản mẫu mới từ web về sau bản nhớ trên máy
     const msave = plans => SH.api(MURL, {method: 'POST', body: {plans, baseAt: mdoc.updatedAt}}).then(d => { mdoc = d; render(); return d; }, err => { say(err.message); mload(); throw err; });
     const AXN = {w: 'Rộng', h: 'Cao', d: 'Sâu'};
     const mSize = d => { const L = d.mods || []; return L.reduce((s, m) => s + m.w, 0) + '×' + Math.max(0, ...L.map(m => m.h || 0)) + '×' + Math.max(0, ...L.map(m => m.d || 0)); };

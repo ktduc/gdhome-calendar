@@ -80,11 +80,12 @@ module GDHome
   end
 end
 
-%w[loai kyhieu soat ghost khoi mau bep tay].each { |f| require File.join(GDHome::Tu::DIR, f) }
+%w[loai kyhieu soat ghost khoi mau bep tay link].each { |f| require File.join(GDHome::Tu::DIR, f) }
 
 module GDHome
   module Tu
     unless file_loaded?(__FILE__)
+      link_start   # cầu nối trực tiếp trang web Bản vẽ tủ -> SketchUp (link.rb)
       # chuột phải: GD Tủ > Gán loại (theo nhóm) / tự phân loại / ký hiệu
       UI.add_context_menu_handler do |menu|
         next if Sketchup.active_model.selection.empty?

@@ -37,7 +37,16 @@
   let K = window.GDKitchen, KIND = 'bep';
   // API web qua Ruby (hộp thoại là file trên máy, không có phiên đăng nhập) – tu-mod dùng cho "Mẫu tủ của tôi"
   const AP = {}; let AN = 0;
-  if (window.sketchup) window.GDHomeShell = {api: (url, o = {}) => new Promise((ok, no) => { AP[++AN] = [ok, no]; sketchup.api(AN, url, o.method || 'GET', o.body ? JSON.stringify(o.body) : ''); })};
+  const call = (url, o = {}) => new Promise((ok, no) => { AP[++AN] = [ok, no]; sketchup.api(AN, url, o.method || 'GET', o.body ? JSON.stringify(o.body) : ''); });
+  // mẫu tủ: hiện ngay bản nhớ trên máy, tải bản mới từ web chạy nền (web Render ngủ thì mất ~30–60 s mới dậy) – khác thì vẽ lại danh sách mẫu
+  const MC = 'gd-mau-tu-cache', getC = () => { try { return JSON.parse(localStorage.getItem(MC) || 'null'); } catch (e) { return null; } }, putC = d => { try { localStorage.setItem(MC, JSON.stringify(d)); } catch (e) { /* đầy */ } };
+  if (window.sketchup) window.GDHomeShell = {api(url, o = {}) {
+    if (url !== '/api/cabinet-plans/_mau-tu') return call(url, o);
+    if (o.method === 'POST') return call(url, o).then(d => { putC(d); return d; });
+    const c = getC(), slow = setTimeout(() => say('Đang tải mẫu tủ từ web (web vừa ngủ dậy, có thể tới 1 phút)…'), 2000);
+    const fresh = call(url).then(d => { clearTimeout(slow); const ch = JSON.stringify(d) !== JSON.stringify(c); putC(d); if (ch && c) dispatchEvent(new Event('gd-mau-reload')); if (ch) say('Đã tải ' + (d.plans || []).length + ' mẫu tủ từ web.'); return d; }, e => { clearTimeout(slow); throw e; });
+    return c ? Promise.resolve(c) : fresh;
+  }};
   // Copy AutoCAD / Copy Excel của web: trong SketchUp ghi bộ nhớ tạm qua Ruby (trình duyệt hộp thoại không cho navigator.clipboard)
   if (window.sketchup) try { Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText: t => { sketchup.clip(String(t)); return Promise.resolve(); }}}); } catch (e) { /* giữ mặc định */ }
   let M = null, last = '', T = 0;

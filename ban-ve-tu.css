@@ -13,3 +13,8 @@
 .bv-item .bv-x:hover { color: var(--gd-primary, #7a1f2b); }
 .bv-note { margin: 4px 2px; color: var(--gd-warm-muted); font-size: 12px; }
 .bv-add { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+/* đồng bộ trực tiếp SketchUp */
+.bv-su { display: inline-flex; align-items: center; gap: 4px; }
+.bv-su .btn.is-on { background: var(--gd-primary); color: #fff; border-color: var(--gd-primary); }
+.bv-su small { color: #666; max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1700px) { .bv-su small { display: none; } }

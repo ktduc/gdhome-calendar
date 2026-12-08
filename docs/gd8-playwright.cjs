@@ -6698,6 +6698,21 @@ async function openCabinet(page, kind) {
   await page.locator('#bv-tool .kb-draw svg').waitFor();
 }
 
+cases['su-link'] = async page => {
+  // Bản vẽ tủ ⇄ SketchUp: nút hiện ở bản vẽ bếp / tủ module; SketchUp (plugin, cổng 47824) không mở thì báo, không lỗi trang
+  await page.setViewportSize({width: 1440, height: 900});
+  await openCabinet(page, 'mod');
+  await page.locator('#bv-su').waitFor();
+  await page.waitForFunction(() => document.getElementById('bv-su-msg').textContent);
+  const msg0 = await page.locator('#bv-su-msg').textContent();
+  await page.locator('#bv-su-live').click();
+  if (/chưa mở/.test(msg0)) { await page.waitForFunction(() => /chưa mở|không thấy/i.test(document.getElementById('bv-su-msg').textContent)); }
+  else await page.waitForFunction(() => /đã dựng/.test(document.getElementById('bv-su-msg').textContent), null, {timeout: 20000});
+  const msg = await page.locator('#bv-su-msg').textContent();
+  await page.locator('#bv-su-live').click();   // tắt lại: lần chạy sau không tự dựng
+  console.log('su-link', msg0, '->', msg);
+};
+
 cases['tu-bep'] = async page => {
   // Công năng tủ bếp: danh mục trong Tool nhỏ – 1 hình chung (mặt đứng gióng thẳng mặt bằng), kéo thả module, chuột phải đổi loại + cỡ,
   // link gửi khách mở /tu-bep không cần đăng nhập, khách Chốt copy lại link

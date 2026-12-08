@@ -65,8 +65,8 @@
     // tủ kho đồ khô: khoang cao tối thiểu 1760 – tủ cao chân 100 tới tủ trên (trần ≥ 2200) luôn đủ
     kho: {g: 'tall', name: 'Tủ kho đồ khô (phụ kiện)', s: 'Đồ khô', w: 450, ws: MID, f: 'tallc'},
     // khoang bo góc đầu dãy: ván uốn cong bán kính = rộng khoang (18-250), chỉ đặt ở 2 đầu dãy; mặt đá chạy bo theo
-    bo: {g: 'lo', name: 'Khoang bo góc đầu dãy (R = rộng)', s: 'Bo', w: 250, ws: [18, 50, 100, 150, 200, 250], f: 'bo'},
-    bot: {g: 'up', name: 'Tủ trên bo góc đầu dãy (R = rộng)', s: 'Bo', w: 250, ws: [18, 50, 100, 150, 200, 250], f: 'bo'},
+    bo: {g: 'lo', name: 'Khoang bo góc đầu dãy (R = rộng)', s: 'Bo', w: 100, ws: [18, 50, 100, 150, 200, 250], f: 'bo'},
+    bot: {g: 'up', name: 'Tủ trên bo góc đầu dãy (R = rộng)', s: 'Bo', w: 100, ws: [18, 50, 100, 150, 200, 250], f: 'bo'},
     trong: {g: 'gap', name: 'Khoảng trống', s: 'Trống', w: 300, ws: [100, 150, 200, 300, 500], f: ''},
   };
   const GROUPS = [['lo', 'Tủ dưới'], ['up', 'Tủ trên'], ['tall', 'Tủ cao'], ['gap', 'Khác']];

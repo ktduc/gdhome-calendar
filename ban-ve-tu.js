@@ -86,11 +86,50 @@
     if (!cur) { if (pid && !doc.plans.length) byId('bv-empty').textContent = 'Bấm + Tủ bếp / + Tủ module ở cột trái để tạo bản vẽ.'; return; }
     // tủ áo / tủ giày cũ (bỏ 06/12/2026): giữ dữ liệu, không mở được nữa – dựng lại bằng Tủ module
     if (!KIND[cur.kind][1]) { byId('bv-tool').hidden = true; byId('bv-empty').hidden = false; byId('bv-empty').textContent = KIND[cur.kind][0] + ': loại tủ này đã bỏ, mọi loại tủ giờ dựng bằng + Tủ module. Dữ liệu cũ vẫn giữ trong dự án.'; return; }
-    window[KIND[cur.kind][1]].mount(byId('bv-tool'), {toast: Shell.toast, plan: {data: cur.data, save: st => {
+    const M = window[KIND[cur.kind][1]].mount(byId('bv-tool'), {toast: Shell.toast, plan: {data: cur.data, save: st => {
+      suQueue(st);
       const s = JSON.stringify(st);
       if (s === JSON.stringify(cur.data)) return;   // lần vẽ đầu / hoàn tác về đúng bản đã lưu: không ghi lại
       cur.data = JSON.parse(s); cur.updatedAt = Date.now(); queue();
     }}});
+    suInit(() => M.state);
+  }
+
+  // ---------- đồng bộ trực tiếp với SketchUp đang mở (plugin GD Tủ, link.rb: 127.0.0.1:47824 – chỉ máy này) ----------
+  // tấm tính ngay trên web bằng đúng lõi plugin (GDKhoi), SketchUp chỉ dựng; nhóm SketchUp gắn với bản vẽ qua mã bản vẽ (GD.web)
+  const SU = 'http://127.0.0.1:47824/gd/', SUK = 'ban-ve-tu-su';
+  let suOn = false, suT = 0, suLast = '', suBusy = null;
+  const suMsg = t => { byId('bv-su-msg').textContent = t; byId('bv-su').title = t; };   // màn hẹp: chữ ẩn, xem bằng di chuột
+  const suCall = (p, body) => fetch(SU + p, body === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}).then(r => r.json());
+  const loaiP = () => window.GDLoai ? Promise.resolve() : fetch('/sketchup/gd_tu/loai.json').then(r => r.json()).then(j => { window.GDLoai = j; });
+  const K = () => window[KIND[cur.kind][1]];
+  function suSend(st) {
+    const code = K().encode(st);
+    if (code === suLast) return;
+    suLast = code;
+    suBusy = (suBusy || Promise.resolve()).then(loaiP).then(() => {
+      const r = cur.kind === 'mod' ? GDKhoi.mod(code) : GDKhoi.bep('#p=' + code);
+      if (r.err) throw new Error(r.err);
+      let bl = true; try { bl = localStorage.getItem(KIND[cur.kind][2] + '-ban-le') !== '0'; } catch { /* mặc định hiện */ }
+      return suCall('sync', {...r, kind: cur.kind, bl, web: cur.id});
+    }).then(r => suMsg(r.err ? r.err : 'SketchUp: đã dựng ' + r.n + ' module'), e => { suLast = ''; suMsg('SketchUp chưa mở / plugin chưa có cầu nối (' + e.message + ')'); });
+  }
+  function suQueue(st) { if (!suOn) return; clearTimeout(suT); suT = setTimeout(() => suSend(st), 500); }
+  function suInit(state) {
+    if (!['bep', 'mod'].includes(cur.kind)) return;
+    byId('bv-su').hidden = false;
+    const live = byId('bv-su-live'), set = v => { suOn = v; live.classList.toggle('is-on', v); live.setAttribute('aria-pressed', v); try { localStorage.setItem(SUK, v ? '1' : '0'); } catch { /* chỉ phiên này */ } };
+    live.onclick = () => { set(!suOn); if (suOn) { suLast = ''; suSend(state()); } else suMsg(''); };
+    byId('bv-su-pick').onclick = () => suCall('pick', {}).then(async d => {
+      if (d.err) return suMsg(d.err);
+      if (d.kind !== cur.kind) return suMsg('Nhóm đang chọn là ' + KIND[d.kind][0].toLowerCase() + ' – mở bản vẽ ' + KIND[d.kind][0].toLowerCase() + ' rồi lấy lại.');
+      const code = d.code || (d.box && GDKhoi.start(d.box[0], d.box[1], d.box[2], d.box[3], d.cfg));
+      if (!code) return suMsg('Nhóm này chưa có phương án.');
+      if (!await Shell.confirm({title: 'Lấy từ SketchUp?', message: 'Thay phương án của bản vẽ này bằng "' + (d.name || 'nhóm đang chọn') + '" trong SketchUp. Từ giờ bản vẽ này gắn với nhóm đó.', okText: 'Lấy'})) return;
+      cur.data = K().decode(code); cur.updatedAt = Date.now(); queue(); await flush();
+      set(true); location.reload();
+    }, e => suMsg('Không thấy SketchUp (' + e.message + ')'));
+    suCall('ping').then(d => { suMsg('SketchUp ' + (d.model || 'đang mở')); let v = false; try { v = localStorage.getItem(SUK) === '1'; } catch { /* tắt */ } set(v); if (v) suSend(state()); }, () => { set(false); suMsg('SketchUp: chưa mở'); });
   }
   window.GDBanVeTu = {plan: () => cur};   // bản vẽ đang mở (kiểm tra / gỡ lỗi)
   start();

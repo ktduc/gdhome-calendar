@@ -17,6 +17,7 @@
   <script src="/tu-3d.js" defer></script>
   <script src="/tu-bep.js" defer></script>
   <script src="/tu-mod.js" defer></script>
+  <script src="/sketchup/gd_tu/khoi.js" defer></script>
   <script src="/ban-ve-tu.js" defer></script>
 </head>
 <body class="bv-body gd-layout-body">
@@ -30,6 +31,7 @@
     </div>
     <div class="header-right">
       <div class="shell-toolbar">
+        <span class="bv-su" id="bv-su" hidden><button type="button" class="btn btn-outline btn-sm" id="bv-su-live" aria-pressed="false" title="Bật: mỗi lần chỉnh bản vẽ này là SketchUp đang mở (plugin GD Tủ ≥ 0.11) dựng lại ngay">⇄ SU</button><button type="button" class="btn btn-outline btn-sm" id="bv-su-pick" title="Lấy nhóm bếp / tủ module (hoặc khối hộp) đang chọn trong SketchUp vào bản vẽ này – từ đó 2 bên gắn với nhau">⤓ Lấy từ SU</button><small id="bv-su-msg"></small></span>
         <span id="save-status" class="save-status is-inline is-saved" role="status">✓ Đã lưu</span>
       </div>
     </div>

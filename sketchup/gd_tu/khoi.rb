@@ -380,7 +380,7 @@ module GDHome
 
     # khối tủ trong danh sách: bếp (GD.bep) thì lấy từng module bên trong
     def self.cabs(list)
-      list.flat_map { |e| e.get_attribute(DICT, 'bep') ? e.definition.entities.select { |x| x.is_a?(Sketchup::Group) && x.get_attribute(DICT, 'env') } : [e] }
+      list.flat_map { |e| kind_of(e) ? e.definition.entities.select { |x| x.is_a?(Sketchup::Group) && x.get_attribute(DICT, 'env') } : [e] }
     end
 
     def self.glass_mat

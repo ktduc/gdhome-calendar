@@ -32,6 +32,7 @@ module GDHome
     def self.bep_sync(d)
       m = Sketchup.active_model
       top = @bep_top if @bep_top&.valid?
+      top = nil if top && kind_of(top) && kind_of(top) != (d['kind'] == 'mod' ? 'mod' : 'bep')   # loại khác: dựng nhóm mới, không ghi đè
       return build_bep(d) unless top
       sim_reset
       with_ghost([top]) do
@@ -90,7 +91,17 @@ module GDHome
       end
     end
 
+    # đánh thức web (Render ngủ sau ~15 phút không dùng) ngay khi mở hộp thoại, để mẫu tủ về nhanh
+    def self.web_wake
+      return if web_token.empty? || (@woke && Time.now - @woke < 600)
+      @woke = Time.now
+      rq = Sketchup::Http::Request.new(WEB + '/api/health', Sketchup::Http::GET)
+      (@reqs ||= []) << rq
+      rq.start { |_r, _res| @reqs.delete(rq) }
+    end
+
     def self.show_bep(kind = 'bep')
+      web_wake
       t = bep_sel || (kind == 'mod' ? box_sel : nil)
       @bkind = kind
       @bep_top = t if t
@@ -123,6 +134,8 @@ module GDHome
       @bdlg.add_action_callback('api') { |_c, id, url, meth, body| web_api(id, url, meth, body) }
       @bdlg.add_action_callback('token') do |_c, tok|
         Sketchup.write_default('GDHome', 'web_token', tok.to_s.strip)
+        @woke = nil
+        web_wake
         @bdlg.set_file(File.join(DIR, 'bep.html'))
       end
       @bdlg.add_action_callback('hinge') do |_c, on|
