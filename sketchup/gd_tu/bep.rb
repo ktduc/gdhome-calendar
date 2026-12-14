@@ -131,6 +131,7 @@ module GDHome
       end
       @bdlg.add_action_callback('fresh') { |_c| @bep_top = nil; @bdlg.set_file(File.join(DIR, 'bep.html')) }
       @bdlg.add_action_callback('ghost_clear') { |_c| ghost_clear }
+      @bdlg.add_action_callback('hskt') { |_c| @bdlg.execute_script("GDBepUI.hskt(#{hskt_data(@bep_top&.valid? ? [@bep_top] : nil).to_json})") }
       @bdlg.add_action_callback('clip') { |_c, s| clip_u(s) }
       @bdlg.add_action_callback('api') { |_c, id, url, meth, body| web_api(id, url, meth, body) }
       @bdlg.add_action_callback('token') do |_c, tok|

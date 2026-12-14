@@ -93,7 +93,7 @@
     <div class="hint">Hậu 6 lùi 10 · nẹp gia cố trương 50 · đợt, tấm tính khít.</div></div>
 </section>
 <section><button id="go" disabled>Dựng tủ</button></section>
-<section class="two"><button id="khoang" class="alt" title="Bật: luôn hiện khoang trống của khối đang chọn, tự cập nhật khi sửa. Bấm lần nữa để tắt">Khoang: tắt</button><button id="hide" class="alt" title="Ẩn / hiện tất cả cánh, mặt ngăn kéo + tay nắm để nhìn vào lòng thùng">Ẩn cánh</button><button id="cad" class="alt" title="Mặt đứng + mặt bằng của khối đang chọn (không chọn = cả model), lớp -GD-*, dim thật. Trong AutoCAD bấm ô Command rồi Ctrl+V">⧉ Copy AutoCAD</button></section>
+<section class="two"><button id="khoang" class="alt" title="Bật: luôn hiện khoang trống của khối đang chọn, tự cập nhật khi sửa. Bấm lần nữa để tắt">Khoang: tắt</button><button id="hide" class="alt" title="Ẩn / hiện tất cả cánh, mặt ngăn kéo + tay nắm để nhìn vào lòng thùng">Ẩn cánh</button><button id="cad" class="alt" title="Bộ HSKT: mỗi tủ đang chọn (không chọn = mọi tủ GD) 1 tờ A3 – bếp thì mỗi dãy + mỗi module 1 tờ, nhiều tủ thêm tờ mặt bằng ký hiệu T01…, ghi chú vật liệu. Trong AutoCAD bấm ô Command rồi Ctrl+V">⧉ HSKT AutoCAD</button></section>
 <section><h3>Bếp từ web</h3>
   <button id="bepui" style="margin-bottom:6px" title="Mở trình sửa tủ bếp như trên web ngay trong SketchUp: chỉnh là dựng lại ngay, chọn nhóm bếp rồi mở = sửa tiếp">Tủ bếp (trình sửa như web)…</button>
   <button id="modui" style="margin-bottom:6px" title="Tủ module như web: chọn khối hộp (hoặc tủ đã dựng) rồi mở – chỉnh là dựng lại ngay, mẫu tủ lấy trên web">Tủ module (trình sửa như web)…</button>
@@ -251,15 +251,7 @@
       $('ksz').hidden = !e1;
       if (e1 && !$('ksz').contains(document.activeElement)) [$('sR').value, $('sS').value, $('sC').value] = [0, 1, 2].map(a => Math.round(e1[a + 3] - e1[a]));
     },
-    cad(d) {
-      const panels = d.panels, r = GDCad.svg(panels, d.cabs.length === 1 ? d.cabs[0] : 'tủ');
-      if (!r) { $('msg').textContent = panels.length ? 'Khối quá lớn, không vừa tờ A3 tỉ lệ 1/50.' : 'Không có tấm nào để vẽ.'; return; }
-      $('draw').innerHTML = r.svg;
-      const cmd = GDCabinet.cadScript($('draw').querySelector('svg'), GDCad.opts(r));
-      $('draw').innerHTML = '';
-      sketchup.clip(cmd);
-      $('msg').textContent = 'Đã copy tờ A3 tỉ lệ 1/' + r.s + ' (' + panels.length + ' tấm). Trong AutoCAD bấm ô Command rồi Ctrl+V – có block khung "GD HOME - HSKT" thì tự chèn khung tên.';
-    },
+    cad(d) { $('msg').textContent = GDCad.done(d, sketchup.clip); },
     khoang(list) {
       KH = list.map(it => ({i: it.i, panels: it.panels, ks: GDKhoang.find(it.panels)}));
       if (KS && !(KH[KS[0]] && KH[KS[0]].ks[KS[1]])) KS = null;

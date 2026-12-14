@@ -20,7 +20,7 @@
 <body class="kb-page">
 <div id="sb"><b id="ttl">Tủ bếp → SketchUp</b><span id="bind">Mới (chưa dựng)</span>
   <label title="Mỗi lần chỉnh là dựng lại trong SketchUp ngay; nét xanh mờ = tấm trước khi chỉnh đã đổi"><input type="checkbox" id="live" checked> Đồng bộ ngay</label>
-  <button id="go">Dựng / cập nhật</button><button id="pick" class="alt" title="Lấy nhóm đang chọn trong SketchUp để sửa (tủ module: cả khối hộp vẽ tay)">Sửa nhóm đang chọn</button><button id="fresh" class="alt">Mới</button><button id="gclr" class="alt">Bỏ nét so sánh</button>
+  <button id="go">Dựng / cập nhật</button><button id="pick" class="alt" title="Lấy nhóm đang chọn trong SketchUp để sửa (tủ module: cả khối hộp vẽ tay)">Sửa nhóm đang chọn</button><button id="fresh" class="alt">Mới</button><button id="gclr" class="alt">Bỏ nét so sánh</button><button id="hskt" class="alt" title="Bộ HSKT sang AutoCAD của nhóm đang sửa: bếp mỗi dãy + mỗi module 1 tờ A3, tờ mặt bằng ký hiệu T01…, ghi chú vật liệu. Trong AutoCAD bấm ô Command rồi Ctrl+V">⧉ HSKT</button>
   <button id="tok" class="alt" title="Mẫu tủ của tôi lưu trên web: trên trang Bản vẽ tủ (tủ module) bấm ⧉ Mã cho SketchUp, rồi bấm đây và dán">🔑 Kết nối web</button>
   <span id="smsg"></span></div>
 <main><div id="kb-root"></div></main>
@@ -31,6 +31,7 @@
 <script src="tu-mod.js"></script>
 <script src="tu-bep.js"></script>
 <script src="khoi.js"></script>
+<script src="cad.js"></script>
 <script>
   // trình sửa của web (tủ bếp GDKitchen / tủ module GDModule .mount) – plan.save gọi mỗi lần chỉnh -> dựng lại trong SketchUp (gom 600 ms)
   const $ = id => document.getElementById(id);
@@ -83,6 +84,7 @@
       const e = new Error(st === 401 ? 'Mã kết nối web hết hạn / sai: lấy mã mới trên web rồi bấm 🔑' : (d && d.message) || 'Lỗi ' + st); e.status = st; p[1](e);
       if (st === 401 || st === 0) say(e.message);
     },
+    hskt(d) { say(GDCad.done(d, s => sketchup.clip(s))); },
     done(n, name) { say('Đã dựng ' + n + ' module trong SketchUp.'); if (name) $('bind').textContent = 'Đang sửa: ' + name; },
     say
   };
@@ -91,6 +93,7 @@
   $('fresh').onclick = () => { if (confirm('Bắt đầu mới? (nhóm đang sửa trong SketchUp giữ nguyên)')) sketchup.fresh(); };
   $('tok').onclick = () => { const t = prompt('Dán mã kết nối (trên web: Bản vẽ tủ → tủ module → ⧉ Mã cho SketchUp). Mã dùng được 30 ngày.'); if (t && t.trim()) sketchup.token(t.trim()); };
   $('gclr').onclick = () => sketchup.ghost_clear();
+  $('hskt').onclick = () => { say('Đang vẽ HSKT…'); sketchup.hskt(); };
   window.onload = () => window.sketchup ? sketchup.ready() : GDBepUI.init({code: null, loai: null});
 </script>
 </body>

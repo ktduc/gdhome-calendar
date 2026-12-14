@@ -260,3 +260,27 @@ test('Tủ module như web: khối hộp -> tủ khít khối bao, phương án 
   assert.ok(!r.err && r.mods.length > 1 && r.mods.every(m => m.name && m.parts.length));
   assert.ok(K.mod('rác').err);
 });
+test('cad.js: bộ HSKT – tủ xoay quay về mặt trước, nhiều tủ có tờ mặt bằng ký hiệu T01…, ghi chú vật liệu', () => {
+  globalThis.GDCabinet = require('../tu-core.js');
+  const G = require('../sketchup/gd_tu/cad.js');
+  const r = K.plan([0, 0, 0, 900, 600, 850], {t: 'thap', nk: 0});
+  const P = r.parts.map((p, i) => ({i, n: p.n, k: p.k, loai: p.loai, mo: p.mo, mat: p.k === 'front' ? 'An Cường 101' : 'MDF trắng', cab: 0, w: {min: p.p.slice(0, 3), max: p.p.slice(3)}}));
+  // cùng tủ xoay 90° (mặt trước quay -X) dời sang chỗ khác
+  const Q = P.map(p => ({...p, w: {min: [3000 + p.w.min[1], -p.w.max[0], p.w.min[2]], max: [3000 + p.w.max[1], -p.w.min[0], p.w.max[2]]}}));
+  assert.equal(G.facing(P), '-y');
+  assert.equal(G.facing(Q), '-x');
+  const a = G.svg(P, 'A'), b = G.svg(G.face(Q), 'B'), sym = s => (s.match(/class="kb-sym"/g) || []).length;
+  assert.equal(b.s, a.s);
+  assert.equal(sym(b.svg), sym(a.svg));
+  assert.match(a.svg, /VẬT LIỆU – Thùng: MDF trắng · Cánh: An Cường 101/);
+  const bk = G.book([{name: 'Tủ A', panels: P}, {name: 'Tủ B', panels: Q}]);
+  assert.deepEqual(bk.miss, []);
+  assert.equal(bk.sheets.length, 3);
+  assert.equal(bk.sheets[0].title, 'MẶT BẰNG BỐ TRÍ TỦ');
+  assert.match(bk.sheets[0].svg, />T01<[\s\S]*>T02</);
+  assert.equal(bk.sheets[2].title, 'T02 – CHI TIẾT Tủ B');
+  // bếp: 2 module cùng dãy -> 1 tờ dãy + 2 tờ module; nhóm "Chung" bỏ
+  const P2 = P.map(p => ({...p, w: {min: [p.w.min[0] + 900, ...p.w.min.slice(1)], max: [p.w.max[0] + 900, ...p.w.max.slice(1)]}}));
+  const bp = G.book([{name: 'Bếp', mods: [{name: 'Tủ chậu', panels: P}, {name: 'Tủ bếp', panels: P2}, {name: 'Chung (đá, ốp, LED)', panels: [P[0]]}]}]);
+  assert.deepEqual(bp.sheets.map(r => r.title), ['MẶT BẰNG BỐ TRÍ TỦ', 'MẶT ĐỨNG DÃY 1 – Bếp (T01, T02)', 'T01 – CHI TIẾT Tủ chậu', 'T02 – CHI TIẾT Tủ bếp']);
+});

@@ -185,16 +185,25 @@ module GDHome
       list.size
     end
 
-    # xuất CAD: tấm của các khối đang chọn (không chọn = cả vùng đang mở) cho cad.js
-    def self.cad_data
-      sim_reset   # bản vẽ luôn ở trạng thái đóng
+    # cả bộ HSKT: mỗi khối đang chọn (không chọn = các tủ GD trong vùng đang mở) 1 tủ; bếp thì từng module (cad.js book)
+    def self.hskt_data(list = nil)
+      sim_reset
       m = Sketchup.active_model
-      list = m.selection.select { |e| inst?(e) }
-      list = m.active_entities.select { |e| inst?(e) } if list.empty?
+      list ||= m.selection.select { |e| inst?(e) }
+      list = m.active_entities.select { |e| inst?(e) && (kind_of(e) || cfg_of(e) || e.get_attribute(DICT, 'env')) } if list.empty?
+      pan = lambda do |ents, tr|
+        out = { cabs: [], panels: [] }
+        walk(ents, tr, [], nil, nil, nil, out, 0)
+        out[:panels]
+      end
       @paths = []
-      out = { cabs: [], panels: [] }
-      walk(list, m.edit_transform, [], nil, nil, nil, out, 0)
-      { panels: out[:panels], cabs: out[:cabs] }
+      units = list.map do |e|
+        nm = label(e).empty? ? 'Tủ' : label(e)
+        next { name: nm, panels: pan.call([e], m.edit_transform) } unless kind_of(e) == 'bep'
+        t = m.edit_transform * e.transformation
+        { name: nm, mods: e.definition.entities.select { |x| x.is_a?(Sketchup::Group) && x.get_attribute(DICT, 'env') }.map { |g| { name: label(g), panels: pan.call([g], t) } } }
+      end
+      { units: units }
     end
 
     # lệnh AutoCAD chỉ có ký tự ASCII (cadScript mã hoá chữ Việt \U+XXXX) -> clip.exe giữ nguyên
@@ -572,7 +581,7 @@ module GDHome
         @kdlg.execute_script("GDKhoiUI.done(#{n})")
         push_sel
       end
-      @kdlg.add_action_callback('cad') { |_c| @kdlg.execute_script("GDKhoiUI.cad(#{cad_data.to_json})") }
+      @kdlg.add_action_callback('cad') { |_c| @kdlg.execute_script("GDKhoiUI.cad(#{hskt_data.to_json})") }
       @kdlg.add_action_callback('canh') { |_c| @kdlg.execute_script("GDKhoiUI.canh(#{toggle_canh})") }
       @kdlg.add_action_callback('khoang') { |_c| khoang_toggle ? khoang_refresh : @kdlg.execute_script('GDKhoiUI.khoangOff()') }
       @kdlg.add_action_callback('khoang_draw') { |_c, s| @kdlg.execute_script("GDKhoiUI.khoangDone(#{draw_khoang(JSON.parse(s))})") }

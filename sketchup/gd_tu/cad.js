@@ -10,7 +10,7 @@
   const CLS = b => b.loai === 'tay_nam' ? 'kb-knob' : {front: 'kb-door', cap: 'kb-cap', plinth: 'kb-plinth', stone: 'kb-top', acc: 'kb-acc', app: 'kb-app'}[b.k] || 'kb-panel';
   // trục SketchUp -> trục bản vẽ web: x dọc, y đứng, z sâu (mặt trước SketchUp là -Y -> z lớn)
   // hình thật: lăng trụ đứng (bo cong) -> pl mặt bằng; lăng trụ ngang trục x (cánh vát, hồi khấu) -> sp tiết diện (z, y) nhìn bên
-  const blk = p => ({n: p.n, k: p.k || 'body', loai: p.loai, mo: p.mo, cab: p.cab, g: p.g, x: [p.w.min[0], p.w.max[0]], y: [p.w.min[2], p.w.max[2]], z: [-p.w.max[1], -p.w.min[1]],
+  const blk = p => ({n: p.n, mat: p.mat, k: p.k || 'body', loai: p.loai, mo: p.mo, cab: p.cab, g: p.g, x: [p.w.min[0], p.w.max[0]], y: [p.w.min[2], p.w.max[2]], z: [-p.w.max[1], -p.w.min[1]],
     ...(p.pr && p.pr.ax === 'z' ? {pl: p.pr.p.map(([x, y]) => [x, -y])} : p.pr && p.pr.ax === 'x' ? {sp: p.pr.p.map(([y, z]) => [-y, z])} : {})});
   // ký hiệu mở như web tu-mod elev: cánh mở 2 nét từ 2 góc phía tay nắm nhọn về giữa cạnh bản lề; mặt ngăn kéo chéo; cánh lật nhọn về cạnh bản lề
   function sym(b, Y) {
@@ -65,15 +65,44 @@
     ];
     const w = b => b[2] - b[0], h = b => b[3] - b[1], g = 12 * s;
     const rows = [[v[0], v[1]], [v[2], v[3]]], RW = rows.map(r => w(r[0].bb) + g + w(r[1].bb)), RH = rows.map(r => Math.max(h(r[0].bb), h(r[1].bb)));
-    const AW = (AREA[2] - AREA[0]) * s, AH = (AREA[3] - AREA[1]) * s;
+    const AW = (AREA[2] - AREA[0]) * s, AH = (AREA[3] - AREA[1] - LEG) * s;
     if (Math.max(...RW) > AW || RH[0] + g + RH[1] > AH) return null;
-    let y = AREA[1] * s + (AH - RH[0] - g - RH[1]) / 2, body = '';
+    let y = (AREA[1] + LEG) * s + (AH - RH[0] - g - RH[1]) / 2, body = legend(M, s);
     rows.forEach((r, i) => {
       let x = AREA[0] * s + (AW - RW[i]) / 2;
       for (const q of r) { body += '<g data-layer="elev" transform="translate(' + n(x - q.bb[0]) + ' ' + n(y + RH[i] - q.bb[3]) + ')">' + q.s + '</g>'; x += w(q.bb) + g; }
       y += RH[i] + g;
     });
     return body;
+  }
+  // ghi chú vật liệu đầu tờ: vật liệu nhiều tấm nhất của thùng / cánh / đá
+  const LEG = 6;
+  function legend(M, s) {
+    const top = k => { const c = {}; M.filter(b => b.k === k && b.mat).forEach(b => { c[b.mat] = (c[b.mat] || 0) + 1; }); return Object.keys(c).sort((a, b) => c[b] - c[a])[0]; };
+    const L = [['Thùng', 'body'], ['Cánh', 'front'], ['Đá', 'stone']].map(([t, k]) => (m => m && t + ': ' + m)(top(k))).filter(Boolean);
+    return L.length ? '<text x="' + n(AREA[0] * s) + '" y="' + n((AREA[1] + 3) * s) + '" class="kb-dim kb-ttl" style="font-size:' + (2.5 * s / .72).toFixed(1) + 'px;text-anchor:start">' + C.esc('VẬT LIỆU – ' + L.join(' · ')) + '</text>' : '';
+  }
+  // tủ xoay trong model: quay quanh trục đứng (bội 90°) cho mặt cánh nhìn về -Y như bản vẽ. dir: hướng mặt trước ('-y' '+y' '+x' '-x')
+  const ROT = {'-y': (x, y) => [x, y], '+y': (x, y) => [-x, -y], '+x': (x, y) => [y, -x], '-x': (x, y) => [-y, x]};
+  function facing(panels) {
+    const F = panels.filter(p => p.w && (p.k === 'front' || !p.k && /c[aá]nh|m[aặ]t (nk|ng[aă]n k[eé]o)/i.test(p.n || ''))), c = L => [0, 1].map(a => L.reduce((s, p) => s + p.w.min[a] + p.w.max[a], 0) / 2 / L.length);
+    if (!F.length) return '-y';
+    const [a, b] = c(panels.filter(p => p.w)), [fx, fy] = c(F), dx = fx - a, dy = fy - b;
+    return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? '+x' : '-x') : dy > 0 ? '+y' : '-y';
+  }
+  function face(panels, dir = facing(panels)) {
+    const R = ROT[dir], r1 = v => Math.round(v * 10) / 10;
+    if (dir === '-y') return panels;
+    return panels.map(p => {
+      if (!p.w) return p;
+      const A = R(p.w.min[0], p.w.min[1]), B = R(p.w.max[0], p.w.max[1]), q = {...p, w: {min: [r1(Math.min(A[0], B[0])), r1(Math.min(A[1], B[1])), p.w.min[2]], max: [r1(Math.max(A[0], B[0])), r1(Math.max(A[1], B[1])), p.w.max[2]]}};
+      if (p.pr) {   // lăng trụ: nâng điểm 2D lên 3D (trục đùn = 0), xoay, bỏ trục đùn mới
+        const ax = 'xyz'.indexOf(p.pr.ax), o = [0, 1, 2].filter(i => i !== ax), e = [0, 0, 0]; e[ax] = 1;
+        const nx = ax === 2 ? 2 : Math.abs(R(e[0], e[1])[0]) > .5 ? 0 : 1, no = [0, 1, 2].filter(i => i !== nx);
+        q.pr = {ax: 'xyz'[nx], p: p.pr.p.map(t => { const v = [0, 0, 0]; v[o[0]] = t[0]; v[o[1]] = t[1]; const [x, y] = R(v[0], v[1]), w = [x, y, v[2]]; return no.map(i => r1(w[i])); })};
+      }
+      return q;
+    });
   }
   // vị trí mặt cắt không nằm dọc trong 1 tấm (hồi, chia hồi, đợt…): khe trống giữa các tấm mỏng theo trục ax gần v nhất -> lấy giữa khe
   function free(M, ax, v) {
@@ -87,7 +116,7 @@
     return Math.round(d(g) === 0 && v - g[0] >= 20 && g[1] - v >= 20 ? v : (g[0] + g[1]) / 2);
   }
   // panels -> {svg, s (tỉ lệ), org, name} | null
-  function svg(panels, name) {
+  function svg(panels, name, title) {
     const M = panels.filter(p => p.w && p.loai !== 'ban_le').map(blk);
     if (!M.length) return null;
     // mặt cắt 1-1 ngang ~55 % cao tủ thấp nhất (≤ 1000), 2-2 dọc giữa khối đầu tiên
@@ -99,14 +128,14 @@
       const body = sheet(M, s, cut);
       if (!body) continue;
       const W = A3[0] * s, H = A3[1] * s;
-      return {s, name, org: [0, H], svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" width="' + n(W / s * 3) + '" height="' + n(H / s * 3) + '">' +
+      return {s, name, title, org: [0, H], svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" width="' + n(W / s * 3) + '" height="' + n(H / s * 3) + '">' +
         '<rect x="0" y="0" width="' + W + '" height="' + H + '" class="kb-sheet"/>' + body + '</svg>'};
     }
     return null;
   }
   // tuỳ chọn cadScript theo chuẩn: lớp, kiểu dim / chữ, gốc = góc dưới-trái tờ, chèn khung tên (bản vẽ chưa có block thì vẽ khung chữ nhật)
   function opts(r) {
-    const s = r.s, ten = '%%UCHI TIẾT ' + String(r.name || 'TỦ').toUpperCase();
+    const s = r.s, ten = '%%U' + String(r.title || 'CHI TIẾT ' + (r.name || 'TỦ')).toUpperCase();
     return {
       lay: [['-GD-TUONG 2', 40]], ds: 'GD-' + s, dsc: s, ts: 'GD', org: r.org,
       layer: el => el.matches('.kb-cut') ? 11 : el.matches('text') ? 3 : el.matches('.kb-sym') ? 2 : el.matches('.kb-cutl') ? 5 : 8,
@@ -117,7 +146,58 @@
         '\n (setvar "ATTREQ" gdh-aq) (princ))',
     };
   }
-  const api = {svg, opts, blk, free};
+  // tờ mặt bằng bố trí: tất cả tủ (toạ độ model), cắt ngang ~900 (nhìn mặt đá tủ dưới, cắt tủ cao), ký hiệu tủ ở giữa từng tủ
+  function plan(units) {
+    const M = units.flatMap((u, i) => u.panels.filter(p => p.w && p.loai !== 'ban_le').map(p => ({...blk(p), cab: i})));
+    if (!M.length) return null;
+    const yc = free(M, 'y', Math.min(900, Math.max(...M.map(b => b.y[1])) * .55));
+    for (const s of [...SCALES, 75, 100]) {
+      MINS = Math.max(6, 3.5 * s);
+      const v = planView(M, yc, 'MẶT BẰNG BỐ TRÍ TỦ', s), bb = v.bb, AW = (AREA[2] - AREA[0]) * s, AH = (AREA[3] - AREA[1]) * s;
+      if (bb[2] - bb[0] > AW || bb[3] - bb[1] > AH) continue;
+      const lab = units.map((u, i) => { const L = M.filter(b => b.cab === i); if (!L.length) return ''; const x = (Math.min(...L.map(b => b.x[0])) + Math.max(...L.map(b => b.x[1]))) / 2, z = (Math.min(...L.map(b => b.z[0])) + Math.max(...L.map(b => b.z[1]))) / 2;
+        return '<text x="' + n(x) + '" y="' + n(z) + '" class="kb-dim kb-ttl" style="font-size:' + (3.5 * s / .72).toFixed(1) + 'px;text-anchor:middle;dominant-baseline:middle">' + C.esc(u.code) + '</text>'; }).join('');
+      const W = A3[0] * s, H = A3[1] * s, tx = AREA[0] * s + (AW - (bb[2] - bb[0])) / 2 - bb[0], ty = AREA[1] * s + (AH - (bb[3] - bb[1])) / 2 - bb[1];
+      return {s, name: 'mặt bằng', title: 'MẶT BẰNG BỐ TRÍ TỦ', org: [0, H], svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" width="' + n(W / s * 3) + '" height="' + n(H / s * 3) + '">' +
+        '<rect x="0" y="0" width="' + W + '" height="' + H + '" class="kb-sheet"/><g data-layer="plan" transform="translate(' + n(tx) + ' ' + n(ty) + ')">' + v.s + lab + '</g></svg>'};
+    }
+    return null;
+  }
+  // cả bộ HSKT: units [{name, panels} | {name, mods: [{name, panels}]}] (bếp: mỗi dãy 1 tờ mặt đứng + mỗi module 1 tờ) -> danh sách tờ, tờ đầu mặt bằng khi > 1 tủ
+  function book(units) {
+    const out = [], marks = [], miss = [];
+    let t = 0;
+    const code = () => 'T' + String(++t).padStart(2, '0'), add = (r, nm) => r ? out.push(r) : miss.push(nm);
+    for (const u of units) {
+      if (!u.mods) { const c = code(); add(svg(face(u.panels), u.name, c + ' – CHI TIẾT ' + u.name), u.name); marks.push({code: c, panels: u.panels}); continue; }
+      const ms = u.mods.filter(m => m.panels.length && !/^(Chung|Đầu dãy)/.test(m.name || '')).map(m => { const dir = facing(m.panels); return {...m, code: code(), dir, rot: face(m.panels, dir)}; }), walls = new Map();
+      ms.forEach(m => { if (!walls.has(m.dir)) walls.set(m.dir, []); walls.get(m.dir).push(m); });
+      let wi = 0;
+      for (const L of walls.values()) { wi++; if (L.length > 1) add(svg(L.flatMap((m, i) => m.rot.map(p => ({...p, cab: i}))), u.name, 'MẶT ĐỨNG DÃY ' + wi + ' – ' + u.name + ' (' + L.map(m => m.code).join(', ') + ')'), u.name + ' dãy ' + wi); }
+      ms.forEach(m => { add(svg(m.rot, m.name, m.code + ' – CHI TIẾT ' + m.name), m.name); marks.push({code: m.code, panels: m.panels}); });
+    }
+    if (marks.length > 1) { const p = plan(marks); p ? out.unshift(p) : miss.push('mặt bằng'); }
+    return {sheets: out, miss};
+  }
+  // dựng từng tờ vào khung ẩn rồi nối lệnh AutoCAD (mỗi tờ tự đặt bên phải tờ trước)
+  function script(sheets) {
+    let host = document.getElementById('draw');
+    if (!host) {
+      host = document.body.appendChild(Object.assign(document.createElement('div'), {id: 'draw'}));
+      document.head.appendChild(document.createElement('style')).textContent = '#draw{position:absolute;left:-20000px;top:0}#draw svg *{stroke:#000;stroke-width:2;fill:none}#draw .kb-door,#draw .kb-panel,#draw .kb-cap,#draw .kb-plinth,#draw .kb-top,#draw .kb-app{fill:#fff}#draw .kb-sym{stroke-dasharray:20 12}#draw .kb-sheet,#draw .kb-cuthit{stroke:none;fill:none}#draw text{fill:#000;stroke:none}';
+    }
+    const cmd = sheets.map(r => { host.innerHTML = r.svg; return C.cadScript(host.querySelector('svg'), opts(r)); }).join('(progn (command "_.ZOOM" "_E") (princ))\n');   // cập nhật EXTMAX để tờ sau đặt bên phải tờ trước
+    host.innerHTML = '';
+    return cmd;
+  }
+  // dữ liệu Ruby hskt_data -> copy lệnh AutoCAD, trả câu báo
+  function done(d, clip) {
+    const b = book(d.units || []);
+    if (!b.sheets.length) return b.miss.length ? 'Khối quá lớn, không vừa tờ A3 tỉ lệ 1/50: ' + b.miss.join(', ') : 'Chọn các tủ cần ra hồ sơ (group tủ) rồi bấm lại.';
+    clip(script(b.sheets));
+    return 'Đã copy ' + b.sheets.length + ' tờ A3 (' + b.sheets.map(r => '1/' + r.s).join(', ') + '). Trong AutoCAD bấm ô Command rồi Ctrl+V – các tờ xếp hàng ngang, có block "GD HOME - HSKT" thì tự chèn khung tên.' + (b.miss.length ? ' Không vừa A3: ' + b.miss.join(', ') + '.' : '');
+  }
+  const api = {svg, opts, blk, free, face, facing, plan, book, script, done};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GDCad = api;
 })(typeof window !== 'undefined' ? window : globalThis);
