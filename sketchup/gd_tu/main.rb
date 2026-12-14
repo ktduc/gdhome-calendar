@@ -80,7 +80,7 @@ module GDHome
   end
 end
 
-%w[loai kyhieu soat ghost khoi mau bep tay link].each { |f| require File.join(GDHome::Tu::DIR, f) }
+%w[loai kyhieu soat ghost khoi mau bep tay link gan].each { |f| require File.join(GDHome::Tu::DIR, f) }
 
 module GDHome
   module Tu
@@ -98,6 +98,9 @@ module GDHome
           TN_TEN.each { |k, v| t.add_item(v) { tn_swap(k) } }
         end
         next if sel.empty?
+        m.add_item('Kéo tủ (bắt mép tủ bên cạnh)') { keo }
+        m.add_item("Link #{sel.size} khối đi cùng nhau (tủ trên – dưới)") { lk_link(sel) } if sel.size > 1
+        m.add_item('Bỏ link') { lk_unlink(sel) } if sel.any? { |q| q.get_attribute(DICT, 'lk_ids') }
         g = m.add_submenu('Gán loại')
         SCHEMA['nhom'].each do |nk, nv|
           ls = SCHEMA['loai'].select { |o| o['nhom'] == nk }
@@ -119,6 +122,8 @@ module GDHome
       mm.add_item('Khối tủ (bảng GD Khối)') { show_khoi }
       mm.add_item('Tủ bếp (như web)') { show_bep }
       mm.add_item('Tủ module (như web)') { show_bep('mod') }
+      mm.add_item('Kéo tủ (bắt mép tủ bên cạnh)') { keo }
+      mm.add_item('Link khối đang chọn đi cùng nhau') { lk_link(sel) }
       mm.add_item('Soát model') { show }
       mm.add_item('Tự phân loại cả model') { auto_report(Sketchup.active_model.entities.select { |e| inst?(e) }) }
       mm.add_item('Vẽ ký hiệu cánh + bản lề cả model') { ky_hieu_report(Sketchup.active_model.entities.select { |e| inst?(e) }) }
@@ -140,6 +145,10 @@ module GDHome
       cm.tooltip = 'Tủ module như web: chọn khối hộp (hoặc tủ module đã dựng) rồi bấm – chỉnh là dựng lại ngay, mẫu tủ lấy trên web'
       cm.small_icon = cm.large_icon = File.join(DIR, 'icon-khoi.svg')
       tb.add_item(cm)
+      ck2 = UI::Command.new('GD Kéo tủ') { keo }
+      ck2.tooltip = 'Kéo tủ dọc tường, mép hít mép tủ bên cạnh, gõ số mm để đi đúng khoảng; khối link đi theo'
+      ck2.small_icon = ck2.large_icon = File.join(DIR, 'icon-khoi.svg')
+      tb.add_item(ck2)
       tb.restore
       file_loaded(__FILE__)
     end

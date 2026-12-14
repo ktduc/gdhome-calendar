@@ -51,3 +51,15 @@ test('GD Tủ loai.json: nhóm, k, mẫu tên', () => {
     'N.kéo': 'nk_thanh', 'Tay Móc Dưới': 'tay_moc', 'Thanh chắn': 'tay_moc', 'Chân': 'chan', 'Trán 2': 'tran', 'Trương': 'truong', 'xà': 'giang', 'Nẹp': 'nep', 'Đợt cố định': 'dot_cd', 'Đáy ngăn kéo': 'nk_day'};
   for (const [n, id] of Object.entries(cases)) assert.equal(guess(n), id, n);
 });
+
+test('GD Soát: nhận diện đá / gạch / kính theo tên + vật liệu, "Đáy" không phải đá', () => {
+  const L = thung(), da = P('Mặt đá', 0, 0, 720, 600, 600, 740, {f: 14}), g1 = P('Gạch ốp', 0, 590, 760, 300, 600, 1360, {mat: null}), g2 = P('Op', 300, 590, 760, 600, 600, 1360, {mat: 'Tile_Ceramic'});
+  const k = P('Ốp', 0, 595, 1400, 600, 600, 1900, {mat: 'Kính trắng'}), ck = P('Cánh kính', 0, -18, 0, 300, 0, 720, {mat: 'Glass'});
+  const r = S.check([...L, da, g1, g2, k, ck]);
+  assert.deepEqual(Object.keys(r.stats.clad).sort(), ['da', 'gach', 'kinh']);
+  assert.equal(r.stats.clad.gach.n, 2);
+  assert.ok(Math.abs(r.stats.clad.gach.m2 - 0.36) < 1e-6);
+  assert.equal(r.stats.clad.kinh.n, 1, 'cánh kính không tính ốp');
+  assert.ok(!r.unk.includes(da.i), 'đá khoét chậu (nhiều mặt) vẫn nhận');
+  assert.equal(S.clad(L[2]), null);
+});

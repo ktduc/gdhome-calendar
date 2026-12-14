@@ -32,6 +32,8 @@
     if ($('ho').checked) r.warns.push(...GDSoat.gaps(data.panels.filter(p => !/^GD /.test(p.n || ''))));
     for (const w of r.warns) { const k = w.msg.split(':')[0].replace(/ [\d.]+ mm$/, ''); if (!G.has(k)) G.set(k, []); G.get(k).push(w); }   // "Lấn 18 mm" / "Lấn 9 mm" chung nhóm "Lấn"
     if (r.unk.length) G.set('Chưa nhận diện (không phải khối hộp vuông trục)', [{msg: 'Chọn tất cả ' + r.unk.length + ' khối', ids: r.unk}]);
+    const CT = {da: ['Đá', 'tấm'], gach: ['Gạch', 'viên'], kinh: ['Kính', 'tấm']}, CL = Object.entries(s.clad || {});
+    if (CL.length) G.set('Đá · gạch · kính ốp', CL.map(([k, o]) => ({msg: CT[k][0] + ': ' + o.n + ' ' + CT[k][1] + ' · ' + o.m2.toFixed(2).replace('.', ',') + ' m²', ids: o.ids})));
     $('st').innerHTML = s.ok + ' tấm nhận diện / ' + s.total + ' · ' + Object.entries(s.kinds).map(([k, v]) => ({body: 'thùng', front: 'cánh', cap: 'trán/nẹp', plinth: 'chân'}[k] || k) + ' ' + v).join(', ') +
       (s.noMat ? '<br>' + s.noMat + ' tấm chưa gán vật liệu · ' : '<br>') + (s.noLoai ? s.noLoai + ' tấm chưa phân loại' : '');
     const W = [];

@@ -15,6 +15,14 @@
     if (/tr[aá]n|tr[uư][oơ]ng|n[eẹ]p/.test(s)) return 'cap';
     return 'body';
   }
+  // đá / gạch / kính ốp nhận theo tên + vật liệu (tấm ≤ 50 mm, không phải cánh / trán / chân); đá thật vào luật vật lí như đá web (k stone)
+  const B = '(?:^|[\\s_\\-.(])', E = '(?=$|[\\s_\\-.)\\d])';
+  const CLAD = [['da', new RegExp(B + '(?:đá|da)' + E + '|granite|marble|quartz|thạch anh|solid ?surface')], ['gach', /gạch|gach|tile|ceramic|porcelain/], ['kinh', /kính|kinh|glass|gương|mirror/]];
+  function clad(p) {
+    if (p.k ? p.k !== 'stone' : kind(p) !== 'body') return null;
+    const s = low(p.n + ' ' + (p.mat || '')), c = CLAD.find(([, r]) => r.test(s));
+    return c ? c[0] : p.k === 'stone' ? 'da' : null;
+  }
   const isNK = p => p.loai ? p.loai === 'mat_nk' : /nk|ng[aă]n k[eé]o/.test(low(p.n));
   // trục SketchUp (x, y, z đứng) -> trục luật tủ (x dọc tường, y đứng, z sâu)
   const box = (p, k) => ({x: [p.w.min[0], p.w.max[0]], y: [p.w.min[2], p.w.max[2]], z: [p.w.min[1], p.w.max[1]], k, n: (p.n || 'Tấm') + ' #' + p.i});
@@ -24,8 +32,10 @@
   function check(panels) {
     const warns = [], unk = [], by = new Map(panels.map(p => [p.i, p]));
     const add = (msg, I) => warns.push({msg: clean(msg), ids: I});
-    const ok = [];
-    for (const p of panels) {
+    const ok = [], cl = {};
+    for (let p of panels) {
+      const c = p.t <= 50 && clad(p);
+      if (c) { const s = p.sz.slice().sort((a, b) => b - a), o = cl[c] || (cl[c] = {n: 0, m2: 0, ids: []}); o.n++; o.m2 += s[0] * s[1] / 1e6; o.ids.push(p.i); if (c !== 'da') continue; p = {...p, k: 'stone', f: 6}; }   // đá khoét chậu / bo: soát theo hộp bao
       if (p.k === 'acc' || p.k === 'app') continue;   // bản lề, ray, tay nắm, thiết bị: không phải tấm ván
       if (!(p.f === 6 || p.k === 'front' && p.f <= 8) || !p.ax || !(p.t > 0.5)) { unk.push(p.i); continue; }   // cánh khe móc vát mép: 7–8 mặt, vẫn soát theo hộp bao   // không phải khối hộp vuông trục: chưa nhận diện
       ok.push(p);
@@ -40,7 +50,7 @@
     for (const p of ok) {
       const s = p.sz.slice().sort((a, b) => b - a), k = kind(p), v = p.w.max[2] - p.w.min[2];
       const wdt = Math.max(p.w.max[0] - p.w.min[0], p.w.max[1] - p.w.min[1]);   // mặt cánh đứng: rộng = cạnh ngang lớn (cạnh kia là bề dày)
-      if (p.t >= 5 && (s[0] > SHEET[0] + 0.5 || s[1] > SHEET[1] + 0.5)) add('Vượt khổ ván 1220 × 2440: ' + (p.n || 'Tấm') + ' ' + s.map(Math.round).join(' × '), [p.i]);
+      if (p.t >= 5 && k !== 'stone' && (s[0] > SHEET[0] + 0.5 || s[1] > SHEET[1] + 0.5)) add('Vượt khổ ván 1220 × 2440: ' + (p.n || 'Tấm') + ' ' + s.map(Math.round).join(' × '), [p.i]);
       if (k === 'front' && p.t >= 15) {
         if (isNK(p)) { if (wdt > 900) add('Mặt ngăn kéo rộng > 900: ' + p.n + ' ' + Math.round(wdt), [p.i]); }
         else if (wdt > 650) add('Cánh mở rộng > 650: ' + p.n + ' ' + Math.round(wdt) + ' × ' + Math.round(v), [p.i]);
@@ -48,7 +58,7 @@
     }
     const noMat = ok.filter(p => !p.mat).length, noName = ok.filter(p => !p.n).length, noLoai = ok.filter(p => !p.loai).length;
     return {warns, unk, stats: {total: panels.length, ok: ok.length, unk: unk.length, noMat, noName, noLoai,
-      kinds: boxes.reduce((o, b) => (o[b.k] = (o[b.k] || 0) + 1, o), {})}};
+      kinds: boxes.reduce((o, b) => (o[b.k] = (o[b.k] || 0) + 1, o), {}), clad: cl}};
   }
   // soát hở: nhìn vào từng khối tủ từ 6 phía (trước, sau, trái, phải, trên, dưới), có chỗ nào nhìn xuyên vào lòng tủ không bị tấm nào che.
   // Lưới cắt đúng theo mép hình chiếu các tấm (bắt được khe 20 khe móc thiếu nẹp chặn); vùng hở liền nhau gộp 1, bỏ khe < 4 mm (khe cánh 1,5–3).
@@ -101,7 +111,7 @@
     }
     return out;
   }
-  const api = {check, kind, gaps};
+  const api = {check, kind, gaps, clad};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GDSoat = api;
 })(typeof window !== 'undefined' ? window : globalThis);
