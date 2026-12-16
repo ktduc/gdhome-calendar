@@ -80,7 +80,7 @@ module GDHome
   end
 end
 
-%w[loai kyhieu soat ghost khoi mau bep tay link gan].each { |f| require File.join(GDHome::Tu::DIR, f) }
+%w[loai kyhieu soat ghost khoi mau bep tay link gan do].each { |f| require File.join(GDHome::Tu::DIR, f) }
 
 module GDHome
   module Tu
@@ -98,6 +98,7 @@ module GDHome
           TN_TEN.each { |k, v| t.add_item(v) { tn_swap(k) } }
         end
         next if sel.empty?
+        m.add_item('Đo diện tích mặt') { do_show }
         m.add_item('Kéo tủ (bắt mép tủ bên cạnh)') { keo }
         m.add_item("Link #{sel.size} khối đi cùng nhau (tủ trên – dưới)") { lk_link(sel) } if sel.size > 1
         m.add_item('Bỏ link') { lk_unlink(sel) } if sel.any? { |q| q.get_attribute(DICT, 'lk_ids') }
@@ -124,6 +125,7 @@ module GDHome
       mm.add_item('Tủ module (như web)') { show_bep('mod') }
       mm.add_item('Kéo tủ (bắt mép tủ bên cạnh)') { keo }
       mm.add_item('Link khối đang chọn đi cùng nhau') { lk_link(sel) }
+      mm.add_item('Đo diện tích mặt (khối đang chọn)') { do_show }
       mm.add_item('Soát model') { show }
       mm.add_item('Tự phân loại cả model') { auto_report(Sketchup.active_model.entities.select { |e| inst?(e) }) }
       mm.add_item('Vẽ ký hiệu cánh + bản lề cả model') { ky_hieu_report(Sketchup.active_model.entities.select { |e| inst?(e) }) }
