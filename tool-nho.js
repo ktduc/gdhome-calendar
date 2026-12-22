@@ -7,7 +7,7 @@ const TPLS = ['bia-du-an', 'bia-tang', 'bia-phong', 'luu-y-tk', 'luu-y-tc'];
 const ID = /^[\w-]{1,60}$/;
 const KEY = /^[a-z0-9]{1,12}$/;
 const ASSET = /^[a-f0-9]{64}\.(webp|jpg|png)$/;
-const NOTE_MAX = require('./tool-nho-note').MAX;
+const {MAX: NOTE_MAX, BASE: NOTE_BASE} = require('./tool-nho-note');
 const keyFor = dataKey => 'tool-nho-v1-' + crypto.createHash('sha256').update(String(dataKey)).digest('hex').slice(0, 24);
 
 const pick = (obj, ok, max) => Object.fromEntries(Object.entries(obj && typeof obj === 'object' ? obj : {})
@@ -39,12 +39,20 @@ function normalizeBase(base) {
   return Object.keys(out).length ? out : null;
 }
 
-// Phân loại note: [{id, title, items: [{id, t, room, team, kind}]}]
+// Phân loại note: [{id, title, items: [{id, t, room, team, kind}], names?: {team|kind: {tên gốc: tên đã đổi}}}]
 function normalizeNotes(notes) {
   const str = (v, max) => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '';
   const rows = (list, max) => (Array.isArray(list) ? list : []).filter(x => x && ID.test(String(x.id || ''))).slice(0, max);
+  const names = src => {
+    const out = {};
+    for (const f of ['team', 'kind']) {
+      const own = NOTE_BASE[f].map(b => [b, str(src?.[f]?.[b], 80)]).filter(x => x[1]);
+      if (own.length) out[f] = Object.fromEntries(own);
+    }
+    return Object.keys(out).length ? {names: out} : {};
+  };
   return rows(notes, NOTE_MAX.notes).map(n => ({id: n.id, title: str(n.title, 200), items: rows(n.items, NOTE_MAX.items)
-    .map(i => ({id: i.id, t: str(i.t, NOTE_MAX.text), room: str(i.room, 120), team: str(i.team, 80), kind: str(i.kind, 80)})).filter(i => i.t)}));
+    .map(i => ({id: i.id, t: str(i.t, NOTE_MAX.text), room: str(i.room, 120), team: str(i.team, 80), kind: str(i.kind, 80)})).filter(i => i.t), ...names(n.names)}));
 }
 
 function normalizeDoc(body) {

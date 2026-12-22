@@ -49,6 +49,18 @@ test('phân loại note: đọc theo không gian, đoán đội, tách phát sin
   assert.deepEqual(N.parse('Sảnh\nĐi keo\nSơn tường\n\nP. Họp\nThay đèn').items.map(i => i.room), ['Sảnh', 'Sảnh', 'P. Họp'], 'không có gạch đầu dòng');
 });
 
+test('phân loại note: đổi tên nhóm áp cho mọi việc, trùng tên thì gộp', () => {
+  const N = require('../tool-nho-note');
+  const n = {items: [{t: 'a', room: 'Sảnh', team: 'Điện', kind: 'Phát sinh'}, {t: 'b', room: 'Kho', team: 'Thô', kind: 'Điều chỉnh'}]};
+  N.rename(n, 'team', 'Điện', 'Điện – A'); N.rename(n, 'kind', 'Phát sinh', 'Báo giá thêm'); N.rename(n, 'room', 'Kho', 'Sảnh');
+  assert.deepEqual(N.group(n.items, 'team', n.names).map(g => g[0]), ['Điện – A', 'Thô']);
+  assert.equal(N.group(n.items, 'room', n.names).length, 1);
+  assert.match(N.toText('', n.items, 'room', n.names), /\* a \(PS\)/);
+  N.rename(n, 'team', 'Thô', 'Điện – A'); N.rename(n, 'team', 'Điện – A', 'Đội A');
+  assert.deepEqual(n.names.team, {'Điện': 'Đội A', 'Thô': 'Đội A'});
+  assert.deepEqual(normalizeDoc({notes: [{id: 'n', items: [], names: {team: {'Điện': 'X', hack: 'y'}, room: {a: 'b'}}}]}).notes[0].names, {team: {'Điện': 'X'}});
+});
+
 test('phân loại note: server lọc dữ liệu, tab bản cũ không xoá mất note', async () => {
   const {handleToolNho} = require('../tool-nho');
   assert.deepEqual(normalizeDoc({notes: [{id: 'n1', title: ' A ', items: [{id: 'i1', t: 'x', team: 5}, {id: 'i2', t: ''}, {id: '../', t: 'y'}]}, null]}).notes,

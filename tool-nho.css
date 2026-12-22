@@ -110,7 +110,8 @@
 .tn-n-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(760px, 100%), 1fr)); align-items: start; gap: 12px; margin-top: 12px; padding-bottom: 80px; }   /* chừa nút Todo góc phải dưới */
 .tn-n-group { min-width: 0; overflow: hidden; background: #fff; border: 1px solid var(--gd-overlay-border); border-radius: 10px; }
 .tn-n-group > header { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--gd-warm-soft); font: 13px Roboto, sans-serif; }
-.tn-n-group > header b { color: var(--gd-ink); font-size: 14px; }
+.tn-n-name { field-sizing: content; min-width: 90px; max-width: 70%; height: 26px; padding: 0 6px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--gd-ink); font: 700 14px Roboto, sans-serif; }
+.tn-n-name:hover, .tn-n-name:focus { border-color: var(--gd-warm-muted); background: #fff; outline: none; }
 .tn-n-group > header .tn-link { margin-left: auto; }
 .tn-n-row { display: grid; grid-template-columns: 16px minmax(0, 1fr) 140px 110px 110px; align-items: center; gap: 8px; padding: 5px 12px; border-top: 1px solid var(--gd-overlay-border); }
 .tn-n-row:has([data-pick-item]:checked) { background: var(--gd-primary-soft); }

@@ -7076,6 +7076,21 @@ cases['tool-nho-note'] = async page => {
   await vs.locator('[data-set=kind]').last().selectOption('=Phát sinh');
   await page.locator('[data-by=kind]').click();
   assert.ok(await page.locator('.tn-n-group[data-group="Phát sinh"] .tn-n-row',{hasText:'Dọn vệ sinh cuối'}).count(),'Đổi loại 1 việc');
+  // đổi tên nhóm: loại (có sẵn) và không gian; trùng tên thì hỏi gộp
+  await page.locator('.tn-n-group[data-group="Phát sinh"] [data-rename]').fill('Báo giá thêm');
+  await page.keyboard.press('Enter');
+  await page.locator('.tn-n-group[data-group="Báo giá thêm"] .is-ps').first().waitFor();
+  assert.equal(await page.locator('.tn-n-group[data-group="Phát sinh"]').count(),0);
+  await page.locator('[data-by=room]').click();
+  await page.locator('.tn-n-group').first().locator('[data-rename]').fill('Sảnh lễ tân');
+  await page.keyboard.press('Tab');
+  await page.locator('.tn-n-group[data-group="Sảnh lễ tân"]').waitFor();
+  await page.locator('.tn-n-group').nth(1).locator('[data-rename]').fill('Sảnh lễ tân');
+  await page.keyboard.press('Enter');
+  await page.locator('dialog.gd-ask [data-ask=ok]').click();
+  await page.waitForFunction(k => document.querySelectorAll('.tn-n-group').length === k,rooms - 1);
+  if (process.env.GD8_SHOTS) await page.screenshot({path:path.join(process.env.GD8_SHOTS,'note-rename.png')});
+  await page.locator('[data-by=kind]').click();
   // Shift chọn cả đoạn
   await page.locator('[data-pick-item]').first().click();
   await page.locator('[data-pick-item]').nth(3).click({modifiers:['Shift']});
@@ -7083,7 +7098,7 @@ cases['tool-nho-note'] = async page => {
   await page.locator('[data-act=unsel]').click();
   // nhập thêm vào bảng cũ, rồi tải lại
   await page.locator('[data-act=add]').click();
-  await page.locator('#tn-n-raw').fill('Kho\n- Thay ổ cắm');
+  await page.locator('#tn-n-raw').fill('Kho\n- Thay ổ cắm (PS)');
   const saved = page.waitForResponse(r => r.url().endsWith('/api/tool-nho') && r.request().method() === 'POST');
   await page.locator('[data-act=parse]').click();
   assert.equal((await saved).status(),200);
@@ -7091,6 +7106,7 @@ cases['tool-nho-note'] = async page => {
   await page.locator('.tn-n-row').first().waitFor();
   assert.equal(await page.locator('.tn-n-row').count(),total + 1,'Tải lại còn đủ việc');
   assert.equal(await page.locator('[data-by=kind]').getAttribute('aria-pressed'),'true','Nhớ kiểu xem');
+  assert.ok(await page.locator('.tn-n-group[data-group="Báo giá thêm"] .tn-n-row',{hasText:'Thay ổ cắm'}).count(),'Nhập thêm ra tên đã đổi');
   // xoá bảng → về ô dán; Bìa 3D vẫn như cũ
   await page.locator('[data-act=del-note]').click();
   await page.locator('dialog.gd-ask [data-ask=ok]').click();
