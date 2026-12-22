@@ -7167,6 +7167,16 @@ cases['tool-nho-note'] = async page => {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),width);
     if (process.env.GD8_SHOTS) await page.screenshot({path:path.join(process.env.GD8_SHOTS,'note-link-' + width + '.png')});
   }
+  // Copy việc chưa xong / toàn bộ: nhóm và thứ tự đúng như kiểu đang chọn trên màn hình
+  for (const by of ['team','kind','room']) for (const act of ['copy','copy-all']) {
+    await page.locator('[data-by=' + by + ']').click();
+    await page.evaluate(() => { window.__copied = ''; });
+    await page.locator('.tn-bar [data-act=' + act + ']').click();
+    await page.waitForFunction(() => window.__copied);
+    const [copied,shown] = await page.evaluate(() => [window.__copied.split('\n\nĐÃ XONG')[0].split('\n\n').slice(1).map(b => b.split('\n')[0].replace(/ \(\d\d\/.*$/,'')),
+      [...document.querySelectorAll('.tn-n-groups .tn-n-group')].map(g => (g.dataset.group || 'Chưa phân').toUpperCase())]);
+    assert.deepEqual(copied,shown,act + ' theo ' + by);
+  }
   // trang Dự án: thẻ Note hoàn thiện chỉ hiện bảng đã gắn dự án đó; mở để sửa về đúng bảng
   await page.evaluate(async () => { const d = await GDHomeShell.api('/api/tool-nho'); d.notes[0].projectId = 'p1'; await GDHomeShell.api('/api/tool-nho',{method:'POST',body:{...d,force:true}}); });
   await page.goto('/du-an?project=p1',{waitUntil:'domcontentloaded'});
