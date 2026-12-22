@@ -92,6 +92,16 @@ test('phân loại note: thêm việc trong nhóm thì vào đúng nhóm, còn l
   assert.deepEqual(N.quickItems('Thay ổ cắm', 'team', 'Vệ sinh'), [{room: '', t: 'Thay ổ cắm', team: 'Vệ sinh', kind: 'Điều chỉnh'}]);
 });
 
+test('phân loại note: tên riêng tự viết hoa chữ đầu', () => {
+  const {subName, properNames} = require('../tool-nho-note');
+  for (const [raw, f, want] of [
+    ['ĐIỆN - A HUY', 'team', 'Điện - A Huy'], ['Điện - A HUY', 'team', 'Điện - A Huy'], ['điện a. huy', 'team', 'Điện A. Huy'], ['Thô – nguyễn văn nam', 'team', 'Thô – Nguyễn Văn Nam'],
+    ['Điện - nước', 'team', 'Điện - nước'], ['ĐIỆN - NƯỚC ANH SƠN', 'team', 'Điện - nước anh Sơn'], ['Đội A sơn bả', 'team', 'Đội A sơn bả'], ['CẢI TẠO THÔ', 'team', 'Cải tạo thô'], ['Mộc An Phát', 'team', 'Mộc An Phát'],
+    ['PHÒNG ANH HUY', 'room', 'Phòng anh Huy'], ['Phòng ngủ anh trai', 'room', 'Phòng ngủ anh trai'], ['P. Phó Giám đốc', 'room', 'P. Phó Giám đốc'], ['Khối A tầng 2', 'room', 'Khối A tầng 2'], ['SÂN NGOÀI TRỜI', 'room', 'Sân ngoài trời']
+  ]) assert.equal(subName(raw, f), want);
+  assert.equal(properNames('Điện - a huy', 'team'), 'Điện - A Huy');
+});
+
 test('phân loại note: server lọc dữ liệu, tab bản cũ không xoá mất note', async () => {
   const {handleToolNho} = require('../tool-nho');
   assert.deepEqual(normalizeDoc({notes: [{id: 'n1', title: ' A ', items: [{id: 'i1', t: 'x', team: 5}, {id: 'i2', t: ''}, {id: 'i3', t: 'z', done: true}, {id: 'i4', t: 'w', done: 'x'}, {id: '../', t: 'y'}]}, null]}).notes,

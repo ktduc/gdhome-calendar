@@ -79,12 +79,23 @@
   const SUB = {room: 'team', team: 'room', kind: 'room'};
   const KEEP = /^(?:WC|IT|VP|VIP|PCCC|LED)$/;
   // Chỉ hạ chữ khi tên gõ toàn IN HOA ("SÂN NGOÀI TRỜI" → "Sân ngoài trời"); "P. Giám đốc" giữ như anh gõ
-  const subName = k => (k === k.toUpperCase() ? k.replace(/\p{L}+/gu, w => KEEP.test(w) ? w : w.toLowerCase()) : k).replace(/(^|\.\s*)(\p{L})/gu, (m, a, c) => a + c.toUpperCase());
+  // Tên riêng viết hoa chữ đầu: sau anh / chị / A / chú… ("a HUY" → "A Huy"); tên đội thì cả phần sau dấu gạch, trừ khi đó là tên nghề ("Điện - nước")
+  // shortcut: nhận theo từ xưng hô + dấu gạch, tên viết trơn ("thợ huy") không nhận ra; cần thì thêm danh sách tên thầu
+  const NAME = '\\.?\\s+(?!(?:và|tổ|đội|thợ|nhà|tầng|trai|gái|cả|em|anh|chị)(?!\\p{L}))\\p{L}+';
+  const called = who => new RegExp('(?<!\\p{L})(?<!(?:đội|tổ|nhóm)\\s)(' + who + ')((?:' + NAME + '){1,3})(?!\\p{L})', 'giu');
+  const CALLED = {team: called('anh|chị|chú|cô|bác|ông|bà|em|mr|ms|a|c'), room: called('anh|chị|mr|ms')};
+  const TRADE = word('nước|điện|sơn|bả|thô|trần|thạch|đá|kính|mộc|gỗ|nội|vệ|điều|sắt|nhôm|rèm|tầng|phòng|đợt|cải|hoàn|lắp|xây|ốp');
+  const cap = w => w[0].toUpperCase() + w.slice(1);
+  function properNames(text, f) {
+    const out = text.replace(CALLED[f] || CALLED.room, (m, who, names) => (who.length === 1 ? who.toUpperCase() : who) + names.replace(/\p{L}+/gu, w => cap(w.toLowerCase())));
+    return f !== 'team' ? out : out.replace(/(\s[-–]\s*)([^-–]+)/gu, (m, dash, part) => TRADE.test(part.split(' ')[0]) ? m : dash + part.replace(/\p{L}+/gu, cap));
+  }
+  const subName = (k, f) => properNames(k === k.toUpperCase() ? k.replace(/\p{L}+/gu, w => KEEP.test(w) ? w : w.toLowerCase()) : k, f).replace(/(^|\.\s*)(\p{L})/gu, (m, a, c) => a + c.toUpperCase());
   function toLines(title, items, by, {names, dates} = {}) {
     const line = i => ['* ' + i.t + (by !== 'kind' && i.kind === nameOf(names, 'kind', KINDS[1]) ? ' (' + i.kind + ')' : ''), ''];
     const part = list => group(list, by, names).map(([k, own]) => [[(k || NONE).toUpperCase() + dateText(dates?.[by]?.[k]), 'u'],
       ...own.filter(i => !i[SUB[by]]).map(line),
-      ...group(own.filter(i => i[SUB[by]]), SUB[by], names).flatMap(([s, l]) => [[subName(s), 'b'], ...l.map(line)])]);
+      ...group(own.filter(i => i[SUB[by]]), SUB[by], names).flatMap(([s, l]) => [[subName(s, SUB[by]), 'b'], ...l.map(line)])]);
     const done = items.filter(i => i.done), blocks = part(items.filter(i => !i.done));
     if (done.length) blocks.push([['ĐÃ XONG', 'b']], ...part(done));   // việc đã xong luôn nằm cuối, dưới tiêu đề riêng
     if (title) blocks.unshift([[title, 'b']]);
@@ -229,13 +240,13 @@
     async function change(items, f, value) {
       if (value === '+') {
         const name = await Shell.prompt('Tên ' + FIELDS[f].toLowerCase() + ' mới');
-        value = name && clean(name) ? '=' + clean(name).slice(0, 80) : '';
+        value = name && clean(name) ? '=' + properNames(clean(name).slice(0, 80), f) : '';
       }
       if (value) { items.forEach(i => { i[f] = value.slice(1); }); save(); }
       render();
     }
     async function renameGroup(input, from) {
-      const n = note(), to = clean(input.value), f = by;
+      const n = note(), f = by, to = properNames(clean(input.value), f);
       if (!to || to === from) return render();
       if (n.items.some(i => i[f] === to) && !await Shell.ask({title: 'Gộp vào “' + to + '”?', message: 'Đã có nhóm tên này. Gộp xong không tách lại tự động được.', okText: 'Gộp'})) return render();
       rename(n, f, from, to); if (addTo === from) addTo = to; save(); render();
@@ -323,6 +334,6 @@
     return {render};
   }
 
-  const api = {parse, classify, quickItems, group, rename, toText, toHtml, mount, projectView, MAX, NONE, BASE, DAY};
+  const api = {parse, classify, quickItems, group, rename, properNames, subName, toText, toHtml, mount, projectView, MAX, NONE, BASE, DAY};
   if (typeof module !== 'undefined') module.exports = api; else window.GDHomeToolNote = api;
 })();
