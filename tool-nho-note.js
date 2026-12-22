@@ -74,12 +74,17 @@
     const [a, b] = [...new Set((dates || []).filter(d => DAY.test(d)))].sort().map(d => d.split('-').reverse());
     return !a ? '' : ' (' + (b ? (a[2] === b[2] ? a.slice(0, 2) : a).join('/') + ' – ' + b.join('/') : a.join('/')) + ')';
   }
-  // Tên nhóm luôn IN HOA (Zalo bỏ đậm / gạch chân khi dán). Mỗi dòng [chữ, kiểu]: b = đậm, u = đậm + gạch chân (tên không gian), '' = việc / dòng trống
+  // Copy phân 2 cấp theo kiểu đang xem. Cấp 1 = nhóm đang lọc: IN HOA, đậm + gạch chân (u). Cấp 2: chữ thường hoa đầu, chỉ đậm (b).
+  // Không gian → đội thầu; đội thầu / loại → không gian. Việc chưa phân cấp 2 đứng ngay dưới cấp 1, không cần tiêu đề.
+  const SUB = {room: 'team', team: 'room', kind: 'room'};
+  const KEEP = /^(?:WC|IT|VP|VIP|PCCC|LED)$/;
+  // Chỉ hạ chữ khi tên gõ toàn IN HOA ("SÂN NGOÀI TRỜI" → "Sân ngoài trời"); "P. Giám đốc" giữ như anh gõ
+  const subName = k => (k === k.toUpperCase() ? k.replace(/\p{L}+/gu, w => KEEP.test(w) ? w : w.toLowerCase()) : k).replace(/(^|\.\s*)(\p{L})/gu, (m, a, c) => a + c.toUpperCase());
   function toLines(title, items, by, {names, dates} = {}) {
-    const head = k => (k || NONE).toUpperCase() + dateText(dates?.[by]?.[k]);
     const line = i => ['* ' + i.t + (by !== 'kind' && i.kind === nameOf(names, 'kind', KINDS[1]) ? ' (' + i.kind + ')' : ''), ''];
-    const part = list => group(list, by, names).map(([k, list]) => by === 'room' ? [[head(k), 'u'], ...list.map(line)]
-      : [[head(k), 'b'], ...group(list, 'room').flatMap(([r, l]) => [[(r || NONE).toUpperCase(), 'u'], ...l.map(line)])]);
+    const part = list => group(list, by, names).map(([k, own]) => [[(k || NONE).toUpperCase() + dateText(dates?.[by]?.[k]), 'u'],
+      ...own.filter(i => !i[SUB[by]]).map(line),
+      ...group(own.filter(i => i[SUB[by]]), SUB[by], names).flatMap(([s, l]) => [[subName(s), 'b'], ...l.map(line)])]);
     const done = items.filter(i => i.done), blocks = part(items.filter(i => !i.done));
     if (done.length) blocks.push([['ĐÃ XONG', 'b']], ...part(done));   // việc đã xong luôn nằm cuối, dưới tiêu đề riêng
     if (title) blocks.unshift([[title, 'b']]);

@@ -7070,7 +7070,7 @@ cases['tool-nho-note'] = async page => {
   await vs.locator('[data-act=copy-group]').click();
   await page.waitForFunction(() => window.__copied);
   assert.match(await page.evaluate(() => window.__copied),/^19\.12\.2026 - VP[^\n]*\n\nVỆ SINH\n[^\n]+\n\* /,'Copy riêng 1 đội');
-  assert.match(await page.evaluate(() => window.__html),/<b>VỆ SINH<\/b><\/div><div><b><u>[^<]+<\/u><\/b><\/div><div>\* /,'Tên không gian đậm + gạch chân');
+  assert.match(await page.evaluate(() => window.__html),/<b><u>VỆ SINH<\/u><\/b><\/div><div><b>[^<]+<\/b><\/div><div>\* /,'Cấp 1 đậm + gạch chân, cấp 2 chỉ đậm');
   // lịch trên đầu nhóm: copy kèm, tải lại còn
   await vs.locator('[data-date="0"]').fill('2026-12-23');
   await vs.locator('[data-date="1"]').fill('2026-12-25');
