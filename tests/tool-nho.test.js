@@ -76,8 +76,8 @@ test('phân loại note: lịch theo nhóm đi theo khi copy và đổi tên', (
 
 test('phân loại note: server lọc dữ liệu, tab bản cũ không xoá mất note', async () => {
   const {handleToolNho} = require('../tool-nho');
-  assert.deepEqual(normalizeDoc({notes: [{id: 'n1', title: ' A ', items: [{id: 'i1', t: 'x', team: 5}, {id: 'i2', t: ''}, {id: '../', t: 'y'}]}, null]}).notes,
-    [{id: 'n1', title: 'A', items: [{id: 'i1', t: 'x', room: '', team: '', kind: ''}]}]);
+  assert.deepEqual(normalizeDoc({notes: [{id: 'n1', title: ' A ', items: [{id: 'i1', t: 'x', team: 5}, {id: 'i2', t: ''}, {id: 'i3', t: 'z', done: true}, {id: 'i4', t: 'w', done: 'x'}, {id: '../', t: 'y'}]}, null]}).notes,
+    [{id: 'n1', title: 'A', items: [{id: 'i1', t: 'x', room: '', team: '', kind: ''}, {id: 'i3', t: 'z', room: '', team: '', kind: '', done: true}, {id: 'i4', t: 'w', room: '', team: '', kind: ''}]}]);
   let saved = {pages: [], notes: [{id: 'n1', title: 'A', items: []}]};
   const ctx = body => ({store: {get: async () => saved, put: async (k, v) => { saved = v; }}, dataKey: 'k', readJsonBody: async () => body, sendJson: () => {}});
   await handleToolNho({method: 'POST'}, {}, '/api/tool-nho', ctx({pages: []}));

@@ -7067,6 +7067,7 @@ cases['tool-nho-note'] = async page => {
   await page.locator('[data-act=unsel]').click();
   await page.evaluate(() => { navigator.clipboard.write = async ([i]) => { window.__html = await (await i.getType('text/html')).text(); window.__copied = await (await i.getType('text/plain')).text(); }; });
   await vs.locator('[data-act=copy-group]').click();
+  await page.waitForFunction(() => window.__copied);
   assert.match(await page.evaluate(() => window.__copied),/^19\.12\.2026 - VP[^\n]*\n\nVỆ SINH\n[^\n]+\n\* /,'Copy riêng 1 đội');
   assert.match(await page.evaluate(() => window.__html),/<b>VỆ SINH<\/b><\/div><div><b><u>[^<]+<\/u><\/b><\/div><div>\* /,'Tên không gian đậm + gạch chân');
   // lịch trên đầu nhóm: copy kèm, tải lại còn
@@ -7127,6 +7128,34 @@ cases['tool-nho-note'] = async page => {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),width,'Có lịch vẫn không tràn ở ' + width);
     if (process.env.GD8_SHOTS) await page.screenshot({path:path.join(process.env.GD8_SHOTS,'note-date-' + width + '.png')});
   }
+  // đánh dấu xong → chuyển xuống khu Đã xong, không copy vào bảng; tick nhiều; bỏ xong → về nhóm cũ
+  await page.setViewportSize({width:1440,height:900});
+  const fin = page.locator('.tn-n-finished'), open = page.locator('.tn-n-groups .tn-n-row');
+  const n0 = await open.count(), firstText = await open.first().locator('[data-text]').innerText();
+  await open.first().locator('[data-act=done]').click();
+  assert.deepEqual([await open.count(),await fin.locator('.tn-n-row').count()],[n0 - 1,1]);
+  assert.equal(await fin.locator('[data-text]').innerText(),firstText);
+  await page.evaluate(() => { navigator.clipboard.write = async ([i]) => { window.__copied = await (await i.getType('text/plain')).text(); }; });
+  await page.locator('[data-act=copy]').click();
+  await page.waitForFunction(() => window.__copied);
+  assert.ok(!(await page.evaluate(() => window.__copied)).split('\n').some(l => l.startsWith('* ' + firstText)),'Copy cả bảng bỏ việc đã xong');
+  await fin.locator('[data-act=copy-group]').click();
+  await page.waitForFunction(t => window.__copied.includes('ĐÃ XONG') && window.__copied.includes('* ' + t),firstText);
+  await open.nth(0).locator('[data-pick-item]').click();
+  await open.nth(1).locator('[data-pick-item]').click();
+  await page.locator('[data-act=done-sel]').click();
+  assert.equal(await fin.locator('.tn-n-row').count(),3,'Xong hàng loạt');
+  if (process.env.GD8_SHOTS) { await fin.scrollIntoViewIfNeeded(); await page.screenshot({path:path.join(process.env.GD8_SHOTS,'note-done.png')}); }
+  const doneSaved = page.waitForResponse(r => r.url().endsWith('/api/tool-nho') && r.request().method() === 'POST');
+  await fin.locator('[data-act=done]').first().click();
+  await doneSaved;
+  await page.reload({waitUntil:'domcontentloaded'});
+  await fin.waitFor();
+  assert.deepEqual([await open.count(),await fin.locator('.tn-n-row').count()],[n0 - 2,2],'Bỏ xong về nhóm cũ, tải lại còn');
+  await page.setViewportSize({width:390,height:900});
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),390);
+  if (process.env.GD8_SHOTS) await page.screenshot({path:path.join(process.env.GD8_SHOTS,'note-done-390.png')});
+  await page.setViewportSize({width:1440,height:900});
   // xoá bảng → về ô dán; Bìa 3D vẫn như cũ
   await page.locator('[data-act=del-note]').click();
   await page.locator('dialog.gd-ask [data-ask=ok]').click();

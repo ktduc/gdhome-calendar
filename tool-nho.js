@@ -39,7 +39,7 @@ function normalizeBase(base) {
   return Object.keys(out).length ? out : null;
 }
 
-// Phân loại note: [{id, title, items: [{id, t, room, team, kind}], names?: {team|kind: {tên gốc: tên đã đổi}}, dates?: {room|team|kind: {tên nhóm: [từ, đến]}}}]
+// Phân loại note: [{id, title, items: [{id, t, room, team, kind, done?}], names?: {team|kind: {tên gốc: tên đã đổi}}, dates?: {room|team|kind: {tên nhóm: [từ, đến]}}}]
 function normalizeNotes(notes) {
   const str = (v, max) => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '';
   const rows = (list, max) => (Array.isArray(list) ? list : []).filter(x => x && ID.test(String(x.id || ''))).slice(0, max);
@@ -61,7 +61,7 @@ function normalizeNotes(notes) {
     return Object.keys(out).length ? {dates: out} : {};
   };
   return rows(notes, NOTE_MAX.notes).map(n => ({id: n.id, title: str(n.title, 200), items: rows(n.items, NOTE_MAX.items)
-    .map(i => ({id: i.id, t: str(i.t, NOTE_MAX.text), room: str(i.room, 120), team: str(i.team, 80), kind: str(i.kind, 80)})).filter(i => i.t), ...names(n.names), ...dates(n.dates)}));
+    .map(i => ({id: i.id, t: str(i.t, NOTE_MAX.text), room: str(i.room, 120), team: str(i.team, 80), kind: str(i.kind, 80), ...(i.done === true && {done: true})})).filter(i => i.t), ...names(n.names), ...dates(n.dates)}));
 }
 
 function normalizeDoc(body) {

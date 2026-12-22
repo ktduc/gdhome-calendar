@@ -97,7 +97,8 @@
     function rowHtml(i, items) {
       return '<div class="tn-n-row' + (i.kind === nameOf(note().names, 'kind', KINDS[1]) ? ' is-ps' : '') + '" data-item="' + i.id + '"><input type="checkbox" data-pick-item aria-label="Chọn"' + (sel.has(i.id) ? ' checked' : '') + '>' +
         '<span class="tn-n-text" contenteditable="plaintext-only" spellcheck="false" data-text>' + esc(i.t) + '</span>' +
-        Object.keys(FIELDS).map(f => select(f, i[f], items, 'data-set="' + f + '"' + (i[f] ? '' : ' class="is-none"'), none(i[f]))).join('') + '</div>';
+        Object.keys(FIELDS).map(f => select(f, i[f], items, 'data-set="' + f + '"' + (i[f] ? '' : ' class="is-none"'), none(i[f]))).join('') +
+        '<button type="button" class="tn-n-done" data-act="done" aria-pressed="' + !!i.done + '" title="' + (i.done ? 'Bấm để đưa về chưa xong' : 'Đánh dấu xong, chuyển xuống Đã xong') + '">✓ Xong</button></div>';
     }
     function datesHtml(n, k) {
       const d = n.dates?.[by]?.[k] || [], label = (k || NONE);
@@ -112,26 +113,29 @@
     }
     function bulkHtml(items) {
       return '<b>Đã chọn ' + sel.size + '</b>' + Object.keys(FIELDS).map(f => select(f, null, items, 'data-bulk="' + f + '"', '<option value="" selected>Đổi ' + FIELDS[f].toLowerCase() + '…</option><option value="=">' + NONE + '</option>')).join('') +
-        '<button type="button" class="btn btn-outline btn-sm" data-act="copy-sel">Copy</button><button type="button" class="btn btn-outline btn-sm" data-act="del-sel">Xoá</button><button type="button" class="tn-link" data-act="unsel">Bỏ chọn</button>';
+        '<button type="button" class="btn btn-outline btn-sm" data-act="done-sel">✓ Xong</button><button type="button" class="btn btn-outline btn-sm" data-act="copy-sel">Copy</button><button type="button" class="btn btn-outline btn-sm" data-act="del-sel">Xoá</button><button type="button" class="tn-link" data-act="unsel">Bỏ chọn</button>';
     }
     function render() {
       if (cur && !note()) cur = null;
       if (!cur && !adding) cur = notes()[0]?.id || null;
       nav.innerHTML = '<details class="sb-collapsible" open><summary class="sb-head">Bảng note</summary><nav class="sb-body sb-nav" aria-label="Bảng note">' +
-        notes().map(n => '<button type="button" data-note="' + n.id + '" class="' + (n.id === cur ? 'is-on' : '') + '"><span>' + esc(n.title || 'Chưa đặt tên') + '</span><b>' + n.items.length + '</b></button>').join('') +
+        notes().map(n => '<button type="button" data-note="' + n.id + '" class="' + (n.id === cur ? 'is-on' : '') + '"><span>' + esc(n.title || 'Chưa đặt tên') + '</span><b title="Việc chưa xong">' + n.items.filter(i => !i.done).length + '</b></button>').join('') +
         '</nav><div class="sb-body"><button type="button" class="btn btn-outline btn-sm" data-new-note>+ Bảng note mới</button></div></details>';
       const n = note();
       if (!n) { root.innerHTML = pasteHtml(null); return; }
+      const open = n.items.filter(i => !i.done), done = n.items.filter(i => i.done);
       for (const id of sel) if (!n.items.some(i => i.id === id)) sel.delete(id);
       root.innerHTML = '<div class="tn-bar"><input class="tn-n-title" data-title value="' + esc(n.title) + '" placeholder="Tên bảng note" aria-label="Tên bảng note"><button type="button" class="btn btn-outline btn-sm" data-act="project" title="Chọn trong các dự án đang Thi công">Chọn dự án ▾</button>' +
         '<div class="tn-n-by" role="group" aria-label="Xem theo">' + Object.entries(FIELDS).map(([f, l]) => '<button type="button" data-by="' + f + '" aria-pressed="' + (f === by) + '">' + l + '</button>').join('') + '</div>' +
-        '<button type="button" class="btn btn-outline btn-sm" data-act="copy">Copy cả bảng</button><button type="button" class="btn btn-outline btn-sm" data-act="add">+ Nhập thêm</button>' +
+        '<button type="button" class="btn btn-outline btn-sm" data-act="copy" title="Copy các việc chưa xong">Copy cả bảng</button><button type="button" class="btn btn-outline btn-sm" data-act="add">+ Nhập thêm</button>' +
         '<button type="button" class="btn btn-outline btn-sm" data-act="del-note">Xoá bảng</button>' +
         '<div class="tn-n-bulk" ' + (sel.size ? '' : 'hidden') + '>' + (sel.size ? bulkHtml(n.items) : '') + '</div></div>' +
         (adding ? pasteHtml(n) : '') +
-        '<div class="tn-n-groups">' + group(n.items, by, n.names).map(([k, list]) => '<section class="tn-n-group" data-group="' + esc(k) + '"><header><label class="tn-check"><input type="checkbox" data-pick-group' + (list.every(i => sel.has(i.id)) ? ' checked' : '') + ' aria-label="Chọn cả nhóm"></label><input class="tn-n-name" data-rename value="' + esc(k) + '" placeholder="' + NONE + '" maxlength="80" title="Bấm để đổi tên cho cả nhóm" aria-label="Tên ' + FIELDS[by].toLowerCase() + '"><span>' + list.length + '</span>' + datesHtml(n, k) +
+        '<div class="tn-n-groups">' + group(open, by, n.names).map(([k, list]) => '<section class="tn-n-group" data-group="' + esc(k) + '"><header><label class="tn-check"><input type="checkbox" data-pick-group' + (list.every(i => sel.has(i.id)) ? ' checked' : '') + ' aria-label="Chọn cả nhóm"></label><input class="tn-n-name" data-rename value="' + esc(k) + '" placeholder="' + NONE + '" maxlength="80" title="Bấm để đổi tên cho cả nhóm" aria-label="Tên ' + FIELDS[by].toLowerCase() + '"><span>' + list.length + '</span>' + datesHtml(n, k) +
           '<button type="button" class="tn-link" data-act="copy-group">Copy</button></header>' + list.map(i => rowHtml(i, n.items)).join('') + '</section>').join('') + '</div>' +
-        (n.items.length ? '' : '<p class="tn-empty">Bảng chưa có việc nào. Bấm “+ Nhập thêm”.</p>');
+        (open.length ? '' : '<p class="tn-empty">' + (done.length ? 'Đã xong hết các việc trong bảng.' : 'Bảng chưa có việc nào. Bấm “+ Nhập thêm”.') + '</p>') +
+        (done.length ? '<section class="tn-n-group tn-n-finished"><header><label class="tn-check"><input type="checkbox" data-pick-group' + (done.every(i => sel.has(i.id)) ? ' checked' : '') + ' aria-label="Chọn cả nhóm đã xong"></label><b>ĐÃ XONG</b><span>' + done.length + '</span>' +
+          '<button type="button" class="tn-link" data-act="copy-group">Copy</button></header>' + done.map(i => rowHtml(i, n.items)).join('') + '</section>' : '');
     }
 
     async function copy(items, title) {
@@ -177,7 +181,7 @@
     });
     root.addEventListener('click', async e => {
       const n = note(), item = e.target.closest('[data-item]'), grp = e.target.closest('[data-group]');
-      const inGroup = () => n.items.filter(i => i[by] === grp.dataset.group);
+      const inGroup = () => n.items.filter(i => grp ? !i.done && i[by] === grp.dataset.group : i.done);   // không có data-group = khu Đã xong
       if (e.target.matches('[data-pick-item]')) {
         const all = [...root.querySelectorAll('[data-item]')].map(r => r.dataset.item), id = item.dataset.item, from = e.shiftKey ? all.indexOf(last) : -1;
         const [a, b] = [from < 0 ? all.indexOf(id) : from, all.indexOf(id)].sort((x, y) => x - y);
@@ -196,8 +200,10 @@
         n.title = (n.title.match(DATE)?.[0] || today) + ' - ' + p.name; save(); render();   // giữ ngày đang có
       });
       if (act === 'unsel') { sel.clear(); render(); }
-      if (act === 'copy') copy(n.items, n.title);
-      if (act === 'copy-group') copy(inGroup(), n.title);
+      if (act === 'done') { const i = n.items.find(x => x.id === item.dataset.item); if (i.done) delete i.done; else i.done = true; sel.delete(i.id); save(); render(); }
+      if (act === 'done-sel') { n.items.forEach(i => { if (sel.has(i.id)) i.done = true; }); sel.clear(); save(); render(); }
+      if (act === 'copy') copy(n.items.filter(i => !i.done), n.title);
+      if (act === 'copy-group') copy(inGroup(), grp ? n.title : [n.title, 'ĐÃ XONG'].filter(Boolean).join(' – '));
       if (act === 'copy-sel') copy(n.items.filter(i => sel.has(i.id)), n.title);
       if (act === 'del-sel' && await Shell.ask({title: 'Xoá ' + sel.size + ' việc?', message: 'Việc đã xoá không lấy lại được.', okText: 'Xoá', danger: true})) { n.items = n.items.filter(i => !sel.has(i.id)); save(); render(); }
       if (act === 'del-note' && await Shell.ask({title: 'Xoá bảng “' + (n.title || 'Chưa đặt tên') + '”?', message: 'Xoá cả ' + n.items.length + ' việc, không lấy lại được.', okText: 'Xoá', danger: true})) { notes().splice(notes().indexOf(n), 1); save(); render(); }
