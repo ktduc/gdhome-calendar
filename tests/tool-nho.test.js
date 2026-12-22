@@ -82,6 +82,13 @@ test('phân loại note: copy toàn bộ để việc đã xong ở cuối; lưu
   assert.deepEqual([x.projectId, x.projectName, y.projectId, 'projectId' in z], ['p1', 'Nhà A', '', false]);
 });
 
+test('phân loại note: thêm việc trong nhóm thì vào đúng nhóm, còn lại tự đoán', () => {
+  const N = require('../tool-nho-note'), names = {team: {'Điện': 'Điện – A'}};
+  assert.deepEqual(N.quickItems('* Thay ổ cắm (PS)\n\n- Sơn trần', 'room', 'P. Bếp', names),
+    [{room: 'P. Bếp', t: 'Thay ổ cắm', team: 'Điện – A', kind: 'Phát sinh'}, {room: 'P. Bếp', t: 'Sơn trần', team: 'Thô', kind: 'Điều chỉnh'}]);
+  assert.deepEqual(N.quickItems('Thay ổ cắm', 'team', 'Vệ sinh'), [{room: '', t: 'Thay ổ cắm', team: 'Vệ sinh', kind: 'Điều chỉnh'}]);
+});
+
 test('phân loại note: server lọc dữ liệu, tab bản cũ không xoá mất note', async () => {
   const {handleToolNho} = require('../tool-nho');
   assert.deepEqual(normalizeDoc({notes: [{id: 'n1', title: ' A ', items: [{id: 'i1', t: 'x', team: 5}, {id: 'i2', t: ''}, {id: 'i3', t: 'z', done: true}, {id: 'i4', t: 'w', done: 'x'}, {id: '../', t: 'y'}]}, null]}).notes,

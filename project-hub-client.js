@@ -183,9 +183,12 @@
     }
   }
 
+  const loadNotes = () => currentProjectId && window.GDHomeToolNote.projectView({tab: document.querySelector('[data-tab=tab-notes]'), root: byId('tab-notes'), Shell: GDHomeShell, projectId: currentProjectId});
+
   async function selectProject(projectId) {
     if (!projectId) return;
     currentProjectId = projectId;
+    loadNotes();
     history.replaceState(null, '', `/du-an?project=${encodeURIComponent(projectId)}`);
 
     try {
@@ -274,6 +277,7 @@
         tab.classList.add('active');
         const target = byId(tab.dataset.tab);
         if (target) target.classList.add('active');
+        if (tab.dataset.tab === 'tab-notes') loadNotes();   // vừa sửa ở Tool nhỏ thì thấy ngay
       };
     });
   }

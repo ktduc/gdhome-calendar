@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="/tools.css?v=gd26">
   <link rel="stylesheet" href="/project-hub.css?v=gd15">
   <link rel="stylesheet" href="/asset-library.css?v=undo1">
+  <link rel="stylesheet" href="/tool-nho.css">
   <script src="/shell.js?v=gd25" defer></script>
   <script src="/integrations-client.js?v=dlg1" defer></script>
   <script src="/ai-client.js?v=gd21.2" defer></script>
@@ -214,6 +215,7 @@
         <button type="button" class="tab-button" data-tab="tab-quote">📋 2. Bảng Báo giá Chuẩn hoá</button>
         <button type="button" class="tab-button" data-tab="tab-review">🔍 3. Soát Bản vẽ & Phối cảnh</button>
         <button type="button" class="tab-button" data-tab="tab-push">🚀 4. Đề xuất Tiến độ & Chốt mã</button>
+        <button type="button" class="tab-button" data-tab="tab-notes">📝 5. Note hoàn thiện<b></b></button>
       </nav>
 
       <!-- Tab 1: Documents Upload & Management -->
@@ -404,6 +406,9 @@
           </div>
         </div>
       </section>
+
+      <!-- Tab 5: bảng note của Tool nhỏ → Phân loại note đã gắn dự án này -->
+      <section id="tab-notes" class="tab-pane"></section>
     </main>
   </div>
 
@@ -519,6 +524,7 @@
   <script src="/catalogue-import-history.js?v=gd20.12" defer></script>
   <script src="/catalogue-pdf.js" defer></script>
   <script src="/asset-library.js" defer></script>
+  <script src="/tool-nho-note.js" defer></script>
   <script src="/project-hub-client.js?v=paste1" defer></script>
 </body>
 </html>

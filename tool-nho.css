@@ -136,7 +136,19 @@
 .tn-n-dates { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-left: auto; color: var(--gd-warm-text); }
 .tn-n-dates [hidden] { display: none; }
 .tn-n-dates input { width: 122px; height: 26px; padding: 0 6px; border: 1px solid var(--gd-overlay-border); border-radius: 6px; background: #fff; color: var(--gd-warm-text); font: 12.5px Roboto, sans-serif; }
-.tn-n-group > header .tn-n-dates + .tn-link { margin-left: 0; }
+.tn-n-group > header .tn-n-dates ~ .tn-link { margin-left: 0; }
+
+/* Thêm việc ngay trong nhóm */
+.tn-n-add { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-top: 1px solid var(--gd-overlay-border); background: var(--gd-overlay-bg); }
+.tn-n-add textarea { flex: 1; min-width: 0; box-sizing: border-box; field-sizing: content; min-height: 32px; max-height: 240px; padding: 6px 10px; border: 1px solid var(--gd-primary); border-radius: 6px; background: #fff; font: 14px/1.35 Roboto, sans-serif; resize: none; }
+
+/* Bảng note xem trong trang Dự án */
+.tn-n-view { margin-bottom: 24px; }
+.tn-n-view .tn-bar { position: static; font: 13px Roboto, sans-serif; }
+.tn-n-view .tn-n-title { height: auto; }
+.tn-n-row.is-view { grid-template-columns: minmax(0, 1fr) 90px 90px; }
+.tn-n-row.is-view .tn-n-text { grid-column: auto; cursor: auto; background: none; }
+.tn-n-row.is-view small { color: var(--gd-warm-muted); font: 12.5px Roboto, sans-serif; overflow-wrap: anywhere; }
 
 /* Khung chuẩn: danh mục + danh sách soạn sẵn nằm trong thanh bên trái (shell-sidebar), nút Sửa trên tiêu đề nhóm */
 .tn-list .tn-link { float: right; text-transform: none; letter-spacing: 0; }   /* summary giữ dấu ▼ mặc định nên không dùng flex */

@@ -7167,6 +7167,40 @@ cases['tool-nho-note'] = async page => {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),width);
     if (process.env.GD8_SHOTS) await page.screenshot({path:path.join(process.env.GD8_SHOTS,'note-link-' + width + '.png')});
   }
+  // trang Dự án: thẻ Note hoàn thiện chỉ hiện bảng đã gắn dự án đó; mở để sửa về đúng bảng
+  await page.evaluate(async () => { const d = await GDHomeShell.api('/api/tool-nho'); d.notes[0].projectId = 'p1'; await GDHomeShell.api('/api/tool-nho',{method:'POST',body:{...d,force:true}}); });
+  await page.goto('/du-an?project=p1',{waitUntil:'domcontentloaded'});
+  const tab5 = page.locator('[data-tab=tab-notes]');
+  await page.waitForFunction(n => document.querySelector('[data-tab=tab-notes] b').textContent === ' (' + n + ')',n0 - 2);
+  await tab5.click();
+  await page.locator('#tab-notes .tn-n-row').first().waitFor();
+  assert.equal(await page.locator('#tab-notes .tn-n-row').count(),n0);
+  assert.equal(await page.locator('#tab-notes .tn-n-finished .tn-n-row').count(),2);
+  for (const width of [1280,2560,1440]) {
+    await page.setViewportSize({width,height:900});
+    assert.ok(await page.locator('#tab-notes').evaluate(el => el.scrollWidth <= el.clientWidth + 1),'Note trong Dự án không tràn ở ' + width);
+    if (process.env.GD8_SHOTS) await page.screenshot({path:path.join(process.env.GD8_SHOTS,'note-du-an-' + width + '.png')});
+  }
+  await page.evaluate(() => { navigator.clipboard.write = async ([i]) => { window.__copied = await (await i.getType('text/plain')).text(); }; });
+  await page.locator('#tab-notes [data-copy=open]').click();
+  await page.waitForFunction(n => window.__copied?.split('\n').filter(l => l.startsWith('* ')).length === n,n0 - 2);
+  await page.locator('#tab-notes a.btn-primary').click();
+  await page.locator('#tn-note .tn-n-row').first().waitFor();
+  assert.equal(new URL(page.url()).search,'');
+  // + Thêm trên đầu nhóm: Enter là vào đúng nhóm, ô vẫn mở để gõ tiếp
+  await page.locator('[data-by=room]').click();
+  const g1 = page.locator('.tn-n-groups .tn-n-group').first(), g1n = await g1.locator('.tn-n-row').count();
+  await g1.locator('[data-act=add-here]').click();
+  await page.keyboard.type('Thay công tắc hành lang');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Sơn trần (PS)');
+  await page.keyboard.press('Enter');
+  assert.equal(await g1.locator('.tn-n-row').count(),g1n + 2);
+  assert.equal(await g1.locator('.tn-n-row').nth(g1n).locator('[data-set=team]').inputValue(),'=Điện','Tự đoán đội');
+  assert.ok(await g1.locator('.tn-n-row').nth(g1n + 1).evaluate(el => el.classList.contains('is-ps')),'(PS) vào phát sinh');
+  if (process.env.GD8_SHOTS) await page.screenshot({path:path.join(process.env.GD8_SHOTS,'note-add.png')});
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('.tn-n-add').count(),0);
   await page.locator('[data-act=project]').click();
   await page.locator('[data-unlink]').click();
   assert.equal(await page.locator('[data-act=project]').innerText(),'Chọn dự án ▾');

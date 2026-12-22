@@ -5,6 +5,9 @@
   const byId = id => document.getElementById(id);
   const state = {cat: 'bia', doc: {pages: [], updatedAt: 0}, sel: new Set()};
   try { const c = localStorage.getItem('tool-nho-cat'); state.cat = ['luu-y', 'note'].includes(c) ? c : 'bia'; } catch { /* mặc định Bìa 3D */ }
+  // /tool-nho?note=<id> (từ trang Dự án): mở thẳng bảng note đó
+  const openNote = new URLSearchParams(location.search).get('note');
+  if (openNote !== null) { state.cat = 'note'; history.replaceState(null, '', '/tool-nho'); }
   const uid = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const tplOf = page => P.TEMPLATES[page.tpl];
   const inCat = () => state.doc.pages.filter(p => tplOf(p).cat === state.cat);
@@ -29,7 +32,7 @@
   const imgUrl = name => { if (!urls.has(name)) loadAsset(name); return urls.get(name) || ''; };
 
   // ---------- vẽ ----------
-  const noteTool = window.GDHomeToolNote.mount({root: byId('tn-note'), nav: byId('tn-note-nav'), Shell, notes: () => state.doc.notes ||= [], save: () => save(),
+  const noteTool = window.GDHomeToolNote.mount({root: byId('tn-note'), nav: byId('tn-note-nav'), Shell, notes: () => state.doc.notes ||= [], save: () => save(), open: openNote,
     loadProjects: () => loadProjects(),
     pickProject: (el, linked, onPick) => { const r = el.getBoundingClientRect(); openProjectMenu(r.left, r.bottom + 4, onPick, true, linked); }});
   function renderNav() {

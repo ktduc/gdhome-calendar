@@ -45,6 +45,12 @@
     return {title, items, empty};
   }
 
+  // Thêm việc ngay trong 1 nhóm (mỗi dòng 1 việc): trường đang gom lấy theo nhóm, còn lại tự đoán như nhập hàng loạt
+  const quickItems = (raw, f, key, names) => String(raw).normalize('NFC').split('\n').map(l => clean(l.replace(BULLET, ''))).filter(Boolean).map(l => {
+    const i = classify(l);
+    return {room: '', t: i.t, team: i.team && nameOf(names, 'team', i.team), kind: nameOf(names, 'kind', i.kind), [f]: key};
+  });
+
   const FIELDS = {room: 'Không gian', team: 'Đội thầu', kind: 'Loại'};
   // names = tên anh đã đổi của đội / loại có sẵn: {team: {'Điện': 'Điện – anh Nam'}, kind: {…}}, riêng từng bảng
   const BASE = {room: [], team: TEAMS, kind: KINDS};
@@ -85,10 +91,51 @@
     return '<div>' + (style === 'u' ? '<b><u>' + h + '</u></b>' : style ? '<b>' + h + '</b>' : h || '<br>') + '</div>';
   }).join('');
 
-  function mount({root, nav, Shell, notes, save, loadProjects, pickProject}) {
+  async function copyNote(Shell, note, items, by) {
+    const args = [note.title, items, by, note], blob = (type, text) => new Blob([text], {type});
+    // 2 bản: có định dạng (Word, Gmail, Docs…) và chữ thường cho nơi không nhận định dạng
+    try { await navigator.clipboard.write([new ClipboardItem({'text/html': blob('text/html', toHtml(...args)), 'text/plain': blob('text/plain', toText(...args))})]); Shell.toast('Đã copy ' + items.length + ' việc.'); }
+    catch { Shell.toast('Trình duyệt không cho copy. Bấm vào trang rồi thử lại.'); }
+  }
+
+  // Trang Dự án: các bảng note đã gắn dự án, chỉ xem + copy (sửa ở Tool nhỏ). Không có quyền Tool nhỏ thì ẩn thẻ.
+  let viewing = '';
+  async function projectView({tab, root, Shell, projectId}) {
+    const esc = Shell.escape;
+    viewing = projectId;
+    let list;
+    try { list = (await Shell.api('/api/tool-nho')).notes || []; }
+    catch (error) {
+      if (viewing !== projectId) return;
+      if (error.status === 403) tab.hidden = true;
+      root.innerHTML = '<p class="empty-cell">Không tải được note: ' + esc(error.message) + '</p>';
+      return;
+    }
+    if (viewing !== projectId) return;   // đã chuyển sang dự án khác trong lúc tải
+    list = list.filter(n => n.projectId === projectId);
+    const left = list.flatMap(n => n.items).filter(i => !i.done).length;
+    tab.querySelector('b').textContent = list.length ? ' (' + left + ')' : '';
+    const row = i => '<div class="tn-n-row is-view"><span class="tn-n-text">' + esc(i.t) + '</span><small>' + esc(i.team || NONE) + '</small><small>' + esc(i.kind || NONE) + '</small></div>';
+    root.innerHTML = list.map(n => {
+      const open = n.items.filter(i => !i.done), done = n.items.filter(i => i.done);
+      return '<section class="tn-n-view" data-note="' + esc(n.id) + '"><div class="tn-bar"><b class="tn-n-title">' + esc(n.title || 'Chưa đặt tên') + '</b><span>Còn ' + open.length + ' · Xong ' + done.length + '/' + n.items.length + '</span>' +
+        '<button type="button" class="btn btn-outline btn-sm" data-copy="open">Copy việc chưa xong</button><button type="button" class="btn btn-outline btn-sm" data-copy="all">Copy toàn bộ</button>' +
+        '<a class="btn btn-primary btn-sm" href="/tool-nho?note=' + encodeURIComponent(n.id) + '">Mở để sửa</a></div><div class="tn-n-groups">' +
+        [...group(open, 'room', n.names).map(([k, l]) => [k || NONE, l, dateText(n.dates?.room?.[k])]), ...(done.length ? [['Đã xong', done, '']] : [])].map(([k, l, d]) =>
+          '<div class="tn-n-group' + (l === done ? ' tn-n-finished' : '') + '"><header><b>' + esc(k.toUpperCase() + d) + '</b><span>' + l.length + '</span></header>' + l.map(row).join('') + '</div>').join('') + '</div></section>';
+    }).join('') || '<p class="empty-cell">Dự án chưa có bảng note nào. Vào <a href="/tool-nho?note=">Tool nhỏ → Phân loại note</a>, mở bảng rồi bấm “Chọn dự án”.</p>';
+    root.onclick = e => {
+      const what = e.target.closest('[data-copy]')?.dataset.copy;
+      if (!what) return;
+      const n = list.find(x => x.id === e.target.closest('[data-note]').dataset.note);
+      copyNote(Shell, n, what === 'all' ? n.items : n.items.filter(i => !i.done), 'room');
+    };
+  }
+
+  function mount({root, nav, Shell, notes, save, loadProjects, pickProject, open: linked}) {
     const esc = Shell.escape;
     const uid = () => 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-    let cur = null, by = 'room', adding = false, last = null;
+    let cur = linked || null, by = 'room', adding = false, last = null, addTo = null, draft = '';   // addTo = nhóm đang mở ô thêm việc, draft = chữ đang gõ dở
     const sel = new Set();
     try { const v = localStorage.getItem('tool-nho-note-by'); if (FIELDS[v]) by = v; } catch { /* mặc định theo không gian */ }
     const note = () => notes().find(n => n.id === cur) || null;
@@ -106,6 +153,16 @@
       const d = n.dates?.[by]?.[k] || [], label = (k || NONE);
       return '<span class="tn-n-dates"><input type="date" data-date="0" value="' + esc(d[0] || '') + '" title="Lịch làm: từ ngày" aria-label="Từ ngày – ' + esc(label) + '">' +
         '<span' + (d[0] ? '' : ' hidden') + '>– <input type="date" data-date="1" value="' + esc(d[1] || '') + '" title="Đến ngày (bỏ trống nếu làm 1 ngày)" aria-label="Đến ngày – ' + esc(label) + '"></span></span>';
+    }
+    const addHtml = k => '<div class="tn-n-add"><textarea rows="1" data-add-text placeholder="Gõ việc mới rồi Enter (dán nhiều dòng cũng được)" aria-label="Thêm việc vào ' + esc(k || NONE) + '">' + esc(draft) + '</textarea>' +
+      '<button type="button" class="btn btn-primary btn-sm" data-act="add-ok">Thêm</button><button type="button" class="tn-link" data-act="add-close">Đóng</button></div>';
+    function addHere() {
+      const n = note(), items = quickItems(root.querySelector('[data-add-text]').value, by, addTo, n.names);
+      if (!items.length) return;
+      if (n.items.length + items.length > MAX.items) return Shell.toast('Tối đa ' + MAX.items + ' việc mỗi bảng.');
+      n.items.push(...items.map(i => ({id: uid(), ...i}))); draft = '';
+      save(); render();
+      root.querySelector('[data-add-text]').focus();   // gõ tiếp việc sau
     }
     function pasteHtml(n) {
       return '<div class="tn-n-paste"><label for="tn-n-raw">' + (n ? 'Nhập thêm vào bảng này' : 'Dán note hàng loạt') + '</label>' +
@@ -156,18 +213,13 @@
         '<div class="tn-n-bulk" ' + (sel.size ? '' : 'hidden') + '>' + (sel.size ? bulkHtml(n.items) : '') + '</div></div>' +
         (adding ? pasteHtml(n) : '') +
         '<div class="tn-n-groups">' + group(open, by, n.names).map(([k, list]) => '<section class="tn-n-group" data-group="' + esc(k) + '"><header><label class="tn-check"><input type="checkbox" data-pick-group' + (list.every(i => sel.has(i.id)) ? ' checked' : '') + ' aria-label="Chọn cả nhóm"></label><input class="tn-n-name" data-rename value="' + esc(k) + '" placeholder="' + NONE + '" maxlength="80" title="Bấm để đổi tên cho cả nhóm" aria-label="Tên ' + FIELDS[by].toLowerCase() + '"><span>' + list.length + '</span>' + datesHtml(n, k) +
-          '<button type="button" class="tn-link" data-act="copy-group">Copy</button></header>' + list.map(i => rowHtml(i, n.items)).join('') + '</section>').join('') + '</div>' +
+          '<button type="button" class="tn-link" data-act="add-here">+ Thêm</button><button type="button" class="tn-link" data-act="copy-group">Copy</button></header>' + list.map(i => rowHtml(i, n.items)).join('') + (addTo === k ? addHtml(k) : '') + '</section>').join('') + '</div>' +
         (open.length ? '' : '<p class="tn-empty">' + (done.length ? 'Đã xong hết các việc trong bảng.' : 'Bảng chưa có việc nào. Bấm “+ Nhập thêm”.') + '</p>') +
         (done.length ? '<section class="tn-n-group tn-n-finished"><header><label class="tn-check"><input type="checkbox" data-pick-group' + (done.every(i => sel.has(i.id)) ? ' checked' : '') + ' aria-label="Chọn cả nhóm đã xong"></label><b>ĐÃ XONG</b><span>' + done.length + '</span>' +
           '<button type="button" class="tn-link" data-act="copy-group">Copy</button></header>' + done.map(i => rowHtml(i, n.items)).join('') + '</section>' : '');
     }
 
-    async function copy(items, title) {
-      const args = [title, items, by, note()], blob = (type, text) => new Blob([text], {type});
-      // 2 bản: có định dạng (Word, Gmail, Docs…) và chữ thường cho nơi không nhận định dạng
-      try { await navigator.clipboard.write([new ClipboardItem({'text/html': blob('text/html', toHtml(...args)), 'text/plain': blob('text/plain', toText(...args))})]); Shell.toast('Đã copy ' + items.length + ' việc.'); }
-      catch { Shell.toast('Trình duyệt không cho copy. Bấm vào trang rồi thử lại.'); }
-    }
+    const copy = items => copyNote(Shell, note(), items, by);
     // Đổi 1 trường cho nhiều việc; "+" = gõ tên mới (tên mới tự có trong danh sách chọn)
     async function change(items, f, value) {
       if (value === '+') {
@@ -181,7 +233,7 @@
       const n = note(), to = clean(input.value), f = by;
       if (!to || to === from) return render();
       if (n.items.some(i => i[f] === to) && !await Shell.ask({title: 'Gộp vào “' + to + '”?', message: 'Đã có nhóm tên này. Gộp xong không tách lại tự động được.', okText: 'Gộp'})) return render();
-      rename(n, f, from, to); save(); render();
+      rename(n, f, from, to); if (addTo === from) addTo = to; save(); render();
     }
     function add() {
       const res = parse(root.querySelector('#tn-n-raw').value), n = note();
@@ -200,7 +252,7 @@
     nav.addEventListener('click', e => {
       const b = e.target.closest('[data-note]');
       if (b) { cur = b.dataset.note; adding = false; } else if (e.target.closest('[data-new-note]')) { cur = null; adding = true; } else return;
-      sel.clear(); render();
+      sel.clear(); addTo = null; render();
       if (!cur) root.querySelector('#tn-n-raw').focus();
     });
     root.addEventListener('click', async e => {
@@ -214,7 +266,7 @@
       }
       if (e.target.matches('[data-pick-group]')) { inGroup().forEach(i => e.target.checked ? sel.add(i.id) : sel.delete(i.id)); return render(); }
       const view = e.target.closest('[data-by]');
-      if (view) { by = view.dataset.by; try { localStorage.setItem('tool-nho-note-by', by); } catch { /* bỏ qua */ } return render(); }
+      if (view) { by = view.dataset.by; addTo = null; try { localStorage.setItem('tool-nho-note-by', by); } catch { /* bỏ qua */ } return render(); }
       const act = e.target.closest('[data-act]')?.dataset.act;
       if (act === 'parse') add();
       if (act === 'cancel') { adding = false; render(); }
@@ -225,13 +277,16 @@
         const now = new Date(), today = [String(now.getDate()).padStart(2, '0'), String(now.getMonth() + 1).padStart(2, '0'), now.getFullYear()].join('.');
         n.title = (n.title.match(DATE)?.[0] || today) + ' - ' + p.name; save(); render();   // giữ ngày đang có
       });
+      if (act === 'add-here') { addTo = grp.dataset.group; draft = ''; render(); root.querySelector('[data-add-text]').focus(); }
+      if (act === 'add-ok') addHere();
+      if (act === 'add-close') { addTo = null; render(); }
       if (act === 'unsel') { sel.clear(); render(); }
       if (act === 'done') { const i = n.items.find(x => x.id === item.dataset.item); if (i.done) delete i.done; else i.done = true; sel.delete(i.id); save(); render(); }
       if (act === 'done-sel') { n.items.forEach(i => { if (sel.has(i.id)) i.done = true; }); sel.clear(); save(); render(); }
-      if (act === 'copy') copy(n.items.filter(i => !i.done), n.title);
-      if (act === 'copy-all') copy(n.items, n.title);
-      if (act === 'copy-group') copy(inGroup(), n.title);
-      if (act === 'copy-sel') copy(n.items.filter(i => sel.has(i.id)), n.title);
+      if (act === 'copy') copy(n.items.filter(i => !i.done));
+      if (act === 'copy-all') copy(n.items);
+      if (act === 'copy-group') copy(inGroup());
+      if (act === 'copy-sel') copy(n.items.filter(i => sel.has(i.id)));
       if (act === 'del-sel' && await Shell.ask({title: 'Xoá ' + sel.size + ' việc?', message: 'Việc đã xoá không lấy lại được.', okText: 'Xoá', danger: true})) { n.items = n.items.filter(i => !sel.has(i.id)); save(); render(); }
       if (act === 'del-note' && await Shell.ask({title: 'Xoá bảng “' + (n.title || 'Chưa đặt tên') + '”?', message: 'Xoá cả ' + n.items.length + ' việc, không lấy lại được.', okText: 'Xoá', danger: true})) { notes().splice(notes().indexOf(n), 1); save(); render(); }
     });
@@ -250,13 +305,19 @@
       if ('rename' in e.target.dataset) renameGroup(e.target, e.target.closest('[data-group]').dataset.group);
     });
     root.addEventListener('input', e => {
+      if ('addText' in e.target.dataset) draft = e.target.value;
       if ('title' in e.target.dataset) { note().title = e.target.value; save(); }
       if ('text' in e.target.dataset) { note().items.find(i => i.id === e.target.closest('[data-item]').dataset.item).t = e.target.textContent.slice(0, MAX.text); save(); }
     });
-    root.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-text], [data-rename]')) { e.preventDefault(); e.target.blur(); } });
+    root.addEventListener('keydown', e => {
+      if ('addText' in e.target.dataset && !e.isComposing) {
+        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); return addHere(); }
+        if (e.key === 'Escape') { addTo = null; return render(); }
+      }
+      if (e.key === 'Enter' && e.target.matches('[data-text], [data-rename]')) { e.preventDefault(); e.target.blur(); } });
     return {render};
   }
 
-  const api = {parse, classify, group, rename, toText, toHtml, mount, MAX, NONE, BASE, DAY};
+  const api = {parse, classify, quickItems, group, rename, toText, toHtml, mount, projectView, MAX, NONE, BASE, DAY};
   if (typeof module !== 'undefined') module.exports = api; else window.GDHomeToolNote = api;
 })();
