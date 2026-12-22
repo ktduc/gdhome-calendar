@@ -6972,7 +6972,7 @@ cases['tu-bep'] = async page => {
   {   // thanh địa chỉ bản vẽ dự án mang phương án #p= – dán vào plugin SketchUp (GD Khối > Bếp từ web) đọc được
     await page.setViewportSize({width: 1440, height: 900});
     await page.goto('/ban-ve-tu?du-an=pw-tu', {waitUntil: 'domcontentloaded'}); await page.locator('#bv-list .bv-item').first().click(); await page.locator('#bv-tool .kb-draw svg').waitFor();   // mở lại bản vẽ đã lưu: link có phương án ngay
-    await page.waitForFunction(() => /^#p=[\w-]+$/.test(location.hash) && /du-an=pw-tu/.test(location.search));
+    await page.waitForFunction(() => /^#p=[\w-]+$/.test(location.hash) && /project=pw-tu/.test(location.search));
     const url = await page.evaluate(() => location.href);
     globalThis.GDCabinet = require(require('path').join(__dirname, '..', 'tu-core.js')); globalThis.GDKitchen = require(require('path').join(__dirname, '..', 'tu-bep.js')); globalThis.GDLoai = require(require('path').join(__dirname, '..', 'sketchup', 'gd_tu', 'loai.json'));
     const r = require(require('path').join(__dirname, '..', 'sketchup', 'gd_tu', 'khoi.js')).bep(url);
