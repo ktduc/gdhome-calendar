@@ -29,7 +29,8 @@
   const imgUrl = name => { if (!urls.has(name)) loadAsset(name); return urls.get(name) || ''; };
 
   // ---------- vẽ ----------
-  const noteTool = window.GDHomeToolNote.mount({root: byId('tn-note'), nav: byId('tn-note-nav'), Shell, notes: () => state.doc.notes ||= [], save: () => save()});
+  const noteTool = window.GDHomeToolNote.mount({root: byId('tn-note'), nav: byId('tn-note-nav'), Shell, notes: () => state.doc.notes ||= [], save: () => save(),
+    pickProject: (el, onPick) => { const r = el.getBoundingClientRect(); openProjectMenu(r.left, r.bottom + 4, onPick, true); }});
   function renderNav() {
     byId('tn-nav').querySelectorAll('[data-cat]').forEach(b => b.classList.toggle('is-on', b.dataset.cat === state.cat));
     if (state.cat === 'note') return;
@@ -235,7 +236,11 @@
       if (m === 'dup') addPage(null, page);
       if (m === 'dl') downloadPages(many);
       if (m === 'del') removePages(many);
-      if (m === 'project') openProjectMenu(page, x, y);
+      if (m === 'project') openProjectMenu(x, y, project => {
+        page.f = {...page.f, ...P.fromProject(project)};
+        rerenderCard(page); save();
+        Shell.toast('Đã điền theo dự án ' + project.name + '.');
+      });
       if (m === 'base-save') { state.doc.base = {...state.doc.base, [page.tpl]: {f: {...page.f}, img: {...page.img}}}; save(); Shell.toast('Đã lưu trạng thái gốc của ' + tplOf(page).name + '.'); }
       if (m === 'base-load') { restoreBase(page); rerenderCard(page); save(); }
     };
@@ -262,7 +267,7 @@
 
   // ---------- nhập từ dự án (Bảng thống kê): chủ đầu tư, loại công trình, địa điểm ----------
   let projects = null;
-  async function openProjectMenu(page, x, y) {
+  async function openProjectMenu(x, y, onPick, building = false) {   // building: chỉ dự án đang Thi công
     try { projects ||= (await Shell.api('/api/projects')).projects || []; } catch (error) { return Shell.toast('Không tải được danh sách dự án: ' + error.message); }
     closeMenu();
     menu = document.createElement('div');
@@ -270,10 +275,11 @@
     menu.innerHTML = '<input type="search" placeholder="Tìm dự án…" aria-label="Tìm dự án"><div class="tn-projects-list"></div>';
     const list = menu.querySelector('.tn-projects-list'), input = menu.querySelector('input');
     const fold = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
+    const shown = building ? projects.filter(Shell.isBuilding) : projects;
     const paint = () => {
-      const q = fold(input.value), hit = projects.filter(p => fold(p.name + ' ' + p.profile?.customer + ' ' + p.profile?.address).includes(q)).slice(0, 60);
+      const q = fold(input.value), hit = shown.filter(p => fold(p.name + ' ' + p.profile?.customer + ' ' + p.profile?.address).includes(q)).slice(0, 60);
       list.innerHTML = hit.length ? hit.map(p => '<button type="button" role="menuitem" data-pid="' + esc(p.id) + '">' + esc(p.name) + (p.profile?.customer ? '<small>' + esc(p.profile.customer) + '</small>' : '') + '</button>').join('')
-        : '<small class="tn-menu-note">' + (projects.length ? 'Không thấy dự án.' : 'Chưa có dự án nào ở Bảng thống kê.') + '</small>';
+        : '<small class="tn-menu-note">' + (shown.length ? 'Không thấy dự án.' : building ? 'Chưa có dự án nào ở giai đoạn Thi công (Bảng thống kê).' : 'Chưa có dự án nào ở Bảng thống kê.') + '</small>';
     };
     paint();
     input.oninput = paint;
@@ -283,9 +289,7 @@
       const project = projects.find(p => p.id === e.target.closest('[data-pid]')?.dataset.pid);
       if (!project) return;
       closeMenu();
-      page.f = {...page.f, ...P.fromProject(project)};
-      rerenderCard(page); save();
-      Shell.toast('Đã điền theo dự án ' + project.name + '.');
+      onPick(project);
     };
   }
 

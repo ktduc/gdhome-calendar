@@ -7069,6 +7069,18 @@ cases['tool-nho-note'] = async page => {
   await vs.locator('[data-act=copy-group]').click();
   assert.match(await page.evaluate(() => window.__copied),/^19\.12\.2026 - VP[^\n]*\n\nVỆ SINH\n[^\n]+\n\* /,'Copy riêng 1 đội');
   assert.match(await page.evaluate(() => window.__html),/<b>VỆ SINH<\/b><\/div><div><b><u>[^<]+<\/u><\/b><\/div><div>\* /,'Tên không gian đậm + gạch chân');
+  // lịch trên đầu nhóm: copy kèm, tải lại còn
+  await vs.locator('[data-date="0"]').fill('2026-12-23');
+  await vs.locator('[data-date="1"]').fill('2026-12-25');
+  await vs.locator('[data-act=copy-group]').click();
+  await page.waitForFunction(() => window.__copied.includes('\nVỆ SINH (23/12 – 25/12/2026)\n'));
+  // chọn dự án đang Thi công cho tên bảng, giữ ngày
+  await page.route('**/api/projects',route => route.fulfill({json:{projects:[{id:'a',name:'Nhà A',profile:{stage:'Thi công'}},{id:'b',name:'Nhà B',profile:{stage:'Thiết kế'}},{id:'c',name:'Nhà C',profile:{constructionSignedAt:'2026-01-01'}},{id:'d',name:'Nhà D',profile:{stage:'Hoàn thành'}}]}}));
+  await page.locator('[data-act=project]').click();
+  assert.deepEqual(await page.locator('.tn-projects [data-pid]').allInnerTexts(),['Nhà A','Nhà C'],'Chỉ dự án đang Thi công');
+  if (process.env.GD8_SHOTS) await page.screenshot({path:path.join(process.env.GD8_SHOTS,'note-project.png')});
+  await page.locator('.tn-projects [data-pid=c]').click();
+  assert.equal(await page.locator('[data-title]').inputValue(),'19.12.2026 - Nhà C');
   // sửa chữ + đổi 1 việc
   await vs.locator('[data-text]').last().click();
   await page.keyboard.press('Control+A');
@@ -7108,6 +7120,13 @@ cases['tool-nho-note'] = async page => {
   assert.equal(await page.locator('.tn-n-row').count(),total + 1,'Tải lại còn đủ việc');
   assert.equal(await page.locator('[data-by=kind]').getAttribute('aria-pressed'),'true','Nhớ kiểu xem');
   assert.ok(await page.locator('.tn-n-group[data-group="Báo giá thêm"] .tn-n-row',{hasText:'Thay ổ cắm'}).count(),'Nhập thêm ra tên đã đổi');
+  await page.locator('[data-by=team]').click();
+  assert.equal(await page.locator('.tn-n-group[data-group="Vệ sinh"] [data-date="1"]').inputValue(),'2026-12-25','Lịch còn sau khi tải lại');
+  for (const width of [1280,390]) {
+    await page.setViewportSize({width,height:900});
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),width,'Có lịch vẫn không tràn ở ' + width);
+    if (process.env.GD8_SHOTS) await page.screenshot({path:path.join(process.env.GD8_SHOTS,'note-date-' + width + '.png')});
+  }
   // xoá bảng → về ô dán; Bìa 3D vẫn như cũ
   await page.locator('[data-act=del-note]').click();
   await page.locator('dialog.gd-ask [data-ask=ok]').click();

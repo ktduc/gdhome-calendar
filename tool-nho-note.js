@@ -54,17 +54,26 @@
   function rename(note, f, from, to) {
     for (const b of BASE[f]) if (nameOf(note.names, f, b) === from) note.names = {...note.names, [f]: {...note.names?.[f], [b]: to}};
     note.items.forEach(i => { if (i[f] === from) i[f] = to; });
+    const {[from]: moved, ...rest} = note.dates?.[f] || {};
+    if (moved) note.dates = {...note.dates, [f]: {[to]: moved, ...rest}};
   }
   function group(items, f, names) {
     const keys = optionsOf(items, f, names);
     return [...keys, ''].map(k => [k, items.filter(i => i[f] === k)]).filter(g => g[1].length);
   }
   // Chữ để gửi: giữ kiểu anh nhập (tên nhóm, rồi các dòng *); nhóm theo đội / loại thì bên trong chia theo không gian
+  // Lịch của nhóm: note.dates = {room|team|kind: {tên nhóm: [từ, đến]}}, ngày dạng 2026-12-23; đang gõ dở (năm 0002…) thì chưa tính
+  const DAY = /^20\d\d-\d\d-\d\d$/;
+  function dateText(dates) {
+    const [a, b] = [...new Set((dates || []).filter(d => DAY.test(d)))].sort().map(d => d.split('-').reverse());
+    return !a ? '' : ' (' + (b ? (a[2] === b[2] ? a.slice(0, 2) : a).join('/') + ' – ' + b.join('/') : a.join('/')) + ')';
+  }
   // Tên nhóm luôn IN HOA (Zalo bỏ đậm / gạch chân khi dán). Mỗi dòng [chữ, kiểu]: b = đậm, u = đậm + gạch chân (tên không gian), '' = việc / dòng trống
-  function toLines(title, items, by, names) {
+  function toLines(title, items, by, {names, dates} = {}) {
+    const head = k => (k || NONE).toUpperCase() + dateText(dates?.[by]?.[k]);
     const line = i => ['* ' + i.t + (by !== 'kind' && i.kind === nameOf(names, 'kind', KINDS[1]) ? ' (' + i.kind + ')' : ''), ''];
-    const blocks = group(items, by, names).map(([k, list]) => by === 'room' ? [[(k || NONE).toUpperCase(), 'u'], ...list.map(line)]
-      : [[(k || NONE).toUpperCase(), 'b'], ...group(list, 'room').flatMap(([r, l]) => [[(r || NONE).toUpperCase(), 'u'], ...l.map(line)])]);
+    const blocks = group(items, by, names).map(([k, list]) => by === 'room' ? [[head(k), 'u'], ...list.map(line)]
+      : [[head(k), 'b'], ...group(list, 'room').flatMap(([r, l]) => [[(r || NONE).toUpperCase(), 'u'], ...l.map(line)])]);
     if (title) blocks.unshift([[title, 'b']]);
     return blocks.flatMap((b, n) => n ? [['', ''], ...b] : b);
   }
@@ -74,7 +83,7 @@
     return '<div>' + (style === 'u' ? '<b><u>' + h + '</u></b>' : style ? '<b>' + h + '</b>' : h || '<br>') + '</div>';
   }).join('');
 
-  function mount({root, nav, Shell, notes, save}) {
+  function mount({root, nav, Shell, notes, save, pickProject}) {
     const esc = Shell.escape;
     const uid = () => 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
     let cur = null, by = 'room', adding = false, last = null;
@@ -89,6 +98,11 @@
       return '<div class="tn-n-row' + (i.kind === nameOf(note().names, 'kind', KINDS[1]) ? ' is-ps' : '') + '" data-item="' + i.id + '"><input type="checkbox" data-pick-item aria-label="Chọn"' + (sel.has(i.id) ? ' checked' : '') + '>' +
         '<span class="tn-n-text" contenteditable="plaintext-only" spellcheck="false" data-text>' + esc(i.t) + '</span>' +
         Object.keys(FIELDS).map(f => select(f, i[f], items, 'data-set="' + f + '"' + (i[f] ? '' : ' class="is-none"'), none(i[f]))).join('') + '</div>';
+    }
+    function datesHtml(n, k) {
+      const d = n.dates?.[by]?.[k] || [], label = (k || NONE);
+      return '<span class="tn-n-dates"><input type="date" data-date="0" value="' + esc(d[0] || '') + '" title="Lịch làm: từ ngày" aria-label="Từ ngày – ' + esc(label) + '">' +
+        '<span' + (d[0] ? '' : ' hidden') + '>– <input type="date" data-date="1" value="' + esc(d[1] || '') + '" title="Đến ngày (bỏ trống nếu làm 1 ngày)" aria-label="Đến ngày – ' + esc(label) + '"></span></span>';
     }
     function pasteHtml(n) {
       return '<div class="tn-n-paste"><label for="tn-n-raw">' + (n ? 'Nhập thêm vào bảng này' : 'Dán note hàng loạt') + '</label>' +
@@ -109,19 +123,19 @@
       const n = note();
       if (!n) { root.innerHTML = pasteHtml(null); return; }
       for (const id of sel) if (!n.items.some(i => i.id === id)) sel.delete(id);
-      root.innerHTML = '<div class="tn-bar"><input class="tn-n-title" data-title value="' + esc(n.title) + '" placeholder="Tên bảng note" aria-label="Tên bảng note">' +
+      root.innerHTML = '<div class="tn-bar"><input class="tn-n-title" data-title value="' + esc(n.title) + '" placeholder="Tên bảng note" aria-label="Tên bảng note"><button type="button" class="btn btn-outline btn-sm" data-act="project" title="Chọn trong các dự án đang Thi công">Chọn dự án ▾</button>' +
         '<div class="tn-n-by" role="group" aria-label="Xem theo">' + Object.entries(FIELDS).map(([f, l]) => '<button type="button" data-by="' + f + '" aria-pressed="' + (f === by) + '">' + l + '</button>').join('') + '</div>' +
         '<button type="button" class="btn btn-outline btn-sm" data-act="copy">Copy cả bảng</button><button type="button" class="btn btn-outline btn-sm" data-act="add">+ Nhập thêm</button>' +
         '<button type="button" class="btn btn-outline btn-sm" data-act="del-note">Xoá bảng</button>' +
         '<div class="tn-n-bulk" ' + (sel.size ? '' : 'hidden') + '>' + (sel.size ? bulkHtml(n.items) : '') + '</div></div>' +
         (adding ? pasteHtml(n) : '') +
-        '<div class="tn-n-groups">' + group(n.items, by, n.names).map(([k, list]) => '<section class="tn-n-group" data-group="' + esc(k) + '"><header><label class="tn-check"><input type="checkbox" data-pick-group' + (list.every(i => sel.has(i.id)) ? ' checked' : '') + ' aria-label="Chọn cả nhóm"></label><input class="tn-n-name" data-rename value="' + esc(k) + '" placeholder="' + NONE + '" maxlength="80" title="Bấm để đổi tên cho cả nhóm" aria-label="Tên ' + FIELDS[by].toLowerCase() + '"><span>' + list.length + '</span>' +
+        '<div class="tn-n-groups">' + group(n.items, by, n.names).map(([k, list]) => '<section class="tn-n-group" data-group="' + esc(k) + '"><header><label class="tn-check"><input type="checkbox" data-pick-group' + (list.every(i => sel.has(i.id)) ? ' checked' : '') + ' aria-label="Chọn cả nhóm"></label><input class="tn-n-name" data-rename value="' + esc(k) + '" placeholder="' + NONE + '" maxlength="80" title="Bấm để đổi tên cho cả nhóm" aria-label="Tên ' + FIELDS[by].toLowerCase() + '"><span>' + list.length + '</span>' + datesHtml(n, k) +
           '<button type="button" class="tn-link" data-act="copy-group">Copy</button></header>' + list.map(i => rowHtml(i, n.items)).join('') + '</section>').join('') + '</div>' +
         (n.items.length ? '' : '<p class="tn-empty">Bảng chưa có việc nào. Bấm “+ Nhập thêm”.</p>');
     }
 
     async function copy(items, title) {
-      const args = [title, items, by, note().names], blob = (type, text) => new Blob([text], {type});
+      const args = [title, items, by, note()], blob = (type, text) => new Blob([text], {type});
       // 2 bản: có định dạng (Word, Gmail, Docs…) và chữ thường cho nơi không nhận định dạng
       try { await navigator.clipboard.write([new ClipboardItem({'text/html': blob('text/html', toHtml(...args)), 'text/plain': blob('text/plain', toText(...args))})]); Shell.toast('Đã copy ' + items.length + ' việc.'); }
       catch { Shell.toast('Trình duyệt không cho copy. Bấm vào trang rồi thử lại.'); }
@@ -177,6 +191,10 @@
       if (act === 'parse') add();
       if (act === 'cancel') { adding = false; render(); }
       if (act === 'add') { adding = true; render(); root.querySelector('#tn-n-raw').focus(); }
+      if (act === 'project') pickProject(e.target.closest('[data-act]'), p => {
+        const now = new Date(), today = [String(now.getDate()).padStart(2, '0'), String(now.getMonth() + 1).padStart(2, '0'), now.getFullYear()].join('.');
+        n.title = (n.title.match(DATE)?.[0] || today) + ' - ' + p.name; save(); render();   // giữ ngày đang có
+      });
       if (act === 'unsel') { sel.clear(); render(); }
       if (act === 'copy') copy(n.items, n.title);
       if (act === 'copy-group') copy(inGroup(), n.title);
@@ -188,6 +206,13 @@
       const n = note(), id = e.target.closest('[data-item]')?.dataset.item;
       if (e.target.dataset.set) change(n.items.filter(i => i.id === id), e.target.dataset.set, e.target.value);
       if (e.target.dataset.bulk) change(n.items.filter(i => sel.has(i.id)), e.target.dataset.bulk, e.target.value);
+      if (e.target.dataset.date) {   // không vẽ lại: đang gõ dở ngày sẽ mất con trỏ
+        const box = e.target.closest('.tn-n-dates'), [a, b] = [...box.querySelectorAll('[data-date]')], k = e.target.closest('[data-group]').dataset.group;
+        if (!a.value) b.value = '';
+        b.parentElement.hidden = !a.value;
+        n.dates = {...n.dates, [by]: {...n.dates?.[by], [k]: [a.value, b.value].filter(Boolean)}};
+        save();
+      }
       if ('title' in e.target.dataset) render();
       if ('rename' in e.target.dataset) renameGroup(e.target, e.target.closest('[data-group]').dataset.group);
     });
@@ -199,6 +224,6 @@
     return {render};
   }
 
-  const api = {parse, classify, group, rename, toText, toHtml, mount, MAX, NONE, BASE};
+  const api = {parse, classify, group, rename, toText, toHtml, mount, MAX, NONE, BASE, DAY};
   if (typeof module !== 'undefined') module.exports = api; else window.GDHomeToolNote = api;
 })();

@@ -56,10 +56,22 @@ test('phân loại note: đổi tên nhóm áp cho mọi việc, trùng tên th�
   N.rename(n, 'team', 'Điện', 'Điện – A'); N.rename(n, 'kind', 'Phát sinh', 'Báo giá thêm'); N.rename(n, 'room', 'Kho', 'Sảnh');
   assert.deepEqual(N.group(n.items, 'team', n.names).map(g => g[0]), ['Điện – A', 'Thô']);
   assert.equal(N.group(n.items, 'room', n.names).length, 1);
-  assert.match(N.toText('', n.items, 'room', n.names), /\* a \(Báo giá thêm\)/);
+  assert.match(N.toText('', n.items, 'room', n), /\* a \(Báo giá thêm\)/);
   N.rename(n, 'team', 'Thô', 'Điện – A'); N.rename(n, 'team', 'Điện – A', 'Đội A');
   assert.deepEqual(n.names.team, {'Điện': 'Đội A', 'Thô': 'Đội A'});
   assert.deepEqual(normalizeDoc({notes: [{id: 'n', items: [], names: {team: {'Điện': 'X', hack: 'y'}, room: {a: 'b'}}}]}).notes[0].names, {team: {'Điện': 'X'}});
+});
+
+test('phân loại note: lịch theo nhóm đi theo khi copy và đổi tên', () => {
+  const N = require('../tool-nho-note');
+  const n = {items: [{t: 'a', room: 'Kho', team: 'Thô', kind: ''}], dates: {team: {'Thô': ['2026-12-23', '2026-12-25']}, room: {Kho: ['2026-12-31', '2027-01-02']}}};
+  const head = by => N.toText('', n.items, by, n).split('\n')[0];
+  assert.equal(head('team'), 'THÔ (23/12 – 25/12/2026)');
+  assert.equal(head('room'), 'KHO (31/12/2026 – 02/01/2027)');
+  N.rename(n, 'team', 'Thô', 'Cải tạo thô');
+  n.dates.team['Cải tạo thô'] = ['2026-12-25', '0002-01-01'];
+  assert.equal(head('team'), 'CẢI TẠO THÔ (25/12/2026)');
+  assert.deepEqual(normalizeDoc({notes: [{id: 'n', items: [], dates: {...n.dates, x: {a: ['2026-01-01']}}}]}).notes[0].dates, {room: {Kho: ['2026-12-31', '2027-01-02']}, team: {'Cải tạo thô': ['2026-12-25']}});
 });
 
 test('phân loại note: server lọc dữ liệu, tab bản cũ không xoá mất note', async () => {

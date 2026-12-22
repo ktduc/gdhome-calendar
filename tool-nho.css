@@ -124,6 +124,12 @@
 .tn-n-row.is-ps [data-set=kind] { border-color: var(--gd-primary); color: var(--gd-primary); font-weight: 700; }
 @media (max-width: 760px) { .tn-n-row { grid-template-columns: 16px repeat(3, minmax(0, 1fr)); } .tn-n-text { grid-column: 2 / -1; } .tn-n-row [data-set=room] { grid-column: 2; } }
 
+.tn-n-group > header { flex-wrap: wrap; }
+.tn-n-dates { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-left: auto; color: var(--gd-warm-text); }
+.tn-n-dates [hidden] { display: none; }
+.tn-n-dates input { width: 122px; height: 26px; padding: 0 6px; border: 1px solid var(--gd-overlay-border); border-radius: 6px; background: #fff; color: var(--gd-warm-text); font: 12.5px Roboto, sans-serif; }
+.tn-n-group > header .tn-n-dates + .tn-link { margin-left: 0; }
+
 /* Khung chuẩn: danh mục + danh sách soạn sẵn nằm trong thanh bên trái (shell-sidebar), nút Sửa trên tiêu đề nhóm */
 .tn-list .tn-link { float: right; text-transform: none; letter-spacing: 0; }   /* summary giữ dấu ▼ mặc định nên không dùng flex */
 .tn-lists[hidden] { display: none; }

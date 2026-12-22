@@ -7,7 +7,7 @@ const TPLS = ['bia-du-an', 'bia-tang', 'bia-phong', 'luu-y-tk', 'luu-y-tc'];
 const ID = /^[\w-]{1,60}$/;
 const KEY = /^[a-z0-9]{1,12}$/;
 const ASSET = /^[a-f0-9]{64}\.(webp|jpg|png)$/;
-const {MAX: NOTE_MAX, BASE: NOTE_BASE} = require('./tool-nho-note');
+const {MAX: NOTE_MAX, BASE: NOTE_BASE, DAY} = require('./tool-nho-note');
 const keyFor = dataKey => 'tool-nho-v1-' + crypto.createHash('sha256').update(String(dataKey)).digest('hex').slice(0, 24);
 
 const pick = (obj, ok, max) => Object.fromEntries(Object.entries(obj && typeof obj === 'object' ? obj : {})
@@ -39,7 +39,7 @@ function normalizeBase(base) {
   return Object.keys(out).length ? out : null;
 }
 
-// Phân loại note: [{id, title, items: [{id, t, room, team, kind}], names?: {team|kind: {tên gốc: tên đã đổi}}}]
+// Phân loại note: [{id, title, items: [{id, t, room, team, kind}], names?: {team|kind: {tên gốc: tên đã đổi}}, dates?: {room|team|kind: {tên nhóm: [từ, đến]}}}]
 function normalizeNotes(notes) {
   const str = (v, max) => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '';
   const rows = (list, max) => (Array.isArray(list) ? list : []).filter(x => x && ID.test(String(x.id || ''))).slice(0, max);
@@ -51,8 +51,17 @@ function normalizeNotes(notes) {
     }
     return Object.keys(out).length ? {names: out} : {};
   };
+  const dates = src => {
+    const out = {};
+    for (const f of ['room', 'team', 'kind']) {
+      const own = Object.entries(src?.[f] && typeof src[f] === 'object' ? src[f] : {}).slice(0, NOTE_MAX.items)
+        .map(([k, v]) => [str(k, 120), (Array.isArray(v) ? v : []).filter(d => typeof d === 'string' && DAY.test(d)).slice(0, 2)]).filter(x => x[1].length);
+      if (own.length) out[f] = Object.fromEntries(own);
+    }
+    return Object.keys(out).length ? {dates: out} : {};
+  };
   return rows(notes, NOTE_MAX.notes).map(n => ({id: n.id, title: str(n.title, 200), items: rows(n.items, NOTE_MAX.items)
-    .map(i => ({id: i.id, t: str(i.t, NOTE_MAX.text), room: str(i.room, 120), team: str(i.team, 80), kind: str(i.kind, 80)})).filter(i => i.t), ...names(n.names)}));
+    .map(i => ({id: i.id, t: str(i.t, NOTE_MAX.text), room: str(i.room, 120), team: str(i.team, 80), kind: str(i.kind, 80)})).filter(i => i.t), ...names(n.names), ...dates(n.dates)}));
 }
 
 function normalizeDoc(body) {

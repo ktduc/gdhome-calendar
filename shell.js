@@ -34,8 +34,9 @@ window.GDHomeShell = (() => {
   // Dự án đã xong (Hoàn thành, Tạm dừng, TC/TK xong chưa QT) ẩn, trừ dự án đang mở (keep).
   const stageKey = s => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z]/g, '');
   const DONE_STAGES = ['hoanthanh', 'tamdung', 'tcxongchuaqt', 'tkxongchuaqt'];
+  const stage = p => stageKey(p.profile?.stage || (p.profile?.constructionSignedAt ? 'Thi công' : 'Thiết kế'));
+  const isBuilding = p => stage(p) === 'thicong';
   function activeProjects(list, keep = []) {
-    const stage = p => stageKey(p.profile?.stage || (p.profile?.constructionSignedAt ? 'Thi công' : 'Thiết kế'));
     const rank = p => ({thicong: 0, thietke: 1}[stage(p)] ?? 2);
     return (list || []).filter(p => !DONE_STAGES.includes(stage(p)) || keep.includes(p.id)).sort((a, b) => rank(a) - rank(b));
   }
@@ -1020,5 +1021,5 @@ window.GDHomeShell = (() => {
   // Bảng màu dịu mắt dùng chung (= "default_soft" của Lịch, app-core.js): 2 hàng × 10
   const SOFT_COLORS = ['#C85A5A','#D06D4E','#D9884E','#C9A24D','#528C62','#478982','#4A86B0','#5B68A6','#825D9E','#B05574',
     '#9E4747','#A8643B','#B3863E','#658546','#3E756F','#3E6E91','#465E9C','#5D5499','#734C96','#526071'];
-  return { activeProjects,SOFT_COLORS,TOOL_ROWS,TONES,getTone,setTone,setLight,escape,icon,icons,googleSignIn,loginCard,menu,dropdown,closeMenus,toast,saveStatus,dialog,ask,confirm:confirmBox,alert:alertBox,prompt:promptBox,aiNotice,lightbox,initHubJobTracker,checkHubActiveJob,hubJobBody,hubJobRetryAction,api,authHeaders:getShellAuthHeaders,takePastedFiles,clipboardFiles,initSidebarToggle,toggleSidebar,layout,renderAccount,account:renderAccount,liftLayer };
+  return { activeProjects,isBuilding,SOFT_COLORS,TOOL_ROWS,TONES,getTone,setTone,setLight,escape,icon,icons,googleSignIn,loginCard,menu,dropdown,closeMenus,toast,saveStatus,dialog,ask,confirm:confirmBox,alert:alertBox,prompt:promptBox,aiNotice,lightbox,initHubJobTracker,checkHubActiveJob,hubJobBody,hubJobRetryAction,api,authHeaders:getShellAuthHeaders,takePastedFiles,clipboardFiles,initSidebarToggle,toggleSidebar,layout,renderAccount,account:renderAccount,liftLayer };
 })();
