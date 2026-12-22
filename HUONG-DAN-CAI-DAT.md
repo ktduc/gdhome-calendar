@@ -54,7 +54,7 @@ Bấm **Save, rebuild, and deploy**.
 
 ## Chuyện gì xảy ra lần đầu?
 
-- Server tự tạo 1 Gist **bí mật** tên *GD HOME - du lieu lich tien do* trên GitHub của anh, lấy dữ liệu `data.json` lần cuối đã đẩy lên GitHub làm **dữ liệu chung ban đầu**.
+- Server tự tạo 1 Gist **bí mật** tên *GD HOME - du lieu lich tien do (v2)* trên GitHub của anh, lấy dữ liệu `data.json` lần cuối đã đẩy lên GitHub làm **dữ liệu chung ban đầu**.
 - Ai đăng nhập Gmail lần đầu sẽ được hỏi: *"Chép dữ liệu tiến độ dùng chung trước đây vào tài khoản của mình?"* → bấm OK để mang dữ liệu cũ sang.
 - Nếu trình duyệt của ai đó đang giữ dữ liệu **mới hơn** server (vd: server vừa bị reset), app sẽ hỏi *"Giữ bản trên máy này và gửi lại lên server?"* → bấm **OK** để không mất dữ liệu.
 
@@ -66,7 +66,7 @@ Bấm **Save, rebuild, and deploy**.
 
 ## Khôi phục dữ liệu cũ (khi lỡ tay)
 
-Mở https://gist.github.com → Gist *GD HOME - du lieu lich tien do* → tab **Revisions** → xem / copy lại phiên bản trước. Mỗi tài khoản Gmail là 1 file `user-<email>.json`; dữ liệu chung là `data.json`.
+Mở https://gist.github.com → Gist *GD HOME - du lieu lich tien do (v2)* → tab **Revisions** → xem / copy lại phiên bản trước. Mỗi tài khoản Gmail là 1 file `user-<email>.json`; dữ liệu chung là `data.json`.
 
 ## Bật đăng nhập Gmail trên máy nội bộ (không bắt buộc)
 

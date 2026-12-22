@@ -90,6 +90,7 @@
     else S.toast('Đã thêm vào “' + zone.name + '”');
     render(); save();
   });
+  document.addEventListener('gd-reply-reload', render);
   // Mở mục Ghi chú chung ở cột menu: ẩn phần mẫu trả lời
   document.getElementById('mt-nav').addEventListener('click', event => {
     const b = event.target.closest('button[data-kho]');

@@ -31,6 +31,7 @@ const {
 } = require('./object-storage');
 
 const { MaterialAssets,maxImageBytes } = require('./material-assets');
+const { MaterialStore } = require('./materials');
 
 const MIME_MAP = {
   '.pdf': 'application/pdf',
@@ -63,6 +64,23 @@ function defaultProjectRecord(projectId) {
     }
   };
 }
+
+// Ghi Chốt mã / Lịch từ trang Dự án: đi chung hàng đợi với chính 2 trang đó, không thì bản ghi sau đè mất bản trước
+const editMaterials = (store, dataKey, edit) => new MaterialStore(store, dataKey).update(undefined, data => {
+  edit(data);
+  data._updatedAt = new Date().toISOString();
+});
+const pushSchedule = (store, dataKey, defaultSchedule, projectId, quoteItems, buildingType) => withScheduleWrite(dataKey, async () => {
+  const schedule = (await store.get(dataKey)) || (defaultSchedule ? defaultSchedule() : {});
+  const proposal = generateScheduleProposal(projectId, quoteItems, schedule.calendars || [], buildingType);
+  schedule.calendars ||= [];
+  if (!schedule.calendars.some(c => c.id === proposal.calendar.id)) schedule.calendars.push(proposal.calendar);
+  schedule.tasks = [...(schedule.tasks || []), ...proposal.tasks];
+  schedule._version = (schedule._version || 0) + 1;
+  schedule._updatedAt = new Date().toISOString();
+  await store.put(dataKey, schedule);
+  return proposal;
+});
 
 class ProjectHubStore {
   constructor(store, dataKey) {
@@ -1172,17 +1190,7 @@ async function executeProjectReview({
   if (autoPush) {
     if (onProgress) onProgress({ step: 'Đang tự động đẩy đề xuất sang Tiến độ & Chốt mã...', percent: 95 });
     try {
-      const schedule = (await store.get(dataKey)) || (defaultSchedule ? defaultSchedule() : { calendars: [], tasks: [] });
-      const schedProposal = generateScheduleProposal(projectId, record.quoteItems || [], schedule.calendars || [], buildingType);
-      schedule.calendars ||= [];
-      if (!schedule.calendars.some(c => c.id === schedProposal.calendar.id)) {
-        schedule.calendars.push(schedProposal.calendar);
-      }
-      schedule.tasks ||= [];
-      schedule.tasks.push(...schedProposal.tasks);
-      schedule._version = (schedule._version || 0) + 1;
-      schedule._updatedAt = new Date().toISOString();
-      await store.put(dataKey, schedule);
+      const schedProposal = await pushSchedule(store, dataKey, defaultSchedule, projectId, record.quoteItems || [], buildingType);
 
       await hubStore.saveProject(projectId, rec => {
         rec.pushLinks ||= {};
@@ -1199,9 +1207,6 @@ async function executeProjectReview({
     }
 
     try {
-      const matKey = 'mat-v1-' + crypto.createHash('sha256').update(dataKey).digest('hex');
-      const matData = (await store.get(matKey)) || { _version: 0, sheets: [] };
-      matData.sheets ||= [];
       const matProposal = generateMaterialsProposal(record.quoteItems || [], buildingType);
       const newSheet = {
         id: 'sheet_' + crypto.randomUUID().slice(0, 10),
@@ -1210,10 +1215,7 @@ async function executeProjectReview({
         createdAt: new Date().toISOString(),
         groups: matProposal.groups
       };
-      matData.sheets.push(newSheet);
-      matData._version = (matData._version || 0) + 1;
-      matData._updatedAt = new Date().toISOString();
-      await store.put(matKey, matData);
+      await editMaterials(store, dataKey, data => { data.sheets.push(newSheet); });
 
       await hubStore.saveProject(projectId, rec => {
         rec.pushLinks ||= {};
@@ -1919,94 +1921,89 @@ async function handleProjectHub(req, urlPath, { res, store, dataKey, readJsonBod
       return sendJson(res, 400, { success: false, message: 'Thiếu projectId hoặc assetKey.' });
     }
 
-    const matKey = 'mat-v1-' + crypto.createHash('sha256').update(dataKey).digest('hex');
-    const matData = (await store.get(matKey)) || { _version: 0, sheets: [] };
-    matData.sheets ||= [];
-
-    let sheet = sheetId ? matData.sheets.find(s => s.id === sheetId) : null;
-    if (!sheet) {
-      sheet = matData.sheets.find(s => s.projectId === projectId) || matData.sheets[0];
-    }
-
-    if (!sheet) {
-      sheet = {
-        id: 'sheet_' + crypto.randomUUID().slice(0, 10),
-        title: `Chốt mã vật liệu - Dự án`,
-        projectId,
-        createdAt: new Date().toISOString(),
-        groups: []
-      };
-      matData.sheets.push(sheet);
-    }
-
-    sheet.groups ||= [];
+    let sheet, assignedCount = 0;
     const cleanImgName = assetKey.replace(/^render-/, '');
-    let assignedCount = 0;
+    await editMaterials(store, dataKey, matData => {
+      sheet = sheetId ? matData.sheets.find(s => s.id === sheetId) : null;
+      if (!sheet) {
+        sheet = matData.sheets.find(s => s.projectId === projectId) || matData.sheets[0];
+      }
 
-    if (rowId) {
-      for (const grp of sheet.groups) {
-        const r = (grp.rows || []).find(row => row.id === rowId);
-        if (r) {
-          r.render = Array.isArray(r.render) ? r.render : (r.render ? [r.render] : []);
-          if (!r.render.includes(cleanImgName)) {
-            r.render.push(cleanImgName);
-            assignedCount++;
-          }
-          break;
-        }
+      if (!sheet) {
+        sheet = {
+          id: 'sheet_' + crypto.randomUUID().slice(0, 10),
+          title: `Chốt mã vật liệu - Dự án`,
+          projectId,
+          createdAt: new Date().toISOString(),
+          groups: []
+        };
+        matData.sheets.push(sheet);
       }
-    } else if (groupName) {
-      let grp = sheet.groups.find(g => g.name === groupName);
-      if (!grp) {
-        grp = { id: 'grp_' + crypto.randomUUID().slice(0, 8), name: groupName, rows: [] };
-        sheet.groups.push(grp);
-      }
-      grp.rows ||= [];
-      if (grp.rows.length === 0) {
-        grp.rows.push({
-          id: 'row_' + crypto.randomUUID().slice(0, 8),
-          name: groupName,
-          render: [cleanImgName],
-          options: [{ images: [] }, { images: [] }, { images: [] }]
-        });
-        assignedCount++;
-      } else {
-        for (const r of grp.rows) {
-          r.render = Array.isArray(r.render) ? r.render : (r.render ? [r.render] : []);
-          if (!r.render.includes(cleanImgName)) {
-            r.render.push(cleanImgName);
-            assignedCount++;
+
+      sheet.groups ||= [];
+
+      if (rowId) {
+        for (const grp of sheet.groups) {
+          const r = (grp.rows || []).find(row => row.id === rowId);
+          if (r) {
+            r.render = Array.isArray(r.render) ? r.render : (r.render ? [r.render] : []);
+            if (!r.render.includes(cleanImgName)) {
+              r.render.push(cleanImgName);
+              assignedCount++;
+            }
+            break;
           }
         }
-      }
-    } else {
-      if (sheet.groups.length === 0) {
-        sheet.groups.push({
-          id: 'grp_1',
-          name: 'Phối cảnh 3D',
-          rows: [{
-            id: 'row_1',
-            name: 'Phối cảnh 3D tổng thể',
+      } else if (groupName) {
+        let grp = sheet.groups.find(g => g.name === groupName);
+        if (!grp) {
+          grp = { id: 'grp_' + crypto.randomUUID().slice(0, 8), name: groupName, rows: [] };
+          sheet.groups.push(grp);
+        }
+        grp.rows ||= [];
+        if (grp.rows.length === 0) {
+          grp.rows.push({
+            id: 'row_' + crypto.randomUUID().slice(0, 8),
+            name: groupName,
             render: [cleanImgName],
-            options: [{ images: [] }]
-          }]
-        });
-        assignedCount++;
+            options: [{ images: [] }, { images: [] }, { images: [] }]
+          });
+          assignedCount++;
+        } else {
+          for (const r of grp.rows) {
+            r.render = Array.isArray(r.render) ? r.render : (r.render ? [r.render] : []);
+            if (!r.render.includes(cleanImgName)) {
+              r.render.push(cleanImgName);
+              assignedCount++;
+            }
+          }
+        }
       } else {
-        const firstRow = sheet.groups[0].rows?.[0];
-        if (firstRow) {
-          firstRow.render = Array.isArray(firstRow.render) ? firstRow.render : [];
-          if (!firstRow.render.includes(cleanImgName)) {
-            firstRow.render.push(cleanImgName);
-            assignedCount++;
+        if (sheet.groups.length === 0) {
+          sheet.groups.push({
+            id: 'grp_1',
+            name: 'Phối cảnh 3D',
+            rows: [{
+              id: 'row_1',
+              name: 'Phối cảnh 3D tổng thể',
+              render: [cleanImgName],
+              options: [{ images: [] }]
+            }]
+          });
+          assignedCount++;
+        } else {
+          const firstRow = sheet.groups[0].rows?.[0];
+          if (firstRow) {
+            firstRow.render = Array.isArray(firstRow.render) ? firstRow.render : [];
+            if (!firstRow.render.includes(cleanImgName)) {
+              firstRow.render.push(cleanImgName);
+              assignedCount++;
+            }
           }
         }
       }
-    }
 
-    matData._version = (matData._version || 0) + 1;
-    matData._updatedAt = new Date().toISOString();
-    await store.put(matKey, matData);
+    });
 
     return sendJson(res, 200, {
       success: true,
@@ -2040,21 +2037,10 @@ async function handleProjectHub(req, urlPath, { res, store, dataKey, readJsonBod
     if (!projectId) return sendJson(res, 400, { success: false, message: 'Thiếu projectId.' });
 
     const record = await hubStore.getProject(projectId);
-    const schedule = (await store.get(dataKey)) || defaultSchedule();
-    const proposal = generateScheduleProposal(projectId, record.quoteItems || [], schedule.calendars || []);
+    const proposal = apply ? await pushSchedule(store, dataKey, defaultSchedule, projectId, record.quoteItems || [])
+      : generateScheduleProposal(projectId, record.quoteItems || [], (await store.get(dataKey))?.calendars || []);
 
     if (apply) {
-      schedule.calendars ||= [];
-      if (!schedule.calendars.some(c => c.id === proposal.calendar.id)) {
-        schedule.calendars.push(proposal.calendar);
-      }
-      schedule.tasks ||= [];
-      // Thêm các tasks mới
-      schedule.tasks.push(...proposal.tasks);
-      schedule._version = (schedule._version || 0) + 1;
-      schedule._updatedAt = new Date().toISOString();
-      await store.put(dataKey, schedule);
-
       await hubStore.saveProject(projectId, rec => {
         rec.pushLinks ||= {};
         rec.pushLinks.schedule = {
@@ -2078,10 +2064,6 @@ async function handleProjectHub(req, urlPath, { res, store, dataKey, readJsonBod
     const proposal = generateMaterialsProposal(record.quoteItems || []);
 
     if (apply) {
-      const matKey = 'mat-v1-' + crypto.createHash('sha256').update(dataKey).digest('hex');
-      const matData = (await store.get(matKey)) || { _version: 0, sheets: [] };
-      matData.sheets ||= [];
-
       const newSheet = {
         id: 'sheet_' + crypto.randomUUID().slice(0, 10),
         title: sheetTitle || `Chốt mã vật liệu - Từ Báo giá`,
@@ -2090,10 +2072,7 @@ async function handleProjectHub(req, urlPath, { res, store, dataKey, readJsonBod
         groups: proposal.groups
       };
 
-      matData.sheets.push(newSheet);
-      matData._version = (matData._version || 0) + 1;
-      matData._updatedAt = new Date().toISOString();
-      await store.put(matKey, matData);
+      await editMaterials(store, dataKey, data => { data.sheets.push(newSheet); });
 
       await hubStore.saveProject(projectId, rec => {
         rec.pushLinks ||= {};

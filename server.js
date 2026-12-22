@@ -52,6 +52,8 @@ const MAX_BODY_BYTES = 10 * 1024 * 1024;
 const GITHUB_TOKEN = (process.env.GIST_TOKEN || '').trim(); // dùng tên riêng để không trùng biến GITHUB_TOKEN của công cụ khác
 const GIST_ID_ENV = (process.env.GIST_ID || '').trim();
 const GIST_DESC = 'GD HOME - du lieu lich tien do';
+// Kho mới từ 23/12/2026: mã kho cũ từng lộ ở /api/health nên server tự chép sang kho này (GistStore.moveToNewGist)
+const GIST_DESC_NEW = GIST_DESC + ' (v2)';
 const GOOGLE_CLIENT_ID = (process.env.GOOGLE_CLIENT_ID || '').trim();
 const ALLOWED_EMAILS = (process.env.ALLOWED_EMAILS || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
 // Quản trị trang chủ (ảnh bìa). Bỏ trống = email đầu trong ALLOWED_EMAILS, hoặc người đặt ảnh bìa đầu tiên.
@@ -169,14 +171,14 @@ const GIST_INIT_BUDGET_MS = 60000;
 const MATERIAL_GAP_MS = 2000;
 const GIST_MIRROR = 'gist-mirror/';
 
-async function gistRequest(url,options,deadline = Infinity) {
+async function gistRequest(url,{timeoutMs = GIST_TIMEOUT_MS,...options},deadline = Infinity) {
   // Creating a Gist is not idempotent. The next init searches by description before trying again.
   const attempts = options.method === 'POST' ? 1 : 3;
   for (let attempt = 0; attempt < attempts; attempt++) {
     const remaining = Math.floor(deadline-performance.now());
     if (remaining <= 0) throw new Error('Hết thời gian kết nối GitHub Gist.');
     try {
-      const response = await fetch(url,{...options,signal:AbortSignal.timeout(Math.min(remaining,GIST_TIMEOUT_MS))});
+      const response = await fetch(url,{...options,signal:AbortSignal.timeout(Math.min(remaining,timeoutMs))});
       const body = await response.text();
       if (response.ok) return body;
       // Hết hạn mức API GitHub (5000 lượt/giờ): thử lại ngay cũng vô ích, báo kèm giờ mở lại
@@ -209,10 +211,12 @@ class GistStore {
     this.lastPatchAt = 0;
     this.mirrorDirty = new Set();   // tệp đổi từ lần chép dự phòng B2 gần nhất
     this.objects = { ready: objectStorageReady, put: putObject, get: getObject };
+    this.oldGist = false;           // đang dùng kho cũ (mã đã lộ), cần chuyển
+    this.patching = new Set();      // lượt PATCH của Chốt mã đang gửi
   }
-  async api(method,url,body,deadline) {
+  async api(method,url,body,deadline,timeoutMs) {
     const text = await gistRequest(`https://api.github.com${url}`,{
-      method,
+      method, timeoutMs,
       headers: {
         Authorization: `Bearer ${this.token}`,
         Accept: 'application/vnd.github+json',
@@ -227,45 +231,25 @@ class GistStore {
   async init() {
     await this.local.init();
     const deadline = performance.now()+GIST_INIT_BUDGET_MS;
-    if (!this.gistId) {
-      // Tìm Gist cũ theo mô tả (để không phải cấu hình GIST_ID)
-      for (let page = 1; page <= 5 && !this.gistId; page++) {
-        const list = await this.api('GET', `/gists?per_page=100&page=${page}`,undefined,deadline);
-        const found = (list || []).find(g => g.description === GIST_DESC);
-        if (found) this.gistId = found.id;
-        if (!list || list.length < 100) break;
-      }
-    }
+    try { this.gistId = await this.locate(deadline); }
+    catch (error) { return this.openMirror(error); }
     if (!this.gistId) {
       // Tạo Gist bí mật mới, lấy dữ liệu data.json đang có trên máy làm dữ liệu ban đầu
       let seed = null;
       try { seed = await this.local.get(SHARED_KEY); } catch (e) { seed = null; }
       const created = await this.api('POST', '/gists', {
-        description: GIST_DESC,
+        description: GIST_DESC_NEW,
         public: false,
         files: { 'data.json': { content: JSON.stringify(seed || defaultData(), null, 2) } }
       },deadline);
       this.gistId = created.id;
-      console.log(`- Đã tạo Gist bí mật mới để lưu dữ liệu: ${this.gistId}`);
+      console.log('- Đã tạo Gist bí mật mới để lưu dữ liệu.');
     }
     let gist;
     try { gist = await this.api('GET', `/gists/${this.gistId}`,undefined,deadline); }
-    catch (error) {
-      // GitHub khoá (hết hạn mức) / sập lúc server khởi động: mở từ bản chép trên B2 (ghi khi tắt server và mỗi 10 phút),
-      // không đẩy lên Gist tới khi GitHub mở lại. Lỗi khác (mạng chập chờn) thì để connectStore thử lại.
-      if (!(error.rateLimited || error.upstreamStatus >= 500) || !this.objects.ready()) throw error;
-      const at = await this.loadMirror().catch(() => { throw error; });
-      this.blockedUntil = error.resetAt || Date.now() + 5 * 60000;
-      this.lastError = `Đang chạy từ bản dự phòng B2 (${at}) vì GitHub lỗi: ${error.message}`;
-      console.error('[GIST]', this.lastError);
-      if (this.dirty.size) this.schedule(this.blockedUntil - Date.now() + 2000);
-      return;
-    }
-    for (const [name, file] of Object.entries(gist.files || {})) {
-      let content = file.content;
-      if (file.truncated && file.raw_url) {
-        content = await gistRequest(file.raw_url,{method:'GET',headers:{Authorization:`Bearer ${this.token}`}},deadline);
-      }
+    catch (error) { return this.openMirror(error); }
+    this.oldGist = 'description' in gist && gist.description !== GIST_DESC_NEW;
+    for (const [name, content] of Object.entries(await this.contents(gist,deadline))) {
       try {
         this.cache.set(name, parseData(content, `Gist/${name}`));
       } catch (e) {
@@ -274,6 +258,85 @@ class GistStore {
     }
     this.lastSyncAt = new Date().toISOString();
     this.cache.forEach((value, name) => this.mirrorDirty.add(name));   // mỗi lần khởi động chép đủ 1 lượt sang B2
+  }
+  // Tìm kho: ưu tiên kho mới (v2); kho cũ (GIST_ID hoặc theo mô tả) chỉ dùng khi chưa có v2 hoặc còn được ghi sau v2 (lần chuyển kho dở dang)
+  async locate(deadline) {
+    const env = this.gistId, found = [];
+    for (let page = 1; page <= 5; page++) {
+      const list = await this.api('GET', `/gists?per_page=100&page=${page}`,undefined,deadline);
+      if (!Array.isArray(list)) break;
+      found.push(...list);
+      if (list.length < 100) break;
+    }
+    const at = g => Date.parse(g.updated_at) || 0;
+    const moved = found.filter(g => g.description === GIST_DESC_NEW).sort((a,b) => at(b) - at(a))[0];
+    const old = found.find(g => env ? g.id === env : g.description === GIST_DESC);
+    return (moved && (!old || at(moved) >= at(old)) ? moved.id : env || old?.id) || '';
+  }
+  async contents(gist,deadline) {
+    const out = {};
+    for (const [name, file] of Object.entries(gist.files || {})) {
+      out[name] = file.truncated && file.raw_url
+        ? await gistRequest(file.raw_url,{method:'GET',headers:{Authorization:`Bearer ${this.token}`}},deadline) : file.content;
+    }
+    return out;
+  }
+  // Chép toàn bộ sang Gist bí mật mới rồi dùng Gist đó. Hỏng ở bước nào thì vẫn dùng kho cũ, lần khởi động sau làm lại.
+  // Không tự xoá kho cũ: anh Đức xoá tay trên gist.github.com sau khi kiểm tra.
+  async moveToNewGist() {
+    if (!this.oldGist) return false;
+    while (this.dirty.size || this.flushing || this.patching.size) {
+      if (this.blockedUntil > Date.now()) return false;
+      await Promise.allSettled([...this.patching]);
+      await this.flush();
+      if (this.lastError) return false;
+    }
+    let ok = false;
+    // Giữ chỗ như một lượt gửi: mọi lần lưu trong lúc chuyển đều chờ xong mới đẩy (vào kho đang dùng sau đó)
+    this.flushing = this.copyGist().then(() => { ok = true; },error => console.error('[GIST] Chưa chuyển được sang kho mới:',error.message))
+      .finally(() => { this.flushing = null; if (this.dirty.size) this.schedule(1500); });
+    await this.flushing;
+    return ok;
+  }
+  async copyGist() {
+    const deadline = performance.now() + 4 * 60000;
+    const old = await this.api('GET', `/gists/${this.gistId}`,undefined,deadline);
+    const files = await this.contents(old,deadline), names = Object.keys(files);
+    if (!names.length) throw new Error('kho cũ không có tệp nào');
+    const created = await this.api('POST', '/gists', {
+      description: GIST_DESC + ' (đang chép)', public: false,
+      files: Object.fromEntries(names.map(name => [name,{ content: files[name] }]))
+    },deadline,90000);
+    try {
+      const copy = await this.api('GET', `/gists/${created.id}`,undefined,deadline);
+      const got = await this.contents(copy,deadline);
+      const missing = names.filter(name => got[name] !== files[name]);
+      if (missing.length) throw new Error(missing.length + ' tệp chép không khớp');
+    } catch (error) {
+      await this.api('DELETE', `/gists/${created.id}`).catch(() => {});   // bản chép dở do chính server vừa tạo
+      throw error;
+    }
+    await this.api('PATCH', `/gists/${created.id}`, { description: GIST_DESC_NEW },deadline);
+    // Kho cũ có thể vừa nhận bản mới hơn từ server cũ (lúc Render thay phiên bản): lấy theo kho, trừ tệp đang chờ gửi
+    for (const name of names) if (!this.dirty.has(name)) {
+      try { this.cache.set(name, parseData(files[name], `Gist/${name}`)); } catch (e) { console.error('[GIST]', e.message); }
+    }
+    this.gistId = created.id;
+    this.oldGist = false;
+    this.lastSyncAt = new Date().toISOString();
+    console.log('[GIST] Đã chuyển ' + names.length + ' tệp sang kho mới.');
+    this.cache.forEach((value,name) => this.mirrorDirty.add(name));
+  }
+  // GitHub khoá (hết hạn mức) / sập lúc server khởi động: mở từ bản chép trên B2 (ghi khi tắt server và mỗi 10 phút),
+  // không đẩy lên Gist tới khi GitHub mở lại. Lỗi khác (mạng chập chờn) thì để connectStore thử lại.
+  async openMirror(error) {
+    if (!(error.rateLimited || error.upstreamStatus >= 500) || !this.objects.ready()) throw error;
+    const at = await this.loadMirror().catch(() => { throw error; });
+    if (!this.gistId) throw error;   // chưa biết kho nào để đẩy lại: chờ GitHub mở
+    this.blockedUntil = error.resetAt || Date.now() + 5 * 60000;
+    this.lastError = `Đang chạy từ bản dự phòng B2 (${at}) vì GitHub lỗi: ${error.message}`;
+    console.error('[GIST]', this.lastError);
+    if (this.dirty.size) this.schedule(this.blockedUntil - Date.now() + 2000);
   }
   // Bản chép Gist trên B2: dùng khi GitHub khoá đúng lúc server khởi động
   async mirror() {
@@ -284,7 +347,7 @@ class GistStore {
       for (const name of names) if (this.cache.has(name)) {
         await this.objects.put(GIST_MIRROR + name, Buffer.from(JSON.stringify(this.cache.get(name))), 'application/json', { timeout: 20000 });
       }
-      await this.objects.put(GIST_MIRROR + '_index.json', Buffer.from(JSON.stringify({ at: new Date().toISOString(), files: [...this.cache.keys()], pending: [...this.dirty] })),
+      await this.objects.put(GIST_MIRROR + '_index.json', Buffer.from(JSON.stringify({ at: new Date().toISOString(), gistId: this.gistId, files: [...this.cache.keys()], pending: [...this.dirty] })),
         'application/json', { timeout: 20000 });
     } catch (error) {
       names.forEach(name => this.mirrorDirty.add(name));
@@ -297,6 +360,7 @@ class GistStore {
       try { this.cache.set(name, parseData((await this.objects.get(GIST_MIRROR + name, { timeout: 20000 })).buf.toString('utf8'), `B2/${name}`)); }
       catch (error) { if (error.status !== 404) throw error; }
     }
+    if (index.gistId) this.gistId = index.gistId;   // kho dùng gần nhất (có thể đã chuyển kho)
     // Phần lúc tắt máy chưa lên được Gist: đẩy lên khi GitHub mở lại (các tệp khác Gist đã có bản mới nhất)
     for (const name of index.pending || []) if (this.cache.has(name)) this.dirty.add(name);
     return index.at;
@@ -325,7 +389,7 @@ class GistStore {
     if (this.blockedUntil > Date.now()) return this.queueUntilReset(writes);
     const gap = this.lastPatchAt + MATERIAL_GAP_MS - Date.now();
     if (gap > 0) await new Promise(resolve => setTimeout(resolve, gap));
-    if (this.flushing) await this.flushing;
+    while (this.flushing) await this.flushing;
     if (this.blockedUntil > Date.now()) return this.queueUntilReset(writes);
     const names = writes.map(([key]) => fileNameForKey(key));
     // Gửi kèm các tệp khác đang chờ (Lịch, thư viện…) trong cùng 1 lần gọi
@@ -334,8 +398,10 @@ class GistStore {
       .map(name => [name, { content: JSON.stringify(this.cache.get(name), null, 2) }]));
     writes.forEach(([key,data]) => { files[fileNameForKey(key)] = { content: JSON.stringify(data, null, 2) }; });
     this.lastPatchAt = Date.now();
+    const patch = this.api('PATCH', `/gists/${this.gistId}`, { files });
+    this.patching.add(patch);
     try {
-      await this.api('PATCH', `/gists/${this.gistId}`, { files });
+      await patch;
       this.blockedUntil = 0;
       this.lastSyncAt = new Date().toISOString();
     } catch (error) {
@@ -347,7 +413,7 @@ class GistStore {
       }
       if (pending.length) this.schedule(1500);
       throw Object.assign(new Error('Chưa lưu được Chốt mã lên GitHub Gist. Thử lại.'), { status: 503 });
-    }
+    } finally { this.patching.delete(patch); }
     for (const [key,data] of writes) {
       this.cache.set(fileNameForKey(key), JSON.parse(JSON.stringify(data)));
       this.mirrorDirty.add(fileNameForKey(key));
@@ -386,7 +452,9 @@ class GistStore {
     return this.flushing;
   }
   info() {
-    return { storage: 'gist', gistId: this.gistId, pending: this.dirty.size, lastSyncAt: this.lastSyncAt, lastError: this.lastError,
+    // /api/health mở công khai: ai có mã Gist là đọc được toàn bộ dữ liệu, nên không bao giờ trả mã ra ngoài
+    return { storage: 'gist', movedGist: !this.oldGist, pending: this.dirty.size, lastSyncAt: this.lastSyncAt,
+      lastError: this.lastError && String(this.lastError).replaceAll(this.gistId || '\0', '…'),
       ...(this.blockedUntil > Date.now() ? { githubBlockedUntil: new Date(this.blockedUntil).toISOString() } : {}) };
   }
 }
@@ -418,6 +486,8 @@ function connectStore() {
     if (ready.mirror) {
       ready.mirror();
       setInterval(() => ready.mirror(), 10 * 60000).unref();
+      // Chờ 3 phút cho server phiên bản trước (Render) tắt hẳn rồi mới chuyển kho
+      if (ready.oldGist) setTimeout(() => ready.moveToNewGist().catch(error => console.error('[GIST]',error.message)), 3 * 60000).unref();
     }
     if (AUTH_MODE === 'google' && backups.available) {
       const tick = () => backups.tick(ready).catch(() => console.error('[DRIVE] Không chạy được lịch sao lưu.'));

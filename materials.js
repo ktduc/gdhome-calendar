@@ -90,7 +90,7 @@ class MaterialStore {
   }
 
   async get() {
-    const data = await this.store.get(this.key) || blank();
+    const data = {...blank(), ...await this.store.get(this.key)};
     const archive = await this.store.get(this.key + '-rev');
     if (data.archiveCount && (!Array.isArray(archive?.entries) || archive.entries.length < data.archiveCount)) fail(503,'Kho bản phát hành chưa đầy đủ. Thử lại sau khi đồng bộ.');
     if (archive) {

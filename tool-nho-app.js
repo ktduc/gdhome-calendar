@@ -103,14 +103,17 @@
     Shell.saveStatus(byId('save-status'), 'saving');
     saveTimer = setTimeout(post, 700);
   }
-  async function post(force = false) {
+  // nối đuôi: lượt lưu trước chưa xong thì mốc baseAt còn cũ, server sẽ tưởng máy khác vừa sửa
+  let saving = Promise.resolve();
+  const post = () => saving = saving.catch(() => {}).then(() => send());
+  async function send(force = false) {
     try {
       const res = await Shell.api('/api/tool-nho', {method: 'POST', body: {pages: state.doc.pages, lists: state.doc.lists, notes: state.doc.notes, base: state.doc.base, baseAt: state.doc.updatedAt, force}});
       state.doc.updatedAt = res.updatedAt;
       Shell.saveStatus(byId('save-status'), 'saved');
     } catch (error) {
       if (error.status === 409) {
-        if (await Shell.ask({title: 'Các trang đã được sửa ở nơi khác', message: 'Máy hoặc tab khác vừa lưu bản mới hơn. Ghi đè bằng bản trên máy này?\nChọn Huỷ: tải lại bản mới nhất (bỏ thay đổi vừa rồi).', okText: 'Ghi đè', danger: true})) return post(true);
+        if (await Shell.ask({title: 'Các trang đã được sửa ở nơi khác', message: 'Máy hoặc tab khác vừa lưu bản mới hơn. Ghi đè bằng bản trên máy này?\nChọn Huỷ: tải lại bản mới nhất (bỏ thay đổi vừa rồi).', okText: 'Ghi đè', danger: true})) return send(true);
         return load();
       }
       Shell.saveStatus(byId('save-status'), 'error');

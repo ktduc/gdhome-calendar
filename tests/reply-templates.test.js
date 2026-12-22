@@ -76,3 +76,15 @@ test('ghi chú chung: vùng đặt tên, gạch đầu dòng, lọc dữ liệu 
   assert.deepEqual(doc.notes, {zones: [{id: 'z1', name: 'Vùng mới', items: [{id: 'i1', text: 'Ý tưởng'}]}]});
   assert.deepEqual(normalizeDoc({items: []}).notes, {zones: []});
 });
+
+test('mẫu trả lời: máy khác vừa lưu bản mới hơn thì báo 409, không đè im lặng; tab mở từ bản web cũ (chưa gửi mốc) vẫn lưu được', async () => {
+  const kho = new Map(), store = {get: async k => kho.get(k) || null, put: async (k, v) => { kho.set(k, v); }};
+  const call = (method, body) => new Promise(done => require('../reply-templates').handleReplyTemplates({method}, {}, '/api/reply-templates',
+    {store, dataKey: 'a', readJsonBody: async () => body, sendJson: (res, status, data) => done({status, data})}));
+  const one = id => [{id, title: id, body: 'x'}];
+  assert.equal((await call('POST', {items: one('may-a'), baseAt: 0})).status, 200);
+  assert.equal((await call('POST', {items: one('may-b'), baseAt: 0})).status, 409);
+  assert.deepEqual((await call('GET')).data.items.map(t => t.id), ['may-a']);
+  assert.equal((await call('POST', {items: one('may-b'), baseAt: 0, force: true})).status, 200);
+  assert.equal((await call('POST', {items: one('tab-cu')})).status, 200);
+});

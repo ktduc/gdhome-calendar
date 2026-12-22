@@ -2765,10 +2765,12 @@ cases['mau-tra-loi'] = async page => {
   const copyItem = page.locator('.mt-item',{hasText:'(bản sao)'});
   await copyItem.waitFor();
   await copyItem.click({button:'right'});
+  await page.evaluate(() => { window.GDHomeReply.state.saved.notes = {zones:[{id:'z1',name:'Ý tưởng',items:[]}]}; });
   await page.locator('.mt-menu button',{hasText:'Xoá mẫu'}).click();
   await page.locator('.gd-ask [data-ask=ok]').click();
   await copyItem.waitFor({state:'detached'});
   assert.deepEqual((await saved()).items,[]);
+  assert.equal((await saved()).notes.zones[0].name,'Ý tưởng','xoá mẫu không được xoá theo Ghi chú chung');
   // Chuột phải nhóm: menu 3 mục; ý tick chọn: menu 3 mục
   await page.locator('#mt-groups button[data-g]:not([data-g=""])').first().click({button:'right'});
   assert.equal(await page.locator('.mt-menu button').count(),3);

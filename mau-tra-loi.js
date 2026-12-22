@@ -19,14 +19,22 @@
   const inKho = () => state.list.filter(t => (t.kho || 'khach') === state.kho);
   const groupsOf = () => [...new Set([...D.GROUPS, ...inKho().map(t => t.group)])].filter(g => inKho().some(t => t.group === g));
 
-  async function persist() {
+  let saving = Promise.resolve();
+  const persist = force => saving = saving.catch(() => {}).then(() => send(force));   // nối đuôi: lượt trước chưa xong thì mốc baseAt còn cũ
+  async function send(force = false) {
     S.saveStatus(status(), 'saving');
     try {
-      state.saved = await S.api('/api/reply-templates', {method: 'POST', body: state.saved});
+      const res = await S.api('/api/reply-templates', {method: 'POST', body: {...state.saved, baseAt: state.saved.updatedAt || 0, force}});
+      state.saved.updatedAt = res.updatedAt;
       rebuild();
       S.saveStatus(status(), 'saved');
       return true;
     } catch (error) {
+      if (error.status === 409) {
+        if (await S.ask({title: 'Dữ liệu đã được sửa ở nơi khác', message: 'Máy hoặc tab khác vừa lưu bản mới hơn. Ghi đè bằng bản trên máy này?\nChọn Huỷ: tải lại bản mới nhất (bỏ thay đổi vừa làm).', okText: 'Ghi đè', danger: true})) return send(true);
+        await load(); renderAll(); document.dispatchEvent(new Event('gd-reply-reload'));
+        return false;
+      }
       S.saveStatus(status(), 'error', error.message);
       S.toast('Không lưu được: ' + error.message);
       return false;
@@ -146,7 +154,7 @@
     if (name === 'del') {
       const ok = await S.confirm({title: 'Xoá mẫu', message: 'Xoá mẫu “' + t.title + '”?' + (t._base ? ' Mẫu gốc có thể khôi phục lại.' : ''), okText: 'Xoá', danger: true});
       if (!ok) return;
-      state.saved = {items: state.saved.items.filter(x => x.id !== t.id),
+      state.saved = {...state.saved, items: state.saved.items.filter(x => x.id !== t.id),
         deleted: t._base ? [...new Set([...state.saved.deleted, t.id])] : state.saved.deleted};
       if (await persist()) { state.sel = ''; renderAll(); S.toast('Đã xoá mẫu'); }
     }
@@ -197,7 +205,7 @@
     const ok = await S.confirm({title: 'Xoá nhóm', message: 'Xoá nhóm “' + g + '” cùng ' + rows.length + ' mẫu trong nhóm? Mẫu gốc có thể khôi phục lại.', okText: 'Xoá nhóm', danger: true});
     if (!ok) return;
     const ids = new Set(rows.map(t => t.id));
-    state.saved = {items: state.saved.items.filter(x => !ids.has(x.id)),
+    state.saved = {...state.saved, items: state.saved.items.filter(x => !ids.has(x.id)),
       deleted: [...new Set([...state.saved.deleted, ...rows.filter(t => t._base).map(t => t.id)])]};
     if (await persist()) { if (state.group === g) state.group = ''; if (ids.has(state.sel)) state.sel = ''; renderAll(); S.toast('Đã xoá nhóm'); }
   }
@@ -303,12 +311,16 @@
     });
   }
 
+  async function load() {
+    try { state.saved = await S.api('/api/reply-templates'); S.saveStatus(status(), 'saved'); }
+    catch (error) { S.saveStatus(status(), 'error', error.message); S.toast('Chưa tải được mẫu đã sửa: ' + error.message); }
+    rebuild();
+  }
+
   async function init() {
     byId('mt-ten').value = state.ten; byId('mt-duan').value = state.du_an;
     bind();
-    try { state.saved = await S.api('/api/reply-templates'); }
-    catch (error) { S.saveStatus(status(), 'error', error.message); S.toast('Chưa tải được mẫu đã sửa: ' + error.message); }
-    rebuild();
+    await load();
     state.sel = inKho()[0]?.id || '';
     renderAll();
   }

@@ -3,6 +3,7 @@ node_modules/
 *.log
 backups/
 *.tmp
+data.json
 user-*.json
 _backup*/
 assets/

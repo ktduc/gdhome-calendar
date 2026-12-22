@@ -207,14 +207,14 @@ const AppState = {
   showLunarDates: _initDefaults.showLunarDates,
   daysOffConfig: { ..._initDefaults.daysOffConfig },
   projectOwners: [
-    { id: 'owner-1', name: 'A DŨNG VŨ YÊN - HẢI PHÒNG', collapsed: false }
+    { id: 'owner-1', name: 'DỰ ÁN MẪU', collapsed: false }
   ],
   calendars: [
     {
       id: 'cal-1',
       ownerId: 'owner-1',
-      name: 'A DŨNG VŨ YÊN - HẢI PHÒNG',
-      customerName: 'A DŨNG VŨ YÊN - HẢI PHÒNG',
+      name: 'DỰ ÁN MẪU',
+      customerName: 'DỰ ÁN MẪU',
       color: '#cc0000',
       visible: true
     },
@@ -232,7 +232,7 @@ const AppState = {
     {
       id: 'task-1',
       calendarId: 'cal-1',
-      title: '3D - A DŨNG VŨ YÊN - HẢI PHÒNG',
+      title: '3D - DỰ ÁN MẪU',
       startDate: '2026-06-22',
       endDate: '2026-07-23',
       color: '#cc0000',
@@ -243,7 +243,7 @@ const AppState = {
     {
       id: 'task-2',
       calendarId: 'cal-1',
-      title: 'CHỈNH SỬA 3D - A DŨNG VŨ YÊN - HẢI PHÒNG',
+      title: 'CHỈNH SỬA 3D - DỰ ÁN MẪU',
       startDate: '2026-07-24',
       endDate: '2026-08-08',
       color: '#f57c00',
@@ -254,7 +254,7 @@ const AppState = {
     {
       id: 'task-3',
       calendarId: 'cal-1',
-      title: 'HSKT - A DŨNG VŨ YÊN - HẢI PHÒNG',
+      title: 'HSKT - DỰ ÁN MẪU',
       startDate: '2026-08-10',
       endDate: '2026-08-29',
       color: '#2e7d32',
@@ -276,7 +276,7 @@ const AppState = {
     {
       id: 'task-6',
       calendarId: 'cal-1',
-      title: 'HSKT - A DŨNG VŨ YÊN - HẢI PHÒNG',
+      title: 'HSKT - DỰ ÁN MẪU',
       startDate: '2026-09-03',
       endDate: '2026-09-04',
       color: '#2e7d32',
@@ -638,7 +638,7 @@ function normalizeAppState() {
   if (!Array.isArray(AppState.projectOwners) || AppState.projectOwners.length === 0) {
     const firstCalName = Array.isArray(AppState.calendars) && AppState.calendars[0] && AppState.calendars[0].name && AppState.calendars[0].name !== 'CHƯA ĐẶT TÊN KHÁCH HÀNG'
       ? AppState.calendars[0].name.trim()
-      : 'A DŨNG VŨ YÊN - HẢI PHÒNG';
+      : 'DỰ ÁN MẪU';
     AppState.projectOwners = [
       { id: 'owner-1', name: firstCalName, collapsed: false }
     ];
@@ -658,7 +658,7 @@ function normalizeAppState() {
 
   if (!Array.isArray(AppState.calendars) || AppState.calendars.length === 0) {
     AppState.calendars = [
-      { id: 'cal-1', ownerId: defaultOwnerId, name: 'A DŨNG VŨ YÊN - HẢI PHÒNG', customerName: 'A DŨNG VŨ YÊN - HẢI PHÒNG', color: '#cc0000', visible: true },
+      { id: 'cal-1', ownerId: defaultOwnerId, name: 'DỰ ÁN MẪU', customerName: 'DỰ ÁN MẪU', color: '#cc0000', visible: true },
       { id: 'cal-2', ownerId: defaultOwnerId, name: 'LỊCH CÔNG VIỆC CHUNG', customerName: 'LỊCH CÔNG VIỆC CHUNG', color: '#2e7d32', visible: true }
     ];
   }

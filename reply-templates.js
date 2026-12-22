@@ -23,7 +23,7 @@ function normalizeDoc(body) {
   const items = (Array.isArray(body?.items) ? body.items : []).slice(0, MAX_TEMPLATES).map(normalizeTemplate)
     .filter(t => t && !seen.has(t.id) && seen.add(t.id));
   const deleted = [...new Set((Array.isArray(body?.deleted) ? body.deleted : []).filter(id => ID.test(String(id))))].slice(0, MAX_TEMPLATES);
-  return {items, deleted, notes: normalizeNotes(body?.notes)};
+  return {items, deleted, notes: normalizeNotes(body?.notes), updatedAt: Number(body?.updatedAt) || 0};
 }
 
 // Ghi chú chung: các vùng tự đặt tên, mỗi vùng là danh sách gạch đầu dòng (kho ý tưởng để phân loại sau)
@@ -44,7 +44,10 @@ async function handleReplyTemplates(req, res, urlPath, {store, dataKey, readJson
     if (!Array.isArray(body?.items) || body.items.length > MAX_TEMPLATES) {
       return sendJson(res, 400, {success: false, message: 'Danh sách mẫu không hợp lệ (tối đa ' + MAX_TEMPLATES + ' mẫu).'});
     }
-    const doc = normalizeDoc(body);
+    const cur = normalizeDoc(await store.get(key));
+    // máy / tab khác vừa lưu bản mới hơn -> không ghi đè im lặng
+    if (!body.force && typeof body.baseAt === 'number' && cur.updatedAt > body.baseAt) return sendJson(res, 409, {success: false, message: 'Mẫu vừa được sửa ở máy hoặc tab khác.', updatedAt: cur.updatedAt});
+    const doc = {...normalizeDoc(body), updatedAt: Date.now()};
     await store.put(key, doc);
     return sendJson(res, 200, doc);
   }
