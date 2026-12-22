@@ -121,6 +121,7 @@
       state.projects = S.activeProjects(data.projects, [state.id]).map(p => ({id: p.id, name: p.name || p.id}));   // chỉ dự án đang Thiết kế / Thi công
     } catch (error) { return S.toast('Không tải được danh sách dự án: ' + error.message); }
     byId('sv-project').innerHTML = '<option value="">- Chọn dự án -</option>' + state.projects.map(p => '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>').join('');
+    if (!state.id && state.projects.some(p => p.id === S.project())) { state.id = S.project(); load(); }   // dự án đang chọn ở các trang khác
     byId('sv-project').value = state.id;
     renderList();
   }
@@ -129,7 +130,7 @@
     const b = event.target.closest('button[data-tab]');
     if (b) setTab(b.dataset.tab);
   });
-  byId('sv-project').addEventListener('change', event => { state.id = event.target.value; load(); });
+  byId('sv-project').addEventListener('change', event => { state.id = event.target.value; S.project(state.id); load(); });
   byId('sv-list').addEventListener('click', event => {
     const b = event.target.closest('button[data-id]');
     if (!b) return;

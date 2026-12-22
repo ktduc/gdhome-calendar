@@ -540,7 +540,7 @@ test('Claude Review GĐ11: Kiểm thử 7 mục sửa (AI soát bản vẽ, R2, 
   assert.equal(loadedPdf.getPageCount(), 2);
 
   // Mục 7: Kiểm tra Cap-Nhat-Web-Len-Mang.bat chứa package-lock.json
-  const batContent = await fs.readFile(path.join(__dirname, '..', 'Cap-Nhat-Web-Len-Mang.bat'), 'utf8');
+  const batContent = await fs.readFile(path.join(__dirname, '..', 'docs/cu/Cap-Nhat-Web-Len-Mang.bat'), 'utf8');
   assert.ok(batContent.includes('package-lock.json'), 'Cap-Nhat-Web-Len-Mang.bat phải có package-lock.json');
   assert.ok(batContent.includes('fonts'), 'Cap-Nhat-Web-Len-Mang.bat phải có thư mục fonts');
 

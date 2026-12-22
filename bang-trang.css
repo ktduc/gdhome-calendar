@@ -10,8 +10,8 @@
   --wb-hover: var(--gd-bg-muted);
   --wb-sel: #2563eb;
   --wb-sel-soft: #dbeafe;
-  --wb-accent: #b91c1c;
-  --wb-accent-hover: #991b1b;
+  --wb-accent: var(--gd-primary);
+  --wb-accent-hover: var(--gd-primary-hover);
 }
 [data-theme="dark"] {
   --wb-bg: #181b22;
@@ -931,7 +931,7 @@
 .wb-zoom {
   position: fixed;
   right: 12px;
-  bottom: 12px;
+  bottom: 62px;   /* chừa góc dưới cho nút Việc cần làm */
   display: flex;
   align-items: center;
   gap: 2px;
@@ -971,7 +971,7 @@
 .wb-minimap {
   position: fixed;
   right: 12px;
-  bottom: 62px;
+  bottom: 112px;
   width: 208px;
   height: 136px;
   background: var(--wb-card);
@@ -1149,7 +1149,7 @@
     left: 8px;
     right: 8px;
     top: auto;
-    bottom: 8px;
+    bottom: 58px;   /* trên nút Việc cần làm */
     transform: none;
     flex-direction: row;
     justify-content: space-between;
@@ -1175,7 +1175,7 @@
     left: 8px;
     right: 8px;
     top: auto;
-    bottom: 62px;
+    bottom: 112px;
     transform: none;
     margin: 0 auto;
   }
@@ -1187,14 +1187,14 @@
   }
   .wb-zoom {
     right: 8px;
-    bottom: 62px;
+    bottom: 112px;
     padding: 3px 4px;
   }
   .wb-zoom button { width: 30px; height: 30px; }
   .wb-zoom .wb-zoom-pct { min-width: 44px; font-size: 12px; }
   .wb-minimap {
     right: 8px;
-    bottom: 104px;
+    bottom: 154px;
     width: 164px;
     height: 108px;
   }
@@ -1357,7 +1357,7 @@
   .wb-mode-cards { grid-template-columns: 1fr; }
   /* Đẩy toast lên trên thanh công cụ đáy & thanh zoom ở điện thoại 390px */
   .wb-body .toast-notification {
-    bottom: 108px !important;
+    bottom: 158px !important;
     max-width: calc(100vw - 24px);
   }
 }
@@ -1955,7 +1955,7 @@
 @media (max-width: 768px) {
   .mm-toolbar {
     top: auto;
-    bottom: 8px;
+    bottom: 58px;
     left: 8px;
     right: 8px;
     transform: none;
@@ -1969,7 +1969,7 @@
     top: auto;
     left: 8px;
     right: 8px;
-    bottom: 60px;
+    bottom: 110px;
     width: auto;
     max-height: 54vh;
   }

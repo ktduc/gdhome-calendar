@@ -660,7 +660,10 @@ function assetVersion(rel) {
 }
 function versionAssets(htmlText) {
   // trang nội bộ: nạp sổ trang ngay trước shell.js (menu, quyền đọc từ pages.js) – trang mới không phải thêm tay
-  if (!/src=["']\/?pages\.js/.test(htmlText)) htmlText = htmlText.replace(/<script[^>]*src=["']\/?shell\.js/, m => '<script src="/pages.js"></script>' + m);
+  // + bộ icon nét, để menu và nút mọi trang cùng 1 kiểu biểu tượng
+  for (const src of ['pages.js', 'vendor/lucide-gd.js']) {
+    if (!new RegExp('src=["\']/?' + src.replace('.', '\\.')).test(htmlText)) htmlText = htmlText.replace(/<script[^>]*src=["']\/?shell\.js/, m => `<script src="/${src}"></script>` + m);
+  }
   return htmlText.replace(/((?:src|href)=["'])(\/?)([\w./-]+\.(?:js|css))(?:\?v=[^"']*)?(["'])/g, (all, open, slash, rel, close) => {
     const hash = STATIC_FILES.has(rel) && assetVersion(rel);
     return hash ? `${open}${slash}${rel}?v=${hash}${close}` : all;

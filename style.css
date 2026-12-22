@@ -122,7 +122,7 @@ body {
 }
 
 .btn-google-create svg {
-  color: #cc0000;
+  color: var(--gd-primary);
   width: 22px;
   height: 22px;
 }
@@ -534,7 +534,7 @@ body {
 .customer-name-inline-input {
   font-size: 22px;
   font-weight: 800;
-  color: #b91d14;
+  color: var(--gd-primary);
   letter-spacing: 0.5px;
   text-transform: uppercase;
   border: none;
@@ -566,7 +566,7 @@ body {
 /* Bảng Tiêu đề Thứ (To hơn rõ rệt) */
 .calendar-week-header {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   background-color: #ffffff;
   border-bottom: 1px solid var(--gd-line);
 }
@@ -617,7 +617,7 @@ body {
   right: 0;
   bottom: 0;
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   pointer-events: none;
 }
 
@@ -705,7 +705,7 @@ body {
 }
 
 .lunar-date-label.lunar-first-day {
-  color: #b91d14;
+  color: var(--gd-primary);
   font-weight: 400;
 }
 
@@ -723,7 +723,7 @@ body {
 
 .event-track-row {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   height: 26px;
   position: relative;
 }
@@ -1489,7 +1489,7 @@ body {
 .view-mode-btn.active {
   background-color: #141414;
   border-color: #b91c1c;
-  border-left: 4px solid #cc0000;
+  border-left: 4px solid var(--gd-primary);
   color: #ffffff;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
 }
@@ -1497,7 +1497,7 @@ body {
 #btn-view-calendar.active {
   background-color: #18181b;
   border-color: #b91c1c;
-  border-left: 4px solid #cc0000;
+  border-left: 4px solid var(--gd-primary);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
 }
 
@@ -3022,17 +3022,17 @@ body {
 }
 
 .msp-tr.drop-target-above {
-  box-shadow: inset 0 3px 0 0 #cc0000;
+  box-shadow: inset 0 3px 0 0 var(--gd-primary);
   background-color: #fff1f2 !important;
 }
 
 .msp-tr.drop-target-below {
-  box-shadow: inset 0 -3px 0 0 #cc0000;
+  box-shadow: inset 0 -3px 0 0 var(--gd-primary);
   background-color: #fff1f2 !important;
 }
 
 .msp-tr.drop-target-into {
-  outline: 2px dashed #cc0000;
+  outline: 2px dashed var(--gd-primary);
   outline-offset: -2px;
   background-color: #fef2f2 !important;
 }

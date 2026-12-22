@@ -73,14 +73,13 @@ function renderMaterialApp(selectedProject) {
   if (sheet) return renderEditor();
   byId('material-header-actions').replaceChildren();
   if (byId('save-label')) byId('save-label').hidden = true;
-  const query = new URLSearchParams(location.search);
-  const requested = selectedProject || byId('project-filter')?.value || query.get('project') || materialView.projectId;
+  const requested = selectedProject || byId('project-filter')?.value || GDHomeShell.project() || materialView.projectId;
   const shownProjects = GDHomeShell.activeProjects(materials.projects, [requested]);   // chỉ dự án đang Thiết kế / Thi công
   const projectId = materials.projects.some(p => p.id === requested) ? requested : (shownProjects[0] || materials.projects[0])?.id;
   const inProject = item => item.projectId === projectId || !materials.projects.some(p => p.id === item.projectId);
   const archived = (materials.archivedSheets || []).filter(inProject).sort((a,b) => b.archivedAt-a.archivedAt);
   box().innerHTML = '<div class="panel"><label>Dự án <select id="project-filter">' + GDHomeShell.activeProjects(materials.projects, [projectId]).map(p => option(p.id,p.name,projectId)).join('') +
-    '</select></label> <a class="button" href="/du-an?project=' + encodeURIComponent(projectId || '') + '" title="Mở Hồ sơ dự án & Soát bản vẽ">📁 Hồ sơ dự án</a> <button class="primary" data-action="new">Tạo từ mẫu</button> <button data-action="copy">Sao chép bảng</button> <span id="import-action"></span> <button data-action="notion">Lấy từ Notion</button> <span id="ai-actions"></span></div>' +
+    '</select></label> <a class="button" href="/du-an?project=' + encodeURIComponent(projectId || '') + '" title="Mở Hồ sơ dự án & Soát bản vẽ"><i data-lucide="folder"></i> Hồ sơ dự án</a> <button class="primary" data-action="new">Tạo từ mẫu</button> <button data-action="copy">Sao chép bảng</button> <span id="import-action"></span> <button data-action="notion">Lấy từ Notion</button> <span id="ai-actions"></span></div>' +
     materials.sheets.filter(inProject).map(item => '<article class="material-sheet-list-item"><button data-action="open" data-id="' +
       html(item.id) + '">' + html(item.title) + '</button> <span>' + counts(item) + '</span><button data-action="remove-sheet" data-id="' +
       html(item.id) + '">' + materialSheetRemoveLabel(item) + '</button></article>').join('') +
@@ -93,6 +92,7 @@ function renderMaterialApp(selectedProject) {
     (!materials.projects.length ? '<p>Tạo và lưu dự án trong Tiến độ trước.</p>' : '');
   box().insertAdjacentHTML('beforeend','<dialog id="material-dialog"></dialog>');
   byId('project-filter').onchange = event => {
+    GDHomeShell.project(event.target.value);
     setMaterialView({projectId:event.target.value,sheetId:null});
     renderMaterialApp(event.target.value);
   };
@@ -181,6 +181,7 @@ async function leaveSheet(projectId = sheet.projectId) {
   await flushSave();
   if (dirty || saving) return renderEditor();
   sheet = null;
+  GDHomeShell.project(projectId);
   setMaterialView({projectId,sheetId:null});
   renderMaterialApp(projectId);
 }
@@ -325,6 +326,7 @@ function openSheet(value) {
   const project = materials.projects.find(p => p.id === sheet.projectId);
   sheet.meta = { project:project?.name || '',...sheet.meta,...materials.profiles?.[sheet.projectId] };
   restoreMaterialSheetView(sheet);
+  if (project) GDHomeShell.project(project.id);
   if (sheet.id) setMaterialView({projectId:sheet.projectId,sheetId:sheet.id});
   before = [];
   after = [];
@@ -946,7 +948,7 @@ function openImageCellMenu(anchor, row, group, slot) {
   };
 
   if (slot === 'render') {
-    addItem('🎨', 'Chọn từ phối cảnh 3D', () => {
+    addItem('<i data-lucide="palette"></i>', 'Chọn từ phối cảnh 3D', () => {
       const cell = anchor.closest('.image-cell');
       focusMaterialImageCell(cell);
       openAssetPicker(cell, row, group, slot);
@@ -955,13 +957,13 @@ function openImageCellMenu(anchor, row, group, slot) {
     let pickLabel = 'Chọn từ thư viện';
     if (isWoodGroup(group?.name)) pickLabel = 'Chọn mã gỗ';
     else if (isPaintGroup(group?.name)) pickLabel = 'Chọn màu sơn (Dulux, Jotun)';
-    addItem('🖼', pickLabel, () => {
+    addItem('<i data-lucide="image"></i>', pickLabel, () => {
       const cell = anchor.closest('.image-cell');
       focusMaterialImageCell(cell);
       openAssetPicker(cell, row, group, slot);
     });
     if (isWoodGroup(group?.name) && isPaintGroup(group?.name)) {
-      addItem('🎨','Chọn màu sơn (Dulux, Jotun)',() => {
+      addItem('<i data-lucide="palette"></i>','Chọn màu sơn (Dulux, Jotun)',() => {
         const cell = anchor.closest('.image-cell');
         focusMaterialImageCell(cell);
         GDHomeAssets.pickPaint(cell,{groupName:group.name,onPick:item => libraryPicked(row,slot,item)});
@@ -969,7 +971,7 @@ function openImageCellMenu(anchor, row, group, slot) {
     }
   }
 
-  addItem('⬆', 'Tải ảnh lên…', async () => {
+  addItem('<i data-lucide="upload"></i>', 'Tải ảnh lên…', async () => {
     const files = await GDHomeAssets.filePicker('image/*');
     if (files.length) attachImages(row, slot, files, true).catch(showError);
   });
@@ -981,15 +983,15 @@ function openImageCellMenu(anchor, row, group, slot) {
         list[0] = {...(typeof item === 'string' ? {full:item,thumb:item} : item),display};
       });
     });
-    addItem('🔍', 'Chỉnh vùng nhìn…', async () => {
+    addItem('<i data-lucide="search"></i>', 'Chỉnh vùng nhìn…', async () => {
       const view = await GDHomeAssets.editView(list[0]);
       if (view) modify(() => { setImageView(list, 0, view); }, false);
     });
-    addItem('🗑', 'Xoá ảnh', () => {
+    addItem('<i data-lucide="trash-2"></i>', 'Xoá ảnh', () => {
       modify(() => removeMaterialImage(list,0,pa),true,true);
     }, true);
   } else if (pa?.paint) {
-    addItem('🗑', 'Xoá màu sơn', () => {
+    addItem('<i data-lucide="trash-2"></i>', 'Xoá màu sơn', () => {
       modify(() => {
         pa.paint = null;
         pa.brand = '';
@@ -1007,7 +1009,7 @@ function openImageCellMenu(anchor, row, group, slot) {
     } else {
       addItem('✓', 'Chốt phương án này', () => pick(row, slot));
     }
-    addItem('⚙', 'Chi tiết phương án…', () => editDetail(row, slot));
+    addItem('<i data-lucide="settings"></i>', 'Chi tiết phương án…', () => editDetail(row, slot));
   }
 
   document.body.appendChild(menu);

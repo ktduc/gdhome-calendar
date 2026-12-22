@@ -4,6 +4,7 @@ const path = require('node:path');
 const { isConfigured, putObject, getObject, headObject, signedUrl, getStorageKind } = require('./object-storage');
 
 const hash = value => crypto.createHash('sha256').update(value).digest('hex');
+const materialsKey = dataKey => 'mat-v1-' + hash(dataKey);   // khoá tài liệu Chốt mã của 1 tài khoản
 const imageMimes = {webp:'image/webp',png:'image/png',jpg:'image/jpeg'};
 const imageName = value => typeof value === 'string' && /^[a-f0-9]{64}\.(webp|jpg|png)$/.test(value);
 const maxImageBytes = 11 * 1024 * 1024; // Worst-case 1600px lossless RGBA PNG.
@@ -127,7 +128,7 @@ class MaterialAssets {
 }
 
 
-module.exports = {
+module.exports = { materialsKey,
   MaterialAssets,imageName,maxImageBytes,
   get r2() { return isConfigured(); },
   isConfigured,

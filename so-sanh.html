@@ -65,7 +65,7 @@
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>
         </button>
       </div>
-      <span id="save-status" class="save-status is-inline" role="status">✓ Đã lưu</span>
+      <span id="save-status" class="save-status is-inline is-saved" role="status">✓ Đã lưu</span>
     </div>
   </header>
 
@@ -74,7 +74,7 @@
       <section class="cmp-batch">
         <label for="cmp-ideas"><strong>Nhập ý tưởng so sánh</strong> <small>(mỗi dòng 1 bảng)</small></label>
         <textarea id="cmp-ideas" rows="5" placeholder="Ví dụ:&#10;Cửa có khuôn và cửa giấu khuôn&#10;Cốt gỗ MFC, MDF, HDF&#10;Sơn bệt và Laminate cho cánh tủ"></textarea>
-        <button type="button" class="btn btn-primary btn-sm" id="cmp-run">✨ Gửi AI làm bảng</button>
+        <button type="button" class="btn btn-primary btn-sm" id="cmp-run"><i data-lucide="sparkles"></i> Gửi AI làm bảng</button>
         <div class="cmp-progress" id="cmp-progress" role="status" hidden></div>
         <ul class="cmp-queue" id="cmp-queue" aria-live="polite"></ul>
       </section>
@@ -113,8 +113,8 @@
         <div class="cmp-aibar" id="cmp-aibar">
           <label for="cmp-notes"><strong>Thông tin cho AI</strong> <small>(không in lên bảng)</small></label>
           <textarea id="cmp-notes" rows="8" placeholder="Dán chữ mô tả, thông số, link… Ảnh thì dán vào các ô ảnh trên bảng."></textarea>
-          <button type="button" class="btn btn-primary btn-sm" id="cmp-prompt" title="Copy prompt chữ + prompt ảnh sang ChatGPT / Claude / Gemini web, rồi dán kết quả về">📋 Prompt cho AI khác</button>
-          <button type="button" class="btn btn-outline btn-sm" id="cmp-fill" title="AI của web điền các ô còn trống (tốn lượt AI); chữ anh đã gõ được giữ nguyên">✨ AI điền bảng</button>
+          <button type="button" class="btn btn-primary btn-sm" id="cmp-prompt" title="Copy prompt chữ + prompt ảnh sang ChatGPT / Claude / Gemini web, rồi dán kết quả về"><i data-lucide="clipboard-list"></i> Prompt cho AI khác</button>
+          <button type="button" class="btn btn-outline btn-sm" id="cmp-fill" title="AI của web điền các ô còn trống (tốn lượt AI); chữ anh đã gõ được giữ nguyên"><i data-lucide="sparkles"></i> AI điền bảng</button>
         </div>
       </aside>
     </main>
@@ -124,18 +124,18 @@
     <h2>Gửi bảng này qua AI khác</h2>
     <p class="gd-ask-message">1. Copy prompt, dán vào ChatGPT / Claude / Gemini (đính kèm ảnh các cột nếu có).<br>2. Copy câu trả lời của AI, dán vào ô dưới rồi bấm Điền bảng. Chữ anh đã gõ được giữ nguyên.</p>
     <textarea id="cmp-prompt-text" readonly rows="7"></textarea>
-    <div class="cmp-pr-row"><button type="button" class="gd-ask-btn" data-pr="copy">📋 Copy prompt</button></div>
+    <div class="cmp-pr-row"><button type="button" class="gd-ask-btn" data-pr="copy"><i data-lucide="clipboard-list"></i> Copy prompt</button></div>
     <textarea id="cmp-prompt-answer" rows="5" placeholder="Dán câu trả lời của AI (đoạn JSON {…}) vào đây"></textarea>
     <div class="cmp-pr-row"><button type="button" class="gd-ask-btn is-primary" data-pr="apply" title="Ô trống thì tự lấy câu trả lời vừa copy (như Ctrl+V)">Điền bảng</button></div>
     <h3 class="cmp-img-head">Prompt tạo ảnh</h3>
     <div class="cmp-img-all">
-      <button type="button" class="gd-ask-btn is-primary" data-pr="copy-collage">📋 Copy prompt ảnh ghép</button>
-      <button type="button" class="gd-ask-btn" data-pr="paste-collage">📥 Dán ảnh ghép</button>
+      <button type="button" class="gd-ask-btn is-primary" data-pr="copy-collage"><i data-lucide="clipboard-list"></i> Copy prompt ảnh ghép</button>
+      <button type="button" class="gd-ask-btn" data-pr="paste-collage"><i data-lucide="download"></i> Dán ảnh ghép</button>
     </div>
     <p class="gd-ask-message">Gemini vẽ 1 ảnh chia ô cho tất cả phương án (cùng 1 lần nên đồng bộ). Copy ảnh đó rồi bấm "Dán ảnh ghép" (hoặc Ctrl+V khi hộp này đang mở): web tự cắt từng ô vuông vào đúng cột.</p>
     <textarea id="cmp-img-collage" readonly rows="3"></textarea>
     <p class="gd-ask-message">Ô ảnh ghép bị nhỏ, mờ? Trong cùng cuộc trò chuyện Gemini, gửi tiếp prompt "Cột 1, 2…" bên dưới: Gemini vẽ lại đúng ô đó thành ảnh riêng, nét, cùng phong cách. Copy ảnh → bấm chọn ô ảnh của cột → Ctrl+V. Logo Gemini ở góc tự xoá khi dán.</p>
-    <div class="cmp-img-all"><button type="button" class="gd-ask-btn" data-pr="copy-all-img">📋 Copy prompt nhiều ảnh rời</button></div>
+    <div class="cmp-img-all"><button type="button" class="gd-ask-btn" data-pr="copy-all-img"><i data-lucide="clipboard-list"></i> Copy prompt nhiều ảnh rời</button></div>
     <textarea id="cmp-img-all" readonly rows="3"></textarea>
     <div id="cmp-img-prompts"></div>
     <div class="gd-ask-actions">

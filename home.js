@@ -1,11 +1,11 @@
-// Trang chủ GD HOME Tools: ảnh bìa (admin đổi), 2 hàng công cụ theo GDHomeShell.TOOL_ROWS, nền tự chọn (lưu trên máy)
+// Trang chủ GD HOME Tools: ảnh bìa (admin đổi), ô công cụ theo nhóm GDHomeShell.TOOL_GROUPS, nền tự chọn (lưu trên máy)
 (() => {
   const $ = s => document.querySelector(s), esc = GDHomeShell.escape;
-  // Công cụ: 2 hàng, cùng thứ tự với menu GD HOME Tools
-  const tools = $('#home-tools');
-  tools.innerHTML = GDHomeShell.TOOL_ROWS.map(row => '<div class="home-row">' + row.map(([href, label, glyph, note]) =>
+  // Công cụ: cùng nhóm, cùng thứ tự với menu GD HOME Tools
+  const tools = $('#home-tools'), groups = GDHomeShell.TOOL_GROUPS.map(g => ({name: g.name, items: g.items.filter(item => item[4])}));
+  tools.innerHTML = groups.map(g => '<div class="home-row">' + g.items.map(([href, label, glyph, note]) =>
     '<a class="home-tile" href="' + href + '"><span class="home-tile-icon">' + glyph + '</span><strong>' + esc(label) + '</strong><small>' + esc(note) + '</small></a>').join('') + '</div>').join('');
-  const defaultOrder = GDHomeShell.TOOL_ROWS.flat().map(([href]) => href);
+  const defaultOrder = groups.flatMap(g => ['#' + g.name, ...g.items.map(([href]) => href)]);
   // Xếp lại ô theo thứ tự admin đã kéo thả (giữ nguyên phần tử để không mất trạng thái ẩn theo Phân quyền), 4 ô mỗi hàng.
   // "#Tên" trong thứ tự = bắt đầu nhóm mới (hàng mới, có tiêu đề; "#" trống = chỉ xuống hàng)
   let dragged = null, before = null, bar = null;
@@ -33,10 +33,11 @@
       if (g.name !== null) out.push(groupTitle(g.name));
       for (let i = 0; i < g.tiles.length; i += 4) out.push(rowOf(g.tiles.slice(i, i + 4)));
       if (!g.tiles.length && g.name !== null) out.push(rowOf([], true));   // nhóm trống: chỗ thả ô vào
-      if (bar) { const strip = Object.assign(document.createElement('div'), {className: 'home-new-row', textContent: '＋ Thả ô vào đây để tạo hàng / nhóm mới'}); strip.dataset.after = k; out.push(strip); }
+      if (bar && (g.name !== null || g.tiles.length)) { const strip = Object.assign(document.createElement('div'), {className: 'home-new-row', textContent: '＋ Thả ô vào đây để tạo hàng / nhóm mới'}); strip.dataset.after = k; out.push(strip); }
     });
     tools.replaceChildren(...out);
   }
+  arrange(defaultOrder);
   const currentOrder = () => [...tools.children].flatMap(el => el.matches('.home-group-title') ? [GROUP + el.querySelector('input').value.trim()]
     : [...el.querySelectorAll('.home-tile')].map(a => a.getAttribute('href')));
 

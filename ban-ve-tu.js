@@ -1,12 +1,11 @@
 /* Bản vẽ tủ (/ban-ve-tu): công năng tủ bếp / tủ module theo từng dự án (tách khỏi Tool nhỏ 05/12/2026).
-   Dự án lấy từ /api/projects; bản vẽ lưu ở /api/cabinet-plans/<dự án>. Đổi bản vẽ = tải lại trang (?du-an=&ban-ve=)
+   Dự án lấy từ /api/projects; bản vẽ lưu ở /api/cabinet-plans/<dự án>. Đổi bản vẽ = tải lại trang (?project=&ban-ve=)
    để bộ dựng tủ (tu-bep / tu-mod gắn listener toàn cục) không chạy chồng 2 bản. */
 (() => {
   const Shell = window.GDHomeShell, byId = id => document.getElementById(id), esc = Shell.escape;
   const KIND = {bep: ['Tủ bếp', 'GDKitchen', 'gd-tu-bep'], ao: ['Tủ áo (cũ)'], giay: ['Tủ giày (cũ)'], mod: ['Tủ module', 'GDModule', 'gd-tu-module']};
-  const LAST = 'ban-ve-tu-du-an', qs = new URLSearchParams(location.search);
-  let pid = qs.get('du-an') || '', doc = {plans: [], updatedAt: 0}, cur = null, timer = 0, saving = null, stale = false;
-  try { pid ||= localStorage.getItem(LAST) || ''; } catch { /* chọn lại */ }
+  const qs = new URLSearchParams(location.search);
+  let pid = Shell.project(), doc = {plans: [], updatedAt: 0}, cur = null, timer = 0, saving = null, stale = false;
   const uid = () => 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const status = s => Shell.saveStatus(byId('save-status'), s);
   const url = () => '/api/cabinet-plans/' + encodeURIComponent(pid);
@@ -27,7 +26,7 @@
   addEventListener('beforeunload', e => { if (timer) { flush(); e.preventDefault(); } });
   async function go(planId) {
     if (timer) await flush();
-    location.search = '?du-an=' + encodeURIComponent(pid) + (planId ? '&ban-ve=' + encodeURIComponent(planId) : '');
+    location.search = '?project=' + encodeURIComponent(pid) + (planId ? '&ban-ve=' + encodeURIComponent(planId) : '');
   }
 
   // ---------- thanh bên ----------
@@ -63,7 +62,7 @@
   });
   byId('bv-project').addEventListener('change', e => {
     pid = e.target.value;
-    try { localStorage.setItem(LAST, pid); } catch { /* chỉ phiên này */ }
+    Shell.project(pid);
     go('');
   });
 

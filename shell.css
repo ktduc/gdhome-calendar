@@ -36,7 +36,7 @@
   --gd-overlay-radius: 10px;
   --gd-overlay-shadow: 0 10px 28px rgba(15, 23, 42, 0.16);
 }
-.gd-tools-menu{position:relative;flex:none;color:#941b21;font:600 13px system-ui,sans-serif}
+.gd-tools-menu{position:relative;flex:none;color:var(--gd-primary);font:600 13px system-ui,sans-serif}
 .gd-tools-menu summary{cursor:pointer;padding:7px;border:1px solid #d5dce5;border-radius:6px;background:#fff}
 .gd-tools-menu nav{position:absolute;top:100%;left:0;z-index:80;width:170px;background:#fff;border:1px solid #d5dce5;border-radius:6px;box-shadow:0 6px 16px #22334422}
 .gd-tools-menu a{display:block;padding:9px;color:#263244;text-decoration:none}
@@ -440,7 +440,6 @@
 .save-status.is-pending, .save-status.is-saving { color: var(--gd-muted-2); }
 .save-status.is-offline { color: var(--gd-muted); background: var(--gd-bg-muted); }
 .save-status.is-error { color: #b91c1c; background: #fef2f2; border-color: #fecaca; }
-#save-status-indicator{left:auto;right:18px;bottom:64px}   /* Lịch: ô trạng thái nổi, không đè chữ thanh bên trái; nằm trên nút Việc cần làm */
 
 .msp-multisel-bar {
   display: flex;
@@ -496,7 +495,7 @@
 .renders-card-grid.hub-thumb-grid-120 { grid-template-columns: repeat(auto-fill, minmax(120px, 120px)); gap: 10px; }
 .render-card.hub-thumb-card { width: 120px; cursor: grab; user-select: none; }
 .render-card.hub-thumb-card.is-dragging { opacity: 0.45; }
-.render-card.hub-thumb-card.is-drop-target { outline: 2px dashed #cc0000; outline-offset: 2px; }
+.render-card.hub-thumb-card.is-drop-target { outline: 2px dashed var(--gd-primary); outline-offset: 2px; }
 .render-card-thumb-wrap.hub-thumb-120 { width: 120px; height: 120px; position: relative; }
 .hub-thumb-del { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border-radius: 50%; border: none; background: rgba(15, 23, 42, 0.72); color: #fff; font-size: 15px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.15s, background 0.15s; }
 .render-card-thumb-wrap.hub-thumb-120:hover .hub-thumb-del, .hub-thumb-del:focus-visible { opacity: 1; }
@@ -554,7 +553,7 @@
 .shell-sidebar .sb-collapsible{background:white;border:1px solid var(--gd-section-border);border-radius:9px;margin-bottom:8px}
 .shell-sidebar .sb-seg-btns{grid-template-columns:repeat(var(--gd-segments,4),minmax(0,1fr))}
 .shell-sidebar .sb-seg-btns [aria-pressed=true]{background:var(--gd-primary);color:white;border-color:var(--gd-primary)}
-.save-status.is-inline{position:static;box-shadow:none;flex:none;width:108px;box-sizing:border-box;text-align:center;overflow:hidden;text-overflow:ellipsis}   /* cố định độ rộng: "Đã lưu" / "Đang lưu…" đổi chữ không làm xô thanh trên; câu dài xem ở title */
+.save-status.is-inline{position:static;z-index:auto;box-shadow:none;flex:none;width:108px;box-sizing:border-box;text-align:center;overflow:hidden;text-overflow:ellipsis}   /* cố định độ rộng: "Đã lưu" / "Đang lưu…" đổi chữ không làm xô thanh trên; câu dài xem ở title */
 .save-status.is-inline:empty{visibility:hidden}   /* chưa có trạng thái: giữ chỗ, không hiện ô trống */
 a.btn,a.btn:hover{text-decoration:none}
 .shell-image-trigger{cursor:zoom-in}
@@ -962,7 +961,7 @@ body.is-sidebar-collapsed .app-sidebar,
 }
 
 /* Header không chồng nút ở màn ≤1500px (Lịch: nút tháng bị che) */
-.app-header .header-left,.app-header .header-center{flex:0 0 auto !important}.app-header .header-right{flex:1 1 auto !important;min-width:0 !important}@media (max-width:1500px){.app-header:has(#btn-toggle-range-popover) .header-right .btn-label{display:none !important}.app-header .hdr-range-btn{max-width:136px;overflow:hidden}.app-header .hdr-range-btn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.app-header .header-right,.app-header .shell-toolbar{gap:4px !important}.app-header .header-left{gap:6px !important}}@media (max-width:1300px){.app-header .shell-user-name,.app-header #btn-today{display:none !important}}
+.app-header .header-left,.app-header .header-center{flex:0 0 auto !important}.app-header .header-right{flex:1 1 auto !important;min-width:0 !important}@media (max-width:1500px){.app-header:has(#btn-toggle-range-popover) .header-right .btn-label{display:none !important}#save-status-indicator{width:26px;padding:4px 0;color:transparent;text-overflow:clip;position:relative;inset:auto}#save-status-indicator::after{content:'✓';position:absolute;inset:0;display:grid;place-items:center;color:#15803d}#save-status-indicator:is(.is-pending,.is-saving)::after{content:'⟳';color:var(--gd-muted)}#save-status-indicator:is(.is-error,.is-offline)::after{content:'⚠';color:#b91c1c}.app-header .hdr-range-btn{max-width:116px;overflow:hidden}.app-header .hdr-range-btn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.app-header .header-right,.app-header .shell-toolbar{gap:4px !important}.app-header .header-left{gap:6px !important}}@media (max-width:1300px){.app-header .shell-user-name,.app-header #btn-today{display:none !important}}
 /* Nhóm nút lệnh (File, AI, Copy ảnh, Thêm dòng…) dồn sát phải, ngay trước hồ sơ đăng nhập */
 .app-header .header-right{justify-content:flex-start !important}
 .app-header .header-right>.shell-toolbar{margin-left:auto !important}
@@ -1017,21 +1016,23 @@ body{-webkit-font-smoothing:antialiased}
 .shell-dialog{border:0;border-radius:var(--gd-overlay-radius);box-shadow:var(--gd-overlay-shadow)}
 .shell-dialog::backdrop{background:rgba(0,0,0,.28);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
 :is(input,select,textarea):focus-visible{outline:none;box-shadow:0 0 0 3px rgba(10,132,255,.3);border-color:var(--gd-ios-blue)}
-/* Menu GD HOME Tools: 2 hàng x 4 như trang chủ */
+/* Menu GD HOME Tools: 4 nhóm = 4 cột (pages.js GROUPS), hàng cuối Trang chủ + Kết nối */
 .gd-tools-menu{color:#1d1d1f}
 .gd-tools-menu summary{list-style:none;padding:6px 12px;border:1px solid var(--gd-ios-line);border-radius:999px;background:#fff;font-weight:600;color:var(--gd-primary)}
 .gd-tools-menu summary::-webkit-details-marker{display:none}
 .gd-tools-menu summary::after{content:' ▾';color:#8e8e93;font-weight:400}
-.gd-tools-menu nav{width:min(640px,calc(100vw - 24px));padding:8px;margin-top:6px;border:.5px solid var(--gd-ios-line);border-radius:16px;
+.gd-tools-menu nav{width:min(720px,calc(100vw - 24px));padding:8px;margin-top:6px;border:.5px solid var(--gd-ios-line);border-radius:16px;
   background:rgba(255,255,255,.94);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);box-shadow:var(--gd-overlay-shadow)}
-.gd-menu-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
-.gd-menu-row+.gd-menu-row{margin-top:4px;padding-top:4px;border-top:.5px solid var(--gd-ios-line)}
-.gd-tools-menu nav :is(a,button){display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;border-radius:10px;
-  text-align:center;font:500 12.5px/1.25 var(--gd-font);color:#1d1d1f;background:transparent}
+.gd-menu-groups{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 8px}
+.gd-menu-group>b{display:block;padding:6px 8px 4px;font:600 11.5px var(--gd-font);letter-spacing:.05em;text-transform:uppercase;color:var(--gd-muted)}
+.gd-menu-group:not(:has(a:not([style*="none"]))){display:none}   /* chưa được cấp mục nào trong nhóm */
+.gd-menu-row{display:flex;gap:4px;margin-top:6px;padding-top:6px;border-top:.5px solid var(--gd-ios-line)}
+.gd-tools-menu nav :is(a,button){display:flex;align-items:center;gap:8px;width:auto;padding:6px 8px;border-radius:10px;
+  text-align:left;font:500 12.5px/1.25 var(--gd-font);color:#1d1d1f;background:transparent}
 .gd-tools-menu nav :is(a,button):hover{background:rgba(0,0,0,.05)}
 .gd-tools-menu nav a[aria-current=page]{background:var(--gd-sidebar-background);color:var(--gd-tone-accent,#7d2025)}
 .gd-menu-glyph{font-size:22px;line-height:1}
-@media(max-width:560px){.gd-menu-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.gd-menu-groups{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .app-header:has(details[open]){z-index:1000}   /* menu đang mở nổi trên bảng Việc cần làm (z 900) */
 
 /* ===== Tone màu chung mọi trang (chọn ở Trang chủ, lưu trên máy: gdhome_tone) ===== */
@@ -1075,8 +1076,8 @@ html[data-tone] :is(.app-sidebar,.material-sidebar,.shell-sidebar){background-co
 @keyframes gdMenuPop{from{opacity:0;transform:scale(.92) translateY(-6px)}to{opacity:1;transform:none}}
 .gd-tools-menu nav a,.gd-tools-menu nav button{transition:background .15s,transform .15s}
 .gd-tools-menu nav a:hover,.gd-tools-menu nav button:hover{transform:translateY(-1px)}
-.gd-menu-glyph{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--gd-sidebar-background,#ece6dc);color:var(--gd-tone-accent,#7d2025)}
-.gd-menu-glyph svg{width:22px;height:22px}
+.gd-menu-glyph{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:10px;background:var(--gd-sidebar-background,#ece6dc);color:var(--gd-tone-accent,#7d2025)}
+.gd-menu-glyph svg{width:19px;height:19px}
 .gd-tools-menu nav a[aria-current=page] .gd-menu-glyph{background:var(--gd-tone-accent,#7d2025);color:#fff}
 @media (prefers-reduced-motion:reduce){.gd-tools-menu[open]>nav{animation:none}}
 
@@ -1106,10 +1107,40 @@ body.gd-layout-body>.app-header{flex:none}
 .gd-app-layout>.shell-sidebar{flex:0 0 var(--gd-sidebar-width);border-right:1px solid var(--gd-section-border)}
 .gd-app-layout>.shell-sidebar.collapsed{display:none}
 .gd-app-main{flex:1;min-width:0;overflow:auto;box-sizing:border-box;padding:16px 24px 24px}
-.gd-app-layout .sb-body{display:flex;flex-direction:column;gap:6px;padding:2px 8px 9px}
+.shell-sidebar .sb-body{display:flex;flex-direction:column;gap:6px;padding:2px 8px 9px}
+:where(svg.lucide,i[data-lucide]){width:16px;height:16px;flex:none;vertical-align:-3px}
 .shell-sidebar .sb-nav{display:grid;gap:2px}
 .shell-sidebar .sb-nav>button{display:flex;justify-content:space-between;align-items:center;gap:6px;width:100%;padding:6px 10px;border:0;border-radius:7px;background:transparent;color:var(--gd-ink);font:500 13px var(--gd-font);text-align:left;cursor:pointer}
 .shell-sidebar .sb-nav>button:hover{background:var(--gd-page-bg)}
 .shell-sidebar .sb-nav>button.is-on{background:var(--gd-primary);color:#fff}
 .shell-sidebar .sb-nav>button b{font-weight:400;opacity:.7}
 @media(max-width:860px){body.gd-layout-body{height:auto;overflow:visible}.gd-app-layout{flex-direction:column}.gd-app-layout>.shell-sidebar{flex:none;width:auto !important;border-right:0;padding-bottom:4px}.gd-app-layout>.shell-sidebar.collapsed{display:none}.gd-app-main{overflow:visible;padding:12px}}
+/* ===== Điện thoại (23/12/2026) ===== */
+/* Thanh bên Lịch, Dự án, Giao việc, So sánh = ngăn kéo nổi (shell.js isDrawer) */
+@media(max-width:860px){
+  .work-app-layout,body.is-sidebar-collapsed .work-app-layout{grid-template-columns:minmax(0,1fr)}
+  :is(.app-body-layout,.hub-app-layout,.work-app-layout,.cmp-layout)>:is(.app-sidebar,.shell-sidebar,.cmp-sidebar){
+    position:fixed;left:0;top:var(--gd-drawer-top,52px);bottom:0;z-index:950;box-sizing:border-box;width:min(300px,86vw);min-width:0;height:auto;
+    margin-left:0 !important;box-shadow:0 0 0 100vmax rgba(15,12,10,.32),6px 0 20px rgba(0,0,0,.2)}
+  .hub-tabs{overflow-x:auto}.hub-tabs .tab-button{flex:none;white-space:nowrap}
+  body.is-sidebar-collapsed :is(.app-body-layout,.hub-app-layout,.work-app-layout,.cmp-layout)>:is(.app-sidebar,.shell-sidebar,.cmp-sidebar){display:none !important}
+}
+/* Thanh đầu: hàng 1 = ☰ logo, menu, tài khoản; hàng dưới = nút lệnh */
+@media(max-width:760px){
+  .app-header:has(#btn-toggle-range-popover) .header-left{display:contents !important}   /* Lịch: nút ‹ › xuống hàng nút lệnh */
+  .app-header .nav-controls{order:2}
+  .app-header{justify-content:flex-start !important}
+  .app-header .header-left{flex:1 1 calc(100% - 170px) !important;min-width:0 !important;gap:6px !important}
+  .app-header .app-logo{flex:0 1 auto !important;min-width:30px;overflow:hidden}
+  .app-header .app-logo span{overflow:hidden;text-overflow:ellipsis}
+  .app-header .header-right{display:contents !important}
+  .app-header .shell-account{order:1;flex:none;width:auto;margin-left:auto}
+  .app-header :is(.header-center,.header-right>:not(.shell-account)){order:2}
+  .app-header .shell-toolbar [data-shell-slot]{flex:none;width:auto}
+  .app-header .save-status.is-inline:not(#save-status-indicator){width:auto}
+  .sheet-top-banner{flex-direction:column;padding:10px 12px}
+  .sheet-top-banner .sheet-banner-left{position:static}
+  .sheet-top-banner .sheet-banner-title{padding:0}
+  .sheet-top-banner .banner-prefix{font-size:16px;white-space:normal}
+  .sheet-top-banner .customer-name-inline-input{min-width:0;max-width:100%;font-size:16px}
+}

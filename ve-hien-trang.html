@@ -74,7 +74,7 @@
           </div>
         </details>
         <input type="file" accept="image/*,.pdf,application/pdf,.dxf" id="vh-bg-input" hidden>
-        <button type="button" class="vh-ib" data-act="settings" title="Cài đặt" aria-label="Cài đặt">⚙</button>
+        <button type="button" class="vh-ib" data-act="settings" title="Cài đặt" aria-label="Cài đặt"><i data-lucide="settings"></i></button>
       </div>
     </div>
     <div class="vh-tools" role="toolbar" aria-label="Công cụ">
@@ -88,7 +88,7 @@
       <button type="button" data-tool="dim" title="Đo thêm kích thước – Dim (M)">↔<span class="vh-lbl"> Đo</span></button>
       <button type="button" data-tool="note" title="Ghi chú chữ (T)">T<span class="vh-lbl"> Ghi chú</span></button>
       <button type="button" data-tool="arrow" title="Mũi tên chỉ dẫn">↗<span class="vh-lbl"> Mũi tên</span></button>
-      <button type="button" data-tool="photo" title="Máy ảnh – ảnh hiện trường">📷<span class="vh-lbl"> Ảnh</span></button>
+      <button type="button" data-tool="photo" title="Máy ảnh – ảnh hiện trường"><i data-lucide="camera"></i><span class="vh-lbl"> Ảnh</span></button>
       <input type="file" accept="image/*" capture="environment" id="vh-photo-input" hidden>
       <span class="vh-sep"></span>
       <button type="button" data-act="quick-room" title="Thêm phòng chữ nhật có cửa rồi co kéo cho khớp">+<span class="vh-lbl"> Phòng chữ nhật</span></button>
@@ -98,11 +98,11 @@
     <div class="vh-devices vh-subbar" id="vh-ceil-sub" hidden></div>
     <div class="vh-devices vh-subbar" id="vh-bg-bar" hidden>
       <b>Nền</b>
-      <button type="button" data-bg="scale" title="Chạm 2 điểm rồi nhập số đo thật">📏 Đặt tỷ lệ</button>
+      <button type="button" data-bg="scale" title="Chạm 2 điểm rồi nhập số đo thật"><i data-lucide="ruler"></i> Đặt tỷ lệ</button>
       <button type="button" data-bg="move">✥ Dời</button>
       <label>Độ mờ <input type="range" min="0.1" max="1" step="0.05" data-bg="opacity"></label>
-      <button type="button" data-bg="hide">🙈 Ẩn</button>
-      <button type="button" data-bg="del" class="vh-danger-btn">🗑 Xoá</button>
+      <button type="button" data-bg="hide"><i data-lucide="eye-off"></i> Ẩn</button>
+      <button type="button" data-bg="del" class="vh-danger-btn"><i data-lucide="trash-2"></i> Xoá</button>
       <button type="button" data-bg="close" title="Đóng thanh nền">✕</button>
     </div>
     <div class="vh-stage" id="vh-stage">
@@ -134,7 +134,7 @@
       <button type="button" class="vh-ib" data-act="lock" id="vh-lock" title="Khoá phương ngang / dọc (L)" aria-label="Khoá phương">⊥</button>
       <button type="button" class="vh-ib" data-act="fit" title="Vừa màn hình (F)" aria-label="Vừa màn hình">⤢</button>
       <button type="button" class="vh-ib vh-ib-wide" data-act="multi" id="vh-multi" title="Chọn nhiều (kéo khung hoặc bấm chọn, Shift+Click)">▭<span class="vh-lbl"> Chọn nhiều</span></button>
-      <button type="button" class="vh-ib" data-act="mic" id="vh-mic" title="Đọc kích thước bằng giọng nói" aria-label="Micro">🎤</button>
+      <button type="button" class="vh-ib" data-act="mic" id="vh-mic" title="Đọc kích thước bằng giọng nói" aria-label="Micro"><i data-lucide="mic"></i></button>
       <input id="vh-cmd" type="text" autocomplete="off" placeholder="gõ / đọc: dọc 3500 · ngang 1200 cửa sổ · khép kín" aria-label="Ô lệnh">
       <div class="vh-draw-btns" id="vh-draw-btns" hidden>
         <button type="button" data-cmd="kết thúc" title="Kết thúc nét (Esc)">✓ Kết thúc</button>
@@ -200,9 +200,9 @@
       <div class="vh-photo-wrap"><img id="vh-photo-img" alt="Ảnh hiện trường"></div>
       <label>Ghi chú ảnh<textarea id="vh-photo-note" rows="2" placeholder="Ghi chú vị trí, hiện trạng…"></textarea></label>
       <div class="vh-form-btns">
-        <button type="button" class="btn btn-outline" id="vh-photo-crop">✂ Cắt phối cảnh</button>
-        <button type="button" class="btn btn-outline" id="vh-photo-replace">📷 Đổi ảnh</button>
-        <button type="button" class="btn btn-outline vh-danger-btn" id="vh-photo-del">🗑 Xoá</button>
+        <button type="button" class="btn btn-outline" id="vh-photo-crop"><i data-lucide="crop"></i> Cắt phối cảnh</button>
+        <button type="button" class="btn btn-outline" id="vh-photo-replace"><i data-lucide="camera"></i> Đổi ảnh</button>
+        <button type="button" class="btn btn-outline vh-danger-btn" id="vh-photo-del"><i data-lucide="trash-2"></i> Xoá</button>
         <button value="ok" class="btn btn-primary">Đóng</button>
       </div>
     </form>

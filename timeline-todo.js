@@ -18,7 +18,7 @@
     starNew: false};                                   // ★ cạnh ô nhập: bật thì việc mới tự gắn sao
   let root, listEl, inputEl, toggleBtn, statusEl, msEl;
 
-  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const esc = GDHomeShell.escape;
   // Trang Lịch (app.js) có AppState + Timeline; các trang khác chỉ dùng danh sách việc
   const onSchedule = () => typeof AppState !== 'undefined' && typeof syncAllFromMSProject === 'function';
   const toast = (m) => { if (typeof showToast === 'function') showToast(m); else window.GDHomeShell?.toast(m); };

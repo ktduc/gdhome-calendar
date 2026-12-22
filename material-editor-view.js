@@ -70,7 +70,7 @@ const activeStage = profile => ['Thiết kế','Thi công'].includes(profile?.st
 function projectSidebar() {
   const project = materials.projects.find(p => p.id === sheet.projectId);
   const meta = sheet.meta || {};
-  return sidebarSection('project','📁 Dự án & khách hàng',
+  return sidebarSection('project','<i data-lucide="folder"></i> Dự án & khách hàng',
     '<label class="side-field">Dự án Tiến độ<select id="editor-project">' + option(sheet.projectId,project?.name || meta.project || 'Dự án đã lưu',sheet.projectId) +
     materials.projects.filter(p => p.id !== sheet.projectId && activeStage(materials.profiles?.[p.id])).map(p => option(p.id,p.name,sheet.projectId)).join('') + '</select></label>' +
     '<label class="side-field">Bảng chốt mã<select id="editor-sheet">' +
@@ -79,14 +79,14 @@ function projectSidebar() {
     '<button type="button" data-action="remove-sheet">' + materialSheetRemoveLabel(sheet) + '</button>' +
     '<div class="material-meta-fields">' + labeledInput('title',sheet.title,'Tên bảng') +
     [['customer','Kính gửi'],['address','Địa chỉ'],['project','Tên dự án'],['phone','SĐT'],['email','Email'],['date','Ngày'],['number','Số'],['contract','Hợp đồng']]
-      .map(([key,label]) => labeledInput(key,meta[key],label)).join('') + '</div><button data-action="project-profile">Sửa hồ sơ</button> <button data-action="notion">Lấy từ Notion</button> <a class="button" href="/du-an?project=' + encodeURIComponent(sheet.projectId || '') + '" target="_blank">📁 Hồ sơ dự án</a>');
+      .map(([key,label]) => labeledInput(key,meta[key],label)).join('') + '</div><button data-action="project-profile">Sửa hồ sơ</button> <button data-action="notion">Lấy từ Notion</button> <a class="button" href="/du-an?project=' + encodeURIComponent(sheet.projectId || '') + '" target="_blank"><i data-lucide="folder"></i> Hồ sơ dự án</a>');
 }
 function assetSidebars() {
-  return sidebarSection('renders','🎨 Phối cảnh 3D dự án',
-    '<div class="material-sidebar-actions">' + (materialView.hideAssetPreviews !== false ? '' : '<button type="button" data-action="upload-renders" title="Ảnh JPG/PNG hoặc PDF nhiều trang, tự tách và nén">⬆ Tải ảnh / PDF</button>') +
+  return sidebarSection('renders','<i data-lucide="palette"></i> Phối cảnh 3D dự án',
+    '<div class="material-sidebar-actions">' + (materialView.hideAssetPreviews !== false ? '' : '<button type="button" data-action="upload-renders" title="Ảnh JPG/PNG hoặc PDF nhiều trang, tự tách và nén"><i data-lucide="upload"></i> Tải ảnh / PDF</button>') +
     '<button type="button" data-action="open-renders">Danh sách</button></div><div class="material-render-strip" data-render-strip></div><p class="material-library-summary" data-render-summary></p>' +
     (materialView.hideAssetPreviews !== false ? '' : '<small class="material-library-summary">Bấm ô Phối cảnh 3D để chọn nhanh ảnh. Dùng chung với Quản lý dự án.</small>')) +
-    sidebarSection('library','📚 Thư viện vật liệu',
+    sidebarSection('library','<i data-lucide="library"></i> Thư viện vật liệu',
     '<div class="material-sidebar-actions"><button type="button" data-action="open-library">Danh sách</button></div><div class="material-render-strip" data-library-strip></div>' +
     '<p class="material-library-summary" data-library-summary></p>' + (materialView.hideAssetPreviews !== false ? '' : '<small class="material-library-summary">Ảnh mẫu vật liệu theo hạng mục, dùng cho mọi dự án. Bấm ô Mẫu vật liệu / PA để chọn.</small>'));
 }
@@ -94,7 +94,7 @@ function materialGroupVisible(group) {
   return !hiddenGroups.has(group.id) && (!onlyUnlinkedGroups || !linkedMaterialTask(group));
 }
 function catalogSidebar() {
-  return sidebarSection('catalog','📋 Danh mục',
+  return sidebarSection('catalog','<i data-lucide="clipboard-list"></i> Danh mục',
     '<label class="sb-chip material-unlinked-filter"><input type="checkbox" id="material-unlinked-only"' +
     (onlyUnlinkedGroups ? ' checked' : '') + '> Chỉ nhóm chưa liên kết</label>' +
     '<ul class="material-catalog">' + sheet.groups.map(group => '<li data-catalog="' + html(group.id) + '" draggable="true">' +
@@ -105,7 +105,7 @@ function catalogSidebar() {
     '<button data-action="relink-tasks">Tự liên kết lại tất cả</button>');
 }
 function displaySidebar() {
-  return sidebarSection('display','⚙ Hiển thị',
+  return sidebarSection('display','<i data-lucide="settings"></i> Hiển thị',
     '<button type="button" data-action="toggle-asset-previews" aria-pressed="' + (materialView.hideAssetPreviews !== false) + '">' + (materialView.hideAssetPreviews !== false ? 'Hiện ảnh xem trước sidebar' : 'Ẩn ảnh xem trước sidebar') + '</button>' +
     '<div class="sb-row-label">Mật độ dòng</div><div class="sb-seg-btns material-density">' +
     Object.entries({xs:'XS',s:'S',m:'M',l:'L'}).map(([key,label]) =>

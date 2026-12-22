@@ -95,6 +95,9 @@
   // -------------------------------------------------------------------------
   // 2. RENDER SIDEBAR & FILTERS
   // -------------------------------------------------------------------------
+  // Trang này mặc định xem mọi dự án; phiếu / PDF mới thì lấy sẵn dự án đang chọn ở các trang khác
+  const defaultProject = () => (state.projects.find(p => p.id === GDHomeShell.project()) || state.projects[0])?.id || '';
+
   function renderSidebar() {
     // Dropdown chọn dự án ở sidebar
     const projSelect = byId('work-project-select');
@@ -189,7 +192,7 @@
     const alertWrap = byId('overdue-alerts');
     if (alertWrap) {
       if (overdueList.length > 0) {
-        alertWrap.innerHTML = '<span class="status-badge overdue" title="Các việc có ngày kết thúc đã qua nhưng chưa hoàn thành">⚠ ' + overdueList.length + ' việc quá hạn</span>';
+        alertWrap.innerHTML = '<span class="status-badge overdue" title="Các việc có ngày kết thúc đã qua nhưng chưa hoàn thành"><i data-lucide="triangle-alert"></i> ' + overdueList.length + ' việc quá hạn</span>';
       } else {
         alertWrap.innerHTML = '';
       }
@@ -215,23 +218,23 @@
 
       const dateRange = (a.startDate || '...') + ' → ' + (a.endDate || '...');
       const pdfLink = a.pdfFile
-        ? '<a href="#" class="btn btn-outline btn-sm" data-action="download-pdf" data-id="' + escape(a.id) + '">📄 PDF</a>'
+        ? '<a href="#" class="btn btn-outline btn-sm" data-action="download-pdf" data-id="' + escape(a.id) + '"><i data-lucide="file-text"></i> PDF</a>'
         : '<button type="button" class="btn btn-outline btn-sm" data-action="build-pdf" data-id="' + escape(a.id) + '">+ Ghép PDF</button>';
 
       return '<tr data-assignment-id="' + escape(a.id) + '">' +
         '<td style="text-align: center; color: #64748b;">' + (idx + 1) + '</td>' +
         '<td><strong>' + escape(a.projectName || 'Chưa chọn dự án') + '</strong></td>' +
         '<td><span class="contractor-category-badge">' + escape(a.category || 'Chung') + '</span></td>' +
-        '<td>' + (a.taskTitle ? '📅 ' + escape(a.taskTitle) : '<em style="color:#94a3b8">Chưa gắn Lịch</em>') + '</td>' +
-        '<td><strong>👷 ' + escape(a.contractorName || 'Chưa chỉ định') + '</strong></td>' +
+        '<td>' + (a.taskTitle ? '<i data-lucide="calendar-days"></i> ' + escape(a.taskTitle) : '<em style="color:#94a3b8">Chưa gắn Lịch</em>') + '</td>' +
+        '<td><strong><i data-lucide="hard-hat"></i> ' + escape(a.contractorName || 'Chưa chỉ định') + '</strong></td>' +
         '<td>' + escape(a.quantity || a.scope || '-') + '</td>' +
         '<td style="font-size: 12px; color: #475569;">' + escape(dateRange) + '</td>' +
         '<td>' + statusBadge + '</td>' +
         '<td>' + pdfLink + '</td>' +
         '<td style="text-align: center;">' +
           '<div style="display: flex; gap: 4px; justify-content: center;">' +
-            '<button type="button" class="btn btn-outline btn-sm" data-action="edit-assign" data-id="' + escape(a.id) + '" title="Sửa">✏</button>' +
-            '<button type="button" class="btn btn-outline btn-sm" data-action="del-assign" data-id="' + escape(a.id) + '" title="Xoá" style="color:red">🗑</button>' +
+            '<button type="button" class="btn btn-outline btn-sm" data-action="edit-assign" data-id="' + escape(a.id) + '" title="Sửa"><i data-lucide="pencil"></i></button>' +
+            '<button type="button" class="btn btn-outline btn-sm" data-action="del-assign" data-id="' + escape(a.id) + '" title="Xoá" style="color:red"><i data-lucide="trash-2"></i></button>' +
           '</div>' +
         '</td>' +
       '</tr>';
@@ -273,21 +276,21 @@
         '<div class="contractor-card-head">' +
           '<div>' +
             '<h4>' + escape(c.name) + '</h4>' +
-            (c.contactPerson ? '<div style="font-size: 13px; color: #475569;">👤 ' + escape(c.contactPerson) + '</div>' : '') +
+            (c.contactPerson ? '<div style="font-size: 13px; color: #475569;"><i data-lucide="user"></i> ' + escape(c.contactPerson) + '</div>' : '') +
           '</div>' +
           '<div style="color: #f59e0b; font-size: 14px;" title="' + (c.rating || 5) + '/5 sao">' + stars + '</div>' +
         '</div>' +
         '<div style="display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0;">' + cats + '</div>' +
         '<div style="font-size: 13px; color: #334155; display: flex; flex-direction: column; gap: 2px;">' +
-          (c.phone ? '<div>📞 SĐT: <strong>' + escape(c.phone) + '</strong>' + (c.zalo ? ' (Zalo: ' + escape(c.zalo) + ')' : '') + '</div>' : '') +
-          (c.email ? '<div>✉ ' + escape(c.email) + '</div>' : '') +
-          (c.area ? '<div>📍 ' + escape(c.area) + '</div>' : '') +
+          (c.phone ? '<div><i data-lucide="phone"></i> SĐT: <strong>' + escape(c.phone) + '</strong>' + (c.zalo ? ' (Zalo: ' + escape(c.zalo) + ')' : '') + '</div>' : '') +
+          (c.email ? '<div><i data-lucide="mail"></i> ' + escape(c.email) + '</div>' : '') +
+          (c.area ? '<div><i data-lucide="map-pin"></i> ' + escape(c.area) + '</div>' : '') +
         '</div>' +
         (c.notes ? '<p style="margin: 4px 0 0; font-size: 12.5px; color: #64748b; font-style: italic;">' + escape(c.notes) + '</p>' : '') +
         '<div style="display: flex; justify-content: flex-end; gap: 6px; margin-top: auto; padding-top: 8px; border-top: 1px solid #f1f5f9;">' +
           '<button type="button" class="btn btn-outline btn-sm" data-action="new-assign-contractor" data-id="' + escape(c.id) + '">+ Giao việc</button>' +
-          '<button type="button" class="btn btn-outline btn-sm" data-action="edit-contractor" data-id="' + escape(c.id) + '">✏ Sửa</button>' +
-          '<button type="button" class="btn btn-outline btn-sm" data-action="del-contractor" data-id="' + escape(c.id) + '" style="color:red">🗑</button>' +
+          '<button type="button" class="btn btn-outline btn-sm" data-action="edit-contractor" data-id="' + escape(c.id) + '"><i data-lucide="pencil"></i> Sửa</button>' +
+          '<button type="button" class="btn btn-outline btn-sm" data-action="del-contractor" data-id="' + escape(c.id) + '" style="color:red"><i data-lucide="trash-2"></i></button>' +
         '</div>' +
       '</div>';
     }).join('');
@@ -401,7 +404,7 @@
     const pSelect = byId('assign-project');
     pSelect.innerHTML = '<option value="">-- Chọn dự án --</option>' +
       GDHomeShell.activeProjects(state.projects, [assignment?.projectId, state.filterProject]).map(p => '<option value="' + escape(p.id) + '">' + escape(p.name) + '</option>').join('');
-    pSelect.value = assignment?.projectId || state.filterProject || (state.projects[0]?.id || '');
+    pSelect.value = assignment?.projectId || state.filterProject || defaultProject();
 
     // Nhà thầu select
     const cSelect = byId('assign-contractor');
@@ -544,7 +547,7 @@
     pSelect.innerHTML = '<option value="">-- Chọn dự án --</option>' +
       GDHomeShell.activeProjects(state.projects, [assignment?.projectId, state.filterProject]).map(p => '<option value="' + escape(p.id) + '">' + escape(p.name) + '</option>').join('');
 
-    const activePid = assignment?.projectId || state.filterProject || state.projects[0]?.id || '';
+    const activePid = assignment?.projectId || state.filterProject || defaultProject();
     pSelect.value = activePid;
 
     await loadProjectDocumentsForPdf(activePid);
@@ -994,6 +997,7 @@
     // Filter project dropdown at sidebar
     byId('work-project-select')?.addEventListener('change', e => {
       state.filterProject = e.target.value;
+      GDHomeShell.project(e.target.value);
       renderAssignments();
     });
 

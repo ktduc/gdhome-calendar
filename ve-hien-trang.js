@@ -167,7 +167,11 @@
 
   $('vh-home').addEventListener('click', async e => {
     const act = e.target.closest('[data-home]')?.dataset.home;
-    if (act === 'new') { $('vh-new').hidden = false; $('vh-new').elements.name.focus(); }
+    if (act === 'new') {
+      const f = $('vh-new').elements;
+      if ([...f.projectId.options].some(o => o.value === Shell.project())) f.projectId.value = Shell.project();   // dự án đang chọn ở các trang khác
+      $('vh-new').hidden = false; f.name.focus();
+    }
     if (act === 'cancel') $('vh-new').hidden = true;
     if (act === 'sample') createPlan(C.samplePlan());
     const item = e.target.closest('.vh-item');
@@ -1201,7 +1205,7 @@
     if (S.multiSel.length && S.tool === 'select') {
       pop.innerHTML = head('Đã chọn ' + S.multiSel.length + ' đối tượng') +
         '<p class="vh-muted">Kéo bất kỳ đối tượng nào trong nhóm để dời cả nhóm, hoặc bấm Delete để xoá.</p>' +
-        `<div class="vh-btns"><button type="button" data-pop="clearMulti">Bỏ chọn</button><button type="button" class="vh-danger" data-pop="delMulti">🗑 Xoá (${S.multiSel.length})</button></div>`;
+        `<div class="vh-btns"><button type="button" data-pop="clearMulti">Bỏ chọn</button><button type="button" class="vh-danger" data-pop="delMulti"><i data-lucide="trash-2"></i> Xoá (${S.multiSel.length})</button></div>`;
       pop.hidden = false; return;
     }
     const sel = S.sel, room = sel?.room && roomById(sel.room);
@@ -1225,7 +1229,7 @@
         `<label>Loại<select data-f="optype"><option value="door">Cửa đi</option><option value="window">Cửa sổ</option><option value="open">Ô mở</option></select></label>` +
         (op.type === 'door' ? `<label>Cánh<select data-f="leaves"><option value="1">1 cánh</option><option value="2">2 cánh</option></select></label>` + num('Cao cửa', 'oph', op.h ?? 2100) : '') +
         (op.type === 'window' ? num('Cao bậu', 'opsill', op.sill ?? 900) + num('Cao cửa sổ', 'ophw', op.hw ?? 1400) : '') +
-        '<div class="vh-btns">' + (op.type === 'door' ? '<button type="button" data-pop="flip" title="Lần lượt 4 kiểu mở">⇆ Đổi chiều mở</button>' : '') + '<button type="button" class="vh-danger" data-pop="del">🗑 Xoá</button></div>';
+        '<div class="vh-btns">' + (op.type === 'door' ? '<button type="button" data-pop="flip" title="Lần lượt 4 kiểu mở">⇆ Đổi chiều mở</button>' : '') + '<button type="button" class="vh-danger" data-pop="del"><i data-lucide="trash-2"></i> Xoá</button></div>';
     } else if (sel.kind === 'dev' && room) {
       const dev = room.devices.find(o => o.id === sel.id);
       if (!dev) { S.sel = null; pop.hidden = true; return; }
@@ -1233,7 +1237,7 @@
       html = head(spec.label || 'Thiết bị') + `<label>Loại<select data-f="devtype">${Object.entries(C.DEVICES).map(([k, d]) => `<option value="${k}">${esc(d.label)}</option>`).join('')}</select></label>` +
         num('Cao độ' + (spec.note ? ' (' + spec.note + ')' : ''), 'devh', dev.h ?? spec.h ?? 0) + num('Tim cách đầu tường', 'devat', dev.at) +
         (spec.w ? num('Rộng', 'devw', dev.w || spec.w) : '') +
-        '<div class="vh-btns"><button type="button" data-pop="copyL">⧉ Copy trái</button><button type="button" data-pop="copyR">⧉ Copy phải</button><button type="button" data-pop="devflip">⇆ Lật</button><button type="button" class="vh-danger" data-pop="del">🗑 Xoá</button></div>';
+        '<div class="vh-btns"><button type="button" data-pop="copyL">⧉ Copy trái</button><button type="button" data-pop="copyR">⧉ Copy phải</button><button type="button" data-pop="devflip">⇆ Lật</button><button type="button" class="vh-danger" data-pop="del"><i data-lucide="trash-2"></i> Xoá</button></div>';
     } else if (sel.kind === 'room' && room) {
       html = head('Phòng') + field('Tên phòng', 'rname', room.name) + field('Cao độ trần (mm)', 'ceil', room.ceil || '', 'type="number" inputmode="numeric" placeholder="VD 3300"') +
         field('Trần thạch cao +', 'gyps', room.gyps || '', 'type="number" inputmode="numeric" placeholder="VD 2750"') +
@@ -1241,7 +1245,7 @@
         `<label>Ghi chú<textarea data-f="note" rows="2">${esc(room.note || '')}</textarea></label>` +
         `<p class="vh-muted">${room.closed ? 'Diện tích ' + (C.area(room) / 1e6).toFixed(2).replace('.', ',') + ' m² · ' : 'Nét hở · '}chu vi ${fmt(C.perimeter(room))} mm · ${room.pts.length} góc</p>` +
         '<div class="vh-btns">' + (room.closed ? '' : '<button type="button" data-pop="continue">✎ Vẽ tiếp</button><button type="button" data-pop="closeRoom">▭ Khép kín</button>') +
-        '<button type="button" data-pop="dup">⧉ Nhân bản</button><button type="button" data-pop="toFloor">Chuyển tầng…</button><button type="button" class="vh-danger" data-pop="del">🗑 Xoá phòng</button></div>';
+        '<button type="button" data-pop="dup">⧉ Nhân bản</button><button type="button" data-pop="toFloor">Chuyển tầng…</button><button type="button" class="vh-danger" data-pop="del"><i data-lucide="trash-2"></i> Xoá phòng</button></div>';
     } else if (sel.kind === 'ci') {
       const it = (floor().ceilItems || []).find(c => c.id === sel.id);
       if (!it) { S.sel = null; pop.hidden = true; return; }
@@ -1251,26 +1255,26 @@
         `<label>Cỡ<select data-f="cisize">${(spec.sizes || []).map(sz => `<option value="${esc(sz)}">${esc(C.sizeText(it.type, sz))}</option>`).join('')}</select></label>` +
         num('Xoay (độ)', 'cirot', it.rot || 0) +
         `<label class="vh-check"><input type="checkbox" data-f="cidim" ${it.dim ? 'checked' : ''}> Luôn hiện dim</label>` +
-        '<div class="vh-btns"><button type="button" class="vh-danger" data-pop="del">🗑 Xoá</button></div>';
+        '<div class="vh-btns"><button type="button" class="vh-danger" data-pop="del"><i data-lucide="trash-2"></i> Xoá</button></div>';
     } else if (sel.kind === 'cl') {
       const cl = (floor().ceilLines || []).find(c => c.id === sel.id);
       if (!cl) { S.sel = null; pop.hidden = true; return; }
       html = head('Giật cấp trần') + num('Cao độ (+mm)', 'cllevel', cl.level || 0) +
         `<label class="vh-check"><input type="checkbox" data-f="clled" ${cl.led ? 'checked' : ''}> LED hắt</label>` +
         `<label class="vh-check"><input type="checkbox" data-f="clclosed" ${cl.closed ? 'checked' : ''}> Khép kín</label>` +
-        '<div class="vh-btns"><button type="button" class="vh-danger" data-pop="del">🗑 Xoá</button></div>';
+        '<div class="vh-btns"><button type="button" class="vh-danger" data-pop="del"><i data-lucide="trash-2"></i> Xoá</button></div>';
     } else if (sel.kind === 'col') {
       const col = floor().columns.find(c => c.id === sel.id);
       if (!col) { S.sel = null; pop.hidden = true; return; }
       html = head('Cột') + num('Rộng', 'colw', col.w) + num('Sâu', 'colh', col.h) + num('Xoay (độ)', 'colr', col.rot || 0) +
         `<label class="vh-check"><input type="checkbox" data-f="colround" ${col.round ? 'checked' : ''}> Cột tròn</label>` +
-        '<div class="vh-btns"><button type="button" class="vh-danger" data-pop="del">🗑 Xoá</button></div>';
+        '<div class="vh-btns"><button type="button" class="vh-danger" data-pop="del"><i data-lucide="trash-2"></i> Xoá</button></div>';
     } else if (sel.kind === 'pi') {
       const im = (floor().pimgs || []).find(p => p.id === sel.id);
       if (!im) { S.sel = null; pop.hidden = true; return; }
-      html = head('Ảnh hiện trường đã nắn') + `<p class="vh-muted">${fmt(im.w)} × ${fmt(im.h)} mm. Kéo để dời; vẽ nét, đo, ghi chú đè lên ảnh.</p><div class="vh-btns"><button type="button" class="vh-danger" data-pop="del">🗑 Xoá</button></div>`;
+      html = head('Ảnh hiện trường đã nắn') + `<p class="vh-muted">${fmt(im.w)} × ${fmt(im.h)} mm. Kéo để dời; vẽ nét, đo, ghi chú đè lên ảnh.</p><div class="vh-btns"><button type="button" class="vh-danger" data-pop="del"><i data-lucide="trash-2"></i> Xoá</button></div>`;
     } else if (sel.kind === 'fdim') {
-      html = head('Kích thước đo thêm') + '<p class="vh-muted">Kéo để dời đường kích thước.</p><div class="vh-btns"><button type="button" class="vh-danger" data-pop="del">🗑 Xoá</button></div>';
+      html = head('Kích thước đo thêm') + '<p class="vh-muted">Kéo để dời đường kích thước.</p><div class="vh-btns"><button type="button" class="vh-danger" data-pop="del"><i data-lucide="trash-2"></i> Xoá</button></div>';
     } else if (sel.kind === 'note') {
       const nt = notesList().find(n => n.id === sel.id);
       if (!nt) { S.sel = null; pop.hidden = true; return; }
@@ -1285,7 +1289,7 @@
         `<label>Danh sách<select data-f="nlist"><option value="none">Không</option><option value="dot">• Chấm đầu dòng</option><option value="num">1. Đánh số</option></select></label>` +
         `<label class="vh-check"><input type="checkbox" data-f="nbold" ${nt.bold ? 'checked' : ''}> Chữ đậm</label>` +
         `<label class="vh-check"><input type="checkbox" data-f="nframe" ${nt.frame !== false ? 'checked' : ''}> Đóng khung</label>` +
-        '<div class="vh-btns"><button type="button" class="vh-danger" data-pop="del">🗑 Xoá</button></div>';
+        '<div class="vh-btns"><button type="button" class="vh-danger" data-pop="del"><i data-lucide="trash-2"></i> Xoá</button></div>';
     } else if (sel.kind === 'ar') {
       const ar = arrowsList().find(a => a.id === sel.id);
       if (!ar) { S.sel = null; pop.hidden = true; return; }
@@ -1293,7 +1297,7 @@
         `<label>Chữ<textarea data-f="artext" rows="2">${esc(ar.text || '')}</textarea></label>` +
         `<label>Màu<input type="color" data-f="arcolor" value="${esc(ar.color || '#b91c1c')}"></label>` +
         num('Cỡ chữ', 'arsize', ar.size || S.plan.font || 150) +
-        '<div class="vh-btns"><button type="button" class="vh-danger" data-pop="del">🗑 Xoá</button></div>';
+        '<div class="vh-btns"><button type="button" class="vh-danger" data-pop="del"><i data-lucide="trash-2"></i> Xoá</button></div>';
     } else { pop.hidden = true; return; }
     pop.innerHTML = html;
     if (sel.kind === 'seg') pop.querySelector('[data-f=lenmode]').value = S.lenMode || 'square';
@@ -1431,7 +1435,7 @@
 
   // ================= Tầng / phòng =================
   function renderFloorMenu() {
-    $('vh-floor-menu').innerHTML = S.plan.floors.map((f, i) => `<div class="vh-menu-head">${esc(f.name)}${i === S.plan.active ? ' ✓' : ''}<span><button type="button" data-floor-rename="${i}" title="Đổi tên tầng">✎</button>${S.plan.floors.length > 1 ? `<button type="button" data-floor-del="${i}" title="Xoá tầng">🗑</button>` : ''}</span></div>` +
+    $('vh-floor-menu').innerHTML = S.plan.floors.map((f, i) => `<div class="vh-menu-head">${esc(f.name)}${i === S.plan.active ? ' ✓' : ''}<span><button type="button" data-floor-rename="${i}" title="Đổi tên tầng">✎</button>${S.plan.floors.length > 1 ? `<button type="button" data-floor-del="${i}" title="Xoá tầng"><i data-lucide="trash-2"></i></button>` : ''}</span></div>` +
       `<button type="button" data-floor="${i}" class="${i === S.plan.active ? 'is-on' : ''}">Xem ${esc(f.name)} (${f.rooms.length} phòng)</button>` +
       f.rooms.map(r => `<button type="button" class="vh-menu-room" data-floor="${i}" data-room="${r.id}">${esc(r.name)}</button>`).join('')).join('<hr>') +
       '<hr><button type="button" data-floor-add>+ Thêm tầng</button><button type="button" data-act="quick-room">+ Phòng chữ nhật có cửa</button>';

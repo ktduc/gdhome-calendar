@@ -62,8 +62,7 @@
   };
 
   function getQueryProjectId() {
-    const u = new URL(window.location.href);
-    return u.searchParams.get('project') || u.searchParams.get('id');
+    return GDHomeShell.project();
   }
 
   function updateStorageWarning(storageInfo) {
@@ -188,6 +187,7 @@
   async function selectProject(projectId) {
     if (!projectId) return;
     currentProjectId = projectId;
+    GDHomeShell.project(projectId);
     loadNotes();
     history.replaceState(null, '', `/du-an?project=${encodeURIComponent(projectId)}`);
 
@@ -465,12 +465,12 @@
     const renderDocs = docs.filter(d => isImageOrRenderDoc(d));
     let html = listDocs.map(d => `
       <div class="sidebar-doc-pill" title="${escape(d.name)}">
-        <span>${d.type === 'quote' ? '📋' : '📐'}</span>
+        <span>${GDHomeShell.icon(d.type === 'quote' ? 'clipboard-list' : 'ruler')}</span>
         <span style="overflow: hidden; text-overflow: ellipsis;">${escape(d.name)}</span>
       </div>
     `).join('');
     if (renderDocs.length) {
-      html += `<div class="sidebar-doc-pill" title="Nhóm ảnh 3D & trang tách từ PDF"><span>🎨</span><span>${renderDocs.length} ảnh 3D / trang tách PDF</span></div>`;
+      html += `<div class="sidebar-doc-pill" title="Nhóm ảnh 3D & trang tách từ PDF"><span>${GDHomeShell.icon('palette')}</span><span>${renderDocs.length} ảnh 3D / trang tách PDF</span></div>`;
     }
     listEl.innerHTML = html;
   }
@@ -525,9 +525,9 @@
     }
 
     const typeBadges = {
-      quote: '<span class="badge badge-quote">📋 Báo giá / HĐ</span>',
-      drawing: '<span class="badge badge-drawing">📐 Bản vẽ HSKT</span>',
-      render: '<span class="badge badge-render">🎨 Phối cảnh 3D</span>'
+      quote: '<span class="badge badge-quote">Báo giá / HĐ</span>',
+      drawing: '<span class="badge badge-drawing">Bản vẽ HSKT</span>',
+      render: '<span class="badge badge-render">Phối cảnh 3D</span>'
     };
 
     tbody.innerHTML = listDocs.map(d => {
@@ -616,7 +616,7 @@
       } else if (type === 'drawing' || /\.pdf$/i.test(name)) {
         body.innerHTML = `<iframe src="${blobUrl}" frameborder="0" style="width: 100%; height: 75vh;"></iframe>`;
       } else {
-        body.innerHTML = `<div style="padding: 20px; text-align: center;"><p>Tệp bảng tính / báo giá.</p><button type="button" class="btn btn-primary" onclick="window.downloadAsset('${assetKey}', '${escape(name)}')">📥 Tải xuống ${escape(name)}</button></div>`;
+        body.innerHTML = `<div style="padding: 20px; text-align: center;"><p>Tệp bảng tính / báo giá.</p><button type="button" class="btn btn-primary" onclick="window.downloadAsset('${assetKey}', '${escape(name)}')"><i data-lucide="download"></i> Tải xuống ${escape(name)}</button></div>`;
       }
     } catch (err) {
       body.innerHTML = `<p style="padding: 20px; text-align: center; color: #b91c1c;">Lỗi: ${escape(err.message)}</p>`;
@@ -681,7 +681,7 @@
     // Gom theo nguồn PDF hoặc theo phòng
     const groupMap = new Map();
     renderDocs.forEach(d => {
-      const key = d.sourcePdf ? `📄 Tách từ PDF: ${d.sourcePdf}` : `🏠 ${d.room || 'Phối cảnh 3D'}`;
+      const key = d.sourcePdf ? `Tách từ PDF: ${d.sourcePdf}` : (d.room || 'Phối cảnh 3D');
       if (!groupMap.has(key)) groupMap.set(key, []);
       groupMap.get(key).push(d);
     });
@@ -711,7 +711,7 @@
                     <div class="render-card-name" title="${escape(d.name)}">${escape(d.name)}</div>
                     <div class="render-card-items" title="${escape(subStr)}">${escape(subStr)}</div>
                     <button type="button" class="btn btn-outline btn-sm render-card-btn" onclick="window.openAssignRenderModal('${escape(d.assetKey)}', '${escape(thumbKey)}')">
-                      🏷 Gắn Chốt mã
+                      <i data-lucide="tag"></i> Gắn Chốt mã
                     </button>
                   </div>
                 </div>
@@ -1018,8 +1018,8 @@
     const btnAi = byId('btn-ai-review');
     const btnMain = byId('btn-main-review');
     const updateBtnText = (text, disabled) => {
-      if (btnAi) { btnAi.textContent = text; btnAi.disabled = disabled; }
-      if (btnMain) { btnMain.textContent = text; btnMain.disabled = disabled; }
+      const set = btn => { if (btn) { btn.innerHTML = (disabled ? '' : GDHomeShell.icon('scan-search')) + escape(text); btn.disabled = disabled; } };
+      set(btnAi); set(btnMain);
     };
 
     activeReviewPollTimer = setInterval(async () => {
@@ -1044,7 +1044,7 @@
         } else if (job.status === 'done') {
           clearInterval(activeReviewPollTimer);
           activeReviewPollTimer = null;
-          updateBtnText('🚀 Soát bản vẽ', false);
+          updateBtnText('Soát bản vẽ', false);
           toast(job.warnings?.length ? `AI đã soát xong, còn ${job.warnings.length} phần chưa đọc được (xem chi tiết ở thông báo).` : 'AI đã hoàn tất soát hồ sơ và tự động tạo đề xuất Tiến độ & Chốt mã!');
           if (window.GDHomeShell?.aiNotice) {
             GDHomeShell.aiNotice('shell-hub-active-job', {
@@ -1065,7 +1065,7 @@
         } else if (job.status === 'error') {
           clearInterval(activeReviewPollTimer);
           activeReviewPollTimer = null;
-          updateBtnText('🚀 Soát bản vẽ', false);
+          updateBtnText('Soát bản vẽ', false);
           toast('Lỗi khi soát bản vẽ: ' + (job.error || ''));
           if (window.GDHomeShell?.aiNotice) {
             GDHomeShell.aiNotice('shell-hub-active-job', {
@@ -1077,7 +1077,7 @@
         } else if (job.status === 'cancelled') {
           clearInterval(activeReviewPollTimer);
           activeReviewPollTimer = null;
-          updateBtnText('🚀 Soát bản vẽ', false);
+          updateBtnText('Soát bản vẽ', false);
           toast('Đã huỷ tiến trình phân tích AI.');
         }
       } catch (err) {
@@ -1085,7 +1085,7 @@
         if (err?.status === 404 || /không còn|Không tìm thấy job/i.test(err?.message || '')) {
           clearInterval(activeReviewPollTimer);
           activeReviewPollTimer = null;
-          updateBtnText('🚀 Soát bản vẽ', false);
+          updateBtnText('Soát bản vẽ', false);
           toast(err.message || 'Tiến trình soát đã dừng. Hãy chạy lại.');
           const notice = document.getElementById('shell-hub-active-job');
           if (notice) notice.style.display = 'none';
@@ -1148,13 +1148,13 @@
     byId('badge-count-ok').textContent = `${Math.max(0, okCount)} hợp lệ`;
 
     if (!findings.length) {
-      tbody.innerHTML = '<tr><td colspan="7" class="empty-cell">Chưa có phát hiện nào. Hãy bấm "🚀 Chạy Soát Bằng AI" để đối chiếu bản vẽ & 3D.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="7" class="empty-cell">Chưa có phát hiện nào. Hãy bấm "Chạy Soát Bằng AI" để đối chiếu bản vẽ & 3D.</td></tr>';
       return;
     }
 
     const sevLabels = {
-      high: '<span class="badge badge-high">⚠️ Cao</span>',
-      medium: '<span class="badge badge-med">⚡ Trung bình</span>',
+      high: '<span class="badge badge-high">Cao</span>',
+      medium: '<span class="badge badge-med">Trung bình</span>',
       low: '<span class="badge">ℹ Thấp</span>'
     };
 
@@ -1213,7 +1213,7 @@
 
     byId('btn-apply-schedule').onclick = async () => {
       if (!currentProjectId) return;
-      if (!await GDHomeShell.confirm('Đẩy danh sách công việc này vào Lịch Tiến Độ của dự án?')) return;
+      if (!await GDHomeShell.confirm('Đẩy danh sách công việc này vào Lập tiến độ của dự án?')) return;
       try {
         await api('/api/project-hub/push/schedule', { projectId: currentProjectId, apply: true });
         toast('Đã đẩy thành công sang Tiến độ thi công!');
@@ -1303,7 +1303,7 @@
 
     list.innerHTML = groups.map(g => `
       <div class="proposal-group-box">
-        <h4>🏷 ${escape(g.name)} (${g.rows.length} dòng)</h4>
+        <h4><i data-lucide="tag"></i> ${escape(g.name)} (${g.rows.length} dòng)</h4>
         <ul class="proposal-items-list">
           ${g.rows.map(r => `<li><strong>${escape(r.name)}</strong> (${escape(r.room)}) - KL: ${r.qty} ${escape(r.unit)}</li>`).join('')}
         </ul>

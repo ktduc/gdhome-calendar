@@ -4,7 +4,7 @@
    - Chỉnh "vùng nhìn" của ảnh trong ô vuông (không tạo ảnh mới).
    Cần shell.js và image-compression.js. */
 window.GDHomeAssets = (() => {
-  const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const esc = GDHomeShell.escape;
   const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
   const guestLibraryKey = 'gdhome_guest_library_v1';
   const hooks = { headers:defaultHeaders, guest:() => false, storeAsset:null, readAsset:null };
@@ -40,7 +40,15 @@ window.GDHomeAssets = (() => {
   };
   function configure(options) { Object.assign(hooks,options); }
 
+  // Trang Thư viện vật liệu: báo Đang lưu / Đã lưu trên thanh đầu như các trang khác
+  const pageStatus = state => document.body.hasAttribute('data-library-page') && window.GDHomeShell?.saveStatus(document.getElementById('save-status'),state);
   async function api(url,options = {}) {
+    if (!options.method || options.method === 'GET') return request(url,options);
+    pageStatus('saving');
+    try { const data = await request(url,options); pageStatus('saved'); return data; }
+    catch (error) { pageStatus('error'); throw error; }
+  }
+  async function request(url,options) {
     const response = await fetch(url,{...options,headers:{...hooks.headers(),...(options.body && !(options.body instanceof FormData) ? {'Content-Type':'application/json'} : {}),...options.headers}});
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw Object.assign(new Error(data.message || 'Lỗi máy chủ (' + response.status + ').'),{status:response.status});

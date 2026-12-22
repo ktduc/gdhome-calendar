@@ -2,7 +2,7 @@
 // Bảng mặc định 'default' giữ nguyên khoá 'board-v1-<hash dataKey>-<hash projectId>' để tương thích 100% dữ liệu cũ.
 // Danh sách bảng dự án lưu ở 'board-list-v1-<hash dataKey>-<hash projectId>'.
 const crypto = require('node:crypto');
-const {MaterialAssets} = require('./material-assets');
+const {MaterialAssets, materialsKey} = require('./material-assets');
 
 const SHARE_INDEX_KEY = 'board-share-index-v1';
 const sha = v => crypto.createHash('sha256').update(String(v)).digest('hex');
@@ -10,7 +10,7 @@ const keyFor = (dataKey, projectId) => 'board-v1-' + sha(dataKey).slice(0, 16) +
 const boardKeyFor = (dataKey, projectId, boardId = 'default') =>
   boardId === 'default' ? keyFor(dataKey, projectId) : keyFor(dataKey, projectId) + '-' + boardId;
 const listKeyFor = (dataKey, projectId) => 'board-list-v1-' + sha(dataKey).slice(0, 16) + '-' + sha(projectId).slice(0, 16);
-const assetKeyFor = dataKey => 'mat-v1-' + sha(String(dataKey || 'shared').toLowerCase());
+const assetKeyFor = dataKey => materialsKey(String(dataKey || 'shared').toLowerCase());
 
 const PROJECT_ID = /^[\w.-]{1,80}$/;
 const BOARD_ID = /^[\w-]{2,40}$/;

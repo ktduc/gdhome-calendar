@@ -3,7 +3,7 @@
 (() => {
   if (window.GDHomeRd) return;
   const NOTES = 'gdhome_rd_notes', ON = 'gdhome_rd_on';
-  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const esc = GDHomeShell.escape;
   const page = () => location.pathname + location.search;
   const load = () => { try { return JSON.parse(localStorage.getItem(NOTES) || '[]'); } catch { return []; } };
   const save = list => { try { localStorage.setItem(NOTES, JSON.stringify(list)); } catch {} };

@@ -3816,11 +3816,12 @@
     S.mmSel = 'root'; S.mmSubSel = null; S.mmRelFrom = ''; S.mmZen = false; S.mmPitchIdx = -1; S.mmLayout = null;
     const url = new URL(location.href);
     const focusId = url.searchParams.get('focus') || '';
-    pid ? url.searchParams.set('p', pid) : url.searchParams.delete('p');
+    url.searchParams.delete('p');   // tên cũ của ?project=
+    pid ? url.searchParams.set('project', pid) : url.searchParams.delete('project');
     (pid && S.bid && S.bid !== 'default') ? url.searchParams.set('b', S.bid) : url.searchParams.delete('b');
     history.replaceState(null, '', url);
+    Shell.project(pid);
     try {
-      localStorage.setItem('gd-board-last', pid);
       if (pid) localStorage.setItem('gd-board-last-b-' + pid, S.bid);
     } catch { /* bỏ qua */ }
     if (pid) {
@@ -3888,15 +3889,14 @@
     if (S.readOnly) return initPublicShare();
     try {
       const data = await Shell.api('/api/project-hub/overview');
-      projects = Shell.activeProjects(data.projects, [new URLSearchParams(location.search).get('p')]).map(p => ({id: p.id, name: p.name || p.id}));
+      projects = Shell.activeProjects(data.projects, [Shell.project()]).map(p => ({id: p.id, name: p.name || p.id}));
     } catch (error) { Shell.toast('Không tải được danh sách dự án: ' + error.message); }
     $('wb-project').innerHTML = '<option value="">- Chọn dự án -</option>' + projects.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
     const sp = new URLSearchParams(location.search);
-    let last = sp.get('p') || '';
-    try { last ||= localStorage.getItem('gd-board-last') || ''; } catch { /* bỏ qua */ }
+    let last = Shell.project();
     if (!projects.some(p => p.id === last)) last = '';
     let lastBid = sp.get('b') || '';
-    if (!lastBid && last && !sp.has('p')) {
+    if (!lastBid && last && !sp.has('p') && !sp.has('project')) {
       try { lastBid = localStorage.getItem('gd-board-last-b-' + last) || 'default'; } catch { /* bỏ qua */ }
     }
     $('wb-project').value = last;

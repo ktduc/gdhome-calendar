@@ -47,11 +47,11 @@
       </details>
 
       <details class="hdr-split-group hdr-dropdown" data-shell-slot="ai" id="menu-ai">
-        <summary class="btn btn-outline">✨ AI ▾</summary>
+        <summary class="btn btn-outline"><i data-lucide="sparkles"></i> AI ▾</summary>
         <div class="hdr-dropdown-menu">
-          <button type="button" class="hdr-menu-item" id="btn-ai-review">🚀 Soát bản vẽ & phối cảnh bằng AI</button>
+          <button type="button" class="hdr-menu-item" id="btn-ai-review"><i data-lucide="scan-search"></i> Soát bản vẽ & phối cảnh bằng AI</button>
           <hr style="margin: 4px 0; border: none; border-top: 1px solid #e2e8f0;">
-          <button type="button" class="hdr-menu-item" data-open-connections="ai">⚙ Kết nối AI</button>
+          <button type="button" class="hdr-menu-item" data-open-connections="ai"><i data-lucide="settings"></i> Kết nối AI</button>
         </div>
       </details>
 
@@ -73,7 +73,7 @@
       </div>
 
       <button type="button" class="btn btn-primary" data-shell-slot="primary" id="btn-main-review">
-        🚀 Soát bản vẽ
+        <i data-lucide="scan-search"></i> Soát bản vẽ
       </button>
 
       <span id="save-status" class="save-status is-inline" role="status"></span>
@@ -99,16 +99,16 @@
           </select>
           <div style="display: flex; gap: 6px; margin-bottom: 8px;">
             <button type="button" id="btn-create-project" class="btn btn-primary btn-sm" style="flex: 1;">+ Tạo mới</button>
-            <button type="button" id="btn-edit-profile" class="btn btn-outline btn-sm" style="flex: 1;">✏ Sửa hồ sơ</button>
+            <button type="button" id="btn-edit-profile" class="btn btn-outline btn-sm" style="flex: 1;"><i data-lucide="pencil"></i> Sửa hồ sơ</button>
           </div>
           <div style="display: flex; gap: 6px;">
-            <a id="link-to-schedule" href="/" target="_blank" class="btn btn-outline btn-sm" style="flex: 1; text-align: center; text-decoration: none;">📅 Tiến độ</a>
-            <a id="link-to-materials" href="/chot-ma" target="_blank" class="btn btn-outline btn-sm" style="flex: 1; text-align: center; text-decoration: none;">🏷 Chốt mã</a>
+            <a id="link-to-schedule" href="/" target="_blank" class="btn btn-outline btn-sm" style="flex: 1; text-align: center; text-decoration: none;"><i data-lucide="calendar-days"></i> Tiến độ</a>
+            <a id="link-to-materials" href="/chot-ma" target="_blank" class="btn btn-outline btn-sm" style="flex: 1; text-align: center; text-decoration: none;"><i data-lucide="tag"></i> Chốt mã</a>
           </div>
-          <a href="/thong-ke" class="btn btn-outline btn-sm" style="display: block; margin-top: 6px; text-align: center; text-decoration: none;">📊 Bảng thống kê tất cả dự án</a>
+          <a href="/thong-ke" class="btn btn-outline btn-sm" style="display: block; margin-top: 6px; text-align: center; text-decoration: none;"><i data-lucide="chart-column"></i> Bảng thống kê tất cả dự án</a>
           <!-- Cảnh báo lưu tạm nếu chưa có Backblaze B2 / Cloudflare R2 -->
           <div id="storage-warning" class="storage-warning-badge" style="display: none;">
-            ⚠️ Lưu tạm – sẽ mất khi server khởi động lại (chưa cấu hình Backblaze B2 / Cloudflare R2)
+            <i data-lucide="triangle-alert"></i> Lưu tạm – sẽ mất khi server khởi động lại (chưa cấu hình Backblaze B2 / Cloudflare R2)
           </div>
         </div>
       </details>
@@ -141,7 +141,7 @@
             <span class="sb-row-label">Hợp đồng</span>
             <span id="view-contract">-</span>
           </div>
-          <button type="button" id="btn-autofill-profile" class="btn btn-outline btn-sm" style="width: 100%; margin-top: 6px; position: relative;">✨ Tự điền <span id="btn-autofill-dot" class="profile-suggest-dot" hidden></span></button>
+          <button type="button" id="btn-autofill-profile" class="btn btn-outline btn-sm" style="width: 100%; margin-top: 6px; position: relative;"><i data-lucide="sparkles"></i> Tự điền <span id="btn-autofill-dot" class="profile-suggest-dot" hidden></span></button>
         </div>
       </details>
 
@@ -171,7 +171,7 @@
           <!-- Tiến độ -->
           <div class="stat-card stat-schedule">
             <div class="stat-header">
-              <span class="stat-title">📅 Tiến độ thi công</span>
+              <span class="stat-title"><i data-lucide="calendar-days"></i> Tiến độ thi công</span>
               <span id="stat-schedule-pct" class="stat-badge">0%</span>
             </div>
             <div class="stat-progress-bar">
@@ -186,7 +186,7 @@
           <!-- Chốt mã -->
           <div class="stat-card stat-materials">
             <div class="stat-header">
-              <span class="stat-title">🏷 Chốt mã vật liệu</span>
+              <span class="stat-title"><i data-lucide="tag"></i> Chốt mã vật liệu</span>
               <span id="stat-materials-badge" class="stat-badge">0/0</span>
             </div>
             <div class="stat-body">
@@ -198,7 +198,7 @@
           <!-- Hồ sơ & Soát HSKT -->
           <div class="stat-card stat-documents">
             <div class="stat-header">
-              <span class="stat-title">📁 Hồ sơ & Soát HSKT</span>
+              <span class="stat-title"><i data-lucide="folder"></i> Hồ sơ & Soát HSKT</span>
               <span id="stat-docs-badge" class="stat-badge">0 tệp</span>
             </div>
             <div class="stat-body">
@@ -211,18 +211,18 @@
 
       <!-- Tabs điều hướng chính -->
       <nav class="hub-tabs" role="tablist">
-        <button type="button" class="tab-button active" data-tab="tab-documents">📁 1. Tải & Quản lý Hồ sơ</button>
-        <button type="button" class="tab-button" data-tab="tab-quote">📋 2. Bảng Báo giá Chuẩn hoá</button>
-        <button type="button" class="tab-button" data-tab="tab-review">🔍 3. Soát Bản vẽ & Phối cảnh</button>
-        <button type="button" class="tab-button" data-tab="tab-push">🚀 4. Đề xuất Tiến độ & Chốt mã</button>
-        <button type="button" class="tab-button" data-tab="tab-notes">📝 5. Note hoàn thiện<b></b></button>
+        <button type="button" class="tab-button active" data-tab="tab-documents"><i data-lucide="folder"></i> 1. Tải & Quản lý Hồ sơ</button>
+        <button type="button" class="tab-button" data-tab="tab-quote"><i data-lucide="clipboard-list"></i> 2. Bảng Báo giá Chuẩn hoá</button>
+        <button type="button" class="tab-button" data-tab="tab-review"><i data-lucide="search"></i> 3. Soát Bản vẽ & Phối cảnh</button>
+        <button type="button" class="tab-button" data-tab="tab-push"><i data-lucide="scan-search"></i> 4. Đề xuất Tiến độ & Chốt mã</button>
+        <button type="button" class="tab-button" data-tab="tab-notes"><i data-lucide="notebook-pen"></i> 5. Note hoàn thiện<b></b></button>
       </nav>
 
       <!-- Tab 1: Documents Upload & Management -->
       <section id="tab-documents" class="tab-pane active">
         <div class="panel">
           <div class="dropzone" id="upload-dropzone">
-            <div class="dropzone-icon">☁️</div>
+            <div class="dropzone-icon"><i data-lucide="cloud-upload"></i></div>
             <h3>Kéo thả hồ sơ vào đây hoặc bấm để chọn tệp</h3>
             <p class="dropzone-hint">
               Hỗ trợ: <strong>Báo giá</strong> (.xlsx, .csv, .pdf), <strong>Bản vẽ HSKT</strong> (.pdf tới 60MB), <strong>Phối cảnh 3D</strong> (.jpg, .png, .webp).
@@ -258,11 +258,11 @@
           <!-- B1: Thư viện ảnh phối cảnh 3D theo phòng & gắn vào Chốt mã -->
           <div class="renders-gallery-section" id="renders-gallery-section" style="margin-top: 28px;">
             <div class="documents-header">
-              <h3>🎨 Thư viện Phối cảnh 3D theo phòng</h3>
+              <h3><i data-lucide="palette"></i> Thư viện Phối cảnh 3D theo phòng</h3>
               <span id="renders-count-label" class="badge badge-render">0 ảnh 3D</span>
             </div>
             <p style="font-size: 12.5px; color: #64748b; margin-top: -6px; margin-bottom: 12px;">
-              Ảnh phối cảnh 3D được AI nhận diện phòng và hạng mục. Bấm <strong>🏷 Gắn vào Chốt mã</strong> để liên kết ảnh trực tiếp sang bảng vật liệu.
+              Ảnh phối cảnh 3D được AI nhận diện phòng và hạng mục. Bấm <strong><i data-lucide="tag"></i> Gắn vào Chốt mã</strong> để liên kết ảnh trực tiếp sang bảng vật liệu.
             </p>
             <div id="renders-gallery-container" class="renders-room-grid">
               <p class="empty-cell">Chưa có ảnh phối cảnh 3D nào. Kéo thả file ảnh (.jpg, .png, .webp) hoặc file PDF 3D cả căn vào khung phía trên.</p>
@@ -276,12 +276,12 @@
         <div class="panel">
           <div class="table-toolbar">
             <div class="toolbar-left">
-              <button type="button" id="btn-parse-from-doc" class="btn btn-outline">📥 Đọc từ Báo giá đã tải</button>
+              <button type="button" id="btn-parse-from-doc" class="btn btn-outline"><i data-lucide="download"></i> Đọc từ Báo giá đã tải</button>
               <button type="button" id="btn-add-quote-item" class="btn btn-outline">+ Thêm dòng mới</button>
-              <button type="button" id="btn-save-quote-items" class="btn btn-primary">💾 Lưu Bảng Báo Giá</button>
+              <button type="button" id="btn-save-quote-items" class="btn btn-primary"><i data-lucide="save"></i> Lưu Bảng Báo Giá</button>
             </div>
             <div class="toolbar-right">
-              <input type="search" id="quote-search" placeholder="🔍 Tìm kiếm hạng mục..." class="search-input">
+              <input type="search" id="quote-search" placeholder="Tìm kiếm hạng mục..." class="search-input">
               <select id="quote-room-filter" class="form-select">
                 <option value="">Tất cả phòng / khu vực</option>
               </select>
@@ -327,8 +327,8 @@
               </div>
             </div>
             <div class="review-buttons">
-              <button type="button" id="btn-run-review" class="btn btn-primary btn-large">🚀 Chạy Soát Bằng AI</button>
-              <button type="button" id="btn-download-annotated-pdf" class="btn btn-success btn-large" disabled>📥 Tải PDF Đã Ghi Chú Cảnh Báo</button>
+              <button type="button" id="btn-run-review" class="btn btn-primary btn-large"><i data-lucide="scan-search"></i> Chạy Soát Bằng AI</button>
+              <button type="button" id="btn-download-annotated-pdf" class="btn btn-success btn-large" disabled><i data-lucide="download"></i> Tải PDF Đã Ghi Chú Cảnh Báo</button>
             </div>
           </div>
 
@@ -365,7 +365,7 @@
                 </tr>
               </thead>
               <tbody id="findings-tbody">
-                <tr><td colspan="7" class="empty-cell">Chưa chạy soát bản vẽ. Hãy tải hồ sơ và bấm "🚀 Chạy Soát Bằng AI".</td></tr>
+                <tr><td colspan="7" class="empty-cell">Chưa chạy soát bản vẽ. Hãy tải hồ sơ và bấm "Chạy Soát Bằng AI".</td></tr>
               </tbody>
             </table>
           </div>
@@ -378,7 +378,7 @@
           <!-- Schedule Proposal Card -->
           <div class="panel push-card">
             <div class="push-card-header">
-              <h3>📅 Đề xuất Lập Tiến Độ Thi Công</h3>
+              <h3><i data-lucide="calendar-days"></i> Đề xuất Lập Tiến Độ Thi Công</h3>
               <p>Tự động chuyển đổi các hạng mục báo giá thành chuỗi công việc thi công có liên kết (FS/SS), phân bổ số ngày và giai đoạn chuẩn.</p>
             </div>
             <div class="proposal-preview-list" id="schedule-proposal-list">
@@ -386,14 +386,14 @@
             </div>
             <div class="push-card-footer">
               <button type="button" id="btn-preview-schedule" class="btn btn-outline">Xem trước đề xuất</button>
-              <button type="button" id="btn-apply-schedule" class="btn btn-primary" disabled>Đẩy vào Lịch Tiến Độ</button>
+              <button type="button" id="btn-apply-schedule" class="btn btn-primary" disabled>Đẩy vào Lập tiến độ</button>
             </div>
           </div>
 
           <!-- Materials Proposal Card -->
           <div class="panel push-card">
             <div class="push-card-header">
-              <h3>🏷 Đề xuất Bảng Chốt Mã Vật Liệu</h3>
+              <h3><i data-lucide="tag"></i> Đề xuất Bảng Chốt Mã Vật Liệu</h3>
               <p>Lọc các hạng mục cần lựa chọn chất liệu, phân bổ tự động vào 17 nhóm mẫu chuẩn của GD HOME và tạo bảng chốt mã có liên kết ngược.</p>
             </div>
             <div class="proposal-preview-list" id="materials-proposal-list">
@@ -442,7 +442,7 @@
   <!-- B1: Modal Gắn ảnh 3D vào Chốt mã -->
   <dialog id="assign-render-dialog" class="hub-dialog">
     <div class="dialog-content">
-      <h3>🏷 Gắn ảnh 3D vào Chốt mã vật liệu</h3>
+      <h3><i data-lucide="tag"></i> Gắn ảnh 3D vào Chốt mã vật liệu</h3>
       <form id="assign-render-form">
         <input type="hidden" name="assetKey" id="assign-render-asset-key">
         <div style="text-align: center; margin-bottom: 12px;">
@@ -479,7 +479,7 @@
   <dialog id="autofill-profile-dialog" class="hub-dialog shell-dialog" style="max-width: 660px;">
     <div class="dialog-content">
       <div class="preview-header">
-        <h3>✨ Tự điền Hồ sơ dự án</h3>
+        <h3><i data-lucide="sparkles"></i> Tự điền Hồ sơ dự án</h3>
         <button type="button" class="btn-close" onclick="document.getElementById('autofill-profile-dialog').close()">×</button>
       </div>
       <button type="button" class="btn btn-outline" data-open-connections="notion-profile">Chỉnh ánh xạ…</button>

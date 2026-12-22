@@ -2,8 +2,8 @@
 .hub-render-thumbnail{width:42px;height:42px;object-fit:cover;vertical-align:middle;margin-right:8px;border-radius:4px}
 
 :root {
-  --hub-primary: #cc0000;
-  --hub-primary-hover: #a80000;
+  --hub-primary: var(--gd-primary);
+  --hub-primary-hover: var(--gd-primary-hover);
   --hub-bg: #f8f9fa;
   --hub-card-bg: #ffffff;
   --hub-border: var(--gd-section-border);
@@ -301,7 +301,9 @@ body.hub-body {
 .dropzone-icon {
   font-size: 40px;
   margin-bottom: 8px;
+  color: var(--gd-muted-2);
 }
+.dropzone-icon svg { width: 36px; height: 36px; }
 
 .dropzone h3 {
   margin: 0 0 6px 0;

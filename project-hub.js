@@ -30,7 +30,7 @@ const {
   signedUrl
 } = require('./object-storage');
 
-const { MaterialAssets,maxImageBytes } = require('./material-assets');
+const { MaterialAssets,maxImageBytes,materialsKey } = require('./material-assets');
 const { MaterialStore } = require('./materials');
 
 const MIME_MAP = {
@@ -126,7 +126,7 @@ class ProjectAssets {
     this.prefix = 'project-files/' + this.accountHash + '/';
     this.configured = isConfigured();
     this.r2Configured = this.configured;
-    this.renderAssets = new MaterialAssets(dataDir,'mat-v1-' + crypto.createHash('sha256').update(dataKey).digest('hex'));
+    this.renderAssets = new MaterialAssets(dataDir,materialsKey(dataKey));
   }
 
   async ensureDir() {
@@ -1453,7 +1453,7 @@ async function handleProjectHub(req, urlPath, { res, store, dataKey, readJsonBod
   // 2. Tổng quan dự án: GET /api/project-hub/overview
   if (urlPath === '/api/project-hub/overview' && req.method === 'GET') {
     const schedule = (await store.get(dataKey)) || defaultSchedule();
-    const matKey = 'mat-v1-' + crypto.createHash('sha256').update(dataKey).digest('hex');
+    const matKey = materialsKey(dataKey);
     const materials = (await store.get(matKey)) || { sheets: [] };
     const hub = await hubStore.load();
 
@@ -1493,7 +1493,7 @@ async function handleProjectHub(req, urlPath, { res, store, dataKey, readJsonBod
     if (!projectId) return sendJson(res, 400, { success: false, message: 'Thiếu projectId.' });
 
     const schedule = (await store.get(dataKey)) || defaultSchedule();
-    const matKey = 'mat-v1-' + crypto.createHash('sha256').update(dataKey).digest('hex');
+    const matKey = materialsKey(dataKey);
     const materials = (await store.get(matKey)) || { sheets: [] };
 
     const rawProjects = projectList(schedule, materials);
@@ -1531,7 +1531,7 @@ async function handleProjectHub(req, urlPath, { res, store, dataKey, readJsonBod
     if (!body.profile.buildingType) {
       body.profile.buildingType = guessBuildingType(body.project || body.profile.project, body.profile.address);
     }
-    const matKey = 'mat-v1-' + crypto.createHash('sha256').update(dataKey).digest('hex');
+    const matKey = materialsKey(dataKey);
     const legacy = (await store.get(matKey)) || {};
     const result = await writeProjectProfile(store, dataKey, body, defaultSchedule, legacy);
 
@@ -1553,7 +1553,7 @@ async function handleProjectHub(req, urlPath, { res, store, dataKey, readJsonBod
   // 4e. Gộp dự án: POST /api/project-hub/project/merge {sourceId, targetId}
   if (urlPath === '/api/project-hub/project/merge' && req.method === 'POST') {
     const body = await readJsonBody(req);
-    const matKey = 'mat-v1-' + crypto.createHash('sha256').update(dataKey).digest('hex');
+    const matKey = materialsKey(dataKey);
     const result = await mergeProject(store, dataKey, body?.sourceId, body?.targetId, defaultSchedule, matKey);
     return sendJson(res, 200, { success: true, ...result });
   }
@@ -1572,7 +1572,7 @@ async function handleProjectHub(req, urlPath, { res, store, dataKey, readJsonBod
     const tasks = (Array.isArray(body?.tasks) ? body.tasks : []).slice(0, 20)
       .filter(task => task && isDate(task.startDate) && isDate(task.endDate) && task.startDate <= task.endDate && String(task.title || '').trim());
     if (!body?.profile || typeof body.profile !== 'object') return sendJson(res, 400, { success: false, message: 'Thiếu hồ sơ dự án.' });
-    const matKey = 'mat-v1-' + crypto.createHash('sha256').update(dataKey).digest('hex');
+    const matKey = materialsKey(dataKey);
     const legacy = (await store.get(matKey)) || {};
     const profile = { ...body.profile, payments: Array.isArray(body.payments) ? body.payments : undefined };
     if (!profile.buildingType) profile.buildingType = guessBuildingType(profile.project, profile.address);
@@ -1610,7 +1610,7 @@ async function handleProjectHub(req, urlPath, { res, store, dataKey, readJsonBod
     const { projectId } = await readJsonBody(req);
     if (!projectId) return sendJson(res, 400, { success: false, message: 'Thiếu projectId.' });
     const schedule = (await store.get(dataKey)) || (defaultSchedule ? defaultSchedule() : { calendars: [], tasks: [] });
-    const matKey = 'mat-v1-' + crypto.createHash('sha256').update(dataKey).digest('hex');
+    const matKey = materialsKey(dataKey);
     const materials = (await store.get(matKey)) || { sheets: [] };
     const project = projectList(schedule, materials).find(p => p.id === projectId);
     if (!project) return sendJson(res, 404, { success: false, message: 'Không tìm thấy dự án.' });
@@ -1852,7 +1852,7 @@ async function handleProjectHub(req, urlPath, { res, store, dataKey, readJsonBod
 
     const rec = await hubStore.getProject(projectId);
     const schedule = (await store.get(dataKey)) || defaultSchedule();
-    const matKey = 'mat-v1-' + crypto.createHash('sha256').update(dataKey).digest('hex');
+    const matKey = materialsKey(dataKey);
     const materials = (await store.get(matKey)) || { sheets: [] };
     const p = projectList(schedule, materials).find(proj => proj.id === projectId);
     const projectName = p?.name || rec.name || 'Dự án';

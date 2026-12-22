@@ -1,5 +1,5 @@
 const byId = id => document.getElementById(id);
-const html = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const html = GDHomeShell.escape;
 const sessionKey = 'gdhome_session';
 const passwordKey = 'gdhome_app_key';
 let config;
@@ -188,7 +188,7 @@ function showTools() {
   if (byId('materials') && typeof renderMaterialApp === 'function') {
     sheet = null;
     initMaterialView();
-    const project = new URLSearchParams(location.search).get('project');
+    const shared = GDHomeShell.project(), project = materials.projects.some(p => p.id === shared) ? shared : '';
     const previous = materials.sheets.find(sheet => sheet.id === materialView.sheetId && (!project || sheet.projectId === project));
     if (previous) openSheet(previous);
     else renderMaterialApp(project);

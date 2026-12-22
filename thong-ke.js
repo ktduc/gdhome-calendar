@@ -179,7 +179,7 @@
     switch (col.type) {
       case 'name':
         return `<div class="tk-name"><input ${f} value="${esc(p.name)}" aria-label="Tên dự án">
-          <span class="tk-links"><a href="/du-an?project=${encodeURIComponent(p.id)}" title="Hồ sơ dự án">📁</a><a href="/?project=${encodeURIComponent(p.id)}" title="Lịch tiến độ">📅</a><a href="/chot-ma?project=${encodeURIComponent(p.id)}" title="Chốt mã">🏷</a><button type="button" class="tk-more" data-more="${esc(p.id)}" title="Gộp / xoá dự án…" aria-label="Gộp hoặc xoá dự án">⋯</button></span></div>`;
+          <span class="tk-links"><a href="/du-an?project=${encodeURIComponent(p.id)}" title="Hồ sơ dự án"><i data-lucide="folder"></i></a><a href="/?project=${encodeURIComponent(p.id)}" title="Lịch tiến độ"><i data-lucide="calendar-days"></i></a><a href="/chot-ma?project=${encodeURIComponent(p.id)}" title="Chốt mã"><i data-lucide="tag"></i></a><button type="button" class="tk-more" data-more="${esc(p.id)}" title="Gộp / xoá dự án…" aria-label="Gộp hoặc xoá dự án">⋯</button></span></div>`;
       case 'date': return `<input type="date" ${f} value="${esc(v)}">`;
       case 'check': return `<input type="checkbox" ${f} ${v ? 'checked' : ''} aria-label="${esc(col.label)}">`;
       case 'number': return `<input class="tk-num" inputmode="decimal" ${f} value="${esc(v ? String(v).replace('.', ',') : '')}" placeholder="${esc(auto)}">`;
@@ -237,7 +237,7 @@
       const items = list.filter(p => sec.stages ? sec.stages.includes(val(p, 'stage')) : !known.includes(val(p, 'stage'))), closed = prefs.collapsed.includes(sec.id);
       return `<section class="tk-sec${closed || !items.length ? ' is-collapsed' : ''}${!closed && !items.length ? ' is-empty' : ''}" data-sec="${sec.id}" style="--sec:${sec.color}">
         <div class="tk-sec-side"><button type="button" class="tk-sec-tag" data-sec-toggle="${sec.id}" title="${closed ? 'Mở' : 'Thu gọn'} phần ${esc(sec.label)}">${esc(sec.label)} <small>${items.length}</small></button>
-        <button type="button" class="tk-sec-cfg" data-sec-cols="${sec.id}" title="Chọn cột hiện trong phần ${esc(sec.label)}" aria-label="Chọn cột hiện">⚙</button></div>
+        <button type="button" class="tk-sec-cfg" data-sec-cols="${sec.id}" title="Chọn cột hiện trong phần ${esc(sec.label)}" aria-label="Chọn cột hiện"><i data-lucide="settings"></i></button></div>
         <div class="tk-sec-body">${closed ? '' : items.length ? tableHtml(items, sectionCols(sec.id)) : '<p class="tk-empty">Chưa có dự án ở giai đoạn này.</p>'}</div></section>`;
     }).join('');
   }
@@ -294,7 +294,7 @@
       ${fields.map(c => `<div class="tk-card-f" title="${esc(c.label)}"><small>${esc(c.label)}</small>${cell(p, c)}</div>`).join('')}</article>`;
     const sort = prefs.sort || {key: 'deadline', dir: 1};
     byId('tk-wrap').className = 'tk-wrap';
-    byId('tk-wrap').innerHTML = `<div class="tk-board-bar"><button type="button" class="btn btn-outline btn-sm" data-card-cfg>⚙ Tuỳ chỉnh thẻ</button>
+    byId('tk-wrap').innerHTML = `<div class="tk-board-bar"><button type="button" class="btn btn-outline btn-sm" data-card-cfg><i data-lucide="settings"></i> Tuỳ chỉnh thẻ</button>
       <span class="tk-muted">Sắp xếp: ${esc(colOf(sort.key)?.label || sort.key)} ${sort.dir > 0 ? '▲' : '▼'}</span></div>` +
       `<div class="tk-board" data-field="${field}">` + ['', ...lanes].map((lane, i) => {
       const items = list.filter(p => (val(p, field) ? canon(col, val(p, field)) : '') === lane);
@@ -512,7 +512,7 @@
         const o = opts.find(x => x.name === editing);
         pop.innerHTML = `<div class="tk-opt-edit"><b>Sửa lựa chọn</b><input data-rename-opt value="${esc(o.name)}" aria-label="Tên lựa chọn">
           <div class="tk-swatches">${PALETTE.map(c => `<button type="button" class="c-${c}" data-color="${c}" title="${PALETTE_NAME[c]}" aria-label="${PALETTE_NAME[c]}" aria-pressed="${o.color === c}"></button>`).join('')}</div>
-          <button type="button" class="btn btn-outline btn-sm" data-del-opt>🗑 Xoá lựa chọn khỏi mọi dự án</button>
+          <button type="button" class="btn btn-outline btn-sm" data-del-opt><i data-lucide="trash-2"></i> Xoá lựa chọn khỏi mọi dự án</button>
           <button type="button" class="btn btn-primary btn-sm" data-back>Xong</button></div>`;
         pop.querySelector('[data-rename-opt]').focus();
         return;
@@ -682,7 +682,7 @@
     ['designPrice', 'Đơn giá TK'], ['vat', 'VAT %'], ['designValue', 'Giá trị HĐTK'], ['note', 'Ghi chú']];
   function openContract() {
     const dialog = openDialog('Nhập hợp đồng thiết kế', `<div class="tk-contract-src">
-      <button type="button" class="btn btn-outline" data-pick>📄 Chọn file Word (.docx)</button>
+      <button type="button" class="btn btn-outline" data-pick><i data-lucide="file-text"></i> Chọn file Word (.docx)</button>
       <span class="tk-muted">hoặc dán đoạn chữ hợp đồng (Ctrl+V) rồi bấm Đọc</span>
       <textarea rows="5" placeholder="Dán nội dung hợp đồng vào đây…"></textarea>
       <button type="button" class="btn btn-primary btn-sm" data-read>Đọc hợp đồng</button></div><div class="tk-contract-out"></div>`);

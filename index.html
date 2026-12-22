@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Lập Tiến Độ Dự Án - GD HOME</title>
+  <title>Lập tiến độ · GD HOME</title>
   <!-- Google Fonts: Roboto (với độ mảnh 100, 300 cho ngày âm nét cực mảnh) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -22,7 +22,7 @@
 
       <div class="app-logo">
         <img src="gdhome-icon.png" alt="GD HOME" class="header-logo-img">
-        <span>Lịch Tiến Độ</span>
+        <span>Lập tiến độ</span>
       </div>
 
       <details class="gd-tools-menu" data-shell-menu></details>
@@ -59,6 +59,7 @@
 
     <div class="header-right">
       <input type="file" id="input-import-msproject" accept=".xml,.mspdi,.csv,.json" style="display: none;">
+      <button type="button" class="save-status is-inline is-saved" id="save-status-indicator" title="Trạng thái lưu dữ liệu">✓ Đã lưu</button>
       <div class="shell-toolbar">
 
       <!-- 1. Nhóm Tệp: menu thả xuống "📁 File ▾" -->
@@ -131,7 +132,7 @@
 
       <div class="shell-account">
       <!-- Chip chế độ Khách + nút Đăng nhập hoặc Chip tài khoản Gmail -->
-      <span class="user-chip guest-chip" id="guest-mode-chip" style="display:none;" title="Đang dùng chế độ khách – dữ liệu chỉ lưu trên trình duyệt này">👤 Khách</span>
+      <span class="user-chip guest-chip" id="guest-mode-chip" style="display:none;" title="Đang dùng chế độ khách – dữ liệu chỉ lưu trên trình duyệt này"><i data-lucide="user"></i> Khách</span>
       <button type="button" class="btn btn-outline btn-sm" id="btn-guest-login" style="display:none;" title="Đăng nhập bằng Gmail">Đăng nhập</button>
       <strong id="identity" style="display:none;"></strong>
       <button type="button" class="btn btn-outline user-chip" id="btn-user-account" style="display:none;" title="Tài khoản"></button>
@@ -184,7 +185,7 @@
       <!-- 1. DỰ ÁN -->
       <div class="sidebar-section sb-collapsible" data-sb="projects">
         <div class="sidebar-section-header sb-head">
-          <span class="sb-title">📁 Dự án & giai đoạn</span>
+          <span class="sb-title"><i data-lucide="folder"></i> Dự án & giai đoạn</span>
           <div class="sb-head-actions">
             <button type="button" class="icon-btn btn-sm-icon" id="btn-add-project-owner" title="Tạo DỰ ÁN mới">
               <i data-lucide="folder-plus"></i>
@@ -212,7 +213,7 @@
       <!-- 2. HIỂN THỊ TIMELINE (chỉ hiện ở chế độ Timeline) -->
       <div class="sidebar-section sb-collapsible msp-sidebar-options" data-sb="timeline" id="msp-sidebar-options" style="display: none;">
         <div class="sidebar-section-header sb-head">
-          <span class="sb-title">📊 Hiển thị Timeline</span>
+          <span class="sb-title"><i data-lucide="chart-column"></i> Hiển thị Timeline</span>
         </div>
         <div class="sb-body">
           <select id="msp-scope-select" class="form-select msp-mini-select" title="Phạm vi dự án trên Timeline">
@@ -250,7 +251,7 @@
       <!-- 3. NGÀY NGHỈ & TỰ DỊCH -->
       <div class="sidebar-section sb-collapsible" data-sb="daysoff">
         <div class="sidebar-section-header sb-head">
-          <span class="sb-title">📅 Ngày nghỉ (trừ ngày)</span>
+          <span class="sb-title"><i data-lucide="calendar-days"></i> Ngày nghỉ (trừ ngày)</span>
         </div>
         <div class="sb-body">
           <div class="sb-chip-grid" title="Tick = tính là ngày nghỉ. Chuột phải vào 1 ô ngày để đánh dấu riêng ngày nghỉ / ngày đi làm.">
@@ -272,7 +273,7 @@
             <span>Tự nối việc mới tạo</span>
           </label>
           <div class="sb-autolink-row">
-            <button type="button" class="btn btn-outline btn-sm sb-autolink-btn" id="btn-auto-link-stages" title="Nối các việc CHƯA có liên kết trong giai đoạn đang hiển thị (Ctrl+Z để hoàn tác)">🔗 Nối việc chưa nối</button>
+            <button type="button" class="btn btn-outline btn-sm sb-autolink-btn" id="btn-auto-link-stages" title="Nối các việc CHƯA có liên kết trong giai đoạn đang hiển thị (Ctrl+Z để hoàn tác)"><i data-lucide="link"></i> Nối việc chưa nối</button>
             <button type="button" class="btn btn-outline btn-sm sb-autolink-btn" id="btn-auto-relink-stages" title="Xoá liên kết cũ trong các giai đoạn đang hiển thị và nối lại toàn bộ theo quy tắc mới (Ctrl+Z để hoàn tác)">↺ Nối lại tất cả</button>
             <button type="button" class="btn btn-outline btn-sm sb-autolink-btn" id="btn-sort-stages-by-time" title="Sắp lại thứ tự công việc theo dòng thời gian trong các giai đoạn đang hiển thị; các việc đã nối với nhau luôn đứng liền nhau (Ctrl+Z để hoàn tác)">⇅ Sắp lại theo thời gian</button>
           </div>
@@ -290,7 +291,7 @@
       <!-- 4. BẢNG MÀU -->
       <div class="sidebar-section sb-collapsible is-collapsed" data-sb="palette">
         <div class="sidebar-section-header sb-head">
-          <span class="sb-title">🎨 Bảng màu</span>
+          <span class="sb-title"><i data-lucide="palette"></i> Bảng màu</span>
         </div>
         <div class="sb-body">
           <select id="sidebar-palette-select" class="form-select msp-mini-select" title="Chọn bộ màu (20 màu - 2 hàng)">
@@ -311,7 +312,7 @@
       <!-- 5. CỘT & ĐỀ MỤC TRÊN BẢNG -->
       <div class="sidebar-section sb-collapsible demuc-section" data-sb="demuc" id="sidebar-demuc-section">
         <div class="sidebar-section-header sb-head">
-          <span class="sb-title">📋 Cột & đề mục</span>
+          <span class="sb-title"><i data-lucide="clipboard-list"></i> Cột & đề mục</span>
           <div class="sb-head-actions">
             <button type="button" class="icon-btn btn-sm-icon" id="btn-Autofit-msp-cols" title="Tự căn vừa khít độ rộng các cột (Auto-fit như Excel)">
               <i data-lucide="columns"></i>
@@ -463,7 +464,7 @@
                   </div>
                   <div class="msp-th col-name" data-col-key="name">
                     <span>Hạng mục / Công việc</span>
-                    <button type="button" class="msp-sort-date-btn" id="btn-msp-sort-by-date" title="Sắp xếp lại toàn bộ các hạng mục theo đúng thứ tự Ngày bắt đầu tăng dần">🔃 Theo ngày</button>
+                    <button type="button" class="msp-sort-date-btn" id="btn-msp-sort-by-date" title="Sắp xếp lại toàn bộ các hạng mục theo đúng thứ tự Ngày bắt đầu tăng dần"><i data-lucide="arrow-down-up"></i> Theo ngày</button>
                     <div class="msp-col-resizer" data-resize-col="name" title="Kéo để chỉnh độ rộng cột Tên công việc (Nháy đúp để tự giãn vừa khít chữ dài nhất)"></div>
                   </div>
                   <div class="msp-th col-dur" data-col-key="dur" title="Số ngày làm việc (đã trừ Chủ Nhật) - Gõ số ngày để tự tính ngày kết thúc">
@@ -734,12 +735,12 @@
   <div class="modal-overlay" id="ai-planner-modal">
     <div class="modal-card ai-modal-card">
       <div class="modal-header">
-        <h3>✨ AI lập tiến độ từ ảnh / Excel</h3>
+        <h3><i data-lucide="sparkles"></i> AI lập tiến độ từ ảnh / Excel</h3>
         <button class="icon-btn close-modal" data-close-modal="ai-planner-modal">&times;</button>
       </div>
       <div class="modal-body">
         <div class="ai-step" id="ai-step-input">
-          <p><button type="button" class="btn btn-outline btn-sm" data-open-connections="ai">⚙ Kết nối AI</button></p>
+          <p><button type="button" class="btn btn-outline btn-sm" data-open-connections="ai"><i data-lucide="settings"></i> Kết nối AI</button></p>
           <label class="ai-drop" id="ai-drop-zone" tabindex="0">
             <input type="file" id="ai-file-input" multiple accept="image/*,.xlsx,.xls,.csv,.pdf" hidden>
             <i data-lucide="upload-cloud"></i>
@@ -797,12 +798,12 @@
   <div class="modal-overlay" id="notion-sync-modal">
     <div class="modal-card ai-modal-card">
       <div class="modal-header">
-        <h3>🔗 Đồng bộ lịch với Notion</h3>
+        <h3><i data-lucide="link"></i> Đồng bộ lịch với Notion</h3>
         <button class="icon-btn close-modal" data-close-modal="notion-sync-modal">&times;</button>
       </div>
       <div class="modal-body">
         <div class="ai-msg" id="notion-status-msg"></div>
-        <p><button type="button" class="btn btn-outline btn-sm" data-open-connections="notion">⚙ Kết nối Notion</button></p>
+        <p><button type="button" class="btn btn-outline btn-sm" data-open-connections="notion"><i data-lucide="settings"></i> Kết nối Notion</button></p>
         <div class="notion-actions">
           <button type="button" class="btn btn-primary" id="btn-notion-pull"><i data-lucide="download"></i> Lấy lịch Notion về</button>
           <button type="button" class="btn btn-outline" id="btn-notion-sync2"><i data-lucide="refresh-cw"></i> Đồng bộ 2 chiều</button>
@@ -878,7 +879,7 @@
             </label>
             <label class="checkbox-label">
               <input type="radio" name="export-scope" value="interactive-crop">
-              <span style="color:#1a73e8; font-weight:600;">🎯 Quét chọn trực tiếp vùng nhìn trên màn hình lịch</span>
+              <span style="color:#1a73e8; font-weight:600;"><i data-lucide="crosshair"></i> Quét chọn trực tiếp vùng nhìn trên màn hình lịch</span>
             </label>
           </div>
         </div>
@@ -950,7 +951,7 @@
     <!-- Nút thêm giai đoạn mới không liền nhau vào chính dự án đang chọn -->
     <div style="padding: 0 16px 8px;">
       <button type="button" class="btn btn-outline btn-sm btn-full" id="btn-popover-append-same-project" style="font-weight:700; color:#1e40af; border-color:#93c5fd; background:#eff6ff; justify-content:center;">
-        ➕ Thêm khoảng ngày này vào giai đoạn đang chọn
+        <i data-lucide="plus"></i> Thêm khoảng ngày này vào giai đoạn đang chọn
       </button>
     </div>
 
@@ -1026,18 +1027,17 @@
   <div class="login-overlay" id="login-overlay">
     <div class="login-card">
       <img src="gdhome-logo.png" alt="GD HOME" class="login-logo">
-      <h2>Lịch Tiến Độ GD HOME</h2>
+      <h2>Lập tiến độ · GD HOME</h2>
       <p>Đăng nhập bằng tài khoản Gmail để xem và lưu các dự án của bạn.<br>Mỗi tài khoản có dữ liệu riêng, dùng được trên mọi máy.</p>
       <div id="google-signin-btn" class="google-signin-btn"></div>
       <div class="login-guest-divider"><span>hoặc</span></div>
       <button type="button" class="btn btn-outline login-guest-btn" id="btn-guest-mode">
-        👤 Dùng thử – chế độ khách (không cần đăng nhập)
+        <i data-lucide="user"></i> Dùng thử – chế độ khách (không cần đăng nhập)
       </button>
       <div class="login-msg" id="login-overlay-msg"></div>
     </div>
   </div>
 
-  <button type="button" class="save-status is-saved" id="save-status-indicator" title="Trạng thái lưu dữ liệu">✓ Đã lưu</button>
   <script src="/vendor/lucide-gd.js"></script>
   <script src="holidays-data.js?v=20261107k"></script>
   <script src="scheduler.js?v=20261108mat"></script>

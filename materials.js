@@ -1,6 +1,6 @@
 const crypto = require('node:crypto');
 const { scheduleInfo, tasksFor } = require('./material-schedule');
-const { MaterialAssets, imageName, maxImageBytes, isConfigured } = require('./material-assets');
+const { MaterialAssets, imageName, maxImageBytes, isConfigured, materialsKey } = require('./material-assets');
 const { cleanSheet, handleInternalReview, assetNames } = require('./material-review');
 const {projectList,profileFor,writeProjectProfile} = require('./project-profiles');
 
@@ -86,7 +86,7 @@ function cleanMaterialView(patch,previous = {},sheets = [],archived = []) {
 class MaterialStore {
   constructor(store, account, explicitKey) {
     this.store = store;
-    this.key = explicitKey || 'mat-v1-' + crypto.createHash('sha256').update(account).digest('hex');
+    this.key = explicitKey || materialsKey(account);
   }
 
   async get() {

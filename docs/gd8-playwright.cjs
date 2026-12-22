@@ -405,11 +405,11 @@ cases['library-undo'] = async page => {
   await page.evaluate(() => GDHomeAssets.loadLibrary(true));
   await history.getByRole('button',{name:'↶ Hoàn tác'}).click();
   await page.waitForFunction(n => GDHomeAssets.loadLibrary().then(l => !l.categories.some(c => c.name === n)),name);
-  await dialog.locator('h2').click();
+  await dialog.locator('.asset-library-navigation').click({position:{x:4,y:4}});
   await page.keyboard.press('Control+y');                     // phím tắt Làm lại
   await page.waitForFunction(n => GDHomeAssets.loadLibrary().then(l => l.categories.some(c => c.name === n)),name);
-  const box = await history.boundingBox(), head = await dialog.locator('h2').boundingBox();
-  assert.ok(Math.abs(box.y + box.height / 2 - (head.y + head.height / 2)) < 20,'Nút Hoàn tác/Làm lại nằm trên hàng tiêu đề');   // trang riêng: không có nút đóng
+  const box = await history.boundingBox(), head = await dialog.locator('.asset-library-navigation button:visible').first().boundingBox();
+  assert.ok(Math.abs(box.y + box.height / 2 - (head.y + head.height / 2)) < 20,'Nút Hoàn tác/Làm lại ngang hàng thẻ Mẫu vật liệu');   // trang riêng: không có nút đóng
 };
 
 cases['so-sanh'] = async page => {
@@ -1759,7 +1759,7 @@ cases['9.5'] = async page => {
   await page.keyboard.press('ArrowRight');
   assert.equal(await lightbox.locator('output').textContent(),'2 / 2');
   await lightbox.getByRole('button',{name:'Chỉnh vùng nhìn'}).click();
-  await page.locator('.asset-view-dialog input[type=range]').fill('2');
+  await page.locator('.asset-view-dialog input[type=range]:not([data-light-range])').fill('2');
   await page.locator('.asset-view-dialog').getByRole('button',{name:'Lưu vùng nhìn'}).click();
   await page.locator('.asset-view-dialog').waitFor({state:'detached'});
   assert.match(await pa.locator('.material-image-thumb img').first().getAttribute('style'),/--view:scale\(2\)/);
@@ -2436,7 +2436,7 @@ cases['rd'] = async page => {
   assert.equal(new URL(page.url()).pathname,'/tools','Bấm khi đang chọn không chuyển trang');
   const text = await page.evaluate(() => GDHomeRd.prompt());
   assert.match(text,/## Trang \/thong-ke[\s\S]*Ô tìm kiếm rộng hơn[\s\S]*#tk-search/);
-  assert.match(text,/## Trang \/tools[\s\S]*2\. Thẻ này đổi màu[\s\S]*Mẫu trả lời khách/);
+  assert.match(text,/## Trang \/tools[\s\S]*2\. Thẻ này đổi màu[\s\S]*Quản lý dự án/);
   // Xoá hết khi đang ở chế độ chọn: hộp xác nhận bấm được (trước đây bị chặn, web đơ)
   if (await page.locator('[data-rd=pick][aria-pressed=false]').count()) await page.locator('[data-rd=pick]').click();
   await page.locator('[data-rd=clear]').click();
@@ -2470,44 +2470,47 @@ cases['home-nhom'] = async page => {
   // Kéo ô cuối vào dải ＋ dưới nhóm đầu: thành hàng mới riêng (nhóm tên trống)
   const lastHref = await page.locator('.home-tile').last().getAttribute('href');
   await page.locator('.home-tile').last().dragTo(page.locator('.home-new-row').first());
-  assert.equal(await page.locator('.home-group-title').count(), 1, 'Thả vào dải ＋ tạo hàng mới');
-  assert.equal(await page.locator('.home-group-title + .home-row .home-tile').first().getAttribute('href'), lastHref);
-  await page.locator('.home-group-del').click();
+  assert.equal(await page.locator('.home-group-title').count(), 5, 'Thả vào dải ＋ tạo hàng mới');
+  assert.equal(await page.locator('.home-group-title.is-blank + .home-row .home-tile').first().getAttribute('href'), lastHref);
+  await page.locator('.is-blank .home-group-del').click();
   await page.locator('[data-arr=group]').click();
-  await page.keyboard.type('Thiết kế');
+  await page.keyboard.type('Nhóm thử');
   assert.equal(await page.evaluate(() => document.documentElement.clientWidth), width0, 'Bật sắp xếp / thêm nhóm không làm trang xô ngang');
-  const tile = page.locator('.home-tile').first(), href = await tile.getAttribute('href');
+  const tile = page.locator('.home-tile').last(), href = await tile.getAttribute('href');
+  await page.setViewportSize({width:2752,height:1700});   // cả nguồn lẫn đích trong khung nhìn: kéo thả giả lập không cuộn giữa chừng được
   await tile.dragTo(page.locator('.home-row.is-empty'));
+  await page.setViewportSize({width:2752,height:991});
   await page.locator('[data-arr=save]').click();
   await page.locator('.home-arrange-bar').waitFor({state:'detached'});
   await page.reload({waitUntil:'domcontentloaded'});
-  await page.locator('.home-group-title').waitFor();
-  assert.equal(await page.locator('.home-group-name').inputValue(),'Thiết kế');
-  assert.equal(await page.locator('.home-group-title + .home-row .home-tile').first().getAttribute('href'),href,'Ô đã kéo nằm trong nhóm mới');
+  await page.waitForFunction(() => document.querySelectorAll('.home-group-title').length === 5);
+  assert.equal(await page.locator('.home-group-name').last().inputValue(),'Nhóm thử');
+  assert.equal(await page.locator('.home-row').last().locator('.home-tile').first().getAttribute('href'),href,'Ô đã kéo nằm trong nhóm mới');
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),'Không tràn ngang');
   if (process.env.GD8_SHOTS) await page.screenshot({path: path.join(process.env.GD8_SHOTS,'home-nhom-2752.png')});
-  // Mặc định: bỏ nhóm
+  // Mặc định: về 4 nhóm
   await page.locator('.home-custom-btn').click();
   await page.locator('.home-custom [data-act=arrange]').click();
   await page.locator('[data-arr=reset]').click();
   await page.locator('[data-arr=save]').click();
   await page.locator('.home-arrange-bar').waitFor({state:'detached'});
-  assert.equal(await page.locator('.home-group-title').count(),0);
+  assert.deepEqual(await page.$$eval('.home-group-name', list => list.map(x => x.value)),['Dự án','Thiết kế','Thi công','Dữ liệu chung']);
 };
 cases['home'] = async page => {
-  // Trang chủ: 2 hàng công cụ đúng thứ tự, menu cùng thứ tự, logo về trang chủ, ảnh bìa, đổi nền; /du-lieu là trang riêng; gộp dự án
-  const order = ['/thong-ke','/mau-tra-loi','/','/chot-ma','/du-an','/giao-viec','/so-sanh','/ve-hien-trang','/bang-trang','/nhan-su','/tool-nho','/ban-ve-tu'];   // Thư viện vật liệu (/du-lieu) mở từ Chốt mã
+  // Trang chủ: 4 nhóm công cụ đúng thứ tự, menu cùng nhóm + Thư viện vật liệu, logo về trang chủ, ảnh bìa, đổi nền; /du-lieu là trang riêng; gộp dự án
+  const order = ['/thong-ke','/du-an','/','/mau-tra-loi','/ve-hien-trang','/bang-trang','/ban-ve-tu','/so-sanh','/chot-ma','/giao-viec','/nhan-su','/tool-nho'];   // Thư viện vật liệu (/du-lieu): mở từ Chốt mã hoặc menu, không có ô ở trang chủ
   for (const width of [1280,1440,1920,2560]) {
     await page.setViewportSize({width,height:900});
     await page.goto('/tools',{waitUntil:'domcontentloaded'});
     await page.locator('.home-tile').first().waitFor();
-    assert.deepEqual(await page.$$eval('.home-row', rows => rows.map(r => r.querySelectorAll('.home-tile').length)),[4,4,4]);
+    assert.deepEqual(await page.$$eval('.home-row', rows => rows.map(r => r.querySelectorAll('.home-tile').length)),[4,4,2,2]);
+    assert.deepEqual(await page.$$eval('.home-group-name', list => list.map(x => x.value)),['Dự án','Thiết kế','Thi công','Dữ liệu chung']);
     assert.deepEqual(await page.$$eval('.home-tile', a => a.map(x => x.getAttribute('href'))),order);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),'Không tràn ngang ở ' + width);
   }
   assert.equal(await page.locator('#projects').count(),0,'Bỏ danh sách Dự án của tôi');
   await page.locator('.gd-tools-menu summary').click();
-  assert.deepEqual((await page.$$eval('.gd-tools-menu nav a', a => a.map(x => x.getAttribute('href')))).slice(0,order.length),order);
+  assert.deepEqual(await page.$$eval('.gd-menu-group a', a => a.map(x => x.getAttribute('href'))),order.toSpliced(10,0,'/du-lieu'));
   await page.keyboard.press('Escape');
   // Ảnh bìa (chế độ không đăng nhập = 1 tài khoản, được sửa)
   await page.locator('.home-cover-actions:not([hidden])').waitFor();
@@ -2521,7 +2524,7 @@ cases['home'] = async page => {
   assert.equal(await page.locator('[data-tone-pick=sage]').getAttribute('aria-pressed'),'true','Tone nhớ trên máy');
   await page.locator('.gd-tools-menu summary').click();
   assert.match(await page.locator('.gd-tools-menu nav').evaluate(n => getComputedStyle(n).boxShadow),/\d{3,}px/,'Menu mở làm tối nền');
-  assert.equal(await page.locator('.gd-tools-menu nav svg').count(),14,'Icon đơn sắc SVG');
+  assert.equal(await page.locator('.gd-tools-menu nav svg').count(),15,'Icon đơn sắc SVG');
   await page.keyboard.press('Escape');
   // Logo ở trang khác về trang chủ
   await page.goto('/thong-ke',{waitUntil:'domcontentloaded'});
@@ -2978,7 +2981,7 @@ cases['giao-dien'] = async page => {
   await page.route('**/api/access', route => route.fulfill({json: {isAdmin: true, tools: null, allTools: [], trialDays: 7, users: [], seen: {}}}));
   await page.goto('/chot-ma', {waitUntil: 'domcontentloaded'});
   assert.equal(await page.locator('#open-material-library').getAttribute('href'), '/du-lieu');
-  assert.match(await page.locator('#open-material-library').innerText(), /Thư viện vật liệu/);
+  assert.equal(await page.locator('#open-material-library').getAttribute('aria-label'), 'Thư viện vật liệu');   // ≤1440px chỉ còn biểu tượng
   await page.goto('/du-lieu', {waitUntil: 'domcontentloaded'});
   assert.match(await page.title(), /^Thư viện vật liệu/);
   for (const width of [1280, 1440, 1920, 2560, 390]) {
@@ -2992,7 +2995,7 @@ cases['giao-dien'] = async page => {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Không tràn ngang ở ' + width);
     if (width === 1440) await shot('giao-dien-tools-1440.png');
   }
-  await page.setViewportSize({width: 1440, height: 900});
+  await page.setViewportSize({width: 1440, height: 1700});   // đủ cao để thấy cả 4 nhóm, khỏi cuộn giữa lúc kéo
   // Sắp xếp trang chủ: kéo ô cuối lên đầu, Lưu, tải lại vẫn giữ; Mặc định trả về thứ tự gốc
   await page.locator('.home-custom summary').click();
   await page.locator('[data-act=arrange]').click();
@@ -3330,7 +3333,7 @@ cases['15.2'] = async page => {
   await pa.locator('img[src]').first().waitFor();
   await pa.locator('[data-action=view-image]').first().click();
   await page.getByRole('button',{name:'Chỉnh vùng nhìn'}).click();
-  await page.locator('.asset-view-dialog input[type=range]').fill('1.6');
+  await page.locator('.asset-view-dialog input[type=range]:not([data-light-range])').fill('1.6');
   await page.getByRole('button',{name:'Lưu vùng nhìn'}).click();
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.querySelector('#save-label')?.dataset.saveState === 'saved');
@@ -3831,7 +3834,7 @@ cases['16.7'] = async page => {
   const box = await popover.boundingBox();
   assert.ok(box.width >= 720 && box.width <= 1100, 'Chiều rộng bảng chọn 720–1100 px (thực tế: ' + box.width + ')');
   const bg = await popover.evaluate(el => getComputedStyle(el).backgroundColor);
-  assert.ok(bg.includes('244, 241, 236') || bg.includes('#f4f1ec'), 'Màu nền popover là be-ghi nhạt #f4f1ec');
+  assert.ok(bg.includes('246, 243, 238') || bg.includes('244, 241, 236'), 'Màu nền popover là be-ghi nhạt (--gd-overlay-bg): ' + bg);
 
   const searchInput = popover.locator('input[type="search"]');
   await searchInput.fill('KhongTonTai9999');
@@ -4970,7 +4973,8 @@ cases['20-library-ui'] = async page => {
   assert.deepEqual(categories.find(category => category.id === 'cat-6').aliases,['Kho gạch cũ đã đổi tên']);
   assert.deepEqual(await measure(),originalBounds);
 
-  await page.goto('/');
+  await page.goto('/chot-ma');   // trang Lịch không nạp thư viện vật liệu nữa
+  await page.waitForFunction(() => window.GDHomeAssets);
   await page.evaluate(() => GDHomeAssets.openLibrary({categoryId:'cat-6'}));
   await library.getByRole('tab',{name:'Thuộc tính'}).click();
   await library.getByRole('table').waitFor();
@@ -6538,6 +6542,7 @@ cases['21.7'] = async page => {
     await page.locator('#btn-project-settings').click();
     await inspect(width,'Cài đặt lịch','#settings-modal .modal-card');
     await close('#settings-modal .modal-card');
+    if (!await page.locator('#btn-open-new-calendar-modal').isVisible()) await page.locator('#btn-toggle-sidebar').click();   // điện thoại: thanh bên là ngăn kéo đóng sẵn
     await page.locator('#btn-open-new-calendar-modal').click();
     await inspect(width,'Thêm giai đoạn','#calendar-category-modal .modal-card');
     await close('#calendar-category-modal .modal-card');
@@ -7396,6 +7401,10 @@ async function main() {
         {id:'st-b',calendarId:'c1',title:'B',startDate:'2026-11-10',endDate:'2026-11-11',predecessors:[{id:'st-a',type:'FS',lag:0}]},
         {id:'st-y',calendarId:'c1',title:'Y',startDate:'2026-11-05',endDate:'2026-11-05',predecessors:[]},
         {id:'st-a',calendarId:'c1',title:'A',startDate:'2026-11-02',endDate:'2026-11-03',predecessors:[]});
+      if (key === 'du-an-chung') {
+        caseSchedule.projectOwners.push({id:'pB',name:'Nhà phố B'});
+        caseSchedule.calendars.push({id:'cB',ownerId:'pB',name:'Phần thô',visible:true,color:'#06c'});
+      }
       if (key === 'multi-delete') {
         caseSchedule.projectOwners.push({id:'pB',name:'Nhà phố B'});
         caseSchedule.calendars.push({id:'cB',ownerId:'pB',name:'Phần thô',visible:true,color:'#06c'});
@@ -7545,6 +7554,53 @@ cases['vh-giong'] = async (page) => {
   await page.mouse.click(x + 8, y + 2);
   const pts = await page.evaluate(() => GDPlanPage.state.draft.pts);
   assert.deepEqual(pts.at(-1), [20000,3000], 'Pick điểm 4 đúng gióng');
+};
+
+cases['dien-thoai'] = async page => {
+  // Điện thoại 390px: thanh bên 4 trang này là ngăn kéo (mở trang thì đóng, ☰ mở, bấm ra ngoài đóng), không tràn ngang, nút thanh đầu không đè nhau; về máy tính thì thanh bên hiện lại
+  for (const url of ['/', '/du-an', '/giao-viec', '/so-sanh']) {
+    await page.setViewportSize({width: 390, height: 844});
+    await page.goto(url, {waitUntil: 'domcontentloaded'});
+    await page.locator('.shell-account button, .shell-account summary').first().waitFor();
+    const side = page.locator('.app-sidebar, .shell-sidebar').first();
+    await side.waitFor({state: 'hidden'});
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), url + ': không tràn ngang');
+    const hit = await page.evaluate(() => {
+      const list = [...document.querySelectorAll('.app-header :is(button, a, summary, select)')].filter(e => e.checkVisibility() && !e.closest('.hdr-dropdown-menu, nav')).map(e => [e, e.getBoundingClientRect()]);
+      for (const [a, r] of list) for (const [b, q] of list) if (a !== b && !a.contains(b) && !b.contains(a) &&
+        Math.min(r.right, q.right) - Math.max(r.left, q.left) > 2 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 2) return (a.id || a.textContent.trim()) + ' đè ' + (b.id || b.textContent.trim());
+      return '';
+    });
+    assert.equal(hit, '', url + ': nút trên thanh đầu đè nhau');
+    await page.locator('#btn-toggle-sidebar').click();
+    await side.waitFor({state: 'visible'});
+    await page.mouse.click(375, 600);
+    await side.waitFor({state: 'hidden'});
+    await page.setViewportSize({width: 1440, height: 900});
+    await side.waitFor({state: 'visible'});
+  }
+};
+
+cases['du-an-chung'] = async page => {
+  // Dự án đang chọn dùng chung: chọn ở 1 trang thì các trang khác mở đúng dự án đó; link ?project= được ưu tiên
+  const open = async (url, sel) => { await page.goto(url, {waitUntil: 'domcontentloaded'}); await page.locator(sel).waitFor({state: 'attached'}); };
+  const value = (sel, want, name) => page.waitForFunction(([s, w]) => document.querySelector(s)?.value === w, [sel, want], {timeout: 10000}).catch(() => { throw new Error(name + ': chưa vào đúng dự án ' + want); });
+  await open('/du-an', '#project-select option[value=pB]');
+  await page.locator('#project-select').selectOption('pB');
+  await page.waitForURL(/project=pB/);
+  await open('/bang-trang', '#wb-project option[value=pB]'); await value('#wb-project', 'pB', 'Bảng trắng');
+  assert.match(page.url(), /project=pB/);
+  await open('/ban-ve-tu', '#bv-project option[value=pB]'); await value('#bv-project', 'pB', 'Bản vẽ tủ');
+  await open('/chot-ma', '#project-filter'); await value('#project-filter', 'pB', 'Chốt mã');
+  await open('/giao-viec', '#work-project-select option[value=pB]'); await value('#work-project-select', '', 'Giao việc giữ Tất cả dự án');
+  await open('/', '#btn-add-task');
+  await page.waitForFunction(() => AppState.calendars.find(c => c.id === AppState.activeCalendarId)?.ownerId === 'pB');
+  // chọn giai đoạn dự án khác ở Lịch thì trang khác theo
+  await page.evaluate(() => { AppState.activeCalendarId = 'c1'; saveToStorage(); });
+  await open('/bang-trang', '#wb-project option[value=pB]'); await value('#wb-project', 'p1', 'Bảng trắng sau khi đổi ở Lịch');
+  // link cũ ?p= / ?du-an= vẫn mở đúng
+  await open('/bang-trang?p=pB', '#wb-project option[value=pB]'); await value('#wb-project', 'pB', 'Link cũ ?p=');
+  await open('/ban-ve-tu?du-an=p1', '#bv-project option[value=p1]'); await value('#bv-project', 'p1', 'Link cũ ?du-an=');
 };
 
 cases['bang-trang'] = async (page, {browser}) => {

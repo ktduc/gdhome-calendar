@@ -40,11 +40,24 @@ window.GDHomeShell = (() => {
     const rank = p => ({thicong: 0, thietke: 1}[stage(p)] ?? 2);
     return (list || []).filter(p => !DONE_STAGES.includes(stage(p)) || keep.includes(p.id)).sort((a, b) => rank(a) - rank(b));
   }
+  // Dự án đang chọn, dùng chung mọi trang (nhớ trên máy này): project() đọc – link ?project= được ưu tiên, nhận cả tên cũ id / p / du-an;
+  // project(id) ghi khi người dùng đổi dự án. Trang gọi tự kiểm tra dự án còn trong danh sách của mình không.
+  function project(id) {
+    try {
+      if (id) return localStorage.setItem('gdhome_project',id);
+      const query = new URLSearchParams(location.search);
+      return ['project','id','p','du-an'].map(key => query.get(key)).find(Boolean) || localStorage.getItem('gdhome_project') || '';
+    } catch { return ''; }
+  }
   const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({
     '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
   }[c]));
   const icon = (name,fallback = '') => '<i data-lucide="' + escape(name) + '" aria-hidden="true">' + escape(fallback) + '</i>';
   const icons = () => window.lucide?.createIcons();
+  // Phần vẽ bằng JS có <i data-lucide> thì tự đổi thành icon, trang không phải gọi icons() sau mỗi lần vẽ
+  let iconFrame = 0;
+  const iconWatch = new MutationObserver(() => { iconFrame ||= requestAnimationFrame(() => { iconFrame = 0; if (document.querySelector('i[data-lucide]')) icons(); }); });
+  if (document.documentElement) iconWatch.observe(document.documentElement,{childList:true,subtree:true});
   const MENU_SVG = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
   // Giao diện: tone màu (7 tone dịu mắt) + thanh trượt Sáng ↔ Tối, dùng chung mọi trang (nhớ trên trình duyệt, đồng bộ giữa các tab)
   // Độ sáng 100 = bản gốc; 50–99 = nền dịu xuống, chữ vẫn tối; dưới 50 = giao diện tối (nền xám than ánh màu tone, chữ sáng).
@@ -168,13 +181,13 @@ window.GDHomeShell = (() => {
     const here = location.pathname.replace(/\.html$/,'').replace(/^\/index$/,'/');
     const link = ([href,label,glyph]) => '<a href="' + href + '"' + (here === href ? ' aria-current="page"' : '') + '><span class="gd-menu-glyph">' + glyph + '</span>' + label + '</a>';
     element.innerHTML = '<summary>GD HOME Tools</summary><nav aria-label="GD HOME Tools">' +
-      TOOL_ROWS.map(row => '<div class="gd-menu-row">' + row.map(link).join('') + '</div>').join('') +
+      '<div class="gd-menu-groups">' + TOOL_GROUPS.map(group => '<div class="gd-menu-group"><b>' + group.name + '</b>' + group.items.map(link).join('') + '</div>').join('') + '</div>' +
       '<div class="gd-menu-row">' + link(['/tools','Trang chủ',TOOL_ICON.home]) +
       (element.dataset.shellMenu === 'public' ? '' : '<button type="button" data-open-connections><span class="gd-menu-glyph">' + TOOL_ICON.gear + '</span>Kết nối</button>') + '</div></nav>';
   }
-  // Thứ tự công cụ dùng chung cho trang chủ và menu GD HOME Tools (anh Đức chốt 25/11/2026)
+  // Nhóm công cụ dùng chung cho trang chủ và menu GD HOME Tools
   const PG = window.GDHomePages;   // sổ trang pages.js (server tự nạp trước shell.js)
-  const TOOL_ROWS = PG ? PG.rows().map(row => row.map(p => [p.path, p.label, TOOL_ICON[p.icon] || '', p.note])) : [];
+  const TOOL_GROUPS = PG ? PG.groups().map(g => ({name: g.name, items: g.pages.map(p => [p.path, p.label, TOOL_ICON[p.icon] || '', p.note, p.home !== false])})) : [];
 
   function dropdown(command,label,glyph,body,variant = 'outline') {
     return '<details class="hdr-dropdown"><summary class="btn btn-' + escape(variant) + '" data-header-command="' +
@@ -685,8 +698,17 @@ window.GDHomeShell = (() => {
   // ---------------------------------------------------------------------------
   // GĐ18B.1: Quản lý nút ẩn/hiện thanh bên trái đồng bộ và nhớ trạng thái per-page
   // ---------------------------------------------------------------------------
+  // Điện thoại (≤860px): thanh bên của Lịch, Dự án, Giao việc, So sánh là ngăn kéo nổi, mở trang thì đóng, bấm ☰ để mở, bấm ra ngoài để đóng
+  const phoneWidth = matchMedia('(max-width:860px)');
+  const isDrawer = () => phoneWidth.matches && !!document.querySelector('.app-body-layout,.hub-app-layout,.work-app-layout,.cmp-layout');
+  const sidebarHidden = () => { try { return isDrawer() || localStorage.getItem('gdhome_sidebar_hidden:' + location.pathname) === '1'; } catch { return isDrawer(); } };
+  phoneWidth.addEventListener('change',() => toggleSidebar(sidebarHidden(),false));
+  document.addEventListener('click',event => {
+    if (isDrawer() && !document.body.classList.contains('is-sidebar-collapsed') &&
+      !event.target.closest('.app-sidebar,.shell-sidebar,#btn-toggle-sidebar,dialog,.modal-overlay')) toggleSidebar(true,false);
+  },true);   // bắt trước: nút menu trên thanh đầu tự chặn sự kiện bấm
   function initSidebarToggle() {
-    const hasSidebar = document.querySelector('.app-sidebar, .material-sidebar, .shell-sidebar');
+    const hasSidebar = document.querySelector('.app-sidebar, .material-sidebar, .shell-sidebar, [data-library-page]');
     const headerLeft = document.querySelector('.app-header .header-left');
     if (!hasSidebar || !headerLeft) return;
 
@@ -702,7 +724,6 @@ window.GDHomeShell = (() => {
       headerLeft.prepend(toggleBtn);
       icons();
     }
-    const key = 'gdhome_sidebar_hidden:' + location.pathname;
     function applyState(hidden) {
       document.body.classList.toggle('is-sidebar-collapsed', hidden);
       document.querySelectorAll('.app-sidebar, .material-sidebar, .shell-sidebar').forEach(sb => sb.classList.toggle('collapsed', hidden));
@@ -711,9 +732,7 @@ window.GDHomeShell = (() => {
     // Thanh bên được vẽ lại bởi từng trang: áp lại trạng thái đã nhớ, nhưng chỉ gắn sự kiện một lần.
     if (!toggleBtn.dataset.shellBound) {
       toggleBtn.dataset.shellBound = '1';
-      let hidden = false;
-      try { hidden = localStorage.getItem(key) === '1'; } catch {}
-      document.body.classList.toggle('is-sidebar-collapsed', hidden);
+      document.body.classList.toggle('is-sidebar-collapsed', sidebarHidden());
       toggleBtn.addEventListener('click', event => {
         event.preventDefault();
         toggleSidebar();
@@ -847,7 +866,7 @@ window.GDHomeShell = (() => {
           toggleBtn.innerHTML = MENU_SVG;
         }
         if (!toggleBtn.querySelector('svg[data-shell-menu-icon]')) { toggleBtn.innerHTML = MENU_SVG.replace('<svg ','<svg data-shell-menu-icon '); }
-        const hasSidebar = document.querySelector('.app-sidebar, .material-sidebar, .shell-sidebar');
+        const hasSidebar = document.querySelector('.app-sidebar, .material-sidebar, .shell-sidebar, [data-library-page]');
         const show = hasSidebar ? 'visible' : 'hidden';
         if (toggleBtn.style.visibility !== show) {
           toggleBtn.style.visibility = show;
@@ -927,8 +946,8 @@ window.GDHomeShell = (() => {
     document.querySelectorAll('.msp-tr.task-row[data-task-id]').forEach(decorateWorkBadge);
   }
 
-  function toggleSidebar(forcedState) {
-    const key = 'gdhome_sidebar_hidden:' + location.pathname;
+  function toggleSidebar(forcedState,remember = !isDrawer()) {
+    document.body.style.setProperty('--gd-drawer-top',Math.max(0,document.querySelector('.app-header')?.getBoundingClientRect().bottom || 0) + 'px');
     const isCurrentlyCollapsed = document.body.classList.contains('is-sidebar-collapsed');
     const nextHidden = typeof forcedState === 'boolean' ? forcedState : !isCurrentlyCollapsed;
     document.body.classList.toggle('is-sidebar-collapsed', nextHidden);
@@ -937,7 +956,7 @@ window.GDHomeShell = (() => {
     const btn = document.getElementById('btn-toggle-sidebar');
     if (btn) btn.setAttribute('aria-expanded', String(!nextHidden));
     try {
-      localStorage.setItem(key, nextHidden ? '1' : '0');
+      if (remember) localStorage.setItem('gdhome_sidebar_hidden:' + location.pathname, nextHidden ? '1' : '0');
     } catch {}
     return nextHidden;
   }
@@ -1021,5 +1040,5 @@ window.GDHomeShell = (() => {
   // Bảng màu dịu mắt dùng chung (= "default_soft" của Lịch, app-core.js): 2 hàng × 10
   const SOFT_COLORS = ['#C85A5A','#D06D4E','#D9884E','#C9A24D','#528C62','#478982','#4A86B0','#5B68A6','#825D9E','#B05574',
     '#9E4747','#A8643B','#B3863E','#658546','#3E756F','#3E6E91','#465E9C','#5D5499','#734C96','#526071'];
-  return { activeProjects,isBuilding,SOFT_COLORS,TOOL_ROWS,TONES,getTone,setTone,setLight,escape,icon,icons,googleSignIn,loginCard,menu,dropdown,closeMenus,toast,saveStatus,dialog,ask,confirm:confirmBox,alert:alertBox,prompt:promptBox,aiNotice,lightbox,initHubJobTracker,checkHubActiveJob,hubJobBody,hubJobRetryAction,api,authHeaders:getShellAuthHeaders,takePastedFiles,clipboardFiles,initSidebarToggle,toggleSidebar,layout,renderAccount,account:renderAccount,liftLayer };
+  return { activeProjects,project,isBuilding,SOFT_COLORS,TOOL_GROUPS,TONES,getTone,setTone,setLight,escape,icon,icons,googleSignIn,loginCard,menu,dropdown,closeMenus,toast,saveStatus,dialog,ask,confirm:confirmBox,alert:alertBox,prompt:promptBox,aiNotice,lightbox,initHubJobTracker,checkHubActiveJob,hubJobBody,hubJobRetryAction,api,authHeaders:getShellAuthHeaders,takePastedFiles,clipboardFiles,initSidebarToggle,toggleSidebar,layout,renderAccount,account:renderAccount,liftLayer };
 })();

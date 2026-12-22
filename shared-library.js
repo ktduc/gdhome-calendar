@@ -4,7 +4,7 @@ const productLines = require('./product-lines');
 // Ảnh nằm trong kho ảnh Chốt mã của tài khoản (/api/materials/assets), nên dùng thẳng cho ô PA mà không cần sao chép.
 const crypto = require('node:crypto');
 const materialTemplate = require('./material-template');
-const { imageName } = require('./material-assets');
+const { imageName, materialsKey } = require('./material-assets');
 const attributes = require('./library-attributes');
 const importHistory = require('./catalogue-import-history');
 
@@ -173,7 +173,6 @@ function categoryForGroup(library, groupName) {
   return bestScore >= 0.5 ? best : null;
 }
 
-const materialsKey = dataKey => 'mat-v1-' + crypto.createHash('sha256').update(dataKey).digest('hex');
 const groupCache = new Map();
 async function sheetGroupNames(store,dataKey) {
   const cached = groupCache.get(dataKey);

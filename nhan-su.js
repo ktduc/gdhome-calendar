@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const Shell = window.GDHomeShell, byId = id => document.getElementById(id);
-  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const esc = GDHomeShell.escape;
   const norm = s => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z0-9]/g, '');
   const LIGHT = ['gray', 'brown', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'red'];
   const hashColor = name => LIGHT[[...norm(name)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % LIGHT.length];

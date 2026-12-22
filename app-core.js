@@ -1307,6 +1307,21 @@ function buildServerPayload() {
 }
 
 // Nạp dữ liệu nhận từ server vào AppState
+// Dự án đang chọn dùng chung mọi trang: lần đầu mở Lịch thì vào đúng dự án đó, sau đó chọn giai đoạn khác thì ghi lại
+let _sharedProject = null;
+function openSharedProject() {
+  if (_sharedProject !== null || !AppState.calendars?.length) return;
+  const want = GDHomeShell.project(), stages = AppState.calendars, current = stages.find(c => c.id === AppState.activeCalendarId);
+  const target = want && current?.ownerId !== want && stages.find(c => c.ownerId === want && calShown(c));
+  if (target) AppState.activeCalendarId = target.id;
+  _sharedProject = (target || current)?.ownerId || '';
+}
+function rememberSharedProject() {
+  if (_sharedProject === null) return;
+  const owner = AppState.calendars.find(c => c.id === AppState.activeCalendarId)?.ownerId;
+  if (owner && owner !== _sharedProject) GDHomeShell.project(_sharedProject = owner);
+}
+
 function applyServerData(data) {
   if (!data) return;
   if (data.startMonth) AppState.startMonth = data.startMonth;
@@ -1320,6 +1335,7 @@ function applyServerData(data) {
   if (data.daysOffConfig) AppState.daysOffConfig = Object.assign({}, AppState.daysOffConfig, data.daysOffConfig);
   if (data.calendars) AppState.calendars = data.calendars;
   if (data.activeCalendarId) AppState.activeCalendarId = data.activeCalendarId;
+  openSharedProject();
   if (data.tasks) AppState.tasks = data.tasks;
   if (data.companyName) AppState.companyName = data.companyName;
   if (data.companyLogo !== undefined) AppState.companyLogo = data.companyLogo;
@@ -1736,6 +1752,7 @@ function syncCustomerInputWithActiveCalendar() {
 }
 
 function saveToStorage() {
+  rememberSharedProject();
   try {
   localStorage.setItem(getLocalStateKey(), JSON.stringify({
     startMonth: AppState.startMonth,

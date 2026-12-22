@@ -61,7 +61,7 @@ Bấm **Save, rebuild, and deploy**.
 ## Quy trình cập nhật code từ nay
 
 1. Sửa code trên máy chính, thử ở `http://localhost:3000`.
-2. Nháy đúp `Cap-Nhat-Web-Len-Mang.bat` → code lên GitHub → Render tự cập nhật.
+2. `git push origin main` → code lên GitHub → Render tự cập nhật.
 3. **`data.json` không còn được đẩy lên GitHub** → dữ liệu trên web (trong Gist) không bao giờ bị ghi đè bởi máy build.
 
 ## Khôi phục dữ liệu cũ (khi lỡ tay)
