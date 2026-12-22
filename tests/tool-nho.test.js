@@ -33,3 +33,30 @@ test('tool nhỏ: tên file theo chữ chính, ghi PPI vào JPG', () => {
   assert.deepEqual([...P.setJpegDpi(jfif, 240).slice(13, 18)], [1, 0, 240, 0, 240]);
   assert.ok(P.render({id: 'x', tpl: 'luu-y-tc', f: {}, img: {}}, () => '').includes('GIAI ĐOẠN 5'));
 });
+
+test('phân loại note: đọc theo không gian, đoán đội, tách phát sinh, gom nhóm và copy', () => {
+  const N = require('../tool-nho-note');
+  const raw = '19.12.2026 - VP MẪU\nTổng thể\nSảnh\n\n* Lắp hoàn thiện tủ điện\n* 1 tủ ngăn kéo màu trắng, R300 x C250\n\nP. Bếp\n\n* Ốp vách nhựa (PS)\n- Kiểm tra, lắp kín thoát chậu\n* Defect, vệ sinh\n* Chữ to (Phát sinh)\n';
+  const r = N.parse(raw);
+  assert.equal(r.title, '19.12.2026 - VP MẪU');
+  assert.deepEqual(r.empty, ['Tổng thể']);
+  assert.deepEqual(r.items.map(i => [i.room, i.t, i.team, i.kind]), [
+    ['Sảnh', 'Lắp hoàn thiện tủ điện', 'Điện', 'Điều chỉnh'], ['Sảnh', '1 tủ ngăn kéo màu trắng, R300 x C250', 'Nội thất', 'Điều chỉnh'],
+    ['P. Bếp', 'Ốp vách nhựa', 'Nội thất', 'Phát sinh'], ['P. Bếp', 'Kiểm tra, lắp kín thoát chậu', 'Thô', 'Điều chỉnh'],
+    ['P. Bếp', 'Defect, vệ sinh', '', 'Điều chỉnh'], ['P. Bếp', 'Chữ to', 'Nội thất', 'Phát sinh']]);
+  assert.deepEqual(N.group(r.items, 'team').map(g => [g[0], g[1].length]), [['Điện', 1], ['Thô', 1], ['Nội thất', 3], ['', 1]]);
+  assert.equal(N.toText('A', r.items.slice(1, 3), 'team'), 'A\n\nNỘI THẤT\nSảnh\n* 1 tủ ngăn kéo màu trắng, R300 x C250\nP. Bếp\n* Ốp vách nhựa (PS)');
+  assert.deepEqual(N.parse('Sảnh\nĐi keo\nSơn tường\n\nP. Họp\nThay đèn').items.map(i => i.room), ['Sảnh', 'Sảnh', 'P. Họp'], 'không có gạch đầu dòng');
+});
+
+test('phân loại note: server lọc dữ liệu, tab bản cũ không xoá mất note', async () => {
+  const {handleToolNho} = require('../tool-nho');
+  assert.deepEqual(normalizeDoc({notes: [{id: 'n1', title: ' A ', items: [{id: 'i1', t: 'x', team: 5}, {id: 'i2', t: ''}, {id: '../', t: 'y'}]}, null]}).notes,
+    [{id: 'n1', title: 'A', items: [{id: 'i1', t: 'x', room: '', team: '', kind: ''}]}]);
+  let saved = {pages: [], notes: [{id: 'n1', title: 'A', items: []}]};
+  const ctx = body => ({store: {get: async () => saved, put: async (k, v) => { saved = v; }}, dataKey: 'k', readJsonBody: async () => body, sendJson: () => {}});
+  await handleToolNho({method: 'POST'}, {}, '/api/tool-nho', ctx({pages: []}));
+  assert.equal(saved.notes.length, 1);
+  await handleToolNho({method: 'POST'}, {}, '/api/tool-nho', ctx({pages: [], notes: []}));
+  assert.equal(saved.notes.length, 0);
+});

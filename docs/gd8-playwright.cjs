@@ -7032,6 +7032,73 @@ cases['tu-mod'] = async page => {
   await page.locator('#bv-tool [data-v3="0"]').click();
 };
 
+cases['tool-nho-note'] = async page => {
+  // Phân loại note: dán hàng loạt → 3 kiểu xem, đổi hàng loạt, tên đội mới, copy theo đội, tải lại còn nguyên. GD8_NOTE = file note thật để chụp ảnh
+  await page.goto('/tool-nho',{waitUntil:'domcontentloaded'});
+  await page.locator('.tn-card').first().waitFor();
+  await page.locator('[data-cat=note]').click();
+  assert.ok(await page.locator('#tn-pages').isHidden(),'Ẩn phần bìa');
+  await page.locator('[data-act=parse]').click();
+  assert.equal(await page.locator('.tn-n-row').count(),0,'Chưa dán gì thì không tạo bảng');
+  await page.locator('#tn-n-raw').fill(process.env.GD8_NOTE ? require('node:fs').readFileSync(process.env.GD8_NOTE,'utf8')
+    : '19.12.2026 - VP MẪU\nSảnh\n\n* Lắp tủ điện\n* Đi keo\n\nP. Bếp\n\n* Ốp vách nhựa (PS)\n* Sơn trần\n* Defect, vệ sinh <b>');
+  await page.locator('[data-act=parse]').click();
+  const total = await page.locator('.tn-n-row').count(), rooms = await page.locator('.tn-n-group').count();
+  assert.ok(total >= 5 && rooms >= 2,'Có việc và không gian');
+  assert.ok((await page.locator('[data-title]').inputValue()).startsWith('19.12.2026 - VP'));
+  for (const width of [1280,1440,1920,2560,3058,390]) {
+    await page.setViewportSize({width,height:1100});
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),width,'Không tràn ngang ở ' + width);
+    if (process.env.GD8_SHOTS) await page.screenshot({path:path.join(process.env.GD8_SHOTS,'note-room-' + width + '.png')});
+  }
+  await page.setViewportSize({width:1440,height:900});
+  await page.locator('[data-by=team]').click();
+  const none = page.locator('.tn-n-group[data-group=""]'), left = await none.locator('.tn-n-row').count();
+  assert.ok(left >= 1,'Việc không rõ đội nằm ở Chưa phân');
+  await none.locator('[data-pick-group]').click();
+  await page.locator('[data-bulk=team]').selectOption('+');
+  await page.locator('.gd-ask-input').fill('Vệ sinh');
+  await page.locator('dialog.gd-ask [data-ask=ok]').click();
+  const vs = page.locator('.tn-n-group[data-group="Vệ sinh"]');
+  await vs.waitFor();
+  assert.equal(await vs.locator('.tn-n-row').count(),left,'Đổi hàng loạt sang đội mới');
+  assert.equal(await none.count(),0);
+  if (process.env.GD8_SHOTS) await page.screenshot({path:path.join(process.env.GD8_SHOTS,'note-team.png')});
+  await page.locator('[data-act=unsel]').click();
+  await page.evaluate(() => { navigator.clipboard.writeText = async t => { window.__copied = t; }; });
+  await vs.locator('[data-act=copy-group]').click();
+  assert.match(await page.evaluate(() => window.__copied),/^19\.12\.2026 - VP[^\n]*\n\nVỆ SINH\n[^\n]+\n\* /,'Copy riêng 1 đội');
+  // sửa chữ + đổi 1 việc
+  await vs.locator('[data-text]').last().click();
+  await page.keyboard.press('Control+A');
+  await page.keyboard.type('Dọn vệ sinh cuối');
+  await page.keyboard.press('Enter');
+  await vs.locator('[data-set=kind]').last().selectOption('=Phát sinh');
+  await page.locator('[data-by=kind]').click();
+  assert.ok(await page.locator('.tn-n-group[data-group="Phát sinh"] .tn-n-row',{hasText:'Dọn vệ sinh cuối'}).count(),'Đổi loại 1 việc');
+  // Shift chọn cả đoạn
+  await page.locator('[data-pick-item]').first().click();
+  await page.locator('[data-pick-item]').nth(3).click({modifiers:['Shift']});
+  assert.equal(await page.locator('[data-pick-item]:checked').count(),4,'Shift chọn cả đoạn');
+  await page.locator('[data-act=unsel]').click();
+  // nhập thêm vào bảng cũ, rồi tải lại
+  await page.locator('[data-act=add]').click();
+  await page.locator('#tn-n-raw').fill('Kho\n- Thay ổ cắm');
+  const saved = page.waitForResponse(r => r.url().endsWith('/api/tool-nho') && r.request().method() === 'POST');
+  await page.locator('[data-act=parse]').click();
+  assert.equal((await saved).status(),200);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.locator('.tn-n-row').first().waitFor();
+  assert.equal(await page.locator('.tn-n-row').count(),total + 1,'Tải lại còn đủ việc');
+  assert.equal(await page.locator('[data-by=kind]').getAttribute('aria-pressed'),'true','Nhớ kiểu xem');
+  // xoá bảng → về ô dán; Bìa 3D vẫn như cũ
+  await page.locator('[data-act=del-note]').click();
+  await page.locator('dialog.gd-ask [data-ask=ok]').click();
+  await page.locator('#tn-n-raw').waitFor();
+  await page.locator('[data-cat=bia]').click();
+  assert.equal(await page.locator('.tn-card').count(),3);
+  assert.ok(await page.locator('#tn-note').isHidden());
+};
 cases['tool-nho'] = async page => {
   // Tool nhỏ: Bìa 3D / Văn bản lưu ý – sửa chữ, nhân đôi bằng chuột phải, dán ảnh vào ô chờ, chọn nhiều trang tải ảnh lẻ (JPG đúng rộng + PPI)
   for (const width of [1280,1440,1920,2560,390]) {

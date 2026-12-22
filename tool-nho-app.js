@@ -1,10 +1,10 @@
-/* Tool nhỏ (/tool-nho): danh mục Bìa 3D / Văn bản lưu ý – sửa chữ trực tiếp trên trang, dán ảnh Ctrl+V vào ô chờ,
+/* Tool nhỏ (/tool-nho): danh mục Phân loại note (tool-nho-note.js), Bìa 3D / Văn bản lưu ý – sửa chữ trực tiếp trên trang, dán ảnh Ctrl+V vào ô chờ,
    chuột phải để nhân đôi / tải / xoá, chọn nhiều trang rồi tải các ảnh lẻ một lần. Lưu ở /api/tool-nho. */
 (() => {
   const Shell = window.GDHomeShell, P = window.GDHomeToolPages, Img = window.GDHomeImages;
   const byId = id => document.getElementById(id);
   const state = {cat: 'bia', doc: {pages: [], updatedAt: 0}, sel: new Set()};
-  try { const c = localStorage.getItem('tool-nho-cat'); state.cat = c === 'luu-y' ? c : 'bia'; } catch { /* mặc định Bìa 3D */ }
+  try { const c = localStorage.getItem('tool-nho-cat'); state.cat = ['luu-y', 'note'].includes(c) ? c : 'bia'; } catch { /* mặc định Bìa 3D */ }
   const uid = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const tplOf = page => P.TEMPLATES[page.tpl];
   const inCat = () => state.doc.pages.filter(p => tplOf(p).cat === state.cat);
@@ -29,8 +29,10 @@
   const imgUrl = name => { if (!urls.has(name)) loadAsset(name); return urls.get(name) || ''; };
 
   // ---------- vẽ ----------
+  const noteTool = window.GDHomeToolNote.mount({root: byId('tn-note'), nav: byId('tn-note-nav'), Shell, notes: () => state.doc.notes ||= [], save: () => save()});
   function renderNav() {
     byId('tn-nav').querySelectorAll('[data-cat]').forEach(b => b.classList.toggle('is-on', b.dataset.cat === state.cat));
+    if (state.cat === 'note') return;
     // 1 nút: tạo theo mẫu điển hình (trạng thái gốc đã lưu); mẫu khác thì nhân đôi trang gốc của mẫu đó
     const typical = TYPICAL[state.cat];
     byId('tn-add').innerHTML = '<button type="button" class="btn btn-outline btn-sm" data-add="' + typical + '" title="Tạo theo trạng thái gốc của ' + P.TEMPLATES[typical].name +
@@ -65,6 +67,10 @@
     // Công năng tủ bếp / áo / giày: đã tách ra trang Bản vẽ tủ (/ban-ve-tu) theo dự án
     renderNav();
     renderLists();
+    const isNote = state.cat === 'note';
+    byId('tn-note').hidden = byId('tn-note-nav').hidden = !isNote;
+    byId('tn-pages').hidden = isNote;
+    if (isNote) return noteTool.render();
     const list = inCat();
     byId('tn-grid').className = 'tn-grid tn-grid-' + state.cat;
     byId('tn-grid').innerHTML = list.length ? list.map(cardHtml).join('') : '<p class="tn-empty">Chưa có trang nào. Bấm nút “+ …” ở trên để thêm.</p>';
@@ -94,7 +100,7 @@
   }
   async function post(force = false) {
     try {
-      const res = await Shell.api('/api/tool-nho', {method: 'POST', body: {pages: state.doc.pages, lists: state.doc.lists, base: state.doc.base, baseAt: state.doc.updatedAt, force}});
+      const res = await Shell.api('/api/tool-nho', {method: 'POST', body: {pages: state.doc.pages, lists: state.doc.lists, notes: state.doc.notes, base: state.doc.base, baseAt: state.doc.updatedAt, force}});
       state.doc.updatedAt = res.updatedAt;
       Shell.saveStatus(byId('save-status'), 'saved');
     } catch (error) {

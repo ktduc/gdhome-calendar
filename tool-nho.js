@@ -1,4 +1,4 @@
-// Tool nhỏ (/tool-nho): các trang bìa 3D / văn bản lưu ý của từng tài khoản = {pages, updatedAt}.
+// Tool nhỏ (/tool-nho): các trang bìa 3D / văn bản lưu ý của từng tài khoản = {pages, notes, updatedAt}.
 // Mỗi trang chỉ lưu phần chữ anh sửa (f) và tên ảnh đã dán (img); bố cục, nền nằm ở tool-nho-page.js.
 const crypto = require('node:crypto');
 
@@ -7,6 +7,7 @@ const TPLS = ['bia-du-an', 'bia-tang', 'bia-phong', 'luu-y-tk', 'luu-y-tc'];
 const ID = /^[\w-]{1,60}$/;
 const KEY = /^[a-z0-9]{1,12}$/;
 const ASSET = /^[a-f0-9]{64}\.(webp|jpg|png)$/;
+const NOTE_MAX = require('./tool-nho-note').MAX;
 const keyFor = dataKey => 'tool-nho-v1-' + crypto.createHash('sha256').update(String(dataKey)).digest('hex').slice(0, 24);
 
 const pick = (obj, ok, max) => Object.fromEntries(Object.entries(obj && typeof obj === 'object' ? obj : {})
@@ -38,11 +39,19 @@ function normalizeBase(base) {
   return Object.keys(out).length ? out : null;
 }
 
+// Phân loại note: [{id, title, items: [{id, t, room, team, kind}]}]
+function normalizeNotes(notes) {
+  const str = (v, max) => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '';
+  const rows = (list, max) => (Array.isArray(list) ? list : []).filter(x => x && ID.test(String(x.id || ''))).slice(0, max);
+  return rows(notes, NOTE_MAX.notes).map(n => ({id: n.id, title: str(n.title, 200), items: rows(n.items, NOTE_MAX.items)
+    .map(i => ({id: i.id, t: str(i.t, NOTE_MAX.text), room: str(i.room, 120), team: str(i.team, 80), kind: str(i.kind, 80)})).filter(i => i.t)}));
+}
+
 function normalizeDoc(body) {
   const seen = new Set();
   const pages = (Array.isArray(body?.pages) ? body.pages : []).slice(0, MAX_PAGES).map(normalizePage)
     .filter(p => p && !seen.has(p.id) && seen.add(p.id));
-  return {pages, lists: normalizeLists(body?.lists), base: normalizeBase(body?.base), updatedAt: Number(body?.updatedAt) || 0};
+  return {pages, lists: normalizeLists(body?.lists), base: normalizeBase(body?.base), notes: normalizeNotes(body?.notes), updatedAt: Number(body?.updatedAt) || 0};
 }
 
 async function handleToolNho(req, res, urlPath, {store, dataKey, readJsonBody, sendJson}) {
@@ -56,6 +65,7 @@ async function handleToolNho(req, res, urlPath, {store, dataKey, readJsonBody, s
   // máy / tab khác vừa lưu bản mới hơn -> không ghi đè im lặng
   if (!body.force && typeof body.baseAt === 'number' && cur.updatedAt > body.baseAt) return sendJson(res, 409, {success: false, message: 'Các trang vừa được sửa ở máy hoặc tab khác.', updatedAt: cur.updatedAt});
   const doc = {...normalizeDoc(body), updatedAt: Date.now()};
+  if (!Array.isArray(body.notes)) doc.notes = cur.notes;   // tab mở từ bản web cũ chưa biết notes: không xoá mất
   await store.put(key, doc);
   return sendJson(res, 200, doc);
 }

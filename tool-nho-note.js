@@ -1,0 +1,179 @@
+/* Tool nhỏ → Phân loại note: dán note hoàn thiện công trình (gạch đầu dòng theo không gian), tự đoán đội thầu + điều chỉnh / phát sinh,
+   xem gom theo không gian / đội / loại, đổi hàng loạt, copy chữ gửi từng đội. Lưu chung /api/tool-nho (doc.notes). */
+(() => {
+  const NONE = 'Chưa phân';
+  const TEAMS = ['Điện', 'Thô', 'Nội thất'], KINDS = ['Điều chỉnh', 'Phát sinh'];
+  const MAX = {notes: 100, items: 500, text: 1000};
+  // Đoán đội theo từ khoá, xét từ trên xuống: "tủ điện", "ổ cắm cạnh cửa" là Điện; "gia cố tủ (tường)" là Nội thất
+  const word = list => new RegExp('(?<!\\p{L})(?:' + list + ')(?!\\p{L})', 'iu');
+  const RULES = [
+    ['Điện', word('điện|ổ cắm|công tắc|đèn|led|downlight|chiếu sáng|hạt mạng|dây mạng|wifi|camera|báo khói|báo cháy|chấm công|chuông|điều ho[àa]|điều hòa|cục nóng|aptomat|máy lọc')],
+    ['Thô', word('thoát|ống|rãnh|chống thấm|thăm trần|dọn trần|trát|xây|đục|láng|cán nền')],
+    ['Nội thất', word('tủ|bàn|ghế|kệ|giường|rèm|gỗ|cánh|hồi|đợt|ngăn|nẹp|vách|kính|decal|keo|chữ|chặn cửa|tay nắm|bản lề|ray|khóa|khoá|đá')],
+    ['Thô', word('tường|trần|sàn|sơn|gạch|cửa|chậu|nền')]
+  ];
+  const PS = /\(\s*(?:PS|phát sinh)\s*\)/iu, PS_WORD = word('PS|phát sinh');
+  const BULLET = /^\s*(?:[-*•–+·▪☐]\s*|\d{1,3}[.)]\s+)/u, DATE = /\d{1,2}[./-]\d{1,2}[./-]\d{2,4}/;
+  const clean = v => String(v).replace(/\s+/g, ' ').trim();
+
+  function classify(text) {
+    const kind = PS_WORD.test(text) ? KINDS[1] : KINDS[0];
+    return {t: clean(text.replace(PS, ' ')) || clean(text), team: (RULES.find(r => r[1].test(text)) || [''])[0], kind};
+  }
+  // Có gạch đầu dòng: dòng không gạch = tên không gian. Không có gạch nào: dòng đầu mỗi đoạn (cách nhau dòng trống) = tên không gian.
+  // empty = các tiêu đề không có việc nào bên dưới (báo lại, không lặng lẽ bỏ)
+  function parse(raw) {
+    const lines = String(raw || '').normalize('NFC').replace(/\r/g, '').split('\n');
+    const bullets = lines.some(l => BULLET.test(l) && !DATE.test(l.slice(0, 12)));
+    const items = [], empty = [];
+    let title = '', room = '', used = true, start = true;
+    lines.forEach((line, i) => {
+      const text = clean(line);
+      if (!text) { start = true; return; }
+      if (!title && !items.length && DATE.test(text)) { title = text; start = true; return; }
+      const isItem = bullets ? BULLET.test(line) : !(start && clean(lines[i + 1] || ''));
+      start = false;
+      if (isItem) {
+        const body = clean(bullets ? line.replace(BULLET, '') : line);
+        if (body) { items.push({room, ...classify(body)}); used = true; }
+        return;
+      }
+      if (!used) empty.push(room);
+      room = text.replace(/\s*:$/, ''); used = false;
+    });
+    if (!used) empty.push(room);
+    return {title, items, empty};
+  }
+
+  const FIELDS = {room: 'Không gian', team: 'Đội thầu', kind: 'Loại'};
+  const optionsOf = (items, f) => [...new Set([...(f === 'team' ? TEAMS : f === 'kind' ? KINDS : []), ...items.map(i => i[f]).filter(Boolean)])];
+  function group(items, f) {
+    const keys = optionsOf(items, f);
+    return [...keys, ''].map(k => [k, items.filter(i => i[f] === k)]).filter(g => g[1].length);
+  }
+  // Chữ để gửi: giữ kiểu anh nhập (tên nhóm, rồi các dòng *); nhóm theo đội / loại thì bên trong chia theo không gian
+  function toText(title, items, by) {
+    const line = i => '* ' + i.t + (by !== 'kind' && i.kind === KINDS[1] ? ' (PS)' : '');
+    const body = group(items, by).map(([k, list]) => by === 'room' ? (k || NONE) + '\n' + list.map(line).join('\n')
+      : (k || NONE).toUpperCase() + '\n' + group(list, 'room').map(([r, l]) => (r || NONE) + '\n' + l.map(line).join('\n')).join('\n'));
+    return [title, ...body].filter(Boolean).join('\n\n');
+  }
+
+  function mount({root, nav, Shell, notes, save}) {
+    const esc = Shell.escape;
+    const uid = () => 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    let cur = null, by = 'room', adding = false, last = null;
+    const sel = new Set();
+    try { const v = localStorage.getItem('tool-nho-note-by'); if (FIELDS[v]) by = v; } catch { /* mặc định theo không gian */ }
+    const note = () => notes().find(n => n.id === cur) || null;
+    const select = (f, value, items, attr, first) => '<select ' + attr + ' aria-label="' + FIELDS[f] + '">' + first +
+      optionsOf(items, f).map(o => '<option value="=' + esc(o) + '"' + (o === value ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '<option value="+">+ Thêm khác…</option></select>';
+    const none = v => '<option value="="' + (v ? '' : ' selected') + '>' + NONE + '</option>';
+
+    function rowHtml(i, items) {
+      return '<div class="tn-n-row' + (i.kind === KINDS[1] ? ' is-ps' : '') + '" data-item="' + i.id + '"><input type="checkbox" data-pick-item aria-label="Chọn"' + (sel.has(i.id) ? ' checked' : '') + '>' +
+        '<span class="tn-n-text" contenteditable="plaintext-only" spellcheck="false" data-text>' + esc(i.t) + '</span>' +
+        Object.keys(FIELDS).map(f => select(f, i[f], items, 'data-set="' + f + '"' + (i[f] ? '' : ' class="is-none"'), none(i[f]))).join('') + '</div>';
+    }
+    function pasteHtml(n) {
+      return '<div class="tn-n-paste"><label for="tn-n-raw">' + (n ? 'Nhập thêm vào bảng này' : 'Dán note hàng loạt') + '</label>' +
+        '<textarea id="tn-n-raw" placeholder="19.12.2026 - Tên công trình&#10;&#10;Sảnh&#10;* Lắp ổ cắm cho cây nước&#10;* Ốp vách (PS)&#10;&#10;P. Họp&#10;* …"></textarea>' +
+        '<p class="tn-hint">Dòng có ngày = tên bảng. Dòng không gạch đầu dòng = không gian. Dòng có * hoặc - = việc. Ghi (PS) hoặc “phát sinh” thì vào Phát sinh, còn lại là Điều chỉnh. Đội thầu tự đoán theo chữ, sửa lại được.</p>' +
+        '<div class="tn-n-actions"><button type="button" class="btn btn-primary btn-sm" data-act="parse">Phân loại</button>' + (n ? '<button type="button" class="btn btn-outline btn-sm" data-act="cancel">Huỷ</button>' : '') + '</div></div>';
+    }
+    function bulkHtml(items) {
+      return '<b>Đã chọn ' + sel.size + '</b>' + Object.keys(FIELDS).map(f => select(f, null, items, 'data-bulk="' + f + '"', '<option value="" selected>Đổi ' + FIELDS[f].toLowerCase() + '…</option><option value="=">' + NONE + '</option>')).join('') +
+        '<button type="button" class="btn btn-outline btn-sm" data-act="copy-sel">Copy</button><button type="button" class="btn btn-outline btn-sm" data-act="del-sel">Xoá</button><button type="button" class="tn-link" data-act="unsel">Bỏ chọn</button>';
+    }
+    function render() {
+      if (cur && !note()) cur = null;
+      if (!cur && !adding) cur = notes()[0]?.id || null;
+      nav.innerHTML = '<details class="sb-collapsible" open><summary class="sb-head">Bảng note</summary><nav class="sb-body sb-nav" aria-label="Bảng note">' +
+        notes().map(n => '<button type="button" data-note="' + n.id + '" class="' + (n.id === cur ? 'is-on' : '') + '"><span>' + esc(n.title || 'Chưa đặt tên') + '</span><b>' + n.items.length + '</b></button>').join('') +
+        '</nav><div class="sb-body"><button type="button" class="btn btn-outline btn-sm" data-new-note>+ Bảng note mới</button></div></details>';
+      const n = note();
+      if (!n) { root.innerHTML = pasteHtml(null); return; }
+      for (const id of sel) if (!n.items.some(i => i.id === id)) sel.delete(id);
+      root.innerHTML = '<div class="tn-bar"><input class="tn-n-title" data-title value="' + esc(n.title) + '" placeholder="Tên bảng note" aria-label="Tên bảng note">' +
+        '<div class="tn-n-by" role="group" aria-label="Xem theo">' + Object.entries(FIELDS).map(([f, l]) => '<button type="button" data-by="' + f + '" aria-pressed="' + (f === by) + '">' + l + '</button>').join('') + '</div>' +
+        '<button type="button" class="btn btn-outline btn-sm" data-act="copy">Copy cả bảng</button><button type="button" class="btn btn-outline btn-sm" data-act="add">+ Nhập thêm</button>' +
+        '<button type="button" class="btn btn-outline btn-sm" data-act="del-note">Xoá bảng</button>' +
+        '<div class="tn-n-bulk" ' + (sel.size ? '' : 'hidden') + '>' + (sel.size ? bulkHtml(n.items) : '') + '</div></div>' +
+        (adding ? pasteHtml(n) : '') +
+        '<div class="tn-n-groups">' + group(n.items, by).map(([k, list]) => '<section class="tn-n-group" data-group="' + esc(k) + '"><header><label class="tn-check"><input type="checkbox" data-pick-group' + (list.every(i => sel.has(i.id)) ? ' checked' : '') + '> <b>' + esc(k || NONE) + '</b></label><span>' + list.length + '</span>' +
+          '<button type="button" class="tn-link" data-act="copy-group">Copy</button></header>' + list.map(i => rowHtml(i, n.items)).join('') + '</section>').join('') + '</div>' +
+        (n.items.length ? '' : '<p class="tn-empty">Bảng chưa có việc nào. Bấm “+ Nhập thêm”.</p>');
+    }
+
+    async function copy(items, title) {
+      try { await navigator.clipboard.writeText(toText(title, items, by)); Shell.toast('Đã copy ' + items.length + ' việc.'); }
+      catch { Shell.toast('Trình duyệt không cho copy. Bấm vào trang rồi thử lại.'); }
+    }
+    // Đổi 1 trường cho nhiều việc; "+" = gõ tên mới (tên mới tự có trong danh sách chọn)
+    async function change(items, f, value) {
+      if (value === '+') {
+        const name = await Shell.prompt('Tên ' + FIELDS[f].toLowerCase() + ' mới');
+        value = name && clean(name) ? '=' + clean(name).slice(0, 80) : '';
+      }
+      if (value) { items.forEach(i => { i[f] = value.slice(1); }); save(); }
+      render();
+    }
+    function add() {
+      const res = parse(root.querySelector('#tn-n-raw').value), n = note();
+      if (!res.items.length) return Shell.toast('Chưa thấy việc nào. Mỗi việc 1 dòng, có dấu * hoặc - ở đầu.');
+      if ((n?.items.length || 0) + res.items.length > MAX.items) return Shell.toast('Tối đa ' + MAX.items + ' việc mỗi bảng.');
+      if (!n && notes().length >= MAX.notes) return Shell.toast('Tối đa ' + MAX.notes + ' bảng note. Xoá bớt bảng cũ.');
+      const items = res.items.map(i => ({id: uid(), ...i}));
+      if (n) n.items.push(...items);
+      else { cur = uid(); notes().unshift({id: cur, title: res.title, items}); }
+      adding = false; sel.clear(); save(); render();
+      const miss = items.filter(i => !i.team).length;
+      Shell.toast('Đã phân loại ' + items.length + ' việc' + (miss ? ', ' + miss + ' việc chưa rõ đội' : '') + '.' + (res.empty.length ? ' Bỏ qua tiêu đề không có việc: ' + res.empty.join(', ') + '.' : ''));
+    }
+
+    nav.addEventListener('click', e => {
+      const b = e.target.closest('[data-note]');
+      if (b) { cur = b.dataset.note; adding = false; } else if (e.target.closest('[data-new-note]')) { cur = null; adding = true; } else return;
+      sel.clear(); render();
+      if (!cur) root.querySelector('#tn-n-raw').focus();
+    });
+    root.addEventListener('click', async e => {
+      const n = note(), item = e.target.closest('[data-item]'), grp = e.target.closest('[data-group]');
+      const inGroup = () => n.items.filter(i => i[by] === grp.dataset.group);
+      if (e.target.matches('[data-pick-item]')) {
+        const all = [...root.querySelectorAll('[data-item]')].map(r => r.dataset.item), id = item.dataset.item, from = e.shiftKey ? all.indexOf(last) : -1;
+        const [a, b] = [from < 0 ? all.indexOf(id) : from, all.indexOf(id)].sort((x, y) => x - y);
+        all.slice(a, b + 1).forEach(x => e.target.checked ? sel.add(x) : sel.delete(x));
+        last = id; return render();
+      }
+      if (e.target.matches('[data-pick-group]')) { inGroup().forEach(i => e.target.checked ? sel.add(i.id) : sel.delete(i.id)); return render(); }
+      const view = e.target.closest('[data-by]');
+      if (view) { by = view.dataset.by; try { localStorage.setItem('tool-nho-note-by', by); } catch { /* bỏ qua */ } return render(); }
+      const act = e.target.closest('[data-act]')?.dataset.act;
+      if (act === 'parse') add();
+      if (act === 'cancel') { adding = false; render(); }
+      if (act === 'add') { adding = true; render(); root.querySelector('#tn-n-raw').focus(); }
+      if (act === 'unsel') { sel.clear(); render(); }
+      if (act === 'copy') copy(n.items, n.title);
+      if (act === 'copy-group') copy(inGroup(), n.title);
+      if (act === 'copy-sel') copy(n.items.filter(i => sel.has(i.id)), n.title);
+      if (act === 'del-sel' && await Shell.ask({title: 'Xoá ' + sel.size + ' việc?', message: 'Việc đã xoá không lấy lại được.', okText: 'Xoá', danger: true})) { n.items = n.items.filter(i => !sel.has(i.id)); save(); render(); }
+      if (act === 'del-note' && await Shell.ask({title: 'Xoá bảng “' + (n.title || 'Chưa đặt tên') + '”?', message: 'Xoá cả ' + n.items.length + ' việc, không lấy lại được.', okText: 'Xoá', danger: true})) { notes().splice(notes().indexOf(n), 1); save(); render(); }
+    });
+    root.addEventListener('change', e => {
+      const n = note(), id = e.target.closest('[data-item]')?.dataset.item;
+      if (e.target.dataset.set) change(n.items.filter(i => i.id === id), e.target.dataset.set, e.target.value);
+      if (e.target.dataset.bulk) change(n.items.filter(i => sel.has(i.id)), e.target.dataset.bulk, e.target.value);
+      if ('title' in e.target.dataset) render();
+    });
+    root.addEventListener('input', e => {
+      if ('title' in e.target.dataset) { note().title = e.target.value; save(); }
+      if ('text' in e.target.dataset) { note().items.find(i => i.id === e.target.closest('[data-item]').dataset.item).t = e.target.textContent.slice(0, MAX.text); save(); }
+    });
+    root.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-text]')) { e.preventDefault(); e.target.blur(); } });
+    return {render};
+  }
+
+  const api = {parse, classify, group, toText, mount, MAX, NONE};
+  if (typeof module !== 'undefined') module.exports = api; else window.GDHomeToolNote = api;
+})();

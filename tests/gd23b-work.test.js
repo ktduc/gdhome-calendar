@@ -122,7 +122,7 @@ test('GĐ23B.2: WorkManager CRUD phiếu giao việc & cảnh báo quá hạn', 
     contractorName: 'Xưởng mộc An Phát',
     category: 'Gỗ nội thất',
     startDate: '2026-12-01',
-    endDate: '2026-12-20',
+    endDate: '2099-12-20',
     status: 'Đã gửi'
   });
   assert.equal(a2.isOverdue, false);
