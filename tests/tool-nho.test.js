@@ -45,8 +45,8 @@ test('phân loại note: đọc theo không gian, đoán đội, tách phát sin
     ['P. Bếp', 'Ốp vách nhựa', 'Nội thất', 'Phát sinh'], ['P. Bếp', 'Kiểm tra, lắp kín thoát chậu', 'Thô', 'Điều chỉnh'],
     ['P. Bếp', 'Defect, vệ sinh', '', 'Điều chỉnh'], ['P. Bếp', 'Chữ to', 'Nội thất', 'Phát sinh']]);
   assert.deepEqual(N.group(r.items, 'team').map(g => [g[0], g[1].length]), [['Điện', 1], ['Thô', 1], ['Nội thất', 3], ['', 1]]);
-  assert.equal(N.toText('A', r.items.slice(1, 3), 'team'), 'A\n\nNỘI THẤT\nSảnh\n* 1 tủ ngăn kéo màu trắng, R300 x C250\nP. Bếp\n* Ốp vách nhựa (Phát sinh)');
-  assert.equal(N.toHtml('A & B', r.items.slice(4, 5), 'team'), '<div><b>A &amp; B</b></div><div><br></div><div><b>CHƯA PHÂN</b></div><div><b><u>P. Bếp</u></b></div><div>* Defect, vệ sinh</div>');
+  assert.equal(N.toText('A', r.items.slice(1, 3), 'team'), 'A\n\nNỘI THẤT\nSẢNH\n* 1 tủ ngăn kéo màu trắng, R300 x C250\nP. BẾP\n* Ốp vách nhựa (Phát sinh)');
+  assert.equal(N.toHtml('A & B', r.items.slice(4, 5), 'team'), '<div><b>A &amp; B</b></div><div><br></div><div><b>CHƯA PHÂN</b></div><div><b><u>P. BẾP</u></b></div><div>* Defect, vệ sinh</div>');
   assert.deepEqual(N.parse('Sảnh\nĐi keo\nSơn tường\n\nP. Họp\nThay đèn').items.map(i => i.room), ['Sảnh', 'Sảnh', 'P. Họp'], 'không có gạch đầu dòng');
 });
 

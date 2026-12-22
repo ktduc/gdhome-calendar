@@ -60,11 +60,11 @@
     return [...keys, ''].map(k => [k, items.filter(i => i[f] === k)]).filter(g => g[1].length);
   }
   // Chữ để gửi: giữ kiểu anh nhập (tên nhóm, rồi các dòng *); nhóm theo đội / loại thì bên trong chia theo không gian
-  // Mỗi dòng [chữ, kiểu]: b = đậm, u = đậm + gạch chân (tên không gian), '' = việc / dòng trống
+  // Tên nhóm luôn IN HOA (Zalo bỏ đậm / gạch chân khi dán). Mỗi dòng [chữ, kiểu]: b = đậm, u = đậm + gạch chân (tên không gian), '' = việc / dòng trống
   function toLines(title, items, by, names) {
     const line = i => ['* ' + i.t + (by !== 'kind' && i.kind === nameOf(names, 'kind', KINDS[1]) ? ' (' + i.kind + ')' : ''), ''];
-    const blocks = group(items, by, names).map(([k, list]) => by === 'room' ? [[k || NONE, 'u'], ...list.map(line)]
-      : [[(k || NONE).toUpperCase(), 'b'], ...group(list, 'room').flatMap(([r, l]) => [[r || NONE, 'u'], ...l.map(line)])]);
+    const blocks = group(items, by, names).map(([k, list]) => by === 'room' ? [[(k || NONE).toUpperCase(), 'u'], ...list.map(line)]
+      : [[(k || NONE).toUpperCase(), 'b'], ...group(list, 'room').flatMap(([r, l]) => [[(r || NONE).toUpperCase(), 'u'], ...l.map(line)])]);
     if (title) blocks.unshift([[title, 'b']]);
     return blocks.flatMap((b, n) => n ? [['', ''], ...b] : b);
   }
