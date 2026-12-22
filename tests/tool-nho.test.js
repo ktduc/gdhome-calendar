@@ -45,7 +45,7 @@ test('phân loại note: đọc theo không gian, đoán đội, tách phát sin
     ['P. Bếp', 'Ốp vách nhựa', 'Nội thất', 'Phát sinh'], ['P. Bếp', 'Kiểm tra, lắp kín thoát chậu', 'Thô', 'Điều chỉnh'],
     ['P. Bếp', 'Defect, vệ sinh', '', 'Điều chỉnh'], ['P. Bếp', 'Chữ to', 'Nội thất', 'Phát sinh']]);
   assert.deepEqual(N.group(r.items, 'team').map(g => [g[0], g[1].length]), [['Điện', 1], ['Thô', 1], ['Nội thất', 3], ['', 1]]);
-  assert.equal(N.toText('A', r.items.slice(1, 3), 'team'), 'A\n\nNỘI THẤT\nSảnh\n* 1 tủ ngăn kéo màu trắng, R300 x C250\nP. Bếp\n* Ốp vách nhựa (PS)');
+  assert.equal(N.toText('A', r.items.slice(1, 3), 'team'), 'A\n\nNỘI THẤT\nSảnh\n* 1 tủ ngăn kéo màu trắng, R300 x C250\nP. Bếp\n* Ốp vách nhựa (Phát sinh)');
   assert.equal(N.toHtml('A & B', r.items.slice(4, 5), 'team'), '<div><b>A &amp; B</b></div><div><br></div><div><b>CHƯA PHÂN</b></div><div><b><u>P. Bếp</u></b></div><div>* Defect, vệ sinh</div>');
   assert.deepEqual(N.parse('Sảnh\nĐi keo\nSơn tường\n\nP. Họp\nThay đèn').items.map(i => i.room), ['Sảnh', 'Sảnh', 'P. Họp'], 'không có gạch đầu dòng');
 });
@@ -56,7 +56,7 @@ test('phân loại note: đổi tên nhóm áp cho mọi việc, trùng tên th�
   N.rename(n, 'team', 'Điện', 'Điện – A'); N.rename(n, 'kind', 'Phát sinh', 'Báo giá thêm'); N.rename(n, 'room', 'Kho', 'Sảnh');
   assert.deepEqual(N.group(n.items, 'team', n.names).map(g => g[0]), ['Điện – A', 'Thô']);
   assert.equal(N.group(n.items, 'room', n.names).length, 1);
-  assert.match(N.toText('', n.items, 'room', n.names), /\* a \(PS\)/);
+  assert.match(N.toText('', n.items, 'room', n.names), /\* a \(Báo giá thêm\)/);
   N.rename(n, 'team', 'Thô', 'Điện – A'); N.rename(n, 'team', 'Điện – A', 'Đội A');
   assert.deepEqual(n.names.team, {'Điện': 'Đội A', 'Thô': 'Đội A'});
   assert.deepEqual(normalizeDoc({notes: [{id: 'n', items: [], names: {team: {'Điện': 'X', hack: 'y'}, room: {a: 'b'}}}]}).notes[0].names, {team: {'Điện': 'X'}});
