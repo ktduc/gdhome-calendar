@@ -60,12 +60,19 @@
     return [...keys, ''].map(k => [k, items.filter(i => i[f] === k)]).filter(g => g[1].length);
   }
   // Chữ để gửi: giữ kiểu anh nhập (tên nhóm, rồi các dòng *); nhóm theo đội / loại thì bên trong chia theo không gian
-  function toText(title, items, by, names) {
-    const line = i => '* ' + i.t + (by !== 'kind' && i.kind === nameOf(names, 'kind', KINDS[1]) ? ' (PS)' : '');
-    const body = group(items, by, names).map(([k, list]) => by === 'room' ? (k || NONE) + '\n' + list.map(line).join('\n')
-      : (k || NONE).toUpperCase() + '\n' + group(list, 'room').map(([r, l]) => (r || NONE) + '\n' + l.map(line).join('\n')).join('\n'));
-    return [title, ...body].filter(Boolean).join('\n\n');
+  // Mỗi dòng [chữ, kiểu]: b = đậm, u = đậm + gạch chân (tên không gian), '' = việc / dòng trống
+  function toLines(title, items, by, names) {
+    const line = i => ['* ' + i.t + (by !== 'kind' && i.kind === nameOf(names, 'kind', KINDS[1]) ? ' (PS)' : ''), ''];
+    const blocks = group(items, by, names).map(([k, list]) => by === 'room' ? [[k || NONE, 'u'], ...list.map(line)]
+      : [[(k || NONE).toUpperCase(), 'b'], ...group(list, 'room').flatMap(([r, l]) => [[r || NONE, 'u'], ...l.map(line)])]);
+    if (title) blocks.unshift([[title, 'b']]);
+    return blocks.flatMap((b, n) => n ? [['', ''], ...b] : b);
   }
+  const toText = (...args) => toLines(...args).map(l => l[0]).join('\n');
+  const toHtml = (...args) => toLines(...args).map(([t, style]) => {
+    const h = t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return '<div>' + (style === 'u' ? '<b><u>' + h + '</u></b>' : style ? '<b>' + h + '</b>' : h || '<br>') + '</div>';
+  }).join('');
 
   function mount({root, nav, Shell, notes, save}) {
     const esc = Shell.escape;
@@ -114,7 +121,9 @@
     }
 
     async function copy(items, title) {
-      try { await navigator.clipboard.writeText(toText(title, items, by, note().names)); Shell.toast('Đã copy ' + items.length + ' việc.'); }
+      const args = [title, items, by, note().names], blob = (type, text) => new Blob([text], {type});
+      // 2 bản: có định dạng (Word, Gmail, Docs…) và chữ thường cho nơi không nhận định dạng
+      try { await navigator.clipboard.write([new ClipboardItem({'text/html': blob('text/html', toHtml(...args)), 'text/plain': blob('text/plain', toText(...args))})]); Shell.toast('Đã copy ' + items.length + ' việc.'); }
       catch { Shell.toast('Trình duyệt không cho copy. Bấm vào trang rồi thử lại.'); }
     }
     // Đổi 1 trường cho nhiều việc; "+" = gõ tên mới (tên mới tự có trong danh sách chọn)
@@ -190,6 +199,6 @@
     return {render};
   }
 
-  const api = {parse, classify, group, rename, toText, mount, MAX, NONE, BASE};
+  const api = {parse, classify, group, rename, toText, toHtml, mount, MAX, NONE, BASE};
   if (typeof module !== 'undefined') module.exports = api; else window.GDHomeToolNote = api;
 })();

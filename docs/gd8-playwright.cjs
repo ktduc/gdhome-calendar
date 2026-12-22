@@ -7065,9 +7065,10 @@ cases['tool-nho-note'] = async page => {
   assert.equal(await none.count(),0);
   if (process.env.GD8_SHOTS) await page.screenshot({path:path.join(process.env.GD8_SHOTS,'note-team.png')});
   await page.locator('[data-act=unsel]').click();
-  await page.evaluate(() => { navigator.clipboard.writeText = async t => { window.__copied = t; }; });
+  await page.evaluate(() => { navigator.clipboard.write = async ([i]) => { window.__html = await (await i.getType('text/html')).text(); window.__copied = await (await i.getType('text/plain')).text(); }; });
   await vs.locator('[data-act=copy-group]').click();
   assert.match(await page.evaluate(() => window.__copied),/^19\.12\.2026 - VP[^\n]*\n\nVỆ SINH\n[^\n]+\n\* /,'Copy riêng 1 đội');
+  assert.match(await page.evaluate(() => window.__html),/<b>VỆ SINH<\/b><\/div><div><b><u>[^<]+<\/u><\/b><\/div><div>\* /,'Tên không gian đậm + gạch chân');
   // sửa chữ + đổi 1 việc
   await vs.locator('[data-text]').last().click();
   await page.keyboard.press('Control+A');
