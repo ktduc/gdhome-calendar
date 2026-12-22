@@ -30,7 +30,8 @@
 
   // ---------- vẽ ----------
   const noteTool = window.GDHomeToolNote.mount({root: byId('tn-note'), nav: byId('tn-note-nav'), Shell, notes: () => state.doc.notes ||= [], save: () => save(),
-    pickProject: (el, onPick) => { const r = el.getBoundingClientRect(); openProjectMenu(r.left, r.bottom + 4, onPick, true); }});
+    loadProjects: () => loadProjects(),
+    pickProject: (el, linked, onPick) => { const r = el.getBoundingClientRect(); openProjectMenu(r.left, r.bottom + 4, onPick, true, linked); }});
   function renderNav() {
     byId('tn-nav').querySelectorAll('[data-cat]').forEach(b => b.classList.toggle('is-on', b.dataset.cat === state.cat));
     if (state.cat === 'note') return;
@@ -267,12 +268,13 @@
 
   // ---------- nhập từ dự án (Bảng thống kê): chủ đầu tư, loại công trình, địa điểm ----------
   let projects = null;
-  async function openProjectMenu(x, y, onPick, building = false) {   // building: chỉ dự án đang Thi công
-    try { projects ||= (await Shell.api('/api/projects')).projects || []; } catch (error) { return Shell.toast('Không tải được danh sách dự án: ' + error.message); }
+  const loadProjects = async () => projects ||= (await Shell.api('/api/projects')).projects || [];
+  async function openProjectMenu(x, y, onPick, building = false, linked = '') {   // building: chỉ dự án đang Thi công; linked: dự án đang gắn (có nút bỏ gắn)
+    try { await loadProjects(); } catch (error) { return Shell.toast('Không tải được danh sách dự án: ' + error.message); }
     closeMenu();
     menu = document.createElement('div');
     menu.className = 'tn-menu tn-projects'; menu.setAttribute('role', 'menu');
-    menu.innerHTML = '<input type="search" placeholder="Tìm dự án…" aria-label="Tìm dự án"><div class="tn-projects-list"></div>';
+    menu.innerHTML = '<input type="search" placeholder="Tìm dự án…" aria-label="Tìm dự án"><div class="tn-projects-list"></div>' + (linked ? '<button type="button" role="menuitem" class="is-danger" data-unlink>Bỏ gắn dự án</button>' : '');
     const list = menu.querySelector('.tn-projects-list'), input = menu.querySelector('input');
     const fold = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
     const shown = building ? projects.filter(Shell.isBuilding) : projects;
@@ -286,6 +288,7 @@
     place(x, y);
     input.focus();
     menu.onclick = e => {
+      if (e.target.closest('[data-unlink]')) { closeMenu(); return onPick(null); }
       const project = projects.find(p => p.id === e.target.closest('[data-pid]')?.dataset.pid);
       if (!project) return;
       closeMenu();

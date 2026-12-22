@@ -7033,6 +7033,7 @@ cases['tu-mod'] = async page => {
 };
 
 cases['tool-nho-note'] = async page => {
+  await page.route('**/api/projects',route => route.fulfill({json:{projects:[{id:'a',name:'Nhà A',profile:{stage:'Thi công'}},{id:'b',name:'Nhà B',profile:{stage:'Thiết kế'}},{id:'c',name:'Nhà C',profile:{constructionSignedAt:'2026-01-01'}},{id:'d',name:'Nhà D',profile:{stage:'Hoàn thành'}},{id:'k',name:'VP Mẫu',profile:{stage:'Thi công'}},{id:'l',name:'VP Kim Liên',profile:{stage:'Thi công'}}]}}));
   // Phân loại note: dán hàng loạt → 3 kiểu xem, đổi hàng loạt, tên đội mới, copy theo đội, tải lại còn nguyên. GD8_NOTE = file note thật để chụp ảnh
   await page.goto('/tool-nho',{waitUntil:'domcontentloaded'});
   await page.locator('.tn-card').first().waitFor();
@@ -7076,12 +7077,13 @@ cases['tool-nho-note'] = async page => {
   await vs.locator('[data-act=copy-group]').click();
   await page.waitForFunction(() => window.__copied.includes('\nVỆ SINH (23/12 – 25/12/2026)\n'));
   // chọn dự án đang Thi công cho tên bảng, giữ ngày
-  await page.route('**/api/projects',route => route.fulfill({json:{projects:[{id:'a',name:'Nhà A',profile:{stage:'Thi công'}},{id:'b',name:'Nhà B',profile:{stage:'Thiết kế'}},{id:'c',name:'Nhà C',profile:{constructionSignedAt:'2026-01-01'}},{id:'d',name:'Nhà D',profile:{stage:'Hoàn thành'}}]}}));
+  assert.match(await page.locator('[data-act=project]').innerText(),/^Dự án: VP /,'Tên bảng trùng tên dự án thì tự gắn');
   await page.locator('[data-act=project]').click();
-  assert.deepEqual(await page.locator('.tn-projects [data-pid]').allInnerTexts(),['Nhà A','Nhà C'],'Chỉ dự án đang Thi công');
+  assert.deepEqual(await page.locator('.tn-projects [data-pid]').allInnerTexts(),['Nhà A','Nhà C','VP Mẫu','VP Kim Liên'],'Chỉ dự án đang Thi công');
   if (process.env.GD8_SHOTS) await page.screenshot({path:path.join(process.env.GD8_SHOTS,'note-project.png')});
   await page.locator('.tn-projects [data-pid=c]').click();
   assert.equal(await page.locator('[data-title]').inputValue(),'19.12.2026 - Nhà C');
+  assert.equal(await page.locator('.tn-n-proj').innerText(),'Nhà C','Cột trái gom theo dự án');
   // sửa chữ + đổi 1 việc
   await vs.locator('[data-text]').last().click();
   await page.keyboard.press('Control+A');
@@ -7156,6 +7158,18 @@ cases['tool-nho-note'] = async page => {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),390);
   if (process.env.GD8_SHOTS) await page.screenshot({path:path.join(process.env.GD8_SHOTS,'note-done-390.png')});
   await page.setViewportSize({width:1440,height:900});
+  assert.equal(await page.locator('[data-act=project]').innerText(),'Dự án: Nhà C ▾','Dự án còn sau khi tải lại');
+  await page.evaluate(() => { navigator.clipboard.write = async ([i]) => { window.__copied = await (await i.getType('text/plain')).text(); }; });
+  await page.locator('[data-act=copy-all]').click();
+  await page.waitForFunction(n => window.__copied?.includes('\nĐÃ XONG\n') && window.__copied.split('\n').filter(l => l.startsWith('* ')).length === n,n0);
+  for (const width of [1280,1440,3058]) {
+    await page.setViewportSize({width,height:900});
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),width);
+    if (process.env.GD8_SHOTS) await page.screenshot({path:path.join(process.env.GD8_SHOTS,'note-link-' + width + '.png')});
+  }
+  await page.locator('[data-act=project]').click();
+  await page.locator('[data-unlink]').click();
+  assert.equal(await page.locator('[data-act=project]').innerText(),'Chọn dự án ▾');
   // xoá bảng → về ô dán; Bìa 3D vẫn như cũ
   await page.locator('[data-act=del-note]').click();
   await page.locator('dialog.gd-ask [data-ask=ok]').click();

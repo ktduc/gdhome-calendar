@@ -129,6 +129,8 @@
 .tn-n-done:hover { border-color: var(--gd-success); color: var(--gd-success); }
 .tn-n-done[aria-pressed=true] { border-color: var(--gd-success); background: var(--gd-success); color: #fff; }
 .tn-n-finished { margin-top: 12px; }
+.tn-n-proj { margin: 6px 2px 2px; color: var(--gd-warm-muted); font: 600 12px Roboto, sans-serif; overflow-wrap: anywhere; }
+.tn-bar [data-act=project] { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tn-n-finished .tn-n-text { color: var(--gd-warm-muted); text-decoration: line-through; }
 #tn-note { padding-bottom: 80px; }   /* chừa nút Todo góc phải dưới */
 .tn-n-dates { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-left: auto; color: var(--gd-warm-text); }

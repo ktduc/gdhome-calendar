@@ -74,6 +74,14 @@ test('phân loại note: lịch theo nhóm đi theo khi copy và đổi tên', (
   assert.deepEqual(normalizeDoc({notes: [{id: 'n', items: [], dates: {...n.dates, x: {a: ['2026-01-01']}}}]}).notes[0].dates, {room: {Kho: ['2026-12-31', '2027-01-02']}, team: {'Cải tạo thô': ['2026-12-25']}});
 });
 
+test('phân loại note: copy toàn bộ để việc đã xong ở cuối; lưu dự án đã gắn', () => {
+  const N = require('../tool-nho-note');
+  const items = [{t: 'a', room: 'Kho', done: true}, {t: 'b', room: 'Kho'}];
+  assert.equal(N.toText('A', items, 'room'), 'A\n\nKHO\n* b\n\nĐÃ XONG\n\nKHO\n* a');
+  const [x, y, z] = normalizeDoc({notes: [{id: 'x', projectId: 'p1', projectName: 'Nhà A'}, {id: 'y', projectId: '../'}, {id: 'z'}]}).notes;
+  assert.deepEqual([x.projectId, x.projectName, y.projectId, 'projectId' in z], ['p1', 'Nhà A', '', false]);
+});
+
 test('phân loại note: server lọc dữ liệu, tab bản cũ không xoá mất note', async () => {
   const {handleToolNho} = require('../tool-nho');
   assert.deepEqual(normalizeDoc({notes: [{id: 'n1', title: ' A ', items: [{id: 'i1', t: 'x', team: 5}, {id: 'i2', t: ''}, {id: 'i3', t: 'z', done: true}, {id: 'i4', t: 'w', done: 'x'}, {id: '../', t: 'y'}]}, null]}).notes,

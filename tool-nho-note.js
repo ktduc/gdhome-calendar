@@ -72,8 +72,10 @@
   function toLines(title, items, by, {names, dates} = {}) {
     const head = k => (k || NONE).toUpperCase() + dateText(dates?.[by]?.[k]);
     const line = i => ['* ' + i.t + (by !== 'kind' && i.kind === nameOf(names, 'kind', KINDS[1]) ? ' (' + i.kind + ')' : ''), ''];
-    const blocks = group(items, by, names).map(([k, list]) => by === 'room' ? [[head(k), 'u'], ...list.map(line)]
+    const part = list => group(list, by, names).map(([k, list]) => by === 'room' ? [[head(k), 'u'], ...list.map(line)]
       : [[head(k), 'b'], ...group(list, 'room').flatMap(([r, l]) => [[(r || NONE).toUpperCase(), 'u'], ...l.map(line)])]);
+    const done = items.filter(i => i.done), blocks = part(items.filter(i => !i.done));
+    if (done.length) blocks.push([['ĐÃ XONG', 'b']], ...part(done));   // việc đã xong luôn nằm cuối, dưới tiêu đề riêng
     if (title) blocks.unshift([[title, 'b']]);
     return blocks.flatMap((b, n) => n ? [['', ''], ...b] : b);
   }
@@ -83,7 +85,7 @@
     return '<div>' + (style === 'u' ? '<b><u>' + h + '</u></b>' : style ? '<b>' + h + '</b>' : h || '<br>') + '</div>';
   }).join('');
 
-  function mount({root, nav, Shell, notes, save, pickProject}) {
+  function mount({root, nav, Shell, notes, save, loadProjects, pickProject}) {
     const esc = Shell.escape;
     const uid = () => 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
     let cur = null, by = 'room', adding = false, last = null;
@@ -115,19 +117,41 @@
       return '<b>Đã chọn ' + sel.size + '</b>' + Object.keys(FIELDS).map(f => select(f, null, items, 'data-bulk="' + f + '"', '<option value="" selected>Đổi ' + FIELDS[f].toLowerCase() + '…</option><option value="=">' + NONE + '</option>')).join('') +
         '<button type="button" class="btn btn-outline btn-sm" data-act="done-sel">✓ Xong</button><button type="button" class="btn btn-outline btn-sm" data-act="copy-sel">Copy</button><button type="button" class="btn btn-outline btn-sm" data-act="del-sel">Xoá</button><button type="button" class="tn-link" data-act="unsel">Bỏ chọn</button>';
     }
+    // ---------- dự án: note.projectId ('' = anh chủ động bỏ gắn, chưa có = tự gắn nếu tên bảng trùng tên dự án) ----------
+    let projects = null, asked = false;
+    const projectName = n => n.projectId ? projects?.find(p => p.id === n.projectId)?.name || n.projectName || 'Dự án' : '';
+    const projectLabel = n => (projectName(n) ? 'Dự án: ' + projectName(n) : 'Chọn dự án') + ' ▾';
+    function link() {
+      const fold = v => clean(v).normalize('NFC').toLocaleLowerCase('vi');
+      let changed = false;
+      for (const n of notes()) {
+        if (typeof n.projectId === 'string') continue;
+        const name = fold(n.title.replace(DATE, '').replace(/^[\s\-–:]+/, '')), p = name && projects.find(x => fold(x.name) === name);
+        if (p) { n.projectId = p.id; n.projectName = p.name; changed = true; }
+      }
+      if (changed) save();
+    }
+    function renderNav() {
+      const groups = [...new Set([...notes().map(projectName).filter(Boolean), ''])].map(p => [p, notes().filter(n => projectName(n) === p)]).filter(g => g[1].length);
+      nav.innerHTML = '<details class="sb-collapsible" open><summary class="sb-head">Bảng note</summary><nav class="sb-body sb-nav" aria-label="Bảng note">' +
+        groups.map(([p, list]) => (p || groups.length > 1 ? '<p class="tn-n-proj">' + esc(p || 'Chưa gắn dự án') + '</p>' : '') +
+          list.map(n => '<button type="button" data-note="' + n.id + '" class="' + (n.id === cur ? 'is-on' : '') + '"><span>' + esc(n.title || 'Chưa đặt tên') + '</span><b title="Việc chưa xong">' + n.items.filter(i => !i.done).length + '</b></button>').join('')).join('') +
+        '</nav><div class="sb-body"><button type="button" class="btn btn-outline btn-sm" data-new-note>+ Bảng note mới</button></div></details>';
+      const btn = root.querySelector('[data-act=project]');
+      if (btn && note()) btn.textContent = projectLabel(note());
+    }
     function render() {
       if (cur && !note()) cur = null;
       if (!cur && !adding) cur = notes()[0]?.id || null;
-      nav.innerHTML = '<details class="sb-collapsible" open><summary class="sb-head">Bảng note</summary><nav class="sb-body sb-nav" aria-label="Bảng note">' +
-        notes().map(n => '<button type="button" data-note="' + n.id + '" class="' + (n.id === cur ? 'is-on' : '') + '"><span>' + esc(n.title || 'Chưa đặt tên') + '</span><b title="Việc chưa xong">' + n.items.filter(i => !i.done).length + '</b></button>').join('') +
-        '</nav><div class="sb-body"><button type="button" class="btn btn-outline btn-sm" data-new-note>+ Bảng note mới</button></div></details>';
+      if (projects) link(); else if (!asked) { asked = true; loadProjects().then(list => { projects = list; link(); renderNav(); }).catch(() => { /* không có quyền xem dự án: dùng tên đã lưu */ }); }
+      renderNav();
       const n = note();
       if (!n) { root.innerHTML = pasteHtml(null); return; }
       const open = n.items.filter(i => !i.done), done = n.items.filter(i => i.done);
       for (const id of sel) if (!n.items.some(i => i.id === id)) sel.delete(id);
-      root.innerHTML = '<div class="tn-bar"><input class="tn-n-title" data-title value="' + esc(n.title) + '" placeholder="Tên bảng note" aria-label="Tên bảng note"><button type="button" class="btn btn-outline btn-sm" data-act="project" title="Chọn trong các dự án đang Thi công">Chọn dự án ▾</button>' +
+      root.innerHTML = '<div class="tn-bar"><input class="tn-n-title" data-title value="' + esc(n.title) + '" placeholder="Tên bảng note" aria-label="Tên bảng note"><button type="button" class="btn btn-outline btn-sm" data-act="project" title="Gắn bảng này vào dự án đang Thi công">' + esc(projectLabel(n)) + '</button>' +
         '<div class="tn-n-by" role="group" aria-label="Xem theo">' + Object.entries(FIELDS).map(([f, l]) => '<button type="button" data-by="' + f + '" aria-pressed="' + (f === by) + '">' + l + '</button>').join('') + '</div>' +
-        '<button type="button" class="btn btn-outline btn-sm" data-act="copy" title="Copy các việc chưa xong">Copy cả bảng</button><button type="button" class="btn btn-outline btn-sm" data-act="add">+ Nhập thêm</button>' +
+        '<button type="button" class="btn btn-outline btn-sm" data-act="copy" title="Copy các việc chưa xong để gửi thầu">Copy việc chưa xong</button><button type="button" class="btn btn-outline btn-sm" data-act="copy-all" title="Copy hết nội dung bảng, việc đã xong nằm cuối">Copy toàn bộ</button><button type="button" class="btn btn-outline btn-sm" data-act="add">+ Nhập thêm</button>' +
         '<button type="button" class="btn btn-outline btn-sm" data-act="del-note">Xoá bảng</button>' +
         '<div class="tn-n-bulk" ' + (sel.size ? '' : 'hidden') + '>' + (sel.size ? bulkHtml(n.items) : '') + '</div></div>' +
         (adding ? pasteHtml(n) : '') +
@@ -195,7 +219,9 @@
       if (act === 'parse') add();
       if (act === 'cancel') { adding = false; render(); }
       if (act === 'add') { adding = true; render(); root.querySelector('#tn-n-raw').focus(); }
-      if (act === 'project') pickProject(e.target.closest('[data-act]'), p => {
+      if (act === 'project') pickProject(e.target.closest('[data-act]'), n.projectId, p => {
+        n.projectId = p?.id || ''; n.projectName = p?.name || '';
+        if (!p) { save(); return render(); }
         const now = new Date(), today = [String(now.getDate()).padStart(2, '0'), String(now.getMonth() + 1).padStart(2, '0'), now.getFullYear()].join('.');
         n.title = (n.title.match(DATE)?.[0] || today) + ' - ' + p.name; save(); render();   // giữ ngày đang có
       });
@@ -203,7 +229,8 @@
       if (act === 'done') { const i = n.items.find(x => x.id === item.dataset.item); if (i.done) delete i.done; else i.done = true; sel.delete(i.id); save(); render(); }
       if (act === 'done-sel') { n.items.forEach(i => { if (sel.has(i.id)) i.done = true; }); sel.clear(); save(); render(); }
       if (act === 'copy') copy(n.items.filter(i => !i.done), n.title);
-      if (act === 'copy-group') copy(inGroup(), grp ? n.title : [n.title, 'ĐÃ XONG'].filter(Boolean).join(' – '));
+      if (act === 'copy-all') copy(n.items, n.title);
+      if (act === 'copy-group') copy(inGroup(), n.title);
       if (act === 'copy-sel') copy(n.items.filter(i => sel.has(i.id)), n.title);
       if (act === 'del-sel' && await Shell.ask({title: 'Xoá ' + sel.size + ' việc?', message: 'Việc đã xoá không lấy lại được.', okText: 'Xoá', danger: true})) { n.items = n.items.filter(i => !sel.has(i.id)); save(); render(); }
       if (act === 'del-note' && await Shell.ask({title: 'Xoá bảng “' + (n.title || 'Chưa đặt tên') + '”?', message: 'Xoá cả ' + n.items.length + ' việc, không lấy lại được.', okText: 'Xoá', danger: true})) { notes().splice(notes().indexOf(n), 1); save(); render(); }
