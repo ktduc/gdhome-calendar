@@ -96,13 +96,22 @@ html[data-theme=dark] .gp-gen span{color:var(--ink)}
 .kt .gp-dialog .kt-inline{display:flex;align-items:center;gap:8px;min-height:44px;font-weight:500;cursor:pointer}
 .gp-dialog :is([type=radio],[type=checkbox]){width:20px;height:20px;margin:0;accent-color:var(--accent)}
 .gp-dialog textarea{resize:vertical}
-.gp-date,.gp-day{position:relative}
-.gp-date button{position:absolute;top:-6px;right:0;min-height:30px;padding:0 2px;border:0;background:none;color:var(--accent);font:600 13px var(--gd-font);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
-.kt .gp-day input:not([type=date]){padding-right:46px}
-.kt .gp-day input[type=date]{position:absolute;right:0;top:66px;width:44px;min-height:0;height:1px;margin:0;padding:0;border:0;opacity:0;pointer-events:none}
-.gp-day button{position:absolute;right:1px;top:26px;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:9px;background:none;color:var(--ink);cursor:pointer}
-.gp-day button:hover{background:var(--soft)}
-.gp-day svg{width:18px;height:18px}
+.gp-day{position:relative}
+.gp-date{font-size:14px;font-weight:600}
+.gp-date small{display:block;margin-top:4px;font-size:13px;line-height:1.3;font-weight:400}
+.gp-date small:empty{display:none}
+.gp-date em{color:var(--kt-gio);font-style:normal;font-weight:600}
+.gp-segs{position:relative;display:flex;align-items:center;height:46px;margin-top:4px;padding:0 0 0 8px;border:1px solid color-mix(in srgb,var(--ink) 45%,var(--card));border-radius:10px;background:var(--card);color:var(--mute);font:400 16px var(--gd-font)}
+.gp-segs:focus-within{outline:3px solid var(--accent);outline-offset:2px}
+.kt .gp-segs input:not([type=date]){width:27px;min-height:30px;margin:0;padding:0;border:0;border-radius:4px;background:none;text-align:center}
+.kt .gp-segs input[maxlength="4"]{width:42px}
+.kt .gp-segs input:not([type=date]):focus{outline:0;background:var(--soft)}
+.kt .gp-day>input:not([type=date]){padding-right:46px}
+.kt :is(.gp-day,.gp-segs) input[type=date]{position:absolute;right:0;bottom:0;width:36px;min-height:0;height:1px;margin:0;padding:0;border:0;opacity:0;pointer-events:none}
+:is(.gp-day,.gp-segs) button{display:grid;place-items:center;width:36px;height:44px;margin-left:auto;padding:0;border:0;border-radius:9px;background:none;color:var(--ink);cursor:pointer}
+.gp-day button{position:absolute;right:1px;top:26px}
+:is(.gp-day,.gp-segs) button:hover{background:var(--soft)}
+:is(.gp-day,.gp-segs) svg{width:18px;height:18px}
 .gp-foot{display:flex;gap:8px;margin-top:4px}
 .gp-foot .kt-btn:first-child{flex:1}
 @media(max-width:860px){
@@ -142,4 +151,5 @@ html[data-theme=dark] .gp-gen span{color:var(--ink)}
   .gp-acts{margin-top:4px}.gp-near{margin-top:0}
   .gp-fields{gap:4px 12px;margin:4px 0 8px}
   .kt .gp-fields :is(input,select,textarea):not([type=checkbox],[type=radio]){min-height:42px;height:42px;margin-top:2px}
+  .gp-segs{height:42px;margin-top:2px}.kt .gp-fields .gp-segs input:not([type=date]){min-height:30px;height:30px;margin:0}.gp-segs button,.gp-day button{height:40px}.gp-date small{margin-top:2px}
 }

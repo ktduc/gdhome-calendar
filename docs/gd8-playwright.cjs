@@ -7837,18 +7837,16 @@ cases['gia-pha'] = async (page, context) => {
     const outside = () => own.mouse.click(3, 3);
     await outside(); await box.waitFor({state: 'hidden'});
     await card('Cháu đích tôn').click();
-    await box.getByLabel('Sinh').fill('1888-01-01'); await box.getByRole('button', {name: 'Không lưu'}).click(); await box.waitFor({state: 'hidden'});
+    const seg = (kind, of = 'Sinh') => box.getByLabel(of + ', ' + kind); await seg('năm').fill('1888'); await box.getByRole('button', {name: 'Không lưu'}).click(); await box.waitFor({state: 'hidden'});
     await card('Cháu đích tôn').click();
-    assert.equal(await box.getByLabel('Sinh').inputValue(), '');
-    // Sinh, Mất là ô ngày; ngày giỗ tự điền ngày âm hôm mất, hoặc chọn từ lịch rồi đổi sang âm; chỉ nhớ năm thì đổi sang ô chữ
-    await box.getByLabel('Đã mất').check(); const gio = box.getByLabel('Ngày giỗ (âm lịch)'), kind = () => box.getByLabel('Sinh').getAttribute('type'); assert.equal(await kind(), 'date');
-    await box.locator('[name=death]').fill('2026-12-28'); await box.locator('[name=death]').dispatchEvent('change'); assert.equal(await gio.inputValue(), '20/11');
-    await box.locator('.gp-day input[type=date]').evaluate(c => { c.value = '2026-12-27'; c.dispatchEvent(new Event('change', {bubbles: true})); }); assert.equal(await gio.inputValue(), '19/11');
-    await box.locator('[data-year=birth]').click(); assert.equal(await kind(), 'text'); await box.getByLabel('Sinh').fill('1950'); await box.getByRole('button', {name: 'Lưu', exact: true}).click(); await box.waitFor({state: 'hidden'});
-    await card('1950 – 2026').click(); assert.equal(await box.getByLabel('Sinh').inputValue(), '1950'); await box.locator('[data-year=birth]').click(); assert.equal(await kind(), 'date'); await box.getByText('Năm Canh Dần').waitFor();
-    await box.getByLabel('Tên khác, tên huý').fill('thử'); await box.getByRole('button', {name: 'Lưu', exact: true}).click(); await box.waitFor({state: 'hidden'}); await card('1950 – 2026').click(); assert.equal(await box.getByLabel('Sinh').inputValue(), '1950', 'đổi sang ô ngày mà chưa chọn thì không mất năm');
-    await box.getByLabel('Tên khác, tên huý').fill(''); await box.locator('[data-year=birth]').click(); await box.getByLabel('Đã mất').uncheck();
-    await box.getByLabel('Sinh').fill('1990-03-12'); await outside(); await box.waitFor({state: 'hidden'});
+    assert.equal(await seg('năm').inputValue(), '');
+    // Sinh, Mất: gõ liền ngày tháng năm tự nhảy ô; chỉ có năm vẫn lưu được, chỉ nhắc bằng chữ; ngày giỗ tự điền ngày âm hôm mất hoặc chọn từ lịch
+    await box.getByLabel('Đã mất').check(); const gio = box.getByLabel('Ngày giỗ (âm lịch)'), pickDay = (at, day) => box.locator(at + ' input[type=date]').evaluate((c, day) => { c.value = day; c.dispatchEvent(new Event('change', {bubbles: true})); }, day);
+    await seg('ngày', 'Mất').click(); await own.keyboard.type('28122026'); assert.equal(await gio.inputValue(), '20/11'); await seg('ngày', 'Mất').fill('27'); assert.equal(await gio.inputValue(), '19/11', 'sửa ngày mất thì ngày giỗ tự điền đổi theo');
+    await pickDay('.gp-day', '2026-12-28'); assert.equal(await gio.inputValue(), '20/11'); await pickDay('.gp-date.is-birth', '1990-03-12'); assert.deepEqual([await seg('ngày').inputValue(), await seg('tháng').inputValue(), await seg('năm').inputValue()], ['12', '03', '1990']);
+    await seg('ngày').fill(''); await box.getByText('Chưa có ngày.').waitFor(); await seg('tháng').fill(''); await seg('năm').fill('1950'); await box.getByText('Năm Canh Dần').waitFor(); await box.getByText('Chưa có ngày tháng.').waitFor();
+    await box.getByRole('button', {name: 'Lưu', exact: true}).click(); await box.waitFor({state: 'hidden'}); await card('1950 – 2026').click(); assert.deepEqual([await seg('ngày').inputValue(), await seg('năm').inputValue(), await seg('ngày', 'Mất').inputValue()], ['', '1950', '27'], 'chỉ có năm vẫn lưu');
+    await box.getByLabel('Đã mất').uncheck(); await seg('ngày').click(); await own.keyboard.type('12/3/1990'); await outside(); await box.waitFor({state: 'hidden'});
     await card('sinh 1990').waitFor();
     // ngày dương có ngày âm nhỏ bên dưới; đang sửa dở mà bấm Thêm con thì lưu trước; con thứ tự nhảy số
     await card('Cháu đích tôn').click(); await box.getByText('Âm: 16/2 Canh Ngọ, ').waitFor(); await outside();

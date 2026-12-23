@@ -189,6 +189,11 @@
       (data.people.length > 1 ? chip('data-kin', 'Xưng hô với…') : '') + roots(data, ix).filter(r => r !== root && layout(data, r, ix).ids.has(p.id)).map(r => chip('data-goto="' + r + '"', 'Xem cây nhà ' + esc(person(r).name))).join('') + '</div>' +
       (near.length ? '<div class="gp-near">' + near.map(([name, ids]) => '<span><small>' + name + '</small>' + who(ids) + '</span>').join('') + '</div>' : '');
   }
+  // Chữ đã lưu -> [ngày, tháng, năm], phần chưa rõ là ''. '3/1950' = tháng 3; '12/?/1950' = chưa rõ tháng; chữ tự do thì chỉ lấy năm
+  const parts = text => {
+    const day = TINH.solar(text), list = day ? day.split('-').reverse().map(v => String(+v)) : /^[\d?/]+$/.test(text || '') ? text.split('/').slice(-3).map(v => v === '?' ? '' : v) : [yearOf(text)];
+    return ['', '', ...list].slice(-3);
+  };
   // Form thêm / sửa 1 người. as = first | child | spouse | parent; bỏ trống = sửa người đang mở
   function form({as, of, sex = 'm'}) {
     const p = as ? {sex, parents: [], rank: as === 'child' ? Math.max(0, ...[of, ix.spouses(of).at(-1)].filter(Boolean).flatMap(ix.kids).map(k => k.seq)) + 1 : ''} : {...person(of)}, base = as && of ? person(of) : null;
@@ -196,8 +201,12 @@
     const known = as === 'child' ? of : as ? '' : p.parents[0], mates = known ? ix.spouses(known) : [], chosen = as ? mates.at(-1) : p.parents[1];
     if (!as && p.parents.length) p.rank ||= p.seq;
     const field = (label, name, extra = '', cls = '', after = '') => '<label' + (cls && ' class="' + cls + '"') + '>' + label + '<input name="' + name + '" value="' + esc(p[name] || '') + '" ' + extra + '>' + after + '</label>';
-    // Sinh, Mất: ô ngày như mọi trang; ai chỉ nhớ năm (hoặc ghi "khoảng 1905") thì ô chữ
-    const date = (label, name, cls) => { const text = p[name] && !TINH.solar(p[name]); return '<div class="gp-date ' + cls + '"><label>' + label + '<input name="' + name + '" maxlength="40" placeholder="Năm, ví dụ 1950" type="' + (text ? 'text' : 'date') + '" value="' + esc(text ? p[name] : TINH.solar(p[name])) + '"><small data-lunar="' + name + '"></small></label><button type="button" data-year="' + name + '">' + (text ? 'Ghi đủ ngày' : 'Chỉ nhớ năm') + '</button></div>'; };
+    // Sinh, Mất: 1 ô gồm 3 phần ngày / tháng / năm, phần nào không nhớ thì bỏ trống (ô ngày của trình duyệt bắt điền đủ cả 3). Chữ sẽ lưu nằm ở input ẩn
+    const date = (label, name, cls) => {
+      const [d, m, y] = parts(p[name]), seg = (v, tip, kind, max) => '<input data-seg="' + name + '" inputmode="numeric" autocomplete="off" maxlength="' + max + '" placeholder="' + tip + '" aria-label="' + label + ', ' + kind + '" value="' + v + '">';
+      return '<div class="gp-date ' + cls + '" role="group" aria-label="' + label + '"><span>' + label + '</span><div class="gp-segs">' + seg(d.padStart(d && 2, '0'), 'dd', 'ngày', 2) + '/' + seg(m.padStart(m && 2, '0'), 'mm', 'tháng', 2) + '/' + seg(y, 'yyyy', 'năm', 4) +
+        '<input type="date" tabindex="-1" aria-hidden="true"><button type="button" data-pick aria-label="Chọn từ lịch"><i data-lucide="calendar"></i></button></div><input type="hidden" name="' + name + '" value="' + esc(p[name] || '') + '"><small data-lunar="' + name + '"></small></div>';
+    };
     box.setAttribute('data-no-backdrop-close', ''); box.classList.add('is-form');   // tắt qua leave() để không mất chữ đang gõ
     open('<form>' + close + '<h2 id="gp-name" tabindex="-1">' + esc(title) + '</h2>' + (as ? '' : family(p)) + '<div class="gp-fields' + (mates.length ? ' has-mate' : '') + '">' + field('Họ tên', 'name', 'required maxlength="120" autocomplete="off"', 'is-wide') +
       '<fieldset aria-label="Giới tính">' + [['m', 'Nam'], ['f', 'Nữ']].map(([v, t]) => '<label class="kt-inline"><input type="radio" name="sex" value="' + v + '"' + ((p.sex || 'm') === v ? ' checked' : '') + '>' + t + '</label>').join('') +
@@ -210,28 +219,54 @@
     box.dataset.id = as ? '' : of;
     const el = box.querySelector('form'), id = as ? uid() : of;
     if (as) el.elements.name.focus(); else $('name').focus();   // mở để xem thì không bật bàn phím điện thoại
-    // chữ sẽ lưu: ô ngày -> 12/3/1990; vừa đổi từ "chỉ nhớ năm" sang mà chưa chọn ngày thì vẫn giữ năm cũ (keep)
-    const read = name => { const x = el.elements[name]; return x.type !== 'date' ? x.value : x.value ? x.value.split('-').reverse().map(Number).join('/') : x.dataset.keep || ''; };
-    const hint = () => {
-      const live = {birth: read('birth'), death: read('death'), gone: el.elements.gone.checked};
-      for (const s of el.querySelectorAll('[data-lunar]')) s.textContent = [TINH.lunarText(live[s.dataset.lunar]), (s.dataset.lunar === 'death') === live.gone && TINH.ageText(live, today)].filter(Boolean).join(', ');
+    const segs = name => [...el.querySelectorAll('[data-seg=' + name + ']')];
+    // thiếu phần nào thì chỉ nhắc bằng chữ, vẫn lưu được
+    const lack = text => {
+      const [d, m, y] = parts(text);
+      return !text || TINH.solar(text) ? '' : !/^[\d?/]+$/.test(text) ? 'Đang ghi “' + text + '”' : !y ? 'Chưa có năm' : y.length < 4 ? 'Năm chưa đủ 4 số' : d && m ? 'Ngày này không có trong lịch' : d ? 'Chưa có tháng' : m ? 'Chưa có ngày' : 'Chưa có ngày tháng';
     };
-    el.addEventListener('input', hint); hint();
+    const hint = () => {
+      const live = {birth: el.elements.birth.value, death: el.elements.death.value, gone: el.elements.gone.checked};
+      for (const s of el.querySelectorAll('[data-lunar]')) { const name = s.dataset.lunar, warn = lack(live[name]); s.innerHTML = esc([TINH.lunarText(live[name]), (name === 'death') === live.gone && TINH.ageText(live, today)].filter(Boolean).join(', ')) + (warn ? ' <em>' + esc(warn) + '.</em>' : ''); }
+    };
+    // ngày giỗ tự điền theo ngày âm hôm mất, trừ khi anh đã tự ghi
+    const setDate = (name, text) => {
+      el.elements[name].value = text; hint();
+      const day = name === 'death' && TINH.solar(text), gio = el.elements.gio; if (!day || (gio.value && gio.value !== gio.dataset.auto)) return;
+      const [y, m, d] = day.split('-').map(Number), l = TINH.lunar(d, m, y); gio.value = gio.dataset.auto = l.d + '/' + l.m;
+    };
+    const fill = (name, text) => { const [d, m, y] = parts(text), list = segs(name); [d.padStart(d && 2, '0'), m.padStart(m && 2, '0'), y].forEach((v, i) => { list[i].value = v; }); setDate(name, text); };
+    el.addEventListener('input', event => {
+      const x = event.target, name = x.dataset.seg; if (!name) return hint();
+      x.value = x.value.replace(/\D/g, '');
+      const list = segs(name), i = list.indexOf(x), [d, m, y] = list.map((s, n) => n < 2 && s.value ? String(+s.value || '') : s.value);
+      setDate(name, !d && !m ? y : (d ? d + '/' : '') + (m || '?') + '/' + (y || '?'));
+      if (event.inputType !== 'deleteContentBackward' && i < 2 && (x.value.length === 2 || +x.value > [3, 1][i])) list[i + 1].focus();   // đủ số thì nhảy sang phần sau
+    });
+    el.addEventListener('keydown', event => {
+      const x = event.target; if (!x.dataset.seg) return;
+      const list = segs(x.dataset.seg), i = list.indexOf(x), at = x.selectionStart === x.selectionEnd ? x.selectionStart : -1;
+      const to = (['/', '-', '.'].includes(event.key) && x.value) || (event.key === 'ArrowRight' && (at < 0 || at === x.value.length)) ? i + 1 : (event.key === 'Backspace' && !x.value) || (event.key === 'ArrowLeft' && at <= 0) ? i - 1 : i;
+      if (to !== i || /^[/.-]$/.test(event.key)) { event.preventDefault(); list[to]?.focus(); }
+    });
+    el.addEventListener('focusin', event => event.target.dataset.seg && event.target.select());
+    el.addEventListener('focusout', event => { const x = event.target; if (x.dataset.seg && x.maxLength === 2 && x.value.length === 1) x.value = x.value.padStart(2, '0'); });
+    el.addEventListener('paste', event => {
+      const name = event.target.dataset.seg, text = event.clipboardData?.getData('text') || '', day = TINH.solar(text); if (!name || !day) return;
+      event.preventDefault(); fill(name, day.split('-').reverse().map(Number).join('/'));
+    });
     el.addEventListener('click', event => {
-      const b = event.target.closest('[data-year],[data-pick]'); if (!b) return;
-      event.preventDefault();
-      if (!b.dataset.year) { const cal = b.previousElementSibling; try { cal.showPicker(); } catch { cal.focus(); } return; }
-      const x = el.elements[b.dataset.year], text = read(x.name), toYear = x.type === 'date';
-      if (toYear) { x.type = 'text'; x.value = TINH.solar(text).slice(0, 4) || text; } else { x.dataset.keep = text; x.value = ''; x.type = 'date'; x.value = TINH.solar(text); }
-      b.textContent = toYear ? 'Ghi đủ ngày' : 'Chỉ nhớ năm'; hint(); x.focus();
+      const b = event.target.closest('[data-pick]'); if (!b) return;
+      event.preventDefault(); const cal = b.previousElementSibling, name = b.closest('.gp-date')?.querySelector('[name]').name; if (name) cal.value = TINH.solar(el.elements[name].value);
+      try { cal.showPicker(); } catch { cal.focus(); }
     });
-    // giỗ: chọn ngày dương thì đổi sang âm; ghi đủ ngày mất mà chưa có ngày giỗ thì điền sẵn ngày âm hôm mất
+    // chọn từ lịch: ô ngày giỗ thì đổi sang ngày âm
     el.addEventListener('change', event => {
-      const x = event.target, gio = el.elements.gio; if (x.type !== 'date' || !x.value) return;
-      delete x.dataset.keep;
-      if (x.name === 'birth' || (x.name === 'death' && gio.value)) return;
-      const [y, m, d] = x.value.split('-').map(Number), l = TINH.lunar(d, m, y); gio.value = l.d + '/' + l.m;
+      const x = event.target; if (x.type !== 'date' || !x.value) return;
+      const [y, m, d] = x.value.split('-').map(Number), l = TINH.lunar(d, m, y), name = x.closest('.gp-date')?.querySelector('[name]').name;
+      if (name) fill(name, d + '/' + m + '/' + y); else el.elements.gio.value = l.d + '/' + l.m;
     });
+    hint();
     // thêm mới: chỉ tính chữ đã gõ; sửa: tính mọi thay đổi
     const typed = () => JSON.stringify(as ? [...el.querySelectorAll('input:not([type=radio],[type=checkbox]),textarea')].map(x => x.value) : [...new FormData(el)]), start = typed();
     let after = null;   // việc làm tiếp sau khi lưu xong (thêm con, sang người khác…)
@@ -240,7 +275,7 @@
     el.onsubmit = async event => {
       event.preventDefault();
       const button = el.querySelector('.kt-btn'); if (button.disabled) return;
-      const input = {...Object.fromEntries(new FormData(el)), id, birth: read('birth'), death: read('death'), gone: el.elements.gone.checked}, error = el.querySelector('.kt-error');
+      const input = {...Object.fromEntries(new FormData(el)), id, gone: el.elements.gone.checked}, error = el.querySelector('.kt-error');
       if (!input.gone) input.death = input.gio = input.grave = '';
       error.textContent = input.gio && !/^\d{1,2}\/\d{1,2}$/.test(input.gio.trim()) ? 'Ngày giỗ ghi ngày/tháng âm lịch, ví dụ 15/7.' : '';
       if (error.textContent) return el.elements.gio.focus();
