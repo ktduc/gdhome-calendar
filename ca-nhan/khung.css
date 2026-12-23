@@ -79,6 +79,13 @@ a.kt-ev:hover b{text-decoration:underline}
   #private-side .sb-nav>a.is-on{background:none;border-color:currentColor;color:var(--gd-primary);font-weight:700}
   html[data-theme=dark] #private-side .sb-nav>a.is-on{color:var(--gd-tone-accent)}
 }
+/* vòng tiến độ: tuần thai, tuổi của bé */
+.kt-hero{display:grid;grid-template-columns:180px minmax(0,1fr);gap:24px;align-items:center;padding:20px}
+.kt-hero svg{width:100%;display:block}
+.kt-week{font-size:44px;line-height:1.1;font-weight:700;color:var(--accent)}
+.kt-week small{font-size:22px;color:inherit;font-weight:500;white-space:nowrap}
+.kt-hero p{margin-top:8px}
+@media(max-width:560px){.kt-hero{grid-template-columns:116px minmax(0,1fr);gap:16px;padding:16px}.kt-week{font-size:32px}.kt-week small{font-size:17px;display:block}}
 /* Tổng quan */
 .kt-overview{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:0 16px;align-items:start;margin-top:16px}
 .kt-overview .kt-card>ul:not(.kt-days){padding-left:20px;margin-top:8px}

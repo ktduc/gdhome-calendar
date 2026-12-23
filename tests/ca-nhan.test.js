@@ -13,7 +13,7 @@ const {server, initStore, signSession, getStore} = require('../server');
 const SO = require('../ca-nhan/me-bau.js');
 const GP = require('../ca-nhan/gia-pha.js');
 const NC = require('../ca-nhan/nuoi-con-tinh.js');
-const {collect, monthRange} = require('../ca-nhan/lich-tinh.js');
+const {collect, bars} = require('../ca-nhan/lich-tinh.js');
 
 let base;
 const call = async (email, url, body) => {
@@ -268,7 +268,8 @@ test('Nuôi con: giai đoạn, ngày tiêm khám, dự toán đồ', () => {
   assert.equal(at({}, '', '2026-12-23'), null); assert.deepEqual(at({}, '2027-05-01', '2026-12-23'), ['thai2', 'Tuần 21']);
   assert.deepEqual(at({birth: '2026-12-23'}, '', '2026-12-23'), ['m0', '0 ngày']); assert.deepEqual(at({birth: '2026-08-31'}, '', '2026-12-23'), ['m3', '3 tháng 23 ngày']);
   assert.deepEqual(at({birth: '2023-12-23'}, '', '2026-12-23'), ['m36', '3 tuổi']); assert.deepEqual(at({birth: '2000-01-01'}, '', '2026-12-23')[0], 'm156');
-  assert.equal(NC.where({}, '2027-05-01', '2026-12-23').next, '2027-02-06');
+  assert.equal(NC.where({}, '2027-05-01', '2026-12-23').next, '2027-02-06'); assert.equal(NC.where({}, '2027-05-01', '2026-12-23').day, 4);
+  assert.equal((NC.ring([0, 98, 196, 280], 150, 21, '/ 40 tuần').match(/var\(--accent\)" stroke-width/g) || []).length, 2, 'tới tam cá nguyệt nào thì tô tới đó');
   const plan = Object.fromEntries(NC.plan({birth: '2026-01-31'}, '').map(p => [p.key, p.from]));
   assert.deepEqual([plan.vgb0, plan.ht1, plan.soi1, plan.jev2, plan.td7], ['2026-01-31', '2026-03-31', '2026-10-31', '2027-02-15', '2033-01-31']);
   const list = [{key: 'aa', need: 'can', lo: 100, hi: 300}, {key: 'bb', need: 'nen', lo: 50, hi: 60}, {key: 'cc', need: 'can', lo: 9, hi: 9}, {key: 'dd', need: 'tuy', lo: 1, hi: 1}];
@@ -294,7 +295,6 @@ test('Nuôi con và lịch: lưu từng thay đổi, lọc dữ liệu lạ', as
 });
 
 test('Lịch: gộp việc riêng, giỗ, khám tiêm, lịch công việc; lặp đúng ngày', () => {
-  assert.deepEqual(monthRange('2026-12'), ['2026-11-30', '2027-01-03']); assert.deepEqual(monthRange('2027-02'), ['2027-02-01', '2027-02-28']);
   const ev = (id, date, rep, more) => ({id, title: id, date, end: '', time: '', place: '', note: '', rep, ...more});
   const on = (event, from, to) => collect({lich: {events: [event]}}, from, to).filter(d => d.items.length).map(d => d.day);
   assert.deepEqual(on(ev('a', '2026-12-30', '', {end: '2027-01-02'}), '2026-12-28', '2027-01-05'), ['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02']);
@@ -307,5 +307,8 @@ test('Lịch: gộp việc riêng, giỗ, khám tiêm, lịch công việc; lặ
   const [d] = collect(src, '2026-12-28', '2026-12-28');
   assert.deepEqual(d.items.map(x => x.title), ['Giỗ Mẫu', 'Khám', 'Việc']); assert.deepEqual(d.work.map(t => [t.title, t.cal, t.color]), [['HSKT', 'A', '#111111']]); assert.equal(d.holiday, 'Lễ');
   assert.deepEqual(collect(src, '2027-05-01', '2027-05-01')[0].items.map(x => x.title), ['Lao (BCG)', 'Sàng lọc sơ sinh: máu gót chân, tim, thính lực', 'Dự sinh'], 'mốc đã tích thì thôi');
+  // thanh trong tuần: việc nhiều ngày liền 1 thanh, không đè nhau, việc riêng nằm trên việc công ty
+  const wk = bars(collect({lich: {events: [ev('Dài', '2026-12-26', '', {end: '2026-12-29'}), ev('Lẻ', '2026-12-29', ''), ev('Lặp', '2026-12-28', 'w')]}, work: src.work}, '2026-12-28', '2027-01-03'));
+  assert.deepEqual(wk.map(b => [b.x.title, b.from, b.to, b.begin, b.done, b.lane]), [['Dài', 0, 1, false, true, 0], ['Lặp', 0, 0, true, true, 1], ['Lẻ', 1, 1, true, true, 1], ['HSKT', 0, 1, false, true, 2]]);
   assert.deepEqual(collect({giapha: {people: [{name: 'B', gio: '30/11'}]}}, '2026-12-28', '2027-01-31').filter(x => x.items.length).length, 1);
 });

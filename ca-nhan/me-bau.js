@@ -71,17 +71,14 @@
   const later = {};
 
   function ring(p) {
-    const arc = (from, to, color) => to > from ? '<circle cx="100" cy="100" r="82" fill="none" stroke="' + color + '" stroke-width="16" pathLength="280" stroke-dasharray="' + (to - from) + ' 280" stroke-dashoffset="' + -from + '" transform="rotate(-90 100 100)"/>' : '';
-    const done = p ? Math.min(280, Math.max(0, p.days)) : 0;
     $('ring').setAttribute('aria-label', p ? 'Tuần ' + p.week + ' trên 40' : 'Chưa có ngày dự sinh');
-    $('ring').innerHTML = [[0, 96], [98, 194], [196, 278]].map(([a, b]) => arc(a, b, 'var(--soft)') + arc(a, Math.min(b, done), 'var(--accent)')).join('') +
-      '<text x="100" y="108" text-anchor="middle" font-size="58" font-weight="700" fill="var(--accent)">' + (p ? p.week : '?') + '</text><text x="100" y="134" text-anchor="middle" font-size="17" fill="var(--mute)">/ 40 tuần</text>';
+    $('ring').innerHTML = window.GDHomeNuoiCon.ring([0, 98, 196, 280], p ? p.days : 0, p ? p.week : '?', '/ 40 tuần');
   }
   function hero(p) {
     if (!p) return '<h2>Chưa có ngày dự sinh</h2><p class="kt-mute">Nhập ngày dự sinh để trang tự tính tuần thai, mốc khám và lời nhắc.</p><p><a class="kt-btn" href="#cai-dat">Nhập thông tin</a></p>';
     const date = new Intl.DateTimeFormat('vi-VN', {weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC'}).format(num(today) * DAY);
     const left = p.left > 0 ? 'Còn <b>' + p.left + ' ngày</b> đến dự sinh ' + vn(data.due) : p.left ? 'Đã qua dự sinh <b>' + -p.left + ' ngày</b>. Hãy liên hệ bác sĩ.' : '<b>Hôm nay là ngày dự sinh.</b>';
-    return '<div class="kt-mute">' + date + '</div><div class="mb-week">Tuần ' + p.week + ' <small>+ ' + p.day + ' ngày</small></div><p><span class="kt-pill">' + PARTS[p.part][0] + '</span></p><p>' + left + '</p>' + (data.hosp ? '<p class="kt-mute">' + esc(data.hosp) + '</p>' : '');
+    return '<div class="kt-mute">' + date + '</div><div class="kt-week">Tuần ' + p.week + ' <small>+ ' + p.day + ' ngày</small></div><p><span class="kt-pill">' + PARTS[p.part][0] + '</span></p><p>' + left + '</p>' + (data.hosp ? '<p class="kt-mute">' + esc(data.hosp) + '</p>' : '');
   }
   const own = k => data.notes.filter(n => n.k === k);
   const groups = (list, k) => (own(k).length ? '<h3>Bác sĩ dặn riêng</h3><ul>' + own(k).map(n => '<li><div class="mb-own"><span>' + esc(n.t) + '</span>' + del('notes', n.id, n.t) + '</div></li>').join('') + '</ul>' : '') +

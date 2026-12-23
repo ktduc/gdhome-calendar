@@ -2,9 +2,11 @@
 .nc{max-width:1500px;margin:0 auto}
 .nc .kt-top{flex-wrap:wrap}.nc .kt-top .save-status{margin-left:auto}
 .nc [aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
-.nc-now{display:flex;flex-wrap:wrap;align-items:center;gap:8px 28px}
-.nc-now>div{flex:1 1 200px}
-.nc-now strong{display:block;font-size:26px;line-height:1.2;color:var(--accent)}
+.nc-next{list-style:none}
+.nc .kt-card .nc-next{padding:0}
+.nc .kt-card .nc-next li{display:flex;justify-content:space-between;gap:16px;margin:0;padding:9px 0;border-top:1px solid var(--line)}
+.nc .kt-card .nc-next li:first-child{border-top:0;padding-top:0}
+.nc-next span:last-child{text-align:right;color:var(--mute);font-size:14px;font-variant-numeric:tabular-nums}
 .nc-steps{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-bottom:16px}
 .nc-steps button{display:block;min-height:56px;padding:7px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:600 14px/1.3 var(--gd-font);text-align:left;cursor:pointer}
 .nc-steps small{display:block;font-weight:400;font-size:12.5px;color:inherit;opacity:.75}

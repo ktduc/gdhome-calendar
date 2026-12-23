@@ -58,7 +58,7 @@ const PRIVATE = {
   'lich': {label: 'Lịch cá nhân', note: 'Việc riêng, ngày giỗ, lịch khám và tiêm, xem kèm lịch công việc.', icon: '<i data-lucide="calendar-days"></i>', lib: LICH_LIB, reads: ['me-bau', 'nuoi-con', 'gia-pha'], ...lich},
   'nuoi-con': {label: 'Hành trình nuôi con', note: 'Từ lúc bầu đến 18 tuổi: lưu ý, tiêm và khám, đồ cần mua kèm chi phí.', icon: '<i data-lucide="baby"></i>', lib: ['nuoi-con-tinh.js'], reads: ['me-bau'],
     views: [['giai-doan', 'Theo giai đoạn', '<i data-lucide="route"></i>'], ['tiem-kham', 'Tiêm và khám', '<i data-lucide="syringe"></i>'], ['do-mua', 'Đồ cần mua', '<i data-lucide="shopping-cart"></i>'], ['be', 'Thông tin bé', '<i data-lucide="settings"></i>']], ...nuoiCon},
-  'me-bau': {label: 'Sổ nhắc mẹ bầu', note: 'Tuần thai, việc hôm nay, lịch khám, điều cần tránh.', icon: '<i data-lucide="calendar-heart"></i>', in: 'nuoi-con',
+  'me-bau': {label: 'Sổ nhắc mẹ bầu', note: 'Tuần thai, việc hôm nay, lịch khám, điều cần tránh.', icon: '<i data-lucide="calendar-heart"></i>', in: 'nuoi-con', lib: ['nuoi-con-tinh.js'],
     views: [['hom-nay', 'Hôm nay', '<i data-lucide="calendar-heart"></i>'], ['lich-kham', 'Lịch khám', '<i data-lucide="clipboard-list"></i>'], ['nhac', 'Nhắc', '<i data-lucide="bell"></i>'], ['tranh', 'Tránh', '<i data-lucide="ban"></i>'], ['cai-dat', 'Cài đặt', '<i data-lucide="settings"></i>']], ...meBau},
   'gia-pha': {label: 'Cây gia phả', note: 'Các đời trong họ, vợ chồng, con cái, ngày giỗ.', icon: '<i data-lucide="network"></i>', lib: ['gia-pha-tinh.js'], ...giaPha},
 };

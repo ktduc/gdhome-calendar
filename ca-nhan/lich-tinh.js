@@ -31,7 +31,7 @@
     const out = [];
     for (let n = num(from); n <= num(to); n++) {
       const day = ymd(n), lunar = lunarOf(day), next = () => lunarOf(ymd(n + 1)), items = [];
-      for (const e of src.lich?.events || []) if (falls(e, day, lunar, next)) items.push({kind: 'own', id: e.id, title: e.title, time: e.date === day || e.rep ? e.time : '', place: e.place, note: e.note, end: e.end, first: !e.end || day === e.date || day === from});
+      for (const e of src.lich?.events || []) if (falls(e, day, lunar, next)) items.push({kind: 'own', id: e.id, title: e.title, time: e.date === day || e.rep ? e.time : '', place: e.place, note: e.note, date: e.date, end: e.end, first: !e.end || day === e.date || day === from});
       for (const c of care) if (c.birth ? day > c.birth && falls({rep: 'y', date: c.birth}, day) : c.day === day) items.push({kind: 'care', title: c.title, time: c.time || '', place: c.place || '', note: c.note || '', href: c.href});
       for (const {p, at} of gio) if (lunarHit(at[0], at[1], lunar, next)) items.push({kind: 'gio', title: 'Giỗ ' + p.name, time: '', place: '', note: at.join('/') + ' âm lịch', href: 'gia-pha'});
       items.sort((a, b) => (a.time || '00') < (b.time || '00') ? -1 : (a.time || '00') > (b.time || '00') ? 1 : 0);
@@ -39,8 +39,24 @@
     }
     return out;
   }
-  // Khung tháng: từ thứ Hai của tuần đầu tới Chủ nhật của tuần cuối
-  function monthRange(month) { const a = num(month + '-01'), b = num(month + '-' + String(lastDay(month + '-01')).padStart(2, '0')), w = n => (n + 3) % 7; return [ymd(a - w(a)), ymd(b + 6 - w(b))]; }
-  const api = {collect, monthRange, falls};
+  // Xếp 1 tuần thành các thanh: việc nhiều ngày là 1 thanh liền, mỗi thanh 1 hàng (lane) không đè nhau; việc riêng xếp trên việc công ty
+  // -> [{x, work, from, to (0 = thứ Hai), begin, done: thanh có chứa ngày đầu / ngày cuối, lane}]
+  function bars(week) {
+    const out = [], lanes = [];
+    for (const work of [false, true]) {
+      const last = new Map();
+      week.forEach((d, i) => { for (const x of work ? d.work : d.items) {
+        const key = work ? x : x.end ? x.id : null, b = key && last.get(key);
+        if (b?.to === i - 1) b.to = i; else { const one = {x, work, from: i, to: i}; out.push(one); if (key) last.set(key, one); }
+      } });
+    }
+    for (const b of out) {
+      b.begin = !b.x.end || week[b.from].day === (b.work ? b.x.start : b.x.date); b.done = !b.x.end || week[b.to].day === b.x.end;
+      b.lane = 0; while (lanes[b.lane]?.some(o => o.from <= b.to && o.to >= b.from)) b.lane++;
+      (lanes[b.lane] ||= []).push(b);
+    }
+    return out;
+  }
+  const api = {collect, bars, falls};
   if (node) module.exports = api; else window.GDHomeLich = api;
 })();

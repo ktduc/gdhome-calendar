@@ -113,7 +113,7 @@
     }
     const at = kid.birth || kid.due || due; if (!at) return null;
     const week = Math.max(0, Math.floor((280 - num(at) + num(today)) / 7)), i = week < 14 ? 0 : week < 28 ? 1 : 2;
-    return {born: false, i, due: at, week, left: num(at) - num(today), text: 'Tuần ' + week, next: i < 2 ? ymd(num(at) - 280 + STAGES[i + 1].weeks[0] * 7) : at};
+    return {born: false, i, due: at, week, day: Math.max(0, 280 - num(at) + num(today)) % 7, left: num(at) - num(today), text: 'Tuần ' + week, next: i < 2 ? ymd(num(at) - 280 + STAGES[i + 1].weeks[0] * 7) : at};
   }
   // Mốc tiêm khám của 1 bé theo ngày thật; chưa sinh thì tính tạm theo ngày dự sinh
   function plan(kid, due) {
@@ -133,6 +133,13 @@
   const money = k => k >= 1000 ? (k / 1000).toLocaleString('vi-VN', {maximumFractionDigits: 1}) + ' triệu' : k.toLocaleString('vi-VN') + ' nghìn';
   const range = (lo, hi) => lo === hi ? money(lo) : lo >= 1000 === hi >= 1000 ? money(lo).replace(/ .*/, '') + '–' + money(hi) : money(lo) + ' – ' + money(hi);
 
-  const api = {STAGES, SHOTS, NEED, KIND, addMonths, months, where, plan, goods, budget, money, range, num, ymd};
+  // Ruột SVG vòng tiến độ (viewBox 0 0 200 200): cuts = các điểm chia từ 0 tới hết, done = đã tới đâu
+  function ring(cuts, done, big, small) {
+    const total = cuts.at(-1), arc = (from, to, color) => to > from ? '<circle cx="100" cy="100" r="82" fill="none" stroke="' + color + '" stroke-width="16" pathLength="' + total + '" stroke-dasharray="' + (to - from) + ' ' + total + '" stroke-dashoffset="' + -from + '" transform="rotate(-90 100 100)"/>' : '';
+    return cuts.slice(1).map((end, i) => { const a = cuts[i], b = end - total / 140; return arc(a, b, 'var(--soft)') + arc(a, Math.min(b, done), 'var(--accent)'); }).join('') +
+      '<text x="100" y="108" text-anchor="middle" font-size="58" font-weight="700" fill="var(--accent)">' + big + '</text><text x="100" y="134" text-anchor="middle" font-size="17" fill="var(--mute)">' + small + '</text>';
+  }
+
+  const api = {ring, STAGES, SHOTS, NEED, KIND, addMonths, months, where, plan, goods, budget, money, range, num, ymd};
   if (typeof module === 'object' && module.exports) module.exports = api; else window.GDHomeNuoiCon = api;
 })();

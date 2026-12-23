@@ -18,11 +18,15 @@
   }
   function now(w) {
     const k = kid();
-    if (!w) return '<div><h2>Chưa có ngày sinh hoặc ngày dự sinh</h2><p class="kt-mute">Nhập một trong hai để trang biết bé đang ở giai đoạn nào và tính ngày tiêm, khám.</p></div><a class="kt-btn" href="#be">Nhập thông tin bé</a>';
-    const next = STAGES[w.i + 1], when = w.born ? (next ? 'Sang giai đoạn ' + next.name + ' từ ' + vn(w.next) : '') : w.left >= 0 ? 'Còn ' + w.left + ' ngày tới dự sinh ' + vn(w.due) : 'Đã qua dự sinh ' + -w.left + ' ngày. Bé sinh rồi thì nhập ngày sinh.';
-    const soon = plan(k, due).filter(p => !marks()[p.key] && p.to >= today).sort((a, b) => a.from < b.from ? -1 : 1)[0];
-    return '<div><span class="kt-mute">' + esc(k.name || 'Bé') + '</span><strong>' + w.text + '</strong></div><div><b>' + STAGES[w.i].name + '</b><p class="kt-mute">' + when + '</p></div>' +
-      (w.born ? '' : '<div><a class="kt-chip" href="/ktd/me-bau">Mở Sổ nhắc mẹ bầu</a></div>') + (soon ? '<div><b>' + esc(soon.name) + '</b><p class="kt-mute">Mốc tiêm, khám kế tiếp: ' + vn(soon.from) + '</p></div>' : '');
+    if (!w) return '<div class="kt-card kt-hero"><svg viewBox="0 0 200 200" aria-hidden="true">' + NC.ring([0, 98, 196, 280], 0, '?', '/ 40 tuần') + '</svg><div><h2>Chưa có ngày sinh hoặc ngày dự sinh</h2><p class="kt-mute">Nhập một trong hai để trang biết bé đang ở giai đoạn nào và tính ngày tiêm, khám.</p><p><a class="kt-btn" href="#be">Nhập thông tin bé</a></p></div></div>';
+    const s = STAGES[w.i], next = STAGES[w.i + 1], n = w.months, year = Math.floor(n / 12), wait = d => { const left = num(d) - num(today); return vn(d) + (left > 0 ? ', còn ' + left + ' ngày' : left ? ', đã đến hẹn' : ', hôm nay'); };
+    // chưa sinh: vòng 40 tuần chia 3; dưới 1 tuổi: vòng 12 tháng; lớn hơn: vòng 18 năm chia theo giai đoạn
+    const ring = !w.born ? NC.ring([0, 98, 196, 280], 280 - w.left, w.week, '/ 40 tuần') : n < 12 ? NC.ring([0, 1, 3, 6, 9, 12], n + .5, n, '/ 12 tháng') : NC.ring([0, 12, 24, 36, 72, 120, 156, 216], n, year, '/ 18 tuổi');
+    const date = new Intl.DateTimeFormat('vi-VN', {weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC'}).format(num(today) * 864e5);
+    const soon = plan(k, due).filter(p => !marks()[p.key] && p.to >= today).sort((a, b) => a.from < b.from ? -1 : 1).slice(0, 2);
+    return '<div class="kt-card kt-hero"><svg viewBox="0 0 200 200" role="img" aria-label="' + esc(w.text) + '">' + ring + '</svg><div><div class="kt-mute">' + (k.name ? esc(k.name) + ', ' : '') + date + '</div><div class="kt-week">' + (w.born ? w.text : 'Tuần ' + w.week + ' <small>+ ' + w.day + ' ngày</small>') + '</div><p><span class="kt-pill">' + s.name + '</span></p><p>' +
+      (w.born ? 'Sinh ngày ' + vn(k.birth) : w.left > 0 ? 'Còn <b>' + w.left + ' ngày</b> đến dự sinh ' + vn(w.due) : w.left ? 'Đã qua dự sinh <b>' + -w.left + ' ngày</b>. Bé sinh rồi thì nhập ngày sinh.' : '<b>Hôm nay là ngày dự sinh.</b>') + '</p></div></div>' +
+      '<div class="kt-card"><h2>Sắp tới</h2><ul class="nc-next">' + (next && (w.born || w.left > 0) ? '<li><b>Sang giai đoạn ' + next.name + '</b><span>' + wait(w.next) + '</span></li>' : '') + soon.map(p => '<li><b>' + esc(p.name) + '</b><span>' + wait(p.from) + '</span></li>').join('') + '</ul>' + (w.born ? '' : '<a class="kt-link" href="/ktd/me-bau">Mở Sổ nhắc mẹ bầu</a>') + '</div>';
   }
   function stage(i) {
     const s = STAGES[i], end = STAGES[i + 1]?.months?.[0] ?? 999, shots = s.months ? plan(kid(), due).filter((p, n) => NC.SHOTS[n][2] >= s.months[0] && NC.SHOTS[n][2] < end) : [], sum = budget(goods(s, data.items), marks(), need);

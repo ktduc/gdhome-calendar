@@ -4,12 +4,6 @@
 .mb-narrow{max-width:560px}
 .kt-card :is(ul,ol):not(.mb-list,.mb-miles){padding-left:20px}
 .kt-card :is(ul,ol):not(.mb-list,.mb-miles) li{margin:6px 0}
-/* vòng tuần thai */
-.mb-hero{display:grid;grid-template-columns:180px minmax(0,1fr);gap:24px;align-items:center;padding:20px}
-#mb-ring{width:100%;display:block}
-.mb-week{font-size:44px;line-height:1.1;font-weight:700;color:var(--accent)}
-.mb-week small{font-size:22px;color:inherit;font-weight:500;white-space:nowrap}
-.mb-hero p{margin-top:8px}
 /* danh sách có giờ */
 .mb-list{list-style:none;padding:0}
 .mb-list li{border-bottom:1px solid var(--line)}
@@ -56,8 +50,6 @@
   .mb-cols{grid-template-columns:minmax(0,1fr)}
 }
 @media(max-width:560px){
-  .mb-hero{grid-template-columns:116px minmax(0,1fr);gap:16px;padding:16px}
-  .mb-week{font-size:32px}.mb-week small{font-size:17px;display:block}
   .mb-danger ul{columns:1}
   .mb-miles li{grid-template-columns:minmax(0,1fr) auto}
   .mb-miles li>b{grid-column:1/-1}
