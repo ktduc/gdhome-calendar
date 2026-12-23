@@ -135,11 +135,12 @@ function signedUrl(method, key, options = {}) {
     ['X-Amz-Credential', `${config.accessKey}/${scope}`],
     ['X-Amz-Date', stamp],
     ['X-Amz-Expires', expires],
-    ['X-Amz-SignedHeaders', 'host']
+    ['X-Amz-SignedHeaders', 'host'],
+    ...Object.entries(options.query || {})
   ];
 
   // Sắp xếp các tham số truy vấn theo thứ tự từ điển (RFC 3986)
-  queryParams.sort((a, b) => a[0].localeCompare(b[0]));
+  queryParams.sort((a, b) => (a[0] < b[0] ? -1 : 1));   // chữ ký đòi xếp theo mã ký tự (hoa trước thường)
 
   const canonicalQuery = queryParams
     .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
@@ -192,7 +193,7 @@ async function putObject(key, buffer, mime = 'application/octet-stream', options
   if (!res.ok) {
     throw Object.assign(new Error(`Không ghi được tệp lên Object Storage (${res.status})${res.status >= 500 || res.status === 429 ? ' – kho lưu trữ đang bận, đã thử 3 lần; tải lại sau ít phút' : ''}.`), { status: 502 });
   }
-  return { key, size: buffer.length, mime };
+  return { key, size: buffer.length, mime, version: res.headers.get('x-amz-version-id') || '' };
 }
 
 /**
@@ -242,7 +243,7 @@ async function headObject(key, options = {}) {
 }
 
 /**
- * Xoá đối tượng qua DELETE
+ * Xoá đối tượng qua DELETE. B2 giữ mọi phiên bản: muốn xoá hẳn thì truyền query {versionId}, không thì chỉ ẩn đi
  */
 async function deleteObject(key, options = {}) {
   const url = signedUrl('DELETE', key, options);

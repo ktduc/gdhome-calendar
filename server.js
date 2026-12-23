@@ -42,7 +42,7 @@ const { handleToolNho } = require('./tool-nho');
 const { handleCabinetPlans } = require('./cabinet-plans');
 const { handleBoards, handleBoardPublic } = require('./boards');
 const { createAccess, isRdOwner, isPrivateOwner } = require('./access');
-const { handlePrivate } = require('./private-pages');
+const { handlePrivate, backupAll } = require('./private-pages');
 
 const PORT = process.env.PORT || 3000;
 const ROOT_DIR = __dirname;
@@ -490,6 +490,11 @@ function connectStore() {
       setInterval(() => ready.mirror(), 10 * 60000).unref();
       // Chờ 3 phút cho server phiên bản trước (Render) tắt hẳn rồi mới chuyển kho
       if (ready.oldGist) setTimeout(() => ready.moveToNewGist().catch(error => console.error('[GIST]',error.message)), 3 * 60000).unref();
+    }
+    if (AUTH_MODE === 'google') {
+      const copy = () => backupAll(ready,isPrivateOwner).catch(error => console.error('[KTD]',error.message));
+      setInterval(copy,15*60000).unref();
+      copy();
     }
     if (AUTH_MODE === 'google' && backups.available) {
       const tick = () => backups.tick(ready).catch(() => console.error('[DRIVE] Không chạy được lịch sao lưu.'));

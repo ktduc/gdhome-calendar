@@ -4,6 +4,8 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const zlib = require('node:zlib');
+const storage = require('./object-storage');
 const {withScheduleWrite} = require('./project-profiles');
 const giaPha = require('./ca-nhan/gia-pha-data');
 
@@ -53,12 +55,46 @@ const PRIVATE = {
   'gia-pha': {label: 'Cây gia phả', note: 'Các đời trong họ, vợ chồng, con cái, ngày giỗ.', icon: '<i data-lucide="network"></i>', lib: ['gia-pha-tinh.js'], ...giaPha},
 };
 const PAGES = Object.entries(PRIVATE).map(([slug, {label, note, icon}]) => ({slug, label, note, icon}));
-const keyFor = (slug, dataKey) => 'ca-nhan-' + slug + '-v1-' + crypto.createHash('sha256').update(String(dataKey)).digest('hex').slice(0, 24);
+const owner = dataKey => crypto.createHash('sha256').update(String(dataKey)).digest('hex').slice(0, 24);
+const keyFor = (slug, dataKey) => 'ca-nhan-' + slug + '-v1-' + owner(dataKey);
 
-// /api/ca-nhan -> {pages, css} | /api/ca-nhan/<trang> -> {pages, html, css, js, data}; /api/ca-nhan/<trang>/data: GET dữ liệu, POST 1 thay đổi
+// ---- Tự sao lưu sang B2: mỗi ngày 1 bản nén, giữ 30 bản gần nhất. Danh sách bản: {email: [{date, size, version}]}, cũ trước
+const COPIES = 'ca-nhan-sao-luu-v1', KEEP = 30, busy = new Set();
+const b2 = {ready: storage.isConfigured, put: storage.putObject, get: storage.getObject, del: storage.deleteObject};
+const copyName = (dataKey, date) => 'ktd-backup/' + owner(dataKey) + '/' + date + '.json.gz';
+const copiesOf = async (store, dataKey) => (await store.get(COPIES))?.[dataKey] || [];
+async function backupPrivate(store, dataKey, objects = b2, now = new Date()) {
+  const date = new Intl.DateTimeFormat('en-CA', {timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit'}).format(now);
+  if (!objects.ready() || busy.has(dataKey) || (await copiesOf(store, dataKey)).at(-1)?.date >= date) return false;
+  busy.add(dataKey);
+  try {
+    const data = {};
+    for (const [slug, page] of Object.entries(PRIVATE)) { const doc = await store.get(keyFor(slug, dataKey)); if (doc) data[slug] = page.clean(doc); }
+    if (!Object.keys(data).length) return false;
+    const file = zlib.gzipSync(JSON.stringify({format: 'ktd-backup/v1', createdAt: now.toISOString(), data}));
+    const {version = ''} = await objects.put(copyName(dataKey, date), file, 'application/gzip');
+    const kept = [...await copiesOf(store, dataKey), {date, size: file.length, version}];
+    // xoá hỏng thì giữ tên trong danh sách, hôm sau xoá lại
+    for (const old of kept.slice(0, -KEEP)) {
+      const gone = await objects.del(copyName(dataKey, old.date), old.version ? {query: {versionId: old.version}} : {}).catch(() => null);
+      if (gone?.ok || gone?.status === 404) kept.splice(kept.indexOf(old), 1); else console.error('[KTD] Chưa xoá được bản sao cũ trên B2.', gone?.status || '');
+    }
+    await withScheduleWrite(COPIES, async () => store.put(COPIES, {...await store.get(COPIES), [dataKey]: kept}));
+    return true;
+  } finally { busy.delete(dataKey); }
+}
+// Chạy theo giờ của server cho các nick đã từng mở mục KTD
+async function backupAll(store, allowed, objects) {
+  for (const dataKey of Object.keys(await store.get(COPIES) || {}).filter(allowed)) await backupPrivate(store, dataKey, objects).catch(error => console.error('[KTD] Chưa sao lưu được sang B2:', error.message));
+}
+
+// /api/ca-nhan -> {pages, css, copies}; /api/ca-nhan/sao-luu/<ngày> -> 1 bản sao | /api/ca-nhan/<trang> -> {pages, html, css, js, data}; /api/ca-nhan/<trang>/data: GET dữ liệu, POST 1 thay đổi
 async function handlePrivate(req, res, urlPath, {store, dataKey, readJsonBody, sendJson}) {
   const [slug, part, more] = urlPath.split('/').slice(3).filter(Boolean), read = name => fs.readFile(path.join(DIR, name), 'utf8');
-  if (!slug && req.method === 'GET') return sendJson(res, 200, {pages: PAGES, css: await read('khung.css')});
+  if (req.method === 'GET') backupPrivate(store, dataKey).catch(error => console.error('[KTD] Chưa sao lưu được sang B2:', error.message));
+  if (!slug && req.method === 'GET') return sendJson(res, 200, {pages: PAGES, css: await read('khung.css'), copies: (await copiesOf(store, dataKey)).map(({date, size}) => ({date, size})).reverse()});
+  if (slug === 'sao-luu' && req.method === 'GET' && !more && (await copiesOf(store, dataKey)).some(c => c.date === part))
+    return sendJson(res, 200, JSON.parse(zlib.gunzipSync((await b2.get(copyName(dataKey, part))).buffer)));
   const page = Object.hasOwn(PRIVATE, slug) && PRIVATE[slug];
   if (!page || more || (part && part !== 'data')) return sendJson(res, 404, {success: false, message: 'Không có trang này.'});
   const key = keyFor(slug, dataKey);
@@ -80,4 +116,4 @@ async function handlePrivate(req, res, urlPath, {store, dataKey, readJsonBody, s
   });
 }
 
-module.exports = {handlePrivate, keyFor, PRIVATE};
+module.exports = {handlePrivate, keyFor, PRIVATE, backupPrivate, backupAll};

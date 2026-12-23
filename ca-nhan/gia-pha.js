@@ -66,6 +66,14 @@
   const sorts = today => ({doi: ['Thứ bậc trong họ', () => 0], ten: ['Tên A đến Z', (a, b) => given(a).localeCompare(given(b), 'vi')],
     sinh: ['Lớn tuổi trước', low(p => +yearOf(p.birth))], tre: ['Nhỏ tuổi trước', high(p => +yearOf(p.birth))],
     mat: ['Mất gần đây trước', high(p => +yearOf(p.death))], gio: ['Ngày giỗ sắp tới', low(p => gioOf(p) && (gioOf(p) - today + 1300) % 1300 + 1)]});
+  // Bấm tiêu đề cột trong Danh sách: giá trị để so của từng cột; để trống thì luôn đứng cuối dù tăng hay giảm
+  const day = text => { const w = TINH.when(text); return w ? w.y * 10000 + (w.date ? w.date.m * 100 + w.date.d : 0) : ''; };
+  const COLS = {doi: ['Đời', (p, c) => c.depth + 1], ten: ['Họ tên', given], gt: ['Giới tính', p => p.sex === 'f' ? 'Nữ' : 'Nam'], sinh: ['Sinh', p => day(p.birth)], mat: ['Mất', p => day(p.death)],
+    gio: ['Giỗ (âm)', p => gioOf(p) || ''], chame: ['Cha mẹ', (p, c, ix) => p.parents.length ? given(ix.by.get(p.parents[0])) : ''], vc: ['Vợ, chồng', (p, c, ix) => ix.spouses(p.id).length ? given(ix.by.get(ix.spouses(p.id)[0])) : '']};
+  function byCol({key, down}, ix) {
+    const of = c => COLS[key][1](ix.by.get(c.id), c, ix);
+    return (a, b) => { const x = of(a), y = of(b); return x === '' || y === '' ? (x === '') - (y === '') : (typeof x === 'number' ? x - y : x.localeCompare(y, 'vi')) * (down ? -1 : 1); };
+  }
   const MISS = {sinh: p => !p.birth, chame: p => p.parents.length < 2, mat: p => p.gone && !p.death, gio: p => p.gone && !p.gio, mo: p => p.gone && !p.grave};
   // Lọc 1 người; c = ô của người đó trên cây (đời, dâu / rể)
   function match(p, f, c) {
@@ -73,14 +81,14 @@
     return fold(f.q).split(/\s+/).every(w => text.includes(w)) && (!f.gen || c.depth + 1 === +f.gen) && (!f.sex || p.sex === f.sex) && (!f.life || !!p.gone === (f.life === 'mat')) &&
       (!f.kind || !!c.mate === (f.kind === 'dau')) && year >= limit(f.from) && (!limit(f.to) || (year > 0 && year <= limit(f.to))) && (!f.gio || Math.floor(gioOf(p) / 100) === +f.gio) && (!f.miss || !!MISS[f.miss]?.(p));
   }
-  const GP = {index, layout, roots, yearOf, sorts, match};
+  const GP = {index, layout, roots, yearOf, sorts, match, byCol};
   if (typeof module === 'object' && module.exports) { module.exports = GP; return; }
 
   const kho = window.GDHomePrivate, esc = GDHomeShell.escape, $ = id => document.getElementById('gp-' + id), view = $('view'), box = $('dialog');
   const uid = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => (b % 36).toString(36)).join('');
   const now = TINH.today();
   const SORTS = sorts(now.m * 100 + now.d), filter = $('filter'), KEY = 'ktd-gia-pha-xem', saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
-  let data = kho.data, ix = index(data), root = '', focus = '', zoom = 1, tree = null, mode = saved.mode === 'ds' ? 'ds' : 'cay', sort = Object.hasOwn(SORTS, saved.sort) ? saved.sort : 'doi', loc = {}, showAge = !!saved.age, pick = null;   // pick = [người thứ nhất, người thứ hai] khi đang xem xưng hô
+  let data = kho.data, ix = index(data), root = '', focus = '', zoom = 1, tree = null, mode = saved.mode === 'ds' ? 'ds' : 'cay', sort = Object.hasOwn(SORTS, saved.sort) ? saved.sort : 'doi', loc = {}, showAge = !!saved.age, col = Object.hasOwn(COLS, saved.col?.key) ? saved.col : null, pick = null;   // pick = [người thứ nhất, người thứ hai] khi đang xem xưng hô
   filter.elements.sort.innerHTML = Object.entries(SORTS).map(([k, [name]]) => '<option value="' + k + '">Xếp: ' + name + '</option>').join(''); filter.elements.sort.value = sort; filter.elements.age.checked = showAge;
   filter.elements.gio.innerHTML = '<option value="">Tất cả</option>' + Array.from({length: 12}, (x, i) => '<option value="' + (i + 1) + '">Tháng ' + (i + 1) + '</option>').join('');
   const person = id => ix.by.get(id);
@@ -110,7 +118,7 @@
       return;
     }
     if (mode === 'ds') {
-      $('stage').innerHTML = table(tree.hit.sort((a, b) => by1(person(a.id), person(b.id)) || a.depth - b.depth || a.x - b.x));
+      $('stage').innerHTML = table(tree.hit.sort((a, b) => (col && byCol(col, ix)(a, b)) || by1(person(a.id), person(b.id)) || a.depth - b.depth || a.x - b.x));
       if (go) center(go);
       return;
     }
@@ -118,23 +126,30 @@
     $('stage').innerHTML = '<svg width="' + tree.w + '" height="' + tree.h + '" aria-hidden="true">' + tree.lines.map(l => '<path d="' + l.d + '"' + (l.couple ? ' class="is-couple"' : l.alt ? ' class="is-alt"' : '') + '/>').join('') + '</svg>' +
       depths.map(d => '<div class="gp-gen" style="top:' + (PAD + d * ROW - 28) + 'px"><span>Đời ' + (d + 1) + '</span></div>').join('') +
       tree.cards.map(c => { const p = person(c.id); return '<button type="button" class="gp-card' + (p.sex === 'f' ? ' is-f' : '') + (p.gone ? ' is-gone' : '') + (p.id === focus ? ' is-focus' : '') + (pick?.includes(p.id) ? ' is-pick' : '') + (off && !off.has(p.id) ? ' is-off' : '') + '" data-id="' + p.id + '" style="left:' + c.x + 'px;top:' + c.y + 'px"><b>' + esc(p.name) + '</b><span>' + esc(withAge(p) || (p.sex === 'f' ? 'nữ' : 'nam')) + '</span></button>'; }).join('');
-    setZoom(zoom);
+    fitNames(); setZoom(zoom);
     if (go) center(go);
   }
   function table(cards) {
     if (!cards.length) return '<div class="gp-empty"><h2>Không có ai khớp</h2><p class="kt-mute">Bớt điều kiện lọc hoặc chọn nhà khác ở phía trên.</p></div>';
     const names = ids => esc(ids.map(id => person(id).name).join(', '));
-    return '<table class="gp-table"><thead><tr><th>Đời</th><th>Họ tên</th><th>Giới tính</th><th>Sinh</th><th>Mất</th><th>Giỗ (âm)</th><th>Cha mẹ</th><th>Vợ, chồng</th></tr></thead><tbody>' + cards.map(c => {
+    return '<table class="gp-table"><thead><tr>' + Object.entries(COLS).map(([k, [name]]) => '<th aria-sort="' + (col?.key !== k ? 'none' : col.down ? 'descending' : 'ascending') + '"><button type="button" data-col="' + k + '">' + name + '</button></th>').join('') + '</tr></thead><tbody>' + cards.map(c => {
       const p = person(c.id), sub = [withAge(p), p.gio && 'giỗ ' + p.gio, p.parents.length && 'con ' + p.parents.map(id => person(id).name).join(', ')].filter(Boolean).join(' · ');
       return '<tr data-id="' + p.id + '"' + (p.id === focus || pick?.includes(p.id) ? ' class="is-focus"' : '') + '><td>' + (c.depth + 1) + '</td><td><button type="button">' + esc(p.name) + '</button>' + (p.alias ? '<small>' + esc(p.alias) + '</small>' : '') + '<small class="gp-sub">' + esc(sub) + '</small></td><td>' + (p.sex === 'f' ? 'Nữ' : 'Nam') + '</td><td>' + esc(p.birth) + (showAge && p.birth ? '<small>' + esc([TINH.lunarText(p.birth), ages(p)].filter(Boolean).join(', ')) + '</small>' : '') + '</td><td>' + esc(p.death || (p.gone ? 'đã mất' : '')) + '</td><td>' + esc(p.gio) + '</td><td>' + names(p.parents) + '</td><td>' + names(ix.spouses(p.id)) + '</td></tr>';
     }).join('') + '</tbody></table>';
   }
+  // Tên luôn 1 dòng: chữ hẹp ngang, tên quá dài thì nhỏ dần cho vừa ô
+  const pen = document.createElement('canvas').getContext('2d'), NAME = 15, ROOM = W - 20;
+  function fitNames() {
+    pen.font = '700 ' + NAME + 'px "Roboto Condensed","Arial Narrow",sans-serif';
+    for (const b of $('stage').querySelectorAll('.gp-card b')) b.style.fontSize = Math.max(8, Math.min(NAME, NAME * ROOM / pen.measureText(b.textContent).width)) + 'px';
+  }
+  document.fonts.load('700 15px "Roboto Condensed"', 'Ễ').then(fitNames, () => {});
   function setZoom(next) {
     zoom = Math.min(1.6, Math.max(Math.min(.3, whole()), next));   // cây rất rộng: thu nhỏ được tới khi thấy cả cây
     // chừa đáy để nút Việc cần làm và R&D không che đời cuối
     Object.assign($('stage').style, {width: tree.w + 'px', height: tree.h + 90 / zoom + 'px', zoom});
   }
-  const whole = () => Math.min(1, view.clientWidth / tree.w, view.clientHeight / tree.h);
+  const whole = () => Math.min(1, view.clientWidth / tree.w, (view.clientHeight - 90) / tree.h);
   const fit = () => { setZoom(whole()); view.scrollTo(0, 0); };
   function center(id) {
     if (mode === 'ds') return card(id)?.scrollIntoView({block: 'nearest'});
@@ -201,6 +216,8 @@
 
   $('stage').addEventListener('click', event => {
     if (event.target.closest('[data-first]')) return form({as: 'first'});
+    const head = event.target.closest('[data-col]')?.dataset.col;
+    if (head) { col = {key: head, down: col?.key === head && !col.down}; keep(); render(); return $('stage').querySelector('[data-col="' + head + '"]')?.focus(); }
     const el = event.target.closest('[data-id]');
     if (!el || dragged) return;
     const id = el.dataset.id;
@@ -215,7 +232,16 @@
     const x = (view.scrollLeft + px) / zoom, y = (view.scrollTop + py) / zoom;
     setZoom(next); view.scrollTo(x * zoom - px, y * zoom - py);
   }
-  view.addEventListener('wheel', event => { if (!event.ctrlKey || !tree || mode === 'ds') return; event.preventDefault(); const r = view.getBoundingClientRect(); zoomAt(zoom * (event.deltaY < 0 ? 1.1 : .9), event.clientX - r.left, event.clientY - r.top); }, {passive: false});
+  // Lăn chuột = phóng to thu nhỏ tại con trỏ; Shift + lăn hoặc vuốt ngang trên bàn di = dời sơ đồ; điện thoại chụm 2 ngón
+  view.addEventListener('wheel', event => {
+    if (!tree || mode === 'ds' || event.shiftKey || (event.deltaX && !event.ctrlKey)) return;
+    event.preventDefault(); const r = view.getBoundingClientRect(), dy = event.deltaY * (event.deltaMode ? 33 : 1);
+    zoomAt(zoom * Math.exp(-dy * (event.ctrlKey && Math.abs(dy) < 50 ? .01 : .0015)), event.clientX - r.left, event.clientY - r.top);
+  }, {passive: false});
+  let pinch = null;
+  const two = event => { const [a, b] = event.touches, r = view.getBoundingClientRect(); return {gap: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2 - r.left, y: (a.clientY + b.clientY) / 2 - r.top}; };
+  view.addEventListener('touchstart', event => { pinch = event.touches.length === 2 && tree && mode === 'cay' ? {...two(event), zoom} : null; }, {passive: true});
+  view.addEventListener('touchmove', event => { if (!pinch || event.touches.length !== 2) return; event.preventDefault(); const t = two(event); zoomAt(pinch.zoom * t.gap / pinch.gap, t.x, t.y); }, {passive: false});
   // Kéo nền bằng chuột để dời sơ đồ (điện thoại vuốt sẵn có)
   let dragged = false;
   view.addEventListener('pointerdown', event => {
@@ -241,7 +267,7 @@
     if (!pick) return;
     const [a, b] = pick.map(person), quit = '<div class="gp-pair-acts">' + (b ? '<button type="button" class="kt-chip" data-pair="swap">Đổi chỗ</button>' : '') + (a ? '<button type="button" class="kt-chip" data-pair="again">Chọn lại</button>' : '') + '<button type="button" class="kt-chip" data-pair="quit">Thoát</button></div>';
     if (!b) { el.innerHTML = '<p>' + (a ? '<b>' + esc(a.name) + '</b> gọi ai? Bấm chọn người thứ hai.' : 'Bấm chọn người thứ nhất (người gọi).') + '</p>' + quit; return; }
-    const ab = TINH.kin(a.id, b.id, ix), ba = TINH.kin(b.id, a.id, ix), gap = TINH.gap(a, b), top = ab?.via && person(ab.via), line = (x, y, k) => '<p><b>' + esc(x.name) + '</b> gọi <b>' + esc(y.name) + '</b> là <strong>' + k.call + '</strong> <span class="kt-mute">(' + esc(k.rel) + ')</span></p>';
+    const ab = TINH.kin(a.id, b.id, ix), ba = TINH.kin(b.id, a.id, ix), gap = TINH.gap(a, b), top = ab?.via && person(ab.via), line = (x, y, k) => '<p><b>' + esc(y.name) + '</b> là <strong>' + k.title + '</strong> của <b>' + esc(x.name) + '</b>, gọi là <strong>' + k.call + '</strong>' + (/ của |cùng |đời|\(/.test(k.rel) ? ' <span class="kt-mute">(' + esc(k.rel) + ')</span>' : '') + '</p>';
     el.innerHTML = '<div>' + (ab && ba ? line(a, b, ab) + line(b, a, ba) : '<p><b>' + esc(a.name) + '</b> và <b>' + esc(b.name) + '</b>: chưa thấy quan hệ trong gia phả này.</p>') +
       '<p class="kt-mute">' + (gap === null ? 'Chưa đủ năm sinh để so tuổi.' : gap ? esc((gap > 0 ? b : a).name) + ' hơn ' + Math.abs(gap) + ' tuổi.' : 'Hai người bằng tuổi.') + (top ? ' Cùng gốc: ' + esc(top.name) + '.' : '') + '</p></div>' + quit;
   }
@@ -250,10 +276,10 @@
     pick = d === 'quit' ? null : d === 'swap' ? [pick[1], pick[0]] : []; render();
   });
   // Lọc, sắp xếp, đổi cách xem
+  function keep() { try { localStorage.setItem(KEY, JSON.stringify({mode, sort, age: showAge, col})); } catch { /* trình duyệt chặn lưu: lần sau về mặc định */ } }
   function look() {
-    const {sort: by, age, ...rest} = Object.fromEntries(new FormData(filter)); sort = by; showAge = !!age; loc = rest;
-    try { localStorage.setItem(KEY, JSON.stringify({mode, sort, age: showAge})); } catch { /* trình duyệt chặn lưu: lần sau về mặc định */ }
-    render();
+    const {sort: by, age, ...rest} = Object.fromEntries(new FormData(filter)); if (by !== sort) col = null; sort = by; showAge = !!age; loc = rest;
+    keep(); render();
     const first = Object.values(loc).some(Boolean) && tree?.hit[0];
     if (first && mode === 'cay') center(first.id);
   }
@@ -278,6 +304,7 @@
   });
   kho.onchange = () => { data = kho.data; render(); };
   render();
-  if (tree) { view.scrollLeft = (tree.w - view.clientWidth) / 2; if (tree.w > view.clientWidth) center(root); }
+  // mở ra thấy cả cây nếu chữ còn đọc được, không thì đứng ở người đầu dòng họ
+  if (tree && mode === 'cay') { if (whole() >= (view.clientWidth < 700 ? .75 : .6)) fit(); else center(root); }
   GDHomeShell.icons();
 })();

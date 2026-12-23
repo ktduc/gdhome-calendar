@@ -197,10 +197,47 @@ test('Gia phả: xưng hô miền Bắc', () => {
     chi: 'chị|chị gái', anhre: 'anh|anh rể', em: 'em|em trai', emdau: 'em|em dâu', emcha: 'em|em gái cùng cha khác mẹ', conbac: 'anh|anh họ', conchu: 'em|em họ',
     vo: 'em|vợ', bovo: 'bố|bố của vợ', anhvo: 'anh|anh trai của vợ', con: 'con|con gái', chau: 'cháu|con của chị gái'})) assert.equal(call(id), want, id);
   assert.deepEqual([T.kin('me', 'vo2', ix).call, T.kin('vo2', 'me', ix).call], ['em', 'chị'], 'vợ cả, vợ hai');
+  // tên quan hệ cụ thể
+  const name = (a, b) => T.kin(a, b, ix).title;
+  for (const [a, b, want] of [['toi', 'chi', 'chị gái ruột'], ['toi', 'em', 'em trai ruột'], ['toi', 'emcha', 'em cùng cha khác mẹ'], ['toi', 'anhre', 'anh rể'], ['toi', 'emdau', 'em dâu'], ['anhre', 'toi', 'em vợ'], ['emdau', 'toi', 'anh chồng'], ['emdau', 'chi', 'chị chồng'],
+    ['toi', 'anhvo', 'anh vợ'], ['toi', 'bovo', 'bố vợ'], ['vo', 'me', 'mẹ chồng'], ['vo', 'anhre', 'anh rể bên chồng'], ['anhre', 'vo', 'em dâu bên vợ'], ['vo', 'emdau', 'em dâu bên chồng'], ['bo', 'vo', 'con dâu'], ['toi', 'bac', 'bác ruột'], ['toi', 'chu', 'chú ruột'], ['toi', 'thim', 'thím'],
+    ['toi', 'chongco', 'dượng'], ['toi', 'mo', 'mợ'], ['toi', 'ongtre', 'ông chú'], ['toi', 'chuho', 'chú họ'], ['toi', 'conbac', 'anh họ'], ['chu', 'toi', 'cháu ruột'], ['chu', 'vo', 'cháu dâu'], ['toi', 'ong', 'ông nội'], ['con', 'ongngoai', 'cụ ông'], ['bovo', 'bo', 'ông thông gia']]) assert.equal(name(a, b), want, a + ' ' + b);
+  for (const a of people) for (const b of people) { const k = T.kin(a.id, b.id, ix); if (k) assert.ok(k.title && !/undefined/.test(k.title), a.id + ' ' + b.id + ' thiếu tên quan hệ'); }
   assert.equal(call('la'), null, 'không liên quan thì nói không thấy');
   const back = (a, b) => T.kin(a, b, ix).call;
   assert.deepEqual([back('chu', 'toi'), back('ong', 'toi'), back('cu', 'toi'), back('cu', 'con'), back('vo', 'toi'), back('vo', 'chu'), back('vo', 'thim'), back('vo', 'chi'), back('con', 'cau'), back('bovo', 'toi'), back('bo', 'vo')], ['cháu', 'cháu', 'chắt', 'chút', 'anh', 'chú', 'thím', 'chị', 'ông', 'con', 'con']);
   assert.equal(T.kin('bovo', 'bo', ix).rel.slice(0, 9), 'thông gia'); assert.equal(T.kin('bo', 'vo', ix).rel, 'con dâu'); assert.equal(T.kin('bovo', 'toi', ix).rel, 'con rể');
   for (const a of people) for (const b of people) { const x = T.kin(a.id, b.id, ix), y = T.kin(b.id, a.id, ix); assert.equal(!x, !y, a.id + ' ' + b.id + ': có quan hệ thì phải có cả 2 chiều'); if (x) assert.ok(x.call && x.rel && !/undefined/.test(x.call + x.rel), a.id + ' ' + b.id); }
   assert.equal(T.gap(ix.by.get('toi'), ix.by.get('chi')), 3); assert.equal(T.gap(ix.by.get('toi'), ix.by.get('la')), null);
+});
+
+test('Gia phả: bấm tiêu đề cột để sắp xếp, ô trống luôn đứng cuối', () => {
+  const p = (id, name, birth) => ({id, name, birth, sex: 'm', parents: []}), ix = GP.index({people: [p('a', 'Mẫu An', '1990'), p('b', 'Mẫu Bình', ''), p('c', 'Mẫu Cường', '5/3/1970'), p('d', 'Mẫu Dũng', '9/3/1970')], couples: []});
+  const run = (key, down) => ['a', 'b', 'c', 'd'].map(id => ({id, depth: 0})).sort(GP.byCol({key, down}, ix)).map(c => c.id).join('');
+  assert.deepEqual([run('sinh'), run('sinh', true), run('ten'), run('ten', true)], ['cdab', 'adcb', 'abcd', 'dcba']);
+});
+
+test('KTD: mỗi ngày 1 bản sao trên B2, giữ 30 bản, xoá hẳn bản cũ', async () => {
+  const {backupPrivate, backupAll, keyFor} = require('../private-pages'), box = new Map(), files = new Map(), nick = 'chu@example.com';
+  const store = {get: async k => structuredClone(box.get(k) ?? null), put: async (k, v) => { box.set(k, structuredClone(v)); }};
+  let n = 0, broken = false; const objects = {ready: () => true, put: async (key, buf) => { files.set(key, buf); return {version: 'v' + ++n}; }, del: async (key, {query}) => { if (broken) throw new Error('bận'); assert.ok(query.versionId); return {ok: files.delete(key)}; }};
+  const at = i => new Date(Date.UTC(2027, 0, 1 + i, 5)), list = () => box.get('ca-nhan-sao-luu-v1')[nick];
+  assert.equal(await backupPrivate(store, nick, objects, at(0)), false, 'chưa có dữ liệu thì không chép bản rỗng');
+  await store.put(keyFor('gia-pha', nick), {people: [{id: 'mau1', name: 'Người Mẫu', sex: 'm', parents: []}], couples: []});
+  for (let i = 0; i < 32; i++) assert.equal(await backupPrivate(store, nick, objects, at(i)), true);
+  assert.equal(await backupPrivate(store, nick, objects, at(31)), false, 'cùng ngày không chép lại');
+  assert.deepEqual([files.size, list().length, list()[0].date, list().at(-1).date], [30, 30, '2027-01-03', '2027-02-01']);
+  const last = JSON.parse(require('node:zlib').gunzipSync([...files.values()].at(-1))); assert.equal(last.data['gia-pha'].people[0].name, 'Người Mẫu');
+  assert.ok(![...files.keys()].some(k => k.includes('chu')), 'tên tệp không lộ email');
+  broken = true; await backupPrivate(store, nick, objects, at(32)); assert.equal(list().length, 31, 'xoá hỏng thì nhớ để hôm sau xoá');
+  broken = false; await backupPrivate(store, nick, objects, at(33)); assert.deepEqual([files.size, list().length], [30, 30]);
+  const before = files.size; await backupAll(store, () => false, objects); assert.equal(files.size, before, 'nick không còn quyền thì thôi');
+  await assert.rejects(backupPrivate(store, nick, {...objects, put: async () => { throw new Error('B2 bận'); }}, at(40))); assert.equal(await backupPrivate(store, nick, objects, at(40)), true, 'hỏng thì lần sau chép lại được');
+  for (const email of ['quantri@example.com', 'nhanvien@example.com']) assert.equal((await call(email, '/api/ca-nhan/sao-luu/2027-01-05')).status, 404);
+  assert.equal((await call('chu@example.com', '/api/ca-nhan/sao-luu/2027-01-05')).status, 404, 'ngày không có bản sao'); assert.deepEqual((await call('chu@example.com', '/api/ca-nhan')).json.copies, []);
+});
+
+test('B2: chữ ký có versionId xếp đúng thứ tự', () => {
+  const {signedUrl} = require('../object-storage'), config = {kind: 'b2', endpoint: 'https://s3.example.com', host: 's3.example.com', region: 'r', accessKey: 'a', secretKey: 's', bucket: 'b'};
+  const keys = [...new URL(signedUrl('DELETE', 'x', {config, query: {versionId: 'v 1'}})).searchParams.keys()]; assert.deepEqual(keys, ['X-Amz-Algorithm', 'X-Amz-Credential', 'X-Amz-Date', 'X-Amz-Expires', 'X-Amz-SignedHeaders', 'versionId', 'X-Amz-Signature']);
 });

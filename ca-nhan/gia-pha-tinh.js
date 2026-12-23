@@ -66,7 +66,7 @@
     return ((a.parents.length > 1 && b.parents.length > 1 && a.parents.some(id => !b.parents.includes(id)) ? year || seq : seq || year) || a.i - b.i) < 0;
   };
 
-  // ---- Xưng hô (lối miền Bắc): a gọi b là gì. ix = {by, spouses(id), kids(id)}. Trả {call, rel, via} hoặc null
+  // ---- Xưng hô (lối miền Bắc): a gọi b là gì. ix = {by, spouses(id), kids(id)}. Trả {call: gọi là, title: tên quan hệ, rel: giải thích, via} hoặc null
   function chains(id, by) {   // mọi bề trên -> đường đi [a, cha/mẹ, ông/bà, …]
     const out = new Map([[id, [id]]]);
     for (const queue = [id]; queue.length;) { const at = queue.shift(); for (const up of by.get(at).parents) if (by.has(up) && !out.has(up)) { out.set(up, [...out.get(at), up]); queue.push(up); } }
@@ -79,19 +79,22 @@
     if (!top) return null;
     const u = top.up.length - 1, d = top.down.length - 1, g = u - d, at = (path, i) => by.get(path[i]);
     const side = u > 0 ? (at(top.up, 1).sex === 'f' ? 'ngoại' : 'nội') : '', elder = u && d ? older(at(top.down, d - 1), at(top.up, u - 1)) : false;
-    if (!u) return {call: DOWN[Math.min(d, 5)], rel: d === 1 ? (male ? 'con trai' : 'con gái') : d === 2 ? 'cháu ' + (at(top.down, 1).sex === 'f' ? 'ngoại' : 'nội') : 'dưới ' + d + ' đời', g};
-    if (!d) return u === 1 ? {call: male ? 'bố' : 'mẹ', rel: male ? 'bố' : 'mẹ', g} : u === 2 ? {call: male ? 'ông' : 'bà', rel: (male ? 'ông ' : 'bà ') + side, g} : {call: u === 3 ? 'cụ' : u === 4 ? 'kỵ' : 'tổ', rel: (u === 3 ? 'cụ ' : u === 4 ? 'kỵ ' : 'tổ tiên ') + (male ? 'ông' : 'bà') + ', trên ' + u + ' đời', g};
+    const line = d === 1 ? (male ? 'con trai' : 'con gái') : d === 2 ? 'cháu ' + (at(top.down, 1).sex === 'f' ? 'ngoại' : 'nội') : '';
+    if (!u) return {call: DOWN[Math.min(d, 5)], title: line || DOWN[Math.min(d, 5)], rel: line || 'dưới ' + d + ' đời', g};
+    if (!d) return u === 1 ? {call: male ? 'bố' : 'mẹ', title: male ? 'bố' : 'mẹ', rel: male ? 'bố' : 'mẹ', g} : u === 2 ? {call: male ? 'ông' : 'bà', title: (male ? 'ông ' : 'bà ') + side, rel: (male ? 'ông ' : 'bà ') + side, g} : {call: u === 3 ? 'cụ' : u === 4 ? 'kỵ' : 'tổ', title: (u === 3 ? 'cụ ' : u === 4 ? 'kỵ ' : 'tổ tiên ') + (male ? 'ông' : 'bà'), rel: (u === 3 ? 'cụ ' : u === 4 ? 'kỵ ' : 'tổ tiên ') + (male ? 'ông' : 'bà') + ', trên ' + u + ' đời', g};
     const sib = (male ? (elder ? 'anh' : 'em') : elder ? 'chị' : 'em'), kin = d === 1 ? sib + (elder ? (male ? ' trai' : ' gái') : male ? ' trai' : ' gái') : sib + ' họ', via = d === 1 && u === 1 ? '' : top.id;
     if (!g) {
       const half = u === 1 && a.parents.length > 1 && b.parents.length > 1 && a.parents.some(id => !b.parents.includes(id)) ? (at(top.up, 1).sex === 'f' ? ' cùng mẹ khác cha' : ' cùng cha khác mẹ') : '';
-      return {call: sib, rel: u === 1 ? sib + (male ? ' trai' : ' gái') + half : sib + ' họ', via, g};
+      return {call: sib, title: u > 1 ? sib + ' họ' : half ? sib + half : kin + ' ruột', rel: u === 1 ? sib + (male ? ' trai' : ' gái') + half : sib + ' họ', via, g};
     }
     if (g > 0) {
       const p = at(top.up, g), mom = p.sex === 'f';   // người cùng đời với b trên nhánh của a
       const name = g === 1 ? (mom ? 'mẹ' : 'bố') : g === 2 ? (mom ? 'bà ' : 'ông ') + side : g === 3 ? 'cụ' : 'kỵ';
-      return {call: g === 1 ? (elder ? 'bác' : mom ? (male ? 'cậu' : 'dì') : male ? 'chú' : 'cô') : g === 2 ? (male ? 'ông' : 'bà') : g === 3 ? 'cụ' : 'kỵ', rel: kin + ' của ' + name, via, g};
+      const word = elder ? 'bác' : mom ? (male ? 'cậu' : 'dì') : male ? 'chú' : 'cô', far = d > 1 ? ' họ' : '';
+      return {title: g === 1 ? word + (far || ' ruột') : g === 2 ? (male ? 'ông ' : 'bà ') + word + far : (g === 3 ? 'cụ' : 'kỵ') + ' họ', call: g === 1 ? word : g === 2 ? (male ? 'ông' : 'bà') : g === 3 ? 'cụ' : 'kỵ', rel: kin + ' của ' + name, via, g};
     }
-    return {call: g > -3 ? 'cháu' : DOWN[Math.min(-g, 5)], rel: (d - u === 1 ? 'con' : g > -3 ? 'cháu' : DOWN[Math.min(-g, 5)]) + ' của ' + sib2(a, top, by), via, g};
+    const low = g > -3 ? 'cháu' : DOWN[Math.min(-g, 5)];
+    return {call: low, title: low + (u > 1 ? ' họ' : g === -1 ? ' ruột' : ''), rel: (d - u === 1 ? 'con' : low) + ' của ' + sib2(a, top, by), via, g};
   }
   // người cùng đời với a trên nhánh của b: 'em trai', 'anh họ'…
   function sib2(a, top, by) {
@@ -100,6 +103,13 @@
   }
   // vợ / chồng của người mà a gọi là k.call thì a gọi là gì
   const IN = {bác: 'bác', chú: 'thím', cô: 'chú', cậu: 'mợ', dì: 'chú', em: 'em', con: 'con', cháu: 'cháu', chắt: 'chắt', chút: 'chút', chít: 'chít', cụ: 'cụ', kỵ: 'kỵ', tổ: 'tổ'};
+  // tên quan hệ của vợ / chồng người đó: anh rể, chị dâu, em rể, thím, mợ…
+  function inLawTitle(k, male) {
+    const far = / họ$/.test(k.title) ? ' họ' : '', mate = male ? ' rể' : ' dâu';
+    if (k.call === 'anh' || k.call === 'chị') return (male ? 'anh rể' : 'chị dâu') + far;
+    if (['em', 'bác', 'con', 'cháu', 'chắt', 'chút', 'chít'].includes(k.call)) return k.call + mate + far;
+    return ({chú: 'thím', cậu: 'mợ', cô: 'dượng', dì: 'dượng'}[k.call] || (male ? 'chồng' : 'vợ') + ' của ' + k.title) + (/^(chú|cậu|cô|dì)$/.test(k.call) ? far : '');
+  }
   function inLaw(k, b) {
     const male = b.sex !== 'f';
     if (k.call === 'bố' || k.call === 'mẹ') return {call: male ? 'bố (dượng)' : 'mẹ (dì)', rel: male ? 'bố dượng' : 'mẹ kế'};
@@ -110,17 +120,19 @@
   function kin(aId, bId, ix) {
     const {by, spouses, kids} = ix, a = by.get(aId), b = by.get(bId), man = b.sex !== 'f', mate = man ? 'chồng' : 'vợ';
     if (!a || !b || a === b) return null;
-    if (spouses(a.id).includes(b.id)) return {call: man ? 'anh' : 'em', rel: mate};
+    if (spouses(a.id).includes(b.id)) return {call: man ? 'anh' : 'em', title: mate, rel: mate};
     const own = blood(a, b, ix); if (own) return own;
-    for (const x of spouses(b.id).map(id => by.get(id))) { const k = blood(a, x, ix); if (k) { const r = inLaw(k, b); return {...r, rel: r.rel || mate + ' của ' + k.rel, via: k.via}; } }
+    for (const x of spouses(b.id).map(id => by.get(id))) { const k = blood(a, x, ix); if (k) { const r = inLaw(k, b); return {...r, title: k.call === 'bố' || k.call === 'mẹ' ? r.rel : inLawTitle(k, man), rel: r.rel || mate + ' của ' + k.rel, via: k.via}; } }
     for (const s of spouses(a.id).map(id => by.get(id))) {
       const same = spouses(s.id);
-      if (same.includes(b.id)) return {call: same.indexOf(b.id) > same.indexOf(a.id) ? 'em' : man ? 'anh' : 'chị', rel: s.sex === 'f' ? 'cùng vợ' : 'cùng chồng'};
+      if (same.includes(b.id)) return {call: same.indexOf(b.id) > same.indexOf(a.id) ? 'em' : man ? 'anh' : 'chị', title: s.sex === 'f' ? 'chồng cùng vợ' : 'vợ cùng chồng', rel: s.sex === 'f' ? 'cùng vợ' : 'cùng chồng'};
       const of = s.sex === 'f' ? 'vợ' : 'chồng', k = blood(s, b, ix);
-      if (k) return {call: k.call, rel: k.call === 'con' ? 'con riêng của ' + of : k.rel + (/ của | họ/.test(k.rel) ? ', bên ' : ' của ') + of, via: k.via};
-      for (const x of spouses(b.id).map(id => by.get(id))) { const kx = blood(s, x, ix); if (kx) { const r = inLaw(kx, b); return {call: r.call, rel: mate + ' của ' + kx.rel + ', bên ' + of, via: kx.via}; } }
+      // bố vợ, anh vợ, em chồng…; xa hơn thì ghi rõ bên nào
+      const title = !k ? '' : k.call === 'con' ? 'con riêng của ' + of : k.call === 'bố' || k.call === 'mẹ' || / ruột$/.test(k.title) && !k.g ? k.call + ' ' + of : k.title + ' bên ' + of;
+      if (k) return {call: k.call, title, rel: k.call === 'con' ? 'con riêng của ' + of : k.rel + (/ của | họ/.test(k.rel) ? ', bên ' : ' của ') + of, via: k.via};
+      for (const x of spouses(b.id).map(id => by.get(id))) { const kx = blood(s, x, ix); if (kx) { const r = inLaw(kx, b); const pals = kx.g ? '' : man && a.sex !== 'f' && of === 'vợ' ? ', anh em cọc chèo' : !man && a.sex === 'f' && of === 'chồng' ? ', chị em dâu' : ''; return {call: r.call, title: (kx.call === 'bố' || kx.call === 'mẹ' ? r.rel : inLawTitle(kx, man)) + ' bên ' + of, rel: mate + ' của ' + kx.rel + ', bên ' + of + pals, via: kx.via}; } }
     }
-    if (kids(a.id).some(k => spouses(k.id).some(s => by.get(s).parents.includes(b.id)))) return {call: man ? 'ông' : 'bà', rel: 'thông gia (' + (man ? 'bố' : 'mẹ') + ' của con dâu, con rể)'};
+    if (kids(a.id).some(k => spouses(k.id).some(s => by.get(s).parents.includes(b.id)))) return {call: man ? 'ông' : 'bà', title: (man ? 'ông' : 'bà') + ' thông gia', rel: 'thông gia (' + (man ? 'bố' : 'mẹ') + ' của con dâu, con rể)'};
     return null;
   }
   // Tuổi b so với a theo năm âm: số dương = b nhiều tuổi hơn; null = thiếu năm sinh

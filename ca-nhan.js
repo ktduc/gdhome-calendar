@@ -26,15 +26,28 @@
     setTimeout(status, 0, 'saved');
     return kho;
   }
+  function saveFile(copy, date) {
+    const file = new Blob([JSON.stringify(copy, null, 1)], {type: 'application/json'}), url = URL.createObjectURL(file);
+    Object.assign(document.createElement('a'), {href: url, download: 'KTD-sao-luu-' + date + '.json'}).click();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    GDHomeShell.toast('Đã tải bản sao, ' + Math.max(1, Math.round(file.size / 1024)) + ' KB.');
+  }
+  // Các bản server tự chép mỗi ngày: bấm 1 ngày là tải bản đó về
+  const dmy = date => date.split('-').reverse().join('/');
+  const copyList = copies => copies.length ? '<details class="kt-copies"><summary>Tự sao lưu mỗi ngày, bản gần nhất ' + dmy(copies[0].date) + '</summary><p class="kt-mute">Giữ 30 bản gần nhất. Bấm vào ngày để tải bản đó về.</p><div class="kt-chips">' +
+    copies.map(c => '<button type="button" class="kt-chip" data-copy="' + esc(c.date) + '">' + dmy(c.date) + '</button>').join('') + '</div></details>' : '';
+  async function copyClick(event) {
+    const b = event.target.closest('[data-copy]'); if (!b) return;
+    b.disabled = true;
+    try { saveFile(await GDHomeShell.api('/api/ca-nhan/sao-luu/' + b.dataset.copy), b.dataset.copy); } catch (error) { GDHomeShell.toast('Chưa tải được: ' + error.message); }
+    b.disabled = false;
+  }
   // Tải dữ liệu mọi danh mục về máy thành 1 tệp
   async function download(pages, button) {
     button.disabled = true;
     try {
       const data = Object.fromEntries(await Promise.all(pages.map(async p => [p.slug, await GDHomeShell.api('/api/ca-nhan/' + p.slug + '/data')])));
-      const file = new Blob([JSON.stringify({format: 'ktd-backup/v1', createdAt: new Date().toISOString(), data}, null, 1)], {type: 'application/json'}), url = URL.createObjectURL(file);
-      Object.assign(document.createElement('a'), {href: url, download: 'KTD-sao-luu-' + new Date().toLocaleDateString('en-CA') + '.json'}).click();
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
-      GDHomeShell.toast('Đã tải bản sao, ' + Math.max(1, Math.round(file.size / 1024)) + ' KB.');
+      saveFile({format: 'ktd-backup/v1', createdAt: new Date().toISOString(), data}, new Date().toLocaleDateString('en-CA'));
     } catch (error) { GDHomeShell.toast('Chưa tải được: ' + error.message); }
     button.disabled = false;
   }
@@ -46,11 +59,11 @@
       document.head.append(Object.assign(document.createElement('style'), {textContent: page.css}));
       main.className = 'kt';
       main.innerHTML = slug ? cats + page.html : cats + '<div class="kt-home"><h1>KTD</h1><p class="kt-mute">Chỉ nick của anh mở được mục này.</p><div class="kt-tiles">' +
-        page.pages.map(p => '<a class="kt-tile" href="/ca-nhan/' + p.slug + '"><span>' + p.icon + '</span><b>' + esc(p.label) + '</b><small>' + esc(p.note) + '</small></a>').join('') + '</div><button type="button" class="kt-btn kt-chip kt-save"><i data-lucide="download"></i>Tải bản sao về máy</button></div>';
+        page.pages.map(p => '<a class="kt-tile" href="/ca-nhan/' + p.slug + '"><span>' + p.icon + '</span><b>' + esc(p.label) + '</b><small>' + esc(p.note) + '</small></a>').join('') + '</div><button type="button" class="kt-btn kt-chip kt-save"><i data-lucide="download"></i>Tải bản sao về máy</button>' + copyList(page.copies) + '</div>';
       if (slug) {
         window.GDHomePrivate = pageStore('/api/ca-nhan/' + slug + '/data', page.data);
         document.body.append(Object.assign(document.createElement('script'), {textContent: page.js}));
-      } else { main.querySelector('.kt-save').onclick = event => download(page.pages, event.currentTarget); GDHomeShell.icons(); }
+      } else { main.querySelector('.kt-save').onclick = event => download(page.pages, event.currentTarget); main.addEventListener('click', copyClick); GDHomeShell.icons(); }
     } catch (error) {
       if (error.status === 401) say('Mục này cần đăng nhập. <a href="/tools">Đăng nhập ở Trang chủ</a>');
       else if (error.status === 404) say('Không có trang này. <a href="/tools">Về Trang chủ</a>');
