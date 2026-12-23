@@ -7759,6 +7759,14 @@ cases['nuoi-con'] = async (page, context) => {
     await own.getByRole('button', {name: 'Kéo thả việc'}).click(); await own.getByRole('button', {name: 'Kéo nhiều ngày'}).click();
     await drag(await mid(), await low(D(0))); if (await box.isVisible()) await box.getByRole('button', {name: 'Đóng'}).click(); await drag(await low(D(1)), await low(D(3))); assert.equal(await box.isVisible(), false); assert.deepEqual(await saw(), [[later(D(2)), later(D(5))]], 'tắt thì không kéo được');
     await own.getByRole('button', {name: 'Kéo thả việc'}).click(); await own.getByRole('button', {name: 'Kéo nhiều ngày'}).click(); await cell(0).click();
+    // chuột phải: ngày -> thêm việc; việc -> dời, nhân đôi, xoá; Esc thì tắt
+    const menu = own.getByRole('menu'), right = async at => { await own.mouse.click(...at, {button: 'right'}); await menu.waitFor(); };
+    await right(await low(D(8))); await own.keyboard.press('Escape'); await menu.waitFor({state: 'detached'});
+    await right(await low(D(8))); await menu.getByRole('menuitem', {name: 'Thêm việc hằng tuần'}).click(); assert.deepEqual([await box.getByLabel('Ngày', {exact: true}).inputValue(), await box.getByLabel('Lặp lại').inputValue()], [later(D(8)), 'w']); await box.getByRole('button', {name: 'Đóng'}).click(); assert.equal(await menu.count(), 0);
+    await right(await mid()); await menu.getByRole('menuitem', {name: 'Dời sang hôm sau'}).click(); assert.deepEqual(await saw(), [[later(D(3)), later(D(6))]], 'menu dời 1 ngày');
+    await right(await mid()); await menu.getByRole('menuitem', {name: 'Nhân đôi'}).click(); await box.getByRole('button', {name: 'Lưu'}).click(); await box.waitFor({state: 'hidden'}); assert.equal((await saw()).length, 2);
+    await right(await mid()); await menu.getByRole('menuitem', {name: 'Xoá'}).click(); await own.locator('dialog.gd-ask').getByRole('button', {name: 'Xoá'}).click(); await own.waitForTimeout(90); assert.equal((await saw()).length, 1);
+    await cell(0).click();
     for (const [width, height] of [[360, 780], [390, 844], [768, 900], [1024, 768], [1280, 800], [1920, 1000], [2560, 1080]]) { await own.setViewportSize({width, height}); await own.waitForTimeout(200); await fits('Lịch ' + width); if (width > 1100) assert.ok((await own.locator('.lc-bar').boundingBox()).height < 70, width + ': thanh trên 1 dòng'); if (width > 860) assert.ok(await own.evaluate(() => { const m = document.querySelector('.kt'); return m.scrollHeight <= m.clientHeight + 1 && !document.querySelector('.is-now .lc-more') && [...document.querySelectorAll('.lc-w')].every(c => c.querySelector('.lc-bars').offsetHeight <= c.offsetHeight + 6); }), width + ': lịch vừa 1 màn hình, tuần này đủ việc'); }
     await own.setViewportSize({width: 1440, height: 900}); await own.locator('.lc-side [data-edit]').click(); await box.getByRole('button', {name: 'Xoá'}).click(); await own.locator('dialog.gd-ask').getByRole('button', {name: 'Xoá'}).click(); await own.locator('.lc-side [data-edit]').waitFor({state: 'detached'});
     // thanh bên ẩn hiện như các trang khác; Tổng quan gộp việc sắp tới
@@ -7831,6 +7839,9 @@ cases['gia-pha'] = async (page, context) => {
     await box.getByLabel('Sinh').fill('1888'); await box.getByRole('button', {name: 'Không lưu'}).click(); await box.waitFor({state: 'hidden'});
     await card('Cháu đích tôn').click();
     assert.equal(await box.getByLabel('Sinh').inputValue(), '');
+    // chọn từ lịch: ghi vào ô chữ; ngày giỗ tự đổi sang âm
+    await box.getByLabel('Đã mất').check(); for (const [name, day] of [['birth', '1990-03-12'], ['gio', '2026-12-28']]) await box.locator('[data-pick=' + name + ']').evaluate((b, day) => { const c = b.previousElementSibling; c.value = day; c.dispatchEvent(new Event('change', {bubbles: true})); }, day);
+    assert.equal(await box.getByLabel('Sinh').inputValue(), '12/3/1990'); assert.equal(await box.getByLabel('Ngày giỗ (âm lịch)').inputValue(), '20/11'); await box.getByLabel('Đã mất').uncheck();
     await box.getByLabel('Sinh').fill('12/3/1990'); await outside(); await box.waitFor({state: 'hidden'});
     await card('sinh 1990').waitFor();
     // ngày dương có ngày âm nhỏ bên dưới; đang sửa dở mà bấm Thêm con thì lưu trước; con thứ tự nhảy số
@@ -7868,6 +7879,9 @@ cases['gia-pha'] = async (page, context) => {
     await own.getByLabel('Quan hệ').selectOption('dau'); await own.getByRole('button', {name: 'Lọc (1)'}).waitFor();
     assert.deepEqual((await own.locator('.gp-table td button').allTextContents()).sort(), ['Bà Cả', 'Bà Hai']);
     await own.getByRole('button', {name: 'Xoá lọc'}).click();
+    // xếp theo ngày mất, ngày giỗ: từ Sơ đồ chọn là sang Danh sách, chỉ kể người đã mất, không theo đời
+    await own.getByRole('button', {name: 'Sơ đồ'}).click(); await own.getByLabel('Sắp xếp', {exact: true}).selectOption('mat'); await own.locator('.gp-table').waitFor();
+    assert.equal(await own.locator('.gp-table tbody tr').count(), await own.locator('.gp-table tbody tr.is-gone').count()); assert.ok(await own.locator('.gp-table tbody tr').count() >= 1);
     await own.getByLabel('Sắp xếp', {exact: true}).selectOption('ten');
     assert.deepEqual((await own.locator('.gp-table td button').allTextContents()).slice(1, 3), ['Bà Cả', 'Bà Hai'], 'xếp theo tên gọi');
     // bấm tiêu đề cột: tăng, bấm lại: giảm; người chưa ghi năm sinh đứng cuối; nhớ khi mở lại

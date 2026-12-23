@@ -34,9 +34,9 @@
     for (let n = num(from); n <= num(to); n++) {
       const day = ymd(n), lunar = lunarOf(day), next = () => lunarOf(ymd(n + 1)), items = [];
       for (const e of src.lich?.events || []) if (falls(e, day, lunar, next)) items.push({kind: 'own', id: e.id, title: e.title, time: e.date === day || e.rep ? e.time : '', place: e.place, note: e.note, date: e.date, end: e.end, first: !e.end || day === e.date || day === from});
-      for (const c of care) if (c.birth ? day > c.birth && falls({rep: 'y', date: c.birth}, day) : c.day === day) items.push({kind: 'care', title: c.title, time: c.time || '', place: c.place || '', note: c.note || '', href: c.href});
+      for (const c of care) if (c.birth ? day > c.birth && falls({rep: 'y', date: c.birth}, day) : c.day === day) items.push({kind: 'care', title: c.title, cake: !!c.birth, time: c.time || '', place: c.place || '', note: c.note || '', href: c.href});
       for (const {p, at} of gio) if (lunarHit(at[0], at[1], lunar, next)) items.push({kind: 'gio', title: 'Giỗ ' + p.name, short: 'Giỗ ' + p.name.split(' ').at(-1), time: '', place: '', note: at.join('/') + ' âm lịch', href: 'gia-pha'});
-      for (const {p, at} of births) if (day > at && falls({rep: 'y', date: at}, day)) items.push({kind: 'sn', title: 'Sinh nhật ' + p.name, short: 'SN ' + p.name.split(' ').at(-1), time: '', place: '', note: 'tròn ' + (day.slice(0, 4) - at.slice(0, 4)) + ' tuổi', href: 'gia-pha'});
+      for (const {p, at} of births) if (day > at && falls({rep: 'y', date: at}, day)) items.push({kind: 'sn', cake: true, title: 'Sinh nhật ' + p.name, short: 'SN ' + p.name.split(' ').at(-1), time: '', place: '', note: 'tròn ' + (day.slice(0, 4) - at.slice(0, 4)) + ' tuổi', href: 'gia-pha'});
       items.sort((a, b) => (a.time || '00') < (b.time || '00') ? -1 : (a.time || '00') > (b.time || '00') ? 1 : 0);
       out.push({day, lunar, holiday: src.holiday?.(day)?.name || '', items, work: tasks.filter(t => t.start <= day && t.end >= day)});
     }

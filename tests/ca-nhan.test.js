@@ -170,6 +170,7 @@ test('Gia phả: lọc và sắp xếp', () => {
   assert.deepEqual(by('ten'), ['An', 'Ánh', 'Bình', 'Đức']);
   assert.deepEqual(by('sinh'), ['Đức', 'Ánh', 'An', 'Bình'], 'chưa ghi năm sinh đứng cuối'); assert.deepEqual(by('tre'), ['An', 'Ánh', 'Đức', 'Bình']);
   assert.deepEqual(by('mat').slice(0, 2), ['An', 'Đức']);
+  assert.deepEqual([P('a', 'A', {death: '3/2/2001'}), P('b', 'B', {death: '2001'}), P('c', 'C'), P('d', 'D', {death: '9/11/2001'})].sort(S.mat[1]).map(p => p.name), ['D', 'A', 'B', 'C'], 'cùng năm thì so tới ngày');
   assert.deepEqual(by('gio'), ['Đức', 'An', 'Bình', 'Ánh'], 'mùng 10/7: giỗ 15/7 tới trước, rồi 20/12, sang năm 2/3; chưa ghi đứng cuối');
   const hit = (f, c = {depth: 1}) => people.filter(p => GP.match(p, f, c)).map(p => p.name.split(' ').at(-1));
   assert.equal(hit({}).length, 4);

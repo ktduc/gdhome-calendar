@@ -82,8 +82,8 @@
   const given = p => p.name.split(' ').at(-1) + ' ' + p.name;   // theo tên gọi, trùng thì theo họ
   // today = ngày âm hôm nay dạng tháng*100+ngày
   const sorts = today => ({doi: ['Thứ bậc trong họ', () => 0], ten: ['Tên A đến Z', (a, b) => given(a).localeCompare(given(b), 'vi')],
-    sinh: ['Lớn tuổi trước', low(p => +yearOf(p.birth))], tre: ['Nhỏ tuổi trước', high(p => +yearOf(p.birth))],
-    mat: ['Mất gần đây trước', high(p => +yearOf(p.death))], gio: ['Ngày giỗ sắp tới', low(p => gioOf(p) && (gioOf(p) - today + 1300) % 1300 + 1)]});
+    sinh: ['Lớn tuổi trước', low(p => day(p.birth))], tre: ['Nhỏ tuổi trước', high(p => day(p.birth))],
+    mat: ['Mất gần đây trước', high(p => day(p.death))], gio: ['Ngày giỗ sắp tới', low(p => gioOf(p) && (gioOf(p) - today + 1300) % 1300 + 1)]});
   // Bấm tiêu đề cột trong Danh sách: giá trị để so của từng cột; để trống thì luôn đứng cuối dù tăng hay giảm
   const day = text => { const w = TINH.when(text); return w ? w.y * 10000 + (w.date ? w.date.m * 100 + w.date.d : 0) : ''; };
   const COLS = {doi: ['Đời', (p, c) => c.depth + 1], ten: ['Họ tên', given], gt: ['Giới tính', p => p.sex === 'f' ? 'Nữ' : 'Nam'], sinh: ['Sinh', p => day(p.birth)], mat: ['Mất', p => day(p.death)],
@@ -119,11 +119,13 @@
     const list = roots(data, ix), by1 = SORTS[sort][1], many = Object.entries(loc).filter(([k, v]) => k !== 'q' && v).length, active = !!(many || loc.q);
     if (go) focus = go;
     if (!person(focus)) focus = '';
-    const trees = list.map(id => { const t = layout(data, id, ix, by1); return {id, ...t, hit: t.cards.filter(c => match(person(c.id), loc, c))}; });
+    // xếp theo ngày mất, ngày giỗ trong Danh sách: chỉ kể người đã mất / có ngày giỗ, không chia theo đời
+    const only = mode === 'ds' && !col && {mat: p => p.gone, gio: gioOf}[sort];
+    const trees = list.map(id => { const t = layout(data, id, ix, by1); return {id, ...t, hit: t.cards.filter(c => match(person(c.id), loc, c) && (!only || only(person(c.id))))}; });
     tree = trees.find(t => t.id === root && (!focus || t.ids.has(focus))) || trees.find(t => focus && t.ids.has(focus)) || trees[0];
     root = tree?.id || '';
     const gens = tree ? Math.max(...tree.cards.map(c => c.depth)) + 1 : 0, off = tree && active ? new Set(tree.hit.map(c => c.id)) : null;
-    $('count').textContent = !tree ? '' : active ? 'Khớp ' + tree.hit.length + ' / ' + tree.cards.length + ' người' : data.people.length + ' người, ' + gens + ' đời';
+    $('count').textContent = !tree ? '' : active || only ? 'Khớp ' + tree.hit.length + ' / ' + tree.cards.length + ' người' : data.people.length + ' người, ' + gens + ' đời';
     $('roots').innerHTML = list.length > 1 ? trees.map(t => '<button type="button" class="kt-chip" data-root="' + t.id + '" aria-pressed="' + (t.id === root) + '">Nhà ' + esc(person(t.id).name) + (active ? ' (' + t.hit.length + ')' : '') + '</button>').join('') : '';
     filter.elements.gen.innerHTML = '<option value="">Tất cả</option>' + Array.from({length: Math.max(gens, +loc.gen || 0)}, (x, i) => '<option value="' + (i + 1) + '">Đời ' + (i + 1) + '</option>').join(''); filter.elements.gen.value = loc.gen || '';
     $('more').textContent = 'Lọc' + (many ? ' (' + many + ')' : ''); $('clear').hidden = !active;
@@ -152,7 +154,7 @@
     const names = ids => esc(ids.map(id => person(id).name).join(', '));
     return '<table class="gp-table"><thead><tr>' + Object.entries(COLS).map(([k, [name]]) => '<th aria-sort="' + (col?.key !== k ? 'none' : col.down ? 'descending' : 'ascending') + '"><button type="button" data-col="' + k + '">' + name + '</button></th>').join('') + '</tr></thead><tbody>' + cards.map(c => {
       const p = person(c.id), sub = [withAge(p), p.gio && 'giỗ ' + p.gio, p.parents.length && 'con ' + p.parents.map(id => person(id).name).join(', ')].filter(Boolean).join(' · ');
-      return '<tr data-id="' + p.id + '"' + ' class="' + (p.id === focus || pick?.includes(p.id) ? 'is-focus' : '') + (p.gone ? ' is-gone' : '') + '"><td>' + (c.depth + 1) + '</td><td><button type="button">' + esc(p.name) + '</button>' + (p.alias ? '<small>' + esc(p.alias) + '</small>' : '') + '<small class="gp-sub">' + esc(sub) + '</small></td><td>' + (p.sex === 'f' ? 'Nữ' : 'Nam') + '</td><td>' + esc(p.birth) + '<small>' + esc([TINH.lunarText(p.birth), !p.gone && ages(p)].filter(Boolean).join(', ')) + '</small>' + '</td><td>' + esc(p.death || (p.gone ? 'đã mất' : '')) + (p.gone && TINH.age(p, now) ? '<small>' + TINH.age(p, now) + ' tuổi</small>' : '') + '</td><td>' + esc(p.gio) + '</td><td>' + names(p.parents) + '</td><td>' + names(ix.spouses(p.id)) + '</td></tr>';
+      return '<tr data-id="' + p.id + '"' + ' class="' + (p.id === focus || pick?.includes(p.id) ? 'is-focus' : '') + (p.gone ? ' is-gone' : '') + (p.sex === 'f' ? ' is-f' : ' is-m') + '"><td>' + (c.depth + 1) + '</td><td><button type="button">' + esc(p.name) + '</button>' + (p.alias ? '<small>' + esc(p.alias) + '</small>' : '') + '<small class="gp-sub">' + esc(sub) + '</small></td><td>' + (p.sex === 'f' ? 'Nữ' : 'Nam') + '</td><td>' + esc(p.birth) + '<small>' + esc([TINH.lunarText(p.birth), !p.gone && ages(p)].filter(Boolean).join(', ')) + '</small>' + '</td><td>' + esc(p.death || (p.gone ? 'đã mất' : '')) + (p.gone && TINH.age(p, now) ? '<small>' + TINH.age(p, now) + ' tuổi</small>' : '') + '</td><td>' + esc(p.gio) + '</td><td>' + names(p.parents) + '</td><td>' + names(ix.spouses(p.id)) + '</td></tr>';
     }).join('') + '</tbody></table>';
   }
   // Tên luôn 1 dòng: chữ hẹp ngang, tên quá dài thì nhỏ dần cho vừa ô
@@ -187,13 +189,14 @@
       (data.people.length > 1 ? chip('data-kin', 'Xưng hô với…') : '') + roots(data, ix).filter(r => r !== root && layout(data, r, ix).ids.has(p.id)).map(r => chip('data-goto="' + r + '"', 'Xem cây nhà ' + esc(person(r).name))).join('') + '</div>' +
       (near.length ? '<div class="gp-near">' + near.map(([name, ids]) => '<span><small>' + name + '</small>' + who(ids) + '</span>').join('') + '</div>' : '');
   }
+  const DAYS = {birth: 'Chọn từ lịch', death: 'Chọn từ lịch', gio: 'Chọn ngày dương, tự đổi sang ngày âm'};
   // Form thêm / sửa 1 người. as = first | child | spouse | parent; bỏ trống = sửa người đang mở
   function form({as, of, sex = 'm'}) {
     const p = as ? {sex, parents: [], rank: as === 'child' ? Math.max(0, ...[of, ix.spouses(of).at(-1)].filter(Boolean).flatMap(ix.kids).map(k => k.seq)) + 1 : ''} : {...person(of)}, base = as && of ? person(of) : null;
     const title = !as ? 'Sửa thông tin' : as === 'first' ? 'Người đầu tiên' : (as === 'child' ? 'Thêm con của ' : as === 'spouse' ? 'Thêm ' + (sex === 'f' ? 'vợ' : 'chồng') + ' của ' : 'Thêm ' + (sex === 'f' ? 'mẹ' : 'cha') + ' của ') + base.name;
     const known = as === 'child' ? of : as ? '' : p.parents[0], mates = known ? ix.spouses(known) : [], chosen = as ? mates.at(-1) : p.parents[1];
     if (!as && p.parents.length) p.rank ||= p.seq;
-    const field = (label, name, extra = '', cls = '') => '<label' + (cls && ' class="' + cls + '"') + '>' + label + '<input name="' + name + '" value="' + esc(p[name] || '') + '" ' + extra + '>' + (name === 'birth' || name === 'death' ? '<small data-lunar="' + name + '"></small>' : '') + '</label>';
+    const field = (label, name, extra = '', cls = '') => '<label' + (cls && ' class="' + cls + '"') + '>' + label + (DAYS[name] ? '<span class="gp-day">' : '') + '<input name="' + name + '" value="' + esc(p[name] || '') + '" ' + extra + '>' + (DAYS[name] ? '<input type="date" tabindex="-1" aria-hidden="true"><button type="button" data-pick="' + name + '" aria-label="Chọn từ lịch" title="' + DAYS[name] + '"><i data-lucide="calendar"></i></button></span>' : '') + (name === 'birth' || name === 'death' ? '<small data-lunar="' + name + '"></small>' : '') + '</label>';
     box.setAttribute('data-no-backdrop-close', ''); box.classList.add('is-form');   // tắt qua leave() để không mất chữ đang gõ
     open('<form>' + close + '<h2 id="gp-name" tabindex="-1">' + esc(title) + '</h2>' + (as ? '' : family(p)) + '<div class="gp-fields' + (mates.length ? ' has-mate' : '') + '">' + field('Họ tên', 'name', 'required maxlength="120" autocomplete="off"', 'is-wide') +
       '<fieldset aria-label="Giới tính">' + [['m', 'Nam'], ['f', 'Nữ']].map(([v, t]) => '<label class="kt-inline"><input type="radio" name="sex" value="' + v + '"' + ((p.sex || 'm') === v ? ' checked' : '') + '>' + t + '</label>').join('') +
@@ -211,6 +214,17 @@
       for (const s of el.querySelectorAll('[data-lunar]')) s.textContent = [TINH.lunarText(live[s.dataset.lunar]), (s.dataset.lunar === 'death') === live.gone && TINH.ageText(live, now)].filter(Boolean).join(', ');
     };
     el.addEventListener('input', hint); hint();
+    // chọn từ lịch: ghi vào ô chữ; ô chữ vẫn gõ được riêng năm khi không nhớ ngày
+    el.addEventListener('click', event => {
+      const b = event.target.closest('[data-pick]'); if (!b) return;
+      event.preventDefault(); const cal = b.previousElementSibling, solar = TINH.solar(cal.previousElementSibling.value); if (solar) cal.value = solar;
+      try { cal.showPicker(); } catch { cal.focus(); }
+    });
+    el.addEventListener('change', event => {
+      const cal = event.target; if (cal.type !== 'date' || !cal.value) return;
+      const text = cal.previousElementSibling, [y, m, d] = cal.value.split('-').map(Number), l = TINH.lunar(d, m, y);
+      text.value = text.name === 'gio' ? l.d + '/' + l.m : d + '/' + m + '/' + y; hint();
+    });
     // thêm mới: chỉ tính chữ đã gõ; sửa: tính mọi thay đổi
     const typed = () => JSON.stringify(as ? [...el.querySelectorAll('input:not([type=radio],[type=checkbox]),textarea')].map(x => x.value) : [...new FormData(el)]), start = typed();
     let after = null;   // việc làm tiếp sau khi lưu xong (thêm con, sang người khác…)
@@ -296,7 +310,7 @@
   // Lọc, sắp xếp, đổi cách xem
   function keep() { try { localStorage.setItem(KEY, JSON.stringify({mode, sort, col})); } catch { /* trình duyệt chặn lưu: lần sau về mặc định */ } }
   function look() {
-    const {sort: by, ...rest} = Object.fromEntries(new FormData(filter)); if (by !== sort) col = null; sort = by; loc = rest;
+    const {sort: by, ...rest} = Object.fromEntries(new FormData(filter)); if (by !== sort) { col = null; if (by === 'mat' || by === 'gio') mode = 'ds'; } sort = by; loc = rest;
     keep(); render();
     const first = Object.values(loc).some(Boolean) && tree?.hit[0];
     if (first && mode === 'cay') center(first.id);
