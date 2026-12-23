@@ -1,0 +1,11 @@
+// Tổng quan KTD: việc riêng 14 ngày tới gộp từ mọi danh mục, và bé đang ở giai đoạn nào
+(() => {
+  const {collect} = window.GDHomeLich, {num, ymd, where, STAGES} = window.GDHomeNuoiCon, {also} = window.GDHomePrivate, esc = GDHomeShell.escape;
+  const today = new Date().toLocaleDateString('en-CA', {timeZone: 'Asia/Ho_Chi_Minh'}), vn = d => d.split('-').reverse().join('/'), due = also['me-bau'].due;
+  const once = d => d.items.filter(x => x.first !== false).map(x => x.end ? {...x, title: x.title + ', đến ' + vn(x.end).slice(0, 5)} : x);   // việc nhiều ngày chỉ kể ngày đầu
+  const days = collect({lich: also.lich, mebau: also['me-bau'], nuoicon: also['nuoi-con'], giapha: also['gia-pha'], holiday: window.getVnHolidayInfo}, today, ymd(num(today) + 13)).map(d => ({...d, items: once(d)})).filter(d => d.items.length || d.holiday);
+  const kids = (also['nuoi-con'].kids.length ? also['nuoi-con'].kids : [{name: '', birth: '', due: ''}]).map(k => ({k, w: where(k, due, today)})).filter(x => x.w);
+  document.getElementById('kt-soon').innerHTML = '<div class="kt-overview"><div class="kt-card"><h2>14 ngày tới</h2>' + (days.length ? '<ul class="kt-days">' + days.map(d => '<li><time>' + (d.day === today ? 'Hôm nay' : vn(d.day).slice(0, 5)) + '<small>âm ' + d.lunar.d + '/' + d.lunar.m + '</small></time><div>' + (d.holiday ? '<div class="kt-mute">' + esc(d.holiday) + '</div>' : '') +
+      d.items.map(x => '<a class="kt-ev is-' + x.kind + '" href="/ktd/' + (x.href || 'lich') + '"><span>' + (x.time ? x.time + ' ' : '') + '<b>' + esc(x.title) + '</b>' + (x.place ? ' <small>' + esc(x.place) + '</small>' : '') + '</span></a>').join('') + '</div></li>').join('') + '</ul>' : '<p class="kt-mute">Chưa có việc riêng nào.</p>') + '<a class="kt-link" href="/ktd/lich">Mở lịch</a></div>' +
+    '<div class="kt-card"><h2>Bé</h2>' + (kids.map(({k, w}) => '<p><b>' + esc(k.name || 'Bé') + ', ' + w.text + '</b></p><p class="kt-mute">' + STAGES[w.i].name + ': ' + STAGES[w.i].sum + '</p><ul>' + STAGES[w.i].care.slice(0, 3).map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>').join('') || '<p class="kt-mute">Nhập ngày dự sinh hoặc ngày sinh để xem bé đang ở giai đoạn nào.</p>') + '<a class="kt-link" href="/ktd/nuoi-con">Mở hành trình</a></div></div>';
+})();

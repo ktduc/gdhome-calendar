@@ -7586,7 +7586,7 @@ cases['ca-nhan'] = async (page, context) => {
   await page.goto('/ca-nhan', {waitUntil: 'domcontentloaded'});
   await page.getByText('Không có trang này').waitFor();
   await page.goto('/tools', {waitUntil: 'networkidle'});
-  assert.equal(await page.locator('a[href="/ca-nhan"]').count(), 0, 'người khác không thấy mục KTD');
+  assert.equal(await page.locator('a[href="/ktd"],a[href="/ca-nhan"]').count(), 0, 'người khác không thấy mục KTD');
   process.env.PRIVATE_EMAILS = 'gd20-fixture@example.test';
   const {child, baseURL} = await googleCatalogueFixture(context);
   delete process.env.PRIVATE_EMAILS;
@@ -7601,13 +7601,13 @@ cases['ca-nhan'] = async (page, context) => {
     const {token, user} = await (await own.request.post('/api/auth/google', {data: {credential: 'gd20-test-credential'}})).json();
     await own.addInitScript(({token, user}) => localStorage.setItem('gdhome_session', JSON.stringify({token, user})), {token, user});
     await own.goto('/tools', {waitUntil: 'domcontentloaded'});
-    await own.locator('#home-private a[href="/ca-nhan"]', {hasText: 'KTD'}).click();
-    // trang KTD: 2 danh mục, thanh danh mục đổi qua lại được
+    await own.locator('#home-private a[href="/ktd"]', {hasText: 'KTD'}).click();
+    // trang KTD: các danh mục, thanh bên chung (điện thoại là dòng tab) đổi qua lại được
     await own.locator('.kt-tile').first().waitFor();
-    assert.deepEqual(await own.locator('.kt-tile b').allTextContents(), ['Sổ nhắc mẹ bầu', 'Cây gia phả']);
+    assert.deepEqual(await own.locator('.kt-tile b').allTextContents(), ['Lịch cá nhân', 'Hành trình nuôi con', 'Sổ nhắc mẹ bầu', 'Cây gia phả']);
     const [saved1] = await Promise.all([own.waitForEvent('download'), own.getByRole('button', {name: 'Tải bản sao về máy'}).click()]);
     assert.match(saved1.suggestedFilename(), /^KTD-sao-luu-\d{4}-\d{2}-\d{2}\.json$/);
-    assert.deepEqual(Object.keys(JSON.parse(await require('node:fs/promises').readFile(await saved1.path(), 'utf8')).data), ['me-bau', 'gia-pha'], 'bản sao có đủ danh mục');
+    assert.deepEqual(Object.keys(JSON.parse(await require('node:fs/promises').readFile(await saved1.path(), 'utf8')).data), ['lich', 'nuoi-con', 'me-bau', 'gia-pha'], 'bản sao có đủ danh mục');
     // danh sách bản sao B2 (giả lập): chọn bản rồi tải về hoặc khôi phục (hỏi lại trước)
     const posts = []; await own.route('**/api/ca-nhan', async route => { const r = await route.fetch(); await route.fulfill({json: {...await r.json(), copies: [{date: '2027-01-02', size: 9}, {date: '2027-01-01', size: 9}]}}); });
     await own.route('**/api/ca-nhan/sao-luu/*', route => { posts.push(route.request().method()); return route.fulfill({json: route.request().method() === 'POST' ? {copies: [{date: '2027-01-02T153000'}, {date: '2027-01-02'}, {date: '2027-01-01'}]} : {format: 'ktd-backup/v1', data: {}}}); });
@@ -7621,11 +7621,12 @@ cases['ca-nhan'] = async (page, context) => {
     assert.match(await own.locator('.kt-copies option').first().textContent(), /15:30, trước khi khôi phục/);
     await own.locator('.kt-tile', {hasText: 'Cây gia phả'}).click();
     await own.getByText('Chưa có ai trong gia phả').waitFor();
-    await own.locator('.kt-cats a', {hasText: 'Sổ nhắc mẹ bầu'}).click();
+    await own.locator('#private-side a', {hasText: 'Hành trình nuôi con'}).click();
+    await own.locator('#private-side a', {hasText: 'Sổ nhắc mẹ bầu'}).click();
     await own.getByText('Chưa có ngày dự sinh').waitFor();
     const saved = () => own.locator('#save-status[data-save-state=saved]').waitFor();
     // cài đặt: ngày sai báo ngay tại ô, kỳ kinh cuối tự cộng 280 ngày
-    await own.locator('.mb-nav a[href="#cai-dat"]').click();
+    await own.locator('#private-side a[href="#cai-dat"]').click();
     await own.getByLabel('Tên mẹ').fill('Mẫu');
     await own.getByLabel('Ngày dự sinh', {exact: true}).fill('2099-01-01');
     await own.getByRole('button', {name: 'Lưu', exact: true}).click();
@@ -7636,7 +7637,7 @@ cases['ca-nhan'] = async (page, context) => {
     await own.getByText('Tuần 30').first().waitFor();
     await own.getByRole('heading', {name: 'Sổ nhắc của mẹ Mẫu'}).waitFor();
     // lời nhắc: gợi ý, thêm tay, đánh dấu xong còn sau khi tải lại
-    await own.locator('.mb-nav a[href="#nhac"]').click();
+    await own.locator('#private-side a[href="#nhac"]').click();
     await own.locator('[data-suggest]').first().click(); await saved();
     await own.locator('[data-suggest]', {hasText: 'Đếm cử động thai'}).click(); await saved();
     const now = await own.evaluate(() => new Date().toTimeString().slice(0, 5));
@@ -7648,24 +7649,24 @@ cases['ca-nhan'] = async (page, context) => {
     assert.match(await own.locator('#mb-rems a').first().getAttribute('href'), /^https:\/\/calendar\.google\.com\/calendar\/render\?action=TEMPLATE.*FREQ%3DDAILY%3BUNTIL/);
     await own.getByRole('button', {name: 'Đã xong'}).click(); await own.locator('#mb-banner').waitFor({state: 'hidden'}); await saved();
     await own.reload({waitUntil: 'domcontentloaded'});
-    await own.locator('.mb-nav a[href="#hom-nay"]').click();
+    await own.locator('#private-side a[href="#hom-nay"]').click();
     assert.equal(await own.locator('#mb-today input:checked').count(), 1, 'đã xong lưu trên server');
     // lịch khám: chép mốc vào form, lưu, hiện ở Hôm nay; xoá có hỏi lại
-    await own.locator('.mb-nav a[href="#lich-kham"]').click();
+    await own.locator('#private-side a[href="#lich-kham"]').click();
     await own.locator('#mb-miles li.is-now [data-mile]').first().click();
     await own.locator('#mb-f-appt [name=place]').fill('Bệnh viện Mẫu');
     await own.getByRole('button', {name: 'Lưu lịch hẹn'}).click(); await saved();
     assert.equal(await own.locator('#mb-f-appt [name=title]').inputValue(), '');
-    await own.locator('.mb-nav a[href="#hom-nay"]').click();
+    await own.locator('#private-side a[href="#hom-nay"]').click();
     await own.locator('#mb-next').getByText('Bệnh viện Mẫu').waitFor();
     await own.goBack(); await own.locator('#mb-appts [data-del]').click();
     await own.locator('dialog.gd-ask').getByRole('button', {name: 'Xoá'}).click(); await saved();
     await own.locator('#mb-appts').getByText('Chưa có lịch hẹn nào').waitFor();
-    await own.locator('.mb-nav a[href="#tranh"]').click();
+    await own.locator('#private-side a[href="#tranh"]').click();
     await own.locator('#mb-f-note [name=t]').fill('Đồ mặn'); await own.locator('#mb-f-note button').click();
     await own.locator('#mb-avoid').getByText('Đồ mặn').waitFor(); await saved();
     // server hỏng: báo lỗi, trả dấu tích về như cũ
-    await own.locator('.mb-nav a[href="#hom-nay"]').click();
+    await own.locator('#private-side a[href="#hom-nay"]').click();
     await own.route('**/me-bau/data', route => route.fulfill({status: 500, json: {message: 'thử hỏng'}}));
     await own.locator('#mb-today input:not(:checked)').first().check({force: true}).catch(() => {});
     await own.locator('#save-status[data-save-state=error]').waitFor();
@@ -7674,14 +7675,14 @@ cases['ca-nhan'] = async (page, context) => {
     for (const width of [360, 390, 768, 1280, 1440, 1920, 2560]) {
       await own.setViewportSize({width, height: width < 800 ? 844 : 900});
       for (const tab of ['hom-nay', 'lich-kham', 'nhac', 'tranh', 'cai-dat']) {
-        await own.locator('.mb-nav a[href="#' + tab + '"]').click(); await own.locator('[data-view=' + tab + ']').waitFor();
+        await own.locator('#private-side a[href="#' + tab + '"]').click(); await own.locator('[data-view=' + tab + ']').waitFor();
         assert.ok(await own.evaluate(() => document.documentElement.scrollWidth <= innerWidth), tab + ' ' + width + ': không tràn ngang');
         const small = await own.evaluate(() => [...document.querySelectorAll('.mb :is(a,button,label.mb-task,input:not([type=checkbox]),select)')].filter(e => e.checkVisibility() && e.getBoundingClientRect().height < 43.5).map(e => e.outerHTML.slice(0, 90)));
         assert.deepEqual(small, [], tab + ' ' + width + ': nút phải cao từ 44px');
       }
       // cuộn hết trang thì nút Việc cần làm không che nút nào của trang
-      await own.locator('.mb-nav a[href="#nhac"]').click(); await own.locator('[data-view=nhac]').waitFor();
-      await own.evaluate(() => scrollTo(0, 1e6));
+      await own.locator('#private-side a[href="#nhac"]').click(); await own.locator('[data-view=nhac]').waitFor();
+      await own.evaluate(() => { scrollTo(0, 1e6); document.querySelector('.kt').scrollTo(0, 1e6); });
       assert.equal(await own.evaluate(() => { const t = document.querySelector('.gd-todo-toggle')?.getBoundingClientRect(); return !!t && [...document.querySelectorAll('.mb :is(a,button,input)')].some(e => { const r = e.getBoundingClientRect(); return e.checkVisibility() && r.right > t.left && r.left < t.right && r.bottom > t.top && r.top < t.bottom; }); }), false, width + ': nút Việc cần làm che nút');
     }
     assert.deepEqual(errors, []);
@@ -7691,6 +7692,65 @@ cases['ca-nhan'] = async (page, context) => {
   }
 };
 
+cases['nuoi-con'] = async (page, context) => {
+  // KTD: Hành trình nuôi con + Lịch cá nhân. Đường dẫn cũ tự về /ktd; lịch công việc chỉ đọc
+  process.env.PRIVATE_EMAILS = 'gd20-fixture@example.test';
+  const {child, baseURL} = await googleCatalogueFixture(context);
+  delete process.env.PRIVATE_EMAILS;
+  let own;
+  try {
+    own = await context.browser.newPage({baseURL, viewport: {width: 1440, height: 900}});
+    own.setDefaultTimeout(8000);
+    const errors = [], writes = []; own.on('pageerror', e => errors.push(e.message));
+    await own.route('https://accounts.google.com/**', route => route.abort());
+    const {token, user} = await (await own.request.post('/api/auth/google', {data: {credential: 'gd20-test-credential'}})).json();
+    await own.addInitScript(({token, user}) => localStorage.setItem('gdhome_session', JSON.stringify({token, user})), {token, user});
+    const today = await own.evaluate(() => new Date().toLocaleDateString('en-CA', {timeZone: 'Asia/Ho_Chi_Minh'})), later = n => new Date(Date.parse(today) + n * 864e5).toISOString().slice(0, 10), saved = () => own.locator('#save-status[data-save-state=saved]').waitFor();
+    await own.route('**/api/schedule', route => { if (route.request().method() !== 'GET') writes.push(route.request().method()); return route.fulfill({json: {data: {calendars: [{id: 'c', name: 'Dự án mẫu', color: '#2e7d32', visible: true}], tasks: [{id: 't', calendarId: 'c', title: 'HSKT <b>mẫu</b>', startDate: today, endDate: later(1)}]}}}); });
+    await own.goto('/ca-nhan/nuoi-con', {waitUntil: 'domcontentloaded'});
+    await own.getByText('Chưa có ngày sinh hoặc ngày dự sinh').waitFor(); assert.equal(new URL(own.url()).pathname, '/ktd/nuoi-con');
+    const nav = name => own.locator('#private-side').getByRole('link', {name, exact: true});
+    // đồ cần mua: tích trước khi nhập tên bé, thêm bé vẫn còn; ghi giá thật; không mua thì trừ khỏi dự toán
+    await nav('Đồ cần mua').click();
+    const item = name => own.locator('.nc-item:visible', {hasText: name});
+    await item('Axit folic').locator('[data-have]').check(); await saved();
+    await item('Axit folic').locator('[data-paid]').fill('320'); await item('Axit folic').locator('[data-paid]').press('Enter'); await saved();
+    await own.locator('#nc-sums').getByText('đã mua 320 nghìn').waitFor();
+    const before = await own.locator('#nc-sums strong').first().textContent();
+    await item('Áo ngực bầu').getByRole('button', {name: 'Không mua'}).click(); await saved(); assert.notEqual(await own.locator('#nc-sums strong').first().textContent(), before);
+    await own.locator('.nc-group[open] [data-new]').click(); await own.locator('#nc-dialog').getByLabel('Tên món').fill('Món <i>riêng</i>'); await own.locator('#nc-dialog').getByLabel('Giá dự kiến, nghìn đồng').fill('1500'); await own.locator('#nc-dialog').getByRole('button', {name: 'Lưu'}).click();
+    await item('Món <i>riêng</i>').getByText('1,5 triệu').waitFor();
+    await nav('Thông tin bé').click(); await own.getByLabel('Tên bé').fill('Bé Mẫu'); await own.locator('#nc-f-kid [name=birth]').fill(later(-61)); await own.getByRole('button', {name: 'Lưu', exact: true}).click();
+    await own.locator('.nc-kid', {hasText: 'Bé Mẫu'}).waitFor();
+    await nav('Theo giai đoạn').click(); await own.locator('#nc-steps .is-now', {hasText: '1 đến 3 tháng'}).waitFor();
+    await nav('Đồ cần mua').click(); await own.locator('.nc-group', {hasText: '3 tháng đầu'}).first().locator('summary').click(); assert.ok(await item('Axit folic').locator('[data-have]').isChecked(), 'dấu tích còn sau khi thêm bé');
+    await nav('Tiêm và khám').click(); await own.locator('.nc-shot:visible', {hasText: 'Viêm gan B sơ sinh'}).getByText('Quá hẹn').waitFor();
+    await own.locator('.nc-shot:visible', {hasText: 'Viêm gan B sơ sinh'}).locator('input').check(); await saved(); await own.locator('.nc-shot:visible', {hasText: 'Viêm gan B sơ sinh'}).getByText('Xong').waitFor();
+    const fits = async (name, height) => { assert.ok(await own.evaluate(() => { const m = document.querySelector('.kt'); return document.documentElement.scrollWidth <= innerWidth && m.scrollWidth <= m.clientWidth; }), name + ': không tràn ngang');
+      const small = await own.evaluate(() => [...document.querySelectorAll('.kt :is(button,select,summary,input:not([type=checkbox]))')].filter(e => e.checkVisibility() && e.getBoundingClientRect().height < 43.5).map(e => e.outerHTML.slice(0, 90))); assert.deepEqual(small, [], name + ': nút cao từ 44px'); };
+    for (const width of [360, 390, 768, 1024, 1280, 1920, 2560]) { await own.setViewportSize({width, height: 900}); for (const view of ['Theo giai đoạn', 'Tiêm và khám', 'Đồ cần mua', 'Thông tin bé']) { await nav(view).click(); await fits(view + ' ' + width); } }
+    // lịch: thêm việc lặp hằng tuần, sửa, tắt nguồn, xem lịch công việc
+    await own.setViewportSize({width: 1440, height: 900}); await nav('Lịch cá nhân').click();
+    await own.locator('.lc-side').getByText('HSKT <b>mẫu</b>').waitFor(); await own.locator('.lc-cell.is-today .is-work').waitFor();
+    await own.getByRole('button', {name: 'Thêm việc'}).click(); const box = own.locator('#lc-dialog');
+    await box.getByLabel('Nội dung').fill('Tập <b>bơi</b>'); await box.getByLabel('Giờ, bỏ trống là cả ngày').fill('06:00'); await box.getByLabel('Lặp lại').selectOption('w'); assert.ok(await box.getByLabel('Đến ngày').isDisabled());
+    await box.getByRole('button', {name: 'Lưu'}).click(); await box.waitFor({state: 'hidden'});
+    await own.locator('.lc-cell.is-today', {hasText: '06:00 Tập <b>bơi</b>'}).waitFor(); await own.locator('#lc-soon').getByText('Tập <b>bơi</b>').first().waitFor();
+    await own.locator('.lc-side [data-edit]').click(); await box.getByLabel('Nội dung').fill('Đi bơi'); await box.getByRole('button', {name: 'Lưu'}).click(); await own.locator('.lc-cell.is-today', {hasText: 'Đi bơi'}).waitFor();
+    await own.getByRole('button', {name: 'Thêm việc'}).click(); await own.mouse.click(20, 700); await box.waitFor({state: 'hidden'});
+    await own.getByLabel('Lịch công việc').uncheck(); assert.equal(await own.locator('.lc .is-work').count(), 0);
+    await own.reload({waitUntil: 'domcontentloaded'}); await own.locator('.lc-cell.is-today', {hasText: 'Đi bơi'}).waitFor(); assert.equal(await own.getByLabel('Lịch công việc').isChecked(), false, 'nhớ nguồn đã tắt'); await own.getByLabel('Lịch công việc').check(); await own.locator('.lc-cell.is-today .is-work').first().waitFor({state: 'attached'});
+    for (const [width, height] of [[360, 780], [390, 844], [768, 900], [1024, 768], [1280, 800], [1920, 1000], [2560, 1080]]) { await own.setViewportSize({width, height}); await own.waitForTimeout(200); await fits('Lịch ' + width); if (width > 860) assert.ok(await own.evaluate(() => { const m = document.querySelector('.kt'); return m.scrollHeight <= m.clientHeight + 1 && [...document.querySelectorAll('.lc-cell')].every(c => c.scrollHeight <= c.clientHeight + 1); }), width + ': lịch vừa 1 màn hình'); }
+    await own.setViewportSize({width: 1440, height: 900}); await own.locator('.lc-side [data-edit]').click(); await box.getByRole('button', {name: 'Xoá'}).click(); await own.locator('dialog.gd-ask').getByRole('button', {name: 'Xoá'}).click(); await own.locator('.lc-side [data-edit]').waitFor({state: 'detached'});
+    // thanh bên ẩn hiện như các trang khác; Tổng quan gộp việc sắp tới
+    await own.locator('#btn-toggle-sidebar').click(); await own.locator('#private-side').waitFor({state: 'hidden'}); await own.locator('#btn-toggle-sidebar').click();
+    await nav('Tổng quan').click(); await own.locator('#kt-soon').getByText('14 ngày tới').waitFor(); await own.locator('#kt-soon').getByText('Bé Mẫu').first().waitFor();
+    assert.deepEqual(writes, [], 'không ghi vào lịch công việc'); assert.deepEqual(errors, []);
+  } finally {
+    await own?.close();
+    if (child.exitCode === null && child.signalCode === null) { const exited = new Promise(resolve => child.once('exit', resolve)); child.kill(); await exited; }
+  }
+};
 cases['gia-pha'] = async (page, context) => {
   // Cây gia phả: nhập từ người đầu tiên, thêm vợ, con, cha; lưu hỏng không mất chữ; sửa, xoá; sơ đồ không đè nút nổi, không tràn trang
   process.env.PRIVATE_EMAILS = 'gd20-fixture@example.test';
@@ -7819,7 +7879,7 @@ cases['gia-pha'] = async (page, context) => {
     for (const width of [360, 390, 768, 1280, 1440, 1920, 2560]) {
       await own.setViewportSize({width, height: width < 800 ? 844 : 900});
       assert.ok(await own.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight + 1), width + ': trang không cuộn, chỉ sơ đồ cuộn');
-      const small = await own.evaluate(() => [...document.querySelectorAll('.kt-cats a,.gp-bar button,.gp-filter :is(button,input:not([type=checkbox]),select,.gp-age)')].filter(e => e.checkVisibility() && e.getBoundingClientRect().height < 43.5).length);
+      const small = await own.evaluate(() => [...document.querySelectorAll((innerWidth > 860 ? '' : '#private-side a,') + '.gp-bar button,.gp-filter :is(button,input:not([type=checkbox]),select,.gp-age)')].filter(e => e.checkVisibility() && e.getBoundingClientRect().height < 43.5).length);
       assert.equal(small, 0, width + ': nút đủ to để chạm');
       await own.getByRole('button', {name: 'Xem cả cây'}).click();
       const inside = await own.evaluate(() => { const v = document.querySelector('.gp-view').getBoundingClientRect(); return [...document.querySelectorAll('.gp-card')].every(e => { const r = e.getBoundingClientRect(); return r.left >= v.left - 1 && r.right <= v.right + 1; }); });

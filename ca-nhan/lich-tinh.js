@@ -1,0 +1,46 @@
+// Gộp lịch: việc cá nhân, khám thai, tiêm khám của bé, ngày giỗ, ngày lễ và lịch công việc (chỉ đọc). Không đụng tới trang nên test được bằng Node; ngày là chuỗi yyyy-mm-dd
+(() => {
+  const node = typeof module === 'object' && module.exports, GP = node ? require('./gia-pha-tinh.js') : window.GDHomeGiaPha, NC = node ? require('./nuoi-con-tinh.js') : window.GDHomeNuoiCon, {num, ymd} = NC;
+  const lastDay = day => { const [y, m] = day.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).getUTCDate(); };
+  const lunarOf = day => { const [y, m, d] = day.split('-').map(Number); return GP.lunar(d, m, y); };
+  // Ngày âm d/m có rơi vào ngày này không; tháng thiếu không có 30 thì tính 29. Tháng nhuận bỏ qua
+  const lunarHit = (d, m, now, next) => !now.leap && now.m === m && (now.d === d || (d === 30 && now.d === 29 && next().d === 1));
+  function falls(e, day, now, next) {
+    if (!e.rep) return day >= e.date && day <= (e.end || e.date);
+    if (day < e.date) return false;
+    const d = +e.date.slice(8), at = +day.slice(8);
+    if (e.rep === 'w') return (num(day) - num(e.date)) % 7 === 0;
+    if (e.rep === 'm') return at === Math.min(d, lastDay(day));
+    if (e.rep === 'y') return day.slice(5, 7) === e.date.slice(5, 7) && at === Math.min(d, lastDay(day));
+    const l = lunarOf(e.date); return lunarHit(l.d, l.m, now, next);
+  }
+  // src = {lich, mebau, nuoicon, giapha, work, holiday(ngày)}; thiếu nguồn nào thì bỏ qua nguồn đó
+  // -> [{day, lunar, holiday, items: [{kind: own | care | gio, id, title, time, place, note}], work: [{title, cal, color, start, end}]}]
+  function collect(src, from, to) {
+    const due = src.mebau?.due || '', kids = src.nuoicon ? (src.nuoicon.kids.length ? src.nuoicon.kids : due ? [{id: 'be1a', name: '', birth: '', due: ''}] : []) : [], care = [];
+    for (const kid of kids) {
+      const who = kid.name && kids.length > 1 ? kid.name + ': ' : '', marks = src.nuoicon.marks[kid.id] || {};
+      for (const p of NC.plan(kid, due)) if (!marks[p.key]) care.push({day: p.from, title: who + p.name, note: p.note, href: 'nuoi-con#tiem-kham'});
+      if (!kid.birth && (kid.due || due)) care.push({day: kid.due || due, title: who + 'Dự sinh', note: '', href: 'nuoi-con'});
+      if (kid.birth) care.push({birth: kid.birth, title: 'Sinh nhật ' + (kid.name || 'bé'), href: 'nuoi-con'});
+    }
+    for (const a of src.mebau?.appts || []) care.push({day: a.date, time: a.time, title: a.title, place: a.place, href: 'me-bau#lich-kham'});
+    const gio = (src.giapha?.people || []).map(p => ({p, at: String(p.gio || '').split('/').map(Number)})).filter(x => x.at[0] && x.at[1]);
+    const hidden = new Set((src.work?.calendars || []).filter(c => c.visible === false).map(c => c.id)), cals = new Map((src.work?.calendars || []).map(c => [c.id, c]));
+    const tasks = (src.work?.tasks || []).filter(t => t.startDate && !hidden.has(t.calendarId)).map(t => ({title: t.title || 'Việc', cal: cals.get(t.calendarId)?.name || '', color: t.color || cals.get(t.calendarId)?.color || '', start: t.startDate, end: t.endDate || t.startDate}));
+    const out = [];
+    for (let n = num(from); n <= num(to); n++) {
+      const day = ymd(n), lunar = lunarOf(day), next = () => lunarOf(ymd(n + 1)), items = [];
+      for (const e of src.lich?.events || []) if (falls(e, day, lunar, next)) items.push({kind: 'own', id: e.id, title: e.title, time: e.date === day || e.rep ? e.time : '', place: e.place, note: e.note, end: e.end, first: !e.end || day === e.date || day === from});
+      for (const c of care) if (c.birth ? day > c.birth && falls({rep: 'y', date: c.birth}, day) : c.day === day) items.push({kind: 'care', title: c.title, time: c.time || '', place: c.place || '', note: c.note || '', href: c.href});
+      for (const {p, at} of gio) if (lunarHit(at[0], at[1], lunar, next)) items.push({kind: 'gio', title: 'Giỗ ' + p.name, time: '', place: '', note: at.join('/') + ' âm lịch', href: 'gia-pha'});
+      items.sort((a, b) => (a.time || '00') < (b.time || '00') ? -1 : (a.time || '00') > (b.time || '00') ? 1 : 0);
+      out.push({day, lunar, holiday: src.holiday?.(day)?.name || '', items, work: tasks.filter(t => t.start <= day && t.end >= day)});
+    }
+    return out;
+  }
+  // Khung tháng: từ thứ Hai của tuần đầu tới Chủ nhật của tuần cuối
+  function monthRange(month) { const a = num(month + '-01'), b = num(month + '-' + String(lastDay(month + '-01')).padStart(2, '0')), w = n => (n + 3) % 7; return [ymd(a - w(a)), ymd(b + 6 - w(b))]; }
+  const api = {collect, monthRange, falls};
+  if (node) module.exports = api; else window.GDHomeLich = api;
+})();

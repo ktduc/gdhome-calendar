@@ -12,6 +12,8 @@ Object.assign(process.env, {DATA_DIR: dir, GIST_TOKEN: '', GOOGLE_CLIENT_ID: 'te
 const {server, initStore, signSession, getStore} = require('../server');
 const SO = require('../ca-nhan/me-bau.js');
 const GP = require('../ca-nhan/gia-pha.js');
+const NC = require('../ca-nhan/nuoi-con-tinh.js');
+const {collect, monthRange} = require('../ca-nhan/lich-tinh.js');
 
 let base;
 const call = async (email, url, body) => {
@@ -22,12 +24,16 @@ const call = async (email, url, body) => {
 };
 test.before(async () => { await initStore(); await new Promise(r => server.listen(0, '127.0.0.1', r)); base = 'http://127.0.0.1:' + server.address().port; });
 test.after(async () => { server.closeAllConnections(); await new Promise(r => server.close(r)); fs.rmSync(dir, {recursive: true, force: true}); });
-const URLS = ['/api/ca-nhan', '/api/ca-nhan/me-bau', '/api/ca-nhan/me-bau/data', '/api/ca-nhan/gia-pha', '/api/ca-nhan/gia-pha/data'];
+const URLS = ['/api/ca-nhan', '/api/ca-nhan/me-bau', '/api/ca-nhan/me-bau/data', '/api/ca-nhan/gia-pha', '/api/ca-nhan/gia-pha/data', '/api/ca-nhan/lich', '/api/ca-nhan/lich/data', '/api/ca-nhan/nuoi-con', '/api/ca-nhan/nuoi-con/data'];
 
 test('Cá nhân: chỉ nick chủ đọc / ghi được, người khác nhận như API không tồn tại', async () => {
   const home = await call('chu@example.com', '/api/ca-nhan');
-  assert.deepEqual(home.json.pages.map(p => p.slug), ['me-bau', 'gia-pha']);
-  for (const {slug} of home.json.pages) { const {json} = await call('chu@example.com', '/api/ca-nhan/' + slug); assert.ok(json.html && json.css && json.js && json.data, slug); }
+  assert.deepEqual(home.json.pages.map(p => p.slug), ['lich', 'nuoi-con', 'me-bau', 'gia-pha']);
+  assert.deepEqual(Object.keys(home.json.also), home.json.pages.map(p => p.slug)); assert.ok(home.json.js);
+  for (const {slug, views, in: top} of home.json.pages) {
+    const {json} = await call('chu@example.com', '/api/ca-nhan/' + slug); assert.ok(json.html && json.css && json.js && json.data, slug);
+    assert.deepEqual([...json.html.matchAll(/data-view="([^"]+)"/g)].map(m => m[1]), views.map(v => v[0]), slug + ': thanh bên khớp các màn'); assert.ok(!top || home.json.pages.some(p => p.slug === top));
+  }
   assert.equal((await call('chu@example.com', '/api/ca-nhan/constructor')).status, 404);
   assert.equal((await call('chu@example.com', '/api/ca-nhan/me-bau/data', {set: {mom: 'Mẫu', due: '2027-05-01', hosp: ''}})).json.due, '2027-05-01');
   for (const url of URLS) {
@@ -45,11 +51,11 @@ test('Cá nhân: chỉ nick chủ đọc / ghi được, người khác nhận n
 });
 
 test('Cá nhân: tệp tải công khai không có nội dung riêng, thư mục ca-nhan không tải thẳng được', async () => {
-  for (const url of ['/ca-nhan', '/ca-nhan/me-bau', '/ca-nhan.js', '/pages.js', '/shell.js', '/home.js']) {
+  for (const url of ['/ktd', '/ktd/me-bau', '/ca-nhan', '/ca-nhan/me-bau', '/ca-nhan.js', '/pages.js', '/shell.js', '/home.js']) {
     const got = await call('', url);
-    assert.equal(got.status, 200, url); assert.ok(!/me-bau|mẹ bầu|dự sinh|thai|gia-pha|gia phả/i.test(got.raw), url + ' lộ nội dung riêng');
+    assert.equal(got.status, 200, url); assert.ok(!/me-bau|mẹ bầu|dự sinh|thai|gia-pha|gia phả|nuoi-con|nuôi con|lịch cá nhân/i.test(got.raw), url + ' lộ nội dung riêng');
   }
-  for (const url of ['/ca-nhan/me-bau.html', '/ca-nhan/me-bau.js', '/ca-nhan/me-bau.css', '/ca-nhan/khung.css', '/ca-nhan/gia-pha.js', '/ca-nhan/gia-pha-data.js', '/ca-nhan/gia-pha-tinh.js', '/ca-nhan/..%2fca-nhan/me-bau.js', '/private-pages.js']) assert.equal((await call('chu@example.com', url)).status, 404, url);
+  for (const url of ['/ca-nhan/me-bau.html', '/ca-nhan/me-bau.js', '/ca-nhan/me-bau.css', '/ca-nhan/khung.css', '/ca-nhan/gia-pha.js', '/ca-nhan/gia-pha-data.js', '/ca-nhan/gia-pha-tinh.js', '/ktd/me-bau.js', '/ca-nhan/nuoi-con.js', '/ca-nhan/nuoi-con-tinh.js', '/ca-nhan/lich.js', '/ca-nhan/trang-chu.js', '/ca-nhan/..%2fca-nhan/me-bau.js', '/private-pages.js']) assert.equal((await call('chu@example.com', url)).status, 404, url);
 });
 
 test('Cá nhân: mặc định chỉ nick anh Đức; không bật đăng nhập Google thì đóng', () => {
@@ -249,4 +255,57 @@ test('KTD: mỗi ngày 1 bản sao trên B2, giữ 30 bản, xoá hẳn bản c�
 test('B2: chữ ký có versionId xếp đúng thứ tự', () => {
   const {signedUrl} = require('../object-storage'), config = {kind: 'b2', endpoint: 'https://s3.example.com', host: 's3.example.com', region: 'r', accessKey: 'a', secretKey: 's', bucket: 'b'};
   const keys = [...new URL(signedUrl('DELETE', 'x', {config, query: {versionId: 'v 1'}})).searchParams.keys()]; assert.deepEqual(keys, ['X-Amz-Algorithm', 'X-Amz-Credential', 'X-Amz-Date', 'X-Amz-Expires', 'X-Amz-SignedHeaders', 'versionId', 'X-Amz-Signature']);
+});
+
+test('Nuôi con: giai đoạn, ngày tiêm khám, dự toán đồ', () => {
+  const keys = [...NC.STAGES.flatMap(s => s.buy.map(b => b[0])), ...NC.SHOTS.map(s => s[0])];
+  assert.equal(new Set(keys).size, keys.length, 'mã không trùng'); assert.ok(keys.every(k => /^[a-z0-9]{2,20}$/.test(k)));
+  for (const s of NC.STAGES) { assert.ok(s.care.length && s.danger.length && s.buy.length, s.id); for (const [k, , need, lo, hi] of s.buy) assert.ok(NC.NEED[need] && lo > 0 && hi >= lo, k); }
+  const born = NC.STAGES.filter(s => s.months); born.forEach((s, i) => i && assert.equal(s.months[0], born[i - 1].months[1], s.id + ': nối liền giai đoạn trước'));
+  assert.equal(NC.addMonths('2026-08-31', 6), '2027-02-28');
+  assert.deepEqual([NC.months('2026-08-31', '2027-02-27'), NC.months('2026-08-31', '2027-02-28')], [5, 6]);
+  const at = (kid, due, day) => { const w = NC.where(kid, due, day); return w && [NC.STAGES[w.i].id, w.text]; };
+  assert.equal(at({}, '', '2026-12-23'), null); assert.deepEqual(at({}, '2027-05-01', '2026-12-23'), ['thai2', 'Tuần 21']);
+  assert.deepEqual(at({birth: '2026-12-23'}, '', '2026-12-23'), ['m0', '0 ngày']); assert.deepEqual(at({birth: '2026-08-31'}, '', '2026-12-23'), ['m3', '3 tháng 23 ngày']);
+  assert.deepEqual(at({birth: '2023-12-23'}, '', '2026-12-23'), ['m36', '3 tuổi']); assert.deepEqual(at({birth: '2000-01-01'}, '', '2026-12-23')[0], 'm156');
+  assert.equal(NC.where({}, '2027-05-01', '2026-12-23').next, '2027-02-06');
+  const plan = Object.fromEntries(NC.plan({birth: '2026-01-31'}, '').map(p => [p.key, p.from]));
+  assert.deepEqual([plan.vgb0, plan.ht1, plan.soi1, plan.jev2, plan.td7], ['2026-01-31', '2026-03-31', '2026-10-31', '2027-02-15', '2033-01-31']);
+  const list = [{key: 'aa', need: 'can', lo: 100, hi: 300}, {key: 'bb', need: 'nen', lo: 50, hi: 60}, {key: 'cc', need: 'can', lo: 9, hi: 9}, {key: 'dd', need: 'tuy', lo: 1, hi: 1}];
+  assert.deepEqual(NC.budget(list, {bb: {s: 'co', p: 55}, cc: {s: 'bo'}}, ['can']), {lo: 100, hi: 300, paid: 55, left: 1, got: 1, all: 2});
+  assert.deepEqual([NC.range(200, 600), NC.range(900, 1200), NC.range(1200, 3600), NC.range(900, 900)], ['200–600 nghìn', '900 nghìn – 1,2 triệu', '1,2–3,6 triệu', '900 nghìn']);
+});
+
+test('Nuôi con và lịch: lưu từng thay đổi, lọc dữ liệu lạ', async () => {
+  const kid = body => call('chu@example.com', '/api/ca-nhan/nuoi-con/data', body), cal = body => call('chu@example.com', '/api/ca-nhan/lich/data', body);
+  await kid({mark: {kid: 'be1a', key: 'folic', s: 'co', p: '320', d: '2026-12-01', la: 1}});
+  let {json} = await kid({kid: {id: 'be1a', name: ' Bé  Mẫu ', birth: '', due: ''}});
+  assert.deepEqual(json.marks, {be1a: {folic: {s: 'co', p: 320, d: '2026-12-01'}}}, 'dấu tích trước khi nhập tên bé vẫn giữ'); assert.equal(json.kids[0].name, 'Bé Mẫu');
+  json = (await kid({item: {id: 'mon1', stage: 'thai1', name: 'Món', need: 'can', price: -5}})).json; assert.equal(json.items[0].price, 0);
+  for (const bad of [{}, {kid: {id: 'be2a', name: ''}}, {kid: {id: 'be2a', name: 'x', birth: 'mai'}}, {mark: {kid: '__proto__', key: 'folic', s: 'co'}}, {mark: {kid: 'be1a', key: 'folic', s: 'la'}}, {item: {id: 'mon2', stage: 'constructor', name: 'x'}}]) assert.equal((await kid(bad)).status, 400, JSON.stringify(bad));
+  assert.equal(({}).folic, undefined);
+  json = (await kid({mark: {kid: 'be1a', key: 'folic', s: ''}})).json; assert.deepEqual(json.marks.be1a, {});
+  json = (await kid({delKid: 'be1a'})).json; assert.deepEqual([json.kids, json.marks, json.items.length], [[], {}, 1]);
+  json = (await cal({event: {id: 'ev01', title: 'Về quê', date: '2026-12-30', end: '2027-01-02', rep: ''}})).json;
+  assert.deepEqual(json.events, [{id: 'ev01', title: 'Về quê', date: '2026-12-30', end: '2027-01-02', time: '', place: '', note: '', rep: ''}]);
+  json = (await cal({event: {id: 'ev01', title: 'Về quê ngoại', date: '2026-12-30', end: '', rep: 'y'}})).json; assert.equal(json.events.length, 1); assert.equal(json.events[0].title, 'Về quê ngoại');
+  for (const bad of [{}, {event: {id: 'ev02', title: '', date: '2026-12-30'}}, {event: {id: 'ev02', title: 'x', date: '2026-02-30'}}, {event: {id: 'ev02', title: 'x', date: '2026-12-30', end: '2026-12-01'}}, {event: {id: '<b>', title: 'x', date: '2026-12-30'}}]) assert.equal((await cal(bad)).status, 400, JSON.stringify(bad));
+  assert.deepEqual((await cal({del: 'ev01'})).json.events, []);
+});
+
+test('Lịch: gộp việc riêng, giỗ, khám tiêm, lịch công việc; lặp đúng ngày', () => {
+  assert.deepEqual(monthRange('2026-12'), ['2026-11-30', '2027-01-03']); assert.deepEqual(monthRange('2027-02'), ['2027-02-01', '2027-02-28']);
+  const ev = (id, date, rep, more) => ({id, title: id, date, end: '', time: '', place: '', note: '', rep, ...more});
+  const on = (event, from, to) => collect({lich: {events: [event]}}, from, to).filter(d => d.items.length).map(d => d.day);
+  assert.deepEqual(on(ev('a', '2026-12-30', '', {end: '2027-01-02'}), '2026-12-28', '2027-01-05'), ['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02']);
+  assert.deepEqual(on(ev('a', '2026-12-23', 'w'), '2026-12-01', '2027-01-07'), ['2026-12-23', '2026-12-30', '2027-01-06']);
+  assert.deepEqual(on(ev('a', '2026-12-31', 'm'), '2027-01-01', '2027-04-30'), ['2027-01-31', '2027-02-28', '2027-03-31', '2027-04-30']);
+  assert.deepEqual(on(ev('a', '2024-02-29', 'y'), '2026-12-01', '2028-03-01'), ['2027-02-28', '2028-02-29']);
+  assert.deepEqual(on(ev('a', '2026-02-17', 'l'), '2026-02-01', '2027-12-31'), ['2026-02-17', '2027-02-06'], 'mùng 1 Tết theo âm lịch');
+  const src = {lich: {events: [ev('Việc', '2026-12-28', '', {time: '18:00'})]}, mebau: {due: '2027-05-01', appts: [{id: 'x', title: 'Khám', date: '2026-12-28', time: '09:00', place: ''}]}, nuoicon: {kids: [], items: [], marks: {be1a: {vgb0: {s: 'xong'}}}}, giapha: {people: [{name: 'Mẫu', gio: '20/11'}, {name: 'Chưa rõ', gio: ''}]},
+    work: {calendars: [{id: 'c', name: 'A', color: '#111111', visible: true}, {id: 'an', visible: false}], tasks: [{title: 'HSKT', calendarId: 'c', startDate: '2026-12-27', endDate: '2026-12-29'}, {title: 'Ẩn', calendarId: 'an', startDate: '2026-12-28'}]}, holiday: d => d === '2026-12-28' ? {name: 'Lễ'} : null};
+  const [d] = collect(src, '2026-12-28', '2026-12-28');
+  assert.deepEqual(d.items.map(x => x.title), ['Giỗ Mẫu', 'Khám', 'Việc']); assert.deepEqual(d.work.map(t => [t.title, t.cal, t.color]), [['HSKT', 'A', '#111111']]); assert.equal(d.holiday, 'Lễ');
+  assert.deepEqual(collect(src, '2027-05-01', '2027-05-01')[0].items.map(x => x.title), ['Lao (BCG)', 'Sàng lọc sơ sinh: máu gót chân, tim, thính lực', 'Dự sinh'], 'mốc đã tích thì thôi');
+  assert.deepEqual(collect({giapha: {people: [{name: 'B', gio: '30/11'}]}}, '2026-12-28', '2027-01-31').filter(x => x.items.length).length, 1);
 });

@@ -1,14 +1,15 @@
 // Khung mục KTD (cá nhân): không chứa nội dung riêng, kể cả tên danh mục. Server chỉ trả khi đúng nick chủ (private-pages.js).
 (() => {
   const main = document.getElementById('private-page'), esc = GDHomeShell.escape;
-  const slug = location.pathname.split('/')[2] || '';
+  if (location.pathname.startsWith('/ca-nhan')) history.replaceState(null, '', '/ktd' + location.pathname.slice(8) + location.hash);   // đường dẫn cũ
+  const slug = location.pathname.split('/')[2] || '', side = document.getElementById('private-side');
   const say = html => { main.innerHTML = '<p class="gd-no-access">' + html + '</p>'; };
   // Dữ liệu của trang: gửi lần lượt từng thay đổi; hỏng thì trả màn hình về bản server đang giữ. Trang gắn onchange để vẽ lại
-  function pageStore(url, first) {
+  function pageStore(url, first, also) {
     let saved = first, waiting = 0, queue = Promise.resolve();
     const status = (state, detail) => GDHomeShell.saveStatus(document.getElementById('save-status'), state, detail);
     const kho = {
-      data: structuredClone(first), onchange() {},
+      data: structuredClone(first), also, onchange() {},
       send(op) {
         waiting++; status('saving');
         return queue = queue.then(() => GDHomeShell.api(url, {method: 'POST', body: op})).then(next => { saved = next; return true; }, error => { GDHomeShell.toast('Chưa lưu được: ' + error.message); return false; }).then(ok => {
@@ -56,19 +57,38 @@
     } catch (error) { GDHomeShell.toast('Chưa tải được: ' + error.message); }
     button.disabled = false;
   }
+  // Thanh bên: danh mục, rồi các màn của danh mục đang mở (và của trang con). Điện thoại hiện thành 2 dòng tab
+  function sidebar(pages) {
+    const now = pages.find(p => p.slug === slug), top = now?.in ? pages.find(p => p.slug === now.in) : now;
+    const link = (href, label, icon, on) => '<a href="' + href + '"' + (on ? ' class="is-on" aria-current="page"' : '') + '>' + icon + '<span>' + esc(label) + '</span></a>';
+    const group = (name, links, more = '') => links ? '<details class="sb-collapsible" open' + more + '><summary class="sb-head">' + esc(name) + '</summary><nav class="sb-body sb-nav" aria-label="' + esc(name) + '">' + links + '</nav></details>' : '';
+    const views = p => (p.views || []).map(([id, label, icon]) => link((p === now ? '' : '/ktd/' + p.slug) + '#' + id, label, icon)).join('');
+    side.innerHTML = group('Danh mục KTD', link('/ktd', 'Tổng quan', '<i data-lucide="layout-dashboard"></i>', !slug) + pages.filter(p => !p.in).map(p => link('/ktd/' + p.slug, p.label, p.icon, p === top)).join('')) +
+      (top ? group(top.label, views(top) + pages.filter(p => p.in === top.slug).map(p => link('/ktd/' + p.slug, p.label, p.icon, p === now)).join(''), top === now ? '' : ' data-parent') : '') + (now?.in ? group(now.label, views(now)) : '');
+    const strip = side.querySelector('a.is-on'); strip.parentElement.scrollLeft = strip.offsetLeft - 60;
+  }
+  // Màn theo #mã trên địa chỉ: hiện đúng phần data-view, tô mục trên thanh bên
+  function route() {
+    const views = [...main.querySelectorAll('[data-view]')]; if (!views.length) return;
+    const want = location.hash.slice(1), view = (views.find(v => v.dataset.view === want) || views[0]).dataset.view;
+    for (const v of views) v.hidden = v.dataset.view !== view;
+    side.querySelectorAll('a[href^="#"]').forEach(a => { const on = a.getAttribute('href') === '#' + view; a.classList.toggle('is-on', on); if (on) { a.setAttribute('aria-current', 'page'); if (a.parentElement.scrollWidth > a.parentElement.clientWidth) a.parentElement.scrollLeft = a.offsetLeft - 60; } else a.removeAttribute('aria-current'); });
+    main.scrollTo(0, 0); scrollTo(0, 0);
+  }
+  addEventListener('hashchange', route);
+  const run = js => document.body.append(Object.assign(document.createElement('script'), {textContent: js}));
   async function open() {
     try {
       const page = await GDHomeShell.api('/api/ca-nhan' + (slug ? '/' + encodeURIComponent(slug) : ''));
-      const link = (href, label, on) => '<a href="' + href + '"' + (on ? ' aria-current="page"' : '') + '>' + esc(label) + '</a>';
-      const cats = '<nav class="kt-cats" aria-label="Danh mục KTD">' + link('/ca-nhan', 'KTD', !slug) + page.pages.map(p => link('/ca-nhan/' + p.slug, p.label, p.slug === slug)).join('') + '</nav>';
       document.head.append(Object.assign(document.createElement('style'), {textContent: page.css}));
-      main.className = 'kt';
-      main.innerHTML = slug ? cats + page.html : cats + '<div class="kt-home"><h1>KTD</h1><p class="kt-mute">Chỉ nick của anh mở được mục này.</p><div class="kt-tiles">' +
-        page.pages.map(p => '<a class="kt-tile" href="/ca-nhan/' + p.slug + '"><span>' + p.icon + '</span><b>' + esc(p.label) + '</b><small>' + esc(p.note) + '</small></a>').join('') + '</div><button type="button" class="kt-btn kt-chip kt-save"><i data-lucide="download"></i>Tải bản sao về máy</button>' + copyList(page.copies) + '</div>';
+      main.className = 'gd-app-main kt'; sidebar(page.pages);
+      main.innerHTML = slug ? page.html : '<div class="kt-home"><h1>Tổng quan</h1><p class="kt-mute">Chỉ nick của anh mở được mục này.</p><div id="kt-soon"></div><div class="kt-tiles">' +
+        page.pages.map(p => '<a class="kt-tile" href="/ktd/' + p.slug + '"><span>' + p.icon + '</span><b>' + esc(p.label) + '</b><small>' + esc(p.note) + '</small></a>').join('') + '</div><button type="button" class="kt-btn kt-chip kt-save"><i data-lucide="download"></i>Tải bản sao về máy</button>' + copyList(page.copies) + '</div>';
       if (slug) {
-        window.GDHomePrivate = pageStore('/api/ca-nhan/' + slug + '/data', page.data);
-        document.body.append(Object.assign(document.createElement('script'), {textContent: page.js}));
-      } else { main.querySelector('.kt-save').onclick = event => download(page.pages, event.currentTarget); main.addEventListener('click', copyClick); GDHomeShell.icons(); }
+        window.GDHomePrivate = pageStore('/api/ca-nhan/' + slug + '/data', page.data, page.also);
+        run(page.js); route();
+      } else { window.GDHomePrivate = {also: page.also}; run(page.js); main.querySelector('.kt-save').onclick = event => download(page.pages, event.currentTarget); main.addEventListener('click', copyClick); }
+      GDHomeShell.icons();
     } catch (error) {
       if (error.status === 401) say('Mục này cần đăng nhập. <a href="/tools">Đăng nhập ở Trang chủ</a>');
       else if (error.status === 404) say('Không có trang này. <a href="/tools">Về Trang chủ</a>');

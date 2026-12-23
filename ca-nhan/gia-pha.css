@@ -1,5 +1,6 @@
 /* Cây gia phả: khung sơ đồ cuộn được 2 chiều, thanh trên có dòng họ và phóng to thu nhỏ */
-.gp{display:flex;flex-direction:column;height:calc(100dvh - var(--gd-header-height) - 47px);min-height:420px}
+.gd-app-main.kt:has(.gp){padding:0;overflow:hidden}
+.gp{display:flex;flex-direction:column;height:100%;min-height:420px}
 .gp-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:10px 16px}
 .gp-bar h1{font-size:22px!important}
 .gp-bar .save-status{margin-left:auto}
@@ -93,6 +94,7 @@ html[data-theme=dark] .gp-gen span{color:var(--ink)}
 .gp-foot{display:flex;gap:8px;margin-top:4px}
 .gp-foot .kt-btn:first-child{flex:1}
 @media(max-width:860px){
+  .gp{height:calc(100dvh - var(--gd-header-height) - 47px)}
   .gp-bar{padding:4px 12px;gap:4px 8px}
   .gp-bar h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}   /* tên trang đã có ở thanh danh mục */
   .gp-bar .save-status{width:auto}

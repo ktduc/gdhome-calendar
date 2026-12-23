@@ -169,12 +169,5 @@
     if (await send({set: {mom: f.mom.value, due: f.due.value, hosp: f.hosp.value}})) { settingsTouched = false; f.lmp.value = ''; render(); location.hash = 'hom-nay'; }
   });
 
-  function route() {
-    const views = [...root.querySelectorAll('[data-view]')], want = location.hash.slice(1), view = views.some(v => v.dataset.view === want) ? want : 'hom-nay';
-    for (const v of views) v.hidden = v.dataset.view !== view;
-    root.querySelectorAll('.mb-nav a').forEach(a => a.getAttribute('href') === '#' + view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-    scrollTo(0, 0);
-  }
-  addEventListener('hashchange', route);
-  route(); render();
+  render();
 })();

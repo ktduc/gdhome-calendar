@@ -596,7 +596,7 @@ window.GDHomeShell = (() => {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addTodo); else addTodo();
     api('/api/home').then(data => {
       // Mục KTD (cá nhân): chỉ hiện với nick chủ (server quyết), ở hàng dưới menu, tách khỏi 4 nhóm công việc
-      if (data.privateOwner) document.querySelectorAll('.gd-tools-menu .gd-menu-row > a').forEach(home => home.insertAdjacentHTML('afterend','<a href="/ca-nhan"' + (location.pathname.startsWith('/ca-nhan') ? ' aria-current="page"' : '') + '><span class="gd-menu-glyph">' + TOOL_ICON.heart + '</span>KTD</a>'));
+      if (data.privateOwner) document.querySelectorAll('.gd-tools-menu .gd-menu-row > a').forEach(home => home.insertAdjacentHTML('afterend','<a href="/ktd"' + (/^\/(ktd|ca-nhan)(\/|$)/.test(location.pathname) ? ' aria-current="page"' : '') + '><span class="gd-menu-glyph">' + TOOL_ICON.heart + '</span>KTD</a>'));
       if (!data.rd) return;   // chế độ R&D chỉ cho nick anh Đức (server quyết)
       document.querySelectorAll('.shell-rd-item').forEach(item => { item.hidden = false; });
       new MutationObserver(() => document.querySelectorAll('.shell-rd-item[hidden]').forEach(item => { item.hidden = false; })).observe(document.querySelector('.shell-account') || document.body,{childList:true,subtree:true});

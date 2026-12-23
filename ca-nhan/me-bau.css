@@ -1,11 +1,5 @@
-/* Sổ nhắc mẹ bầu: chữ to, 1 cột trên điện thoại; tab nằm trên (góc dưới dành cho Việc cần làm và R&D). Thẻ, nút, form ở khung.css */
-.mb{display:grid;grid-template-columns:var(--gd-sidebar-width) minmax(0,1fr);min-height:calc(100dvh - var(--gd-header-height))}
-.mb-nav{position:sticky;top:var(--gd-header-height);align-self:start;height:calc(100dvh - var(--gd-header-height));padding:16px 10px;display:grid;gap:4px;align-content:start;background:var(--gd-sidebar-background);border-right:1px solid var(--gd-section-border)}
-.mb-nav a{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 14px;border-radius:12px;color:var(--ink);text-decoration:none;font-weight:500;transition:background .15s}
-.mb-nav svg{width:20px;height:20px;flex:none}
-.mb-nav a:hover{background:color-mix(in srgb,var(--accent) 8%,transparent)}
-.mb-nav a[aria-current]{background:var(--accent);color:var(--on-accent)}
-.mb-body{width:100%;max-width:1240px;margin:0 auto;padding:24px 24px 110px}
+/* Sổ nhắc mẹ bầu: chữ to, 1 cột trên điện thoại; Thẻ, nút, form ở khung.css */
+.mb-body{max-width:1240px;margin:0 auto}
 .mb-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;align-items:start}
 .mb-narrow{max-width:560px}
 .kt-card :is(ul,ol):not(.mb-list,.mb-miles){padding-left:20px}
@@ -59,10 +53,6 @@
 .mb-banner .kt-btn+.kt-btn{background:none;color:inherit;box-shadow:inset 0 0 0 1.5px currentColor}
 @keyframes mb-drop{from{opacity:0;transform:translate(-50%,-14px)}}
 @media(max-width:860px){
-  .mb{display:block}
-  .mb-nav{z-index:20;height:auto;padding:4px 6px;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;border:0;border-bottom:1px solid var(--gd-section-border)}
-  .mb-nav a{flex-direction:column;justify-content:center;gap:2px;min-height:54px;padding:0 2px;font-size:12.5px;white-space:nowrap}
-  .mb-body{padding:16px 14px 120px}
   .mb-cols{grid-template-columns:minmax(0,1fr)}
 }
 @media(max-width:560px){

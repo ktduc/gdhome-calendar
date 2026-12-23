@@ -1,6 +1,7 @@
 // Mục KTD (/ca-nhan): đời tư của anh Đức, chỉ nick chủ mở được (server.js kiểm tra isPrivateOwner trước khi gọi vào đây).
 // ca-nhan.html / ca-nhan.js ai cũng tải được nhưng rỗng; nội dung nằm ở thư mục ca-nhan/ (KHÔNG có trong STATIC_FILES), chỉ trả qua API này.
 // Thêm danh mục: thêm 1 mục vào PRIVATE + 3 tệp ca-nhan/<tên>.html .css .js (kiểu chung ở ca-nhan/khung.css)
+//   views [[mã, tên, icon]]: các màn trên thanh bên, trùng data-view trong .html; in: nằm trong danh mục khác; lib: tệp ghép trước <tên>.js; reads: danh mục được đọc kèm (chỉ xem)
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -8,6 +9,8 @@ const zlib = require('node:zlib');
 const storage = require('./object-storage');
 const {withScheduleWrite} = require('./project-profiles');
 const giaPha = require('./ca-nhan/gia-pha-data');
+const nuoiCon = require('./ca-nhan/nuoi-con-data');
+const lich = require('./ca-nhan/lich-data');
 
 const DIR = path.join(__dirname, 'ca-nhan');
 const DAY = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, TIME = /^([01]\d|2[0-3]):[0-5]\d$/, ID = /^[a-z0-9]{4,20}$/;
@@ -50,11 +53,16 @@ const meBau = {
     return true;
   },
 };
+const LICH_LIB = ['gia-pha-tinh.js', 'nuoi-con-tinh.js', 'lich-tinh.js'];
 const PRIVATE = {
-  'me-bau': {label: 'Sổ nhắc mẹ bầu', note: 'Tuần thai, việc hôm nay, lịch khám, điều cần tránh.', icon: '<i data-lucide="calendar-heart"></i>', ...meBau},
+  'lich': {label: 'Lịch cá nhân', note: 'Việc riêng, ngày giỗ, lịch khám và tiêm, xem kèm lịch công việc.', icon: '<i data-lucide="calendar-days"></i>', lib: LICH_LIB, reads: ['me-bau', 'nuoi-con', 'gia-pha'], ...lich},
+  'nuoi-con': {label: 'Hành trình nuôi con', note: 'Từ lúc bầu đến 18 tuổi: lưu ý, tiêm và khám, đồ cần mua kèm chi phí.', icon: '<i data-lucide="baby"></i>', lib: ['nuoi-con-tinh.js'], reads: ['me-bau'],
+    views: [['giai-doan', 'Theo giai đoạn', '<i data-lucide="route"></i>'], ['tiem-kham', 'Tiêm và khám', '<i data-lucide="syringe"></i>'], ['do-mua', 'Đồ cần mua', '<i data-lucide="shopping-cart"></i>'], ['be', 'Thông tin bé', '<i data-lucide="settings"></i>']], ...nuoiCon},
+  'me-bau': {label: 'Sổ nhắc mẹ bầu', note: 'Tuần thai, việc hôm nay, lịch khám, điều cần tránh.', icon: '<i data-lucide="calendar-heart"></i>', in: 'nuoi-con',
+    views: [['hom-nay', 'Hôm nay', '<i data-lucide="calendar-heart"></i>'], ['lich-kham', 'Lịch khám', '<i data-lucide="clipboard-list"></i>'], ['nhac', 'Nhắc', '<i data-lucide="bell"></i>'], ['tranh', 'Tránh', '<i data-lucide="ban"></i>'], ['cai-dat', 'Cài đặt', '<i data-lucide="settings"></i>']], ...meBau},
   'gia-pha': {label: 'Cây gia phả', note: 'Các đời trong họ, vợ chồng, con cái, ngày giỗ.', icon: '<i data-lucide="network"></i>', lib: ['gia-pha-tinh.js'], ...giaPha},
 };
-const PAGES = Object.entries(PRIVATE).map(([slug, {label, note, icon}]) => ({slug, label, note, icon}));
+const PAGES = Object.entries(PRIVATE).map(([slug, {label, note, icon, in: top = '', views = []}]) => ({slug, label, note, icon, in: top, views}));
 const owner = dataKey => crypto.createHash('sha256').update(String(dataKey)).digest('hex').slice(0, 24);
 const keyFor = (slug, dataKey) => 'ca-nhan-' + slug + '-v1-' + owner(dataKey);
 
@@ -104,12 +112,14 @@ async function backupAll(store, allowed, objects) {
   for (const dataKey of Object.keys(await store.get(COPIES) || {}).filter(allowed)) await backupPrivate(store, dataKey, objects).catch(error => console.error('[KTD] Chưa sao lưu được sang B2:', error.message));
 }
 
-// /api/ca-nhan -> {pages, css, copies}; /api/ca-nhan/sao-luu/<ngày>: GET 1 bản sao, POST khôi phục về bản đó | /api/ca-nhan/<trang> -> {pages, html, css, js, data}; /api/ca-nhan/<trang>/data: GET dữ liệu, POST 1 thay đổi
+// /api/ca-nhan -> {pages, css, js, also, copies}; /api/ca-nhan/sao-luu/<ngày>: GET 1 bản sao, POST khôi phục về bản đó | /api/ca-nhan/<trang> -> {pages, html, css, js, data, also: {danh mục khác: dữ liệu, chỉ xem}}; /api/ca-nhan/<trang>/data: GET dữ liệu, POST 1 thay đổi
 async function handlePrivate(req, res, urlPath, {store, dataKey, readJsonBody, sendJson}) {
   const [slug, part, more] = urlPath.split('/').slice(3).filter(Boolean), read = name => fs.readFile(path.join(DIR, name), 'utf8');
   if (req.method === 'GET') backupPrivate(store, dataKey).catch(error => console.error('[KTD] Chưa sao lưu được sang B2:', error.message));
   const copies = async () => (await copiesOf(store, dataKey)).map(({date, size}) => ({date, size})).reverse();
-  if (!slug && req.method === 'GET') return sendJson(res, 200, {pages: PAGES, css: await read('khung.css'), copies: await copies()});
+  const also = async slugs => Object.fromEntries(await Promise.all(slugs.map(async s => [s, PRIVATE[s].clean(await store.get(keyFor(s, dataKey)))])));
+  const script = async names => (await Promise.all(names.map(read))).join('\n');
+  if (!slug && req.method === 'GET') return sendJson(res, 200, {pages: PAGES, css: await read('khung.css'), js: await script([...LICH_LIB, 'trang-chu.js']), also: await also(Object.keys(PRIVATE)), copies: await copies()});
   if (slug === 'sao-luu' && !more && ['GET', 'POST'].includes(req.method) && (await copies()).some(c => c.date === part)) {
     if (req.method === 'GET') return sendJson(res, 200, await readCopy(dataKey, part));
     try { await restorePrivate(store, dataKey, part); } catch (error) {
@@ -124,8 +134,8 @@ async function handlePrivate(req, res, urlPath, {store, dataKey, readJsonBody, s
   if (req.method === 'GET') {
     const data = page.clean(await store.get(key));
     if (part) return sendJson(res, 200, data);
-    const [frame, html, css, ...js] = await Promise.all(['khung.css', slug + '.html', slug + '.css', ...(page.lib || []), slug + '.js'].map(read));
-    return sendJson(res, 200, {pages: PAGES, html, css: frame + css, js: js.join('\n'), data});
+    const [frame, html, css] = await Promise.all(['khung.css', slug + '.html', slug + '.css'].map(read));
+    return sendJson(res, 200, {pages: PAGES, html, css: frame + css, js: await script([...(page.lib || []), slug + '.js']), data, also: await also(page.reads || [])});
   }
   if (req.method !== 'POST' || !part) return sendJson(res, 405, {success: false, message: 'Phương thức không hỗ trợ'});
   const op = await readJsonBody(req);

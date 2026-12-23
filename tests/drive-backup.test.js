@@ -76,7 +76,7 @@ test('Mục KTD: có trong bản sao, khôi phục được; bản sao cũ khôn
   };
   const tree = keyFor('gia-pha',account), diary = keyFor('me-bau',account);
   const people = [{id:'cu01',name:'Cụ Mẫu',sex:'m',parents:[]}];
-  const full = await save('full.gz',[[tree,{people,couples:[]}],[diary,{mom:'Mẫu'}],[account,{_version:1}]]);
+  const full = await save('full.gz',[[tree,{people,couples:[]}],[diary,{mom:'Mẫu'}],[keyFor('lich',account),{events:[]}],[keyFor('nuoi-con',account),{kids:[]}],[account,{_version:1}]]);
   assert.deepEqual(Object.keys(full.records).filter(k => k.startsWith('ca-nhan/')).sort(),Object.keys(PRIVATE).map(s => 'ca-nhan/'+s).sort(),'đủ mọi danh mục KTD');
   // bản sao cũ và bản sao của người khác: không có mục KTD
   const old = await save('old.gz',[[account,{_version:1,tasks:[{title:'Cũ'}]}]]);

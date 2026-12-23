@@ -1,0 +1,28 @@
+<div class="nc">
+  <div class="kt-top"><h1 id="nc-title">Hành trình nuôi con</h1><div class="kt-chips" id="nc-kids"></div><span id="save-status" class="save-status is-inline" role="status"></span></div>
+  <section data-view="giai-doan" aria-label="Theo giai đoạn">
+    <div class="kt-card nc-now" id="nc-now"></div>
+    <div class="nc-steps" id="nc-steps" role="group" aria-label="Chọn giai đoạn"></div>
+    <div id="nc-stage"></div>
+  </section>
+  <section data-view="tiem-kham" aria-label="Tiêm và khám" hidden>
+    <p class="kt-mute nc-lead" id="nc-shot-lead"></p>
+    <div class="nc-shots" id="nc-shots"></div>
+  </section>
+  <section data-view="do-mua" aria-label="Đồ cần mua" hidden>
+    <div class="nc-sums" id="nc-sums"></div>
+    <div class="nc-tools"><span class="kt-mute">Tính tiền các món</span><div class="kt-chips" id="nc-need"></div></div>
+    <div id="nc-goods"></div>
+    <p class="kt-mute">Giá ước tính theo khoảng thấp đến cao trên thị trường, chỉ để dự trù. Mua thật thì tích “Đã có” và ghi giá thật.</p>
+  </section>
+  <section data-view="be" aria-label="Thông tin bé" hidden>
+    <div class="nc-cols"><div id="nc-list"></div>
+      <form class="kt-card" id="nc-f-kid"><h2 id="nc-kid-head">Thêm bé</h2>
+        <label>Tên bé<input name="name" required maxlength="80" autocomplete="off" placeholder="Chưa đặt tên thì ghi tên ở nhà"></label>
+        <label>Giới tính<select name="sex"><option value="">Chưa biết</option><option value="m">Bé trai</option><option value="f">Bé gái</option></select></label>
+        <div class="kt-row"><label>Ngày sinh<input name="birth" type="date"><small>Chưa sinh thì bỏ trống.</small></label><label>Ngày dự sinh<input name="due" type="date"><small id="nc-due-note"></small></label></div>
+        <div class="kt-chips"><button class="kt-btn">Lưu</button><button type="button" class="kt-chip" data-kid-new hidden>Bỏ sửa</button></div></form></div>
+  </section>
+  <p class="kt-mute">Thông tin tham khảo theo CDC, WHO và lịch tiêm chủng mở rộng. Mỗi bé phát triển một khác, luôn theo bác sĩ và nơi tiêm.</p>
+  <dialog class="shell-dialog kt-dialog" id="nc-dialog" aria-labelledby="nc-dialog-name"></dialog>
+</div>
