@@ -1,10 +1,11 @@
-// Mục Cá nhân (/ca-nhan): đời tư của anh Đức, chỉ nick chủ mở được (server.js kiểm tra isPrivateOwner trước khi gọi vào đây).
+// Mục KTD (/ca-nhan): đời tư của anh Đức, chỉ nick chủ mở được (server.js kiểm tra isPrivateOwner trước khi gọi vào đây).
 // ca-nhan.html / ca-nhan.js ai cũng tải được nhưng rỗng; nội dung nằm ở thư mục ca-nhan/ (KHÔNG có trong STATIC_FILES), chỉ trả qua API này.
-// Thêm trang riêng: thêm 1 mục vào PRIVATE + 3 tệp ca-nhan/<tên>.html .css .js
+// Thêm danh mục: thêm 1 mục vào PRIVATE + 3 tệp ca-nhan/<tên>.html .css .js (kiểu chung ở ca-nhan/khung.css)
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const {withScheduleWrite} = require('./project-profiles');
+const giaPha = require('./ca-nhan/gia-pha-data');
 
 const DIR = path.join(__dirname, 'ca-nhan');
 const DAY = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, TIME = /^([01]\d|2[0-3]):[0-5]\d$/, ID = /^[a-z0-9]{4,20}$/;
@@ -26,7 +27,7 @@ const meBau = {
       out.checks[day] = [...new Set((Array.isArray(doc.checks[day]) ? doc.checks[day] : []).filter(id => ID.test(id)))].slice(0, 60);
     return out;
   },
-  // Mỗi lần sửa chỉ gửi 1 thay đổi, áp lên bản mới nhất: điện thoại và máy tính mở cùng lúc không ghi đè nhau. Trả false = không hợp lệ
+  // Mỗi lần sửa chỉ gửi 1 thay đổi, áp lên bản mới nhất: điện thoại và máy tính mở cùng lúc không ghi đè nhau. Trả true = được; câu báo lỗi hoặc false = không lưu
   apply(doc, op) {
     if (op.set && typeof op.set === 'object') {
       if (op.set.due && !DAY.test(op.set.due)) return false;
@@ -47,26 +48,32 @@ const meBau = {
     return true;
   },
 };
-const PRIVATE = {'me-bau': meBau};
+const PRIVATE = {
+  'me-bau': {label: 'Sổ nhắc mẹ bầu', note: 'Tuần thai, việc hôm nay, lịch khám, điều cần tránh.', icon: '<i data-lucide="calendar-heart"></i>', ...meBau},
+  'gia-pha': {label: 'Cây gia phả', note: 'Các đời trong họ, vợ chồng, con cái, ngày giỗ.', icon: '<i data-lucide="network"></i>', ...giaPha},
+};
+const PAGES = Object.entries(PRIVATE).map(([slug, {label, note, icon}]) => ({slug, label, note, icon}));
 const keyFor = (slug, dataKey) => 'ca-nhan-' + slug + '-v1-' + crypto.createHash('sha256').update(String(dataKey)).digest('hex').slice(0, 24);
 
-// /api/ca-nhan (trang đầu tiên) | /api/ca-nhan/<trang> -> {slug, html, css, js, data}; /api/ca-nhan/<trang>/data: GET dữ liệu, POST 1 thay đổi
+// /api/ca-nhan -> {pages, css} | /api/ca-nhan/<trang> -> {pages, html, css, js, data}; /api/ca-nhan/<trang>/data: GET dữ liệu, POST 1 thay đổi
 async function handlePrivate(req, res, urlPath, {store, dataKey, readJsonBody, sendJson}) {
-  const [slug = Object.keys(PRIVATE)[0], part, more] = urlPath.split('/').slice(3).filter(Boolean);
+  const [slug, part, more] = urlPath.split('/').slice(3).filter(Boolean), read = name => fs.readFile(path.join(DIR, name), 'utf8');
+  if (!slug && req.method === 'GET') return sendJson(res, 200, {pages: PAGES, css: await read('khung.css')});
   const page = Object.hasOwn(PRIVATE, slug) && PRIVATE[slug];
   if (!page || more || (part && part !== 'data')) return sendJson(res, 404, {success: false, message: 'Không có trang này.'});
   const key = keyFor(slug, dataKey);
   if (req.method === 'GET') {
     const data = page.clean(await store.get(key));
     if (part) return sendJson(res, 200, data);
-    const [html, css, js] = await Promise.all(['html', 'css', 'js'].map(ext => fs.readFile(path.join(DIR, slug + '.' + ext), 'utf8')));
-    return sendJson(res, 200, {slug, html, css, js, data});
+    const [frame, html, css, js] = await Promise.all(['khung.css', slug + '.html', slug + '.css', slug + '.js'].map(read));
+    return sendJson(res, 200, {pages: PAGES, html, css: frame + css, js, data});
   }
   if (req.method !== 'POST' || !part) return sendJson(res, 405, {success: false, message: 'Phương thức không hỗ trợ'});
   const op = await readJsonBody(req);
   return withScheduleWrite(key, async () => {
     const doc = page.clean(await store.get(key));
-    if (!op || !page.apply(doc, op)) return sendJson(res, 400, {success: false, message: 'Thông tin chưa đúng hoặc đã đủ số lượng, chưa lưu được.'});
+    const result = op && typeof op === 'object' && page.apply(doc, op);
+    if (result !== true) return sendJson(res, 400, {success: false, message: result || 'Thông tin chưa đúng hoặc đã đủ số lượng.'});
     const next = page.clean(doc);
     await store.put(key, next);
     return sendJson(res, 200, next);

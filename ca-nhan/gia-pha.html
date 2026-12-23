@@ -1,0 +1,14 @@
+<div class="gp">
+  <div class="gp-bar">
+    <h1>Cây gia phả</h1><span class="kt-mute" id="gp-count"></span>
+    <div class="kt-chips" id="gp-roots" role="group" aria-label="Chọn dòng họ"></div>
+    <span id="save-status" class="save-status is-inline" role="status"></span>
+    <div class="gp-zoom" role="group" aria-label="Phóng to, thu nhỏ">
+      <button type="button" class="kt-del" data-zoom="-1" aria-label="Thu nhỏ" title="Thu nhỏ"><i data-lucide="zoom-out"></i></button>
+      <button type="button" class="kt-del" data-zoom="1" aria-label="Phóng to" title="Phóng to"><i data-lucide="zoom-in"></i></button>
+      <button type="button" class="kt-del" data-zoom="0" aria-label="Xem cả cây" title="Xem cả cây"><i data-lucide="maximize"></i></button>
+    </div>
+  </div>
+  <div class="gp-view" id="gp-view" tabindex="0" role="region" aria-label="Sơ đồ gia phả"><div class="gp-stage" id="gp-stage"></div></div>
+  <dialog class="shell-dialog gp-dialog" id="gp-dialog" aria-labelledby="gp-name"></dialog>
+</div>

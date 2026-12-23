@@ -26,8 +26,8 @@
     {path: '/tool-nho', file: 'tool-nho.html', label: 'Tool nhỏ', icon: 'wrench', note: 'Công cụ lặt vặt hằng ngày: bìa 3D, văn bản lưu ý.', api: ['/api/tool-nho']},
     {path: '/ban-ve-tu', file: 'ban-ve-tu.html', label: 'Bản vẽ tủ', icon: 'plan', perm: '/tool-nho', note: 'Công năng tủ bếp, tủ áo, tủ giày theo từng dự án.', api: ['/api/cabinet-plans']},
     {path: '/tools', file: 'tools.html', label: 'Trang chủ', icon: 'home', perm: null},
-    // Cá nhân: chỉ nick chủ, server chặn API (private-pages.js); không khai báo icon / nhóm vì tệp này ai cũng tải được
-    {path: '/ca-nhan', file: 'ca-nhan.html', label: 'Cá nhân', perm: null, prefix: '/ca-nhan/', alias: ['/ca-nhan']},
+    // KTD: mục cá nhân, chỉ nick chủ, server chặn API (private-pages.js); không khai báo icon / nhóm vì tệp này ai cũng tải được
+    {path: '/ca-nhan', file: 'ca-nhan.html', label: 'KTD', perm: null, prefix: '/ca-nhan/', alias: ['/ca-nhan']},
     {path: '/duyet', file: 'duyet.html', label: 'Khách duyệt bảng chốt mã', perm: null, prefix: '/duyet/'},
     {path: '/khao-sat', file: 'khao-sat.html', label: 'Phiếu khảo sát (khách)', perm: null, prefix: '/khao-sat/', pub: true},
     {path: '/bang-trang/xem', file: 'bang-trang.html', label: 'Bảng trắng (link xem)', perm: null, prefix: '/bang-trang/xem/'},

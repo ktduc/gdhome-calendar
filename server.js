@@ -11,7 +11,7 @@
 //   GIST_ID           (tuỳ chọn) ID Gist muốn dùng. Bỏ trống -> server tự tìm / tự tạo Gist tên "GD HOME - du lieu lich tien do".
 //   GOOGLE_CLIENT_ID  Bật Đăng nhập bằng Gmail. Mỗi tài khoản Gmail có dữ liệu riêng.
 //   ALLOWED_EMAILS    (tuỳ chọn) Chỉ cho các email này đăng nhập, cách nhau dấu phẩy. Bỏ trống = ai có Gmail cũng dùng được (dữ liệu riêng từng người).
-//   PRIVATE_EMAILS    (tuỳ chọn) Email được mở mục Cá nhân, cách nhau dấu phẩy. Bỏ trống = chỉ nick anh Đức.
+//   PRIVATE_EMAILS    (tuỳ chọn) Email được mở mục KTD (cá nhân), cách nhau dấu phẩy. Bỏ trống = chỉ nick anh Đức.
 //   SESSION_SECRET    (tuỳ chọn) Khoá ký phiên đăng nhập. Bỏ trống -> tự sinh từ các biến trên.
 //   APP_PASSWORD      Mật khẩu chung (chỉ dùng khi KHÔNG bật đăng nhập Gmail)
 //   BACKUP_DAYS       Số bản sao lưu theo ngày giữ lại trên máy (mặc định 30)
@@ -581,7 +581,7 @@ function resolveDataKey(req) {
   return SHARED_KEY;
 }
 
-// Chủ mục Cá nhân: bắt buộc đăng nhập Google; chạy bằng mật khẩu chung / không đăng nhập thì không biết là ai nên đóng
+// Chủ mục KTD (cá nhân): bắt buộc đăng nhập Google; chạy bằng mật khẩu chung / không đăng nhập thì không biết là ai nên đóng
 const ownsPrivate = dataKey => AUTH_MODE === 'google' && isPrivateOwner(dataKey);
 
 // -------------------------------------------------------------------------
@@ -817,7 +817,7 @@ async function handleApi(req, res, urlPath) {
     sendJson(res, 401, { success: false, message: AUTH_MODE === 'google' ? 'Cần đăng nhập Google' : 'Cần mật khẩu', authMode: AUTH_MODE });
     return;
   }
-  // Mục Cá nhân: người khác (kể cả quản trị khác) nhận đúng câu trả lời như API không tồn tại
+  // Mục KTD (cá nhân): người khác (kể cả quản trị khác) nhận đúng câu trả lời như API không tồn tại
   if (ownsPrivate(dataKey) && (urlPath === '/api/ca-nhan' || urlPath.startsWith('/api/ca-nhan/'))) return handlePrivate(req,res,urlPath,{ store,dataKey,readJsonBody,sendJson });
   if (urlPath === '/api/access') return access.handle(req,res,{ store,email:AUTH_MODE === 'google' ? dataKey : '',readJsonBody,sendJson,pastUsers });
   if (AUTH_MODE === 'google' && access.blockedApi(dataKey,urlPath)) return sendJson(res,403,{ success:false,message:'Tài khoản chưa được cấp quyền dùng mục này.' });

@@ -7582,11 +7582,11 @@ cases['dien-thoai'] = async page => {
 };
 
 cases['ca-nhan'] = async (page, context) => {
-  // Mục Cá nhân: không đăng nhập / nick khác thấy trang rỗng, không có mục trên menu; nick chủ dùng đủ Sổ nhắc, không tràn ngang, tab không đè nút Việc cần làm
+  // Mục KTD (cá nhân): không đăng nhập / nick khác thấy trang rỗng, không có mục trên menu; nick chủ dùng đủ Sổ nhắc, không tràn ngang, tab không đè nút Việc cần làm
   await page.goto('/ca-nhan', {waitUntil: 'domcontentloaded'});
   await page.getByText('Không có trang này').waitFor();
   await page.goto('/tools', {waitUntil: 'networkidle'});
-  assert.equal(await page.locator('a[href="/ca-nhan"]').count(), 0, 'người khác không thấy mục Cá nhân');
+  assert.equal(await page.locator('a[href="/ca-nhan"]').count(), 0, 'người khác không thấy mục KTD');
   process.env.PRIVATE_EMAILS = 'gd20-fixture@example.test';
   const {child, baseURL} = await googleCatalogueFixture(context);
   delete process.env.PRIVATE_EMAILS;
@@ -7601,7 +7601,13 @@ cases['ca-nhan'] = async (page, context) => {
     const {token, user} = await (await own.request.post('/api/auth/google', {data: {credential: 'gd20-test-credential'}})).json();
     await own.addInitScript(({token, user}) => localStorage.setItem('gdhome_session', JSON.stringify({token, user})), {token, user});
     await own.goto('/tools', {waitUntil: 'domcontentloaded'});
-    await own.locator('#home-private a[href="/ca-nhan"]').click();
+    await own.locator('#home-private a[href="/ca-nhan"]', {hasText: 'KTD'}).click();
+    // trang KTD: 2 danh mục, thanh danh mục đổi qua lại được
+    await own.locator('.kt-tile').first().waitFor();
+    assert.deepEqual(await own.locator('.kt-tile b').allTextContents(), ['Sổ nhắc mẹ bầu', 'Cây gia phả']);
+    await own.locator('.kt-tile', {hasText: 'Cây gia phả'}).click();
+    await own.getByText('Chưa có ai trong gia phả').waitFor();
+    await own.locator('.kt-cats a', {hasText: 'Sổ nhắc mẹ bầu'}).click();
     await own.getByText('Chưa có ngày dự sinh').waitFor();
     const saved = () => own.locator('#save-status[data-save-state=saved]').waitFor();
     // cài đặt: ngày sai báo ngay tại ô, kỳ kinh cuối tự cộng 280 ngày
@@ -7663,6 +7669,84 @@ cases['ca-nhan'] = async (page, context) => {
       await own.locator('.mb-nav a[href="#nhac"]').click(); await own.locator('[data-view=nhac]').waitFor();
       await own.evaluate(() => scrollTo(0, 1e6));
       assert.equal(await own.evaluate(() => { const t = document.querySelector('.gd-todo-toggle')?.getBoundingClientRect(); return !!t && [...document.querySelectorAll('.mb :is(a,button,input)')].some(e => { const r = e.getBoundingClientRect(); return e.checkVisibility() && r.right > t.left && r.left < t.right && r.bottom > t.top && r.top < t.bottom; }); }), false, width + ': nút Việc cần làm che nút');
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await own?.close();
+    if (child.exitCode === null && child.signalCode === null) { const exited = new Promise(resolve => child.once('exit', resolve)); child.kill(); await exited; }
+  }
+};
+
+cases['gia-pha'] = async (page, context) => {
+  // Cây gia phả: nhập từ người đầu tiên, thêm vợ, con, cha; lưu hỏng không mất chữ; sửa, xoá; sơ đồ không đè nút nổi, không tràn trang
+  process.env.PRIVATE_EMAILS = 'gd20-fixture@example.test';
+  const {child, baseURL} = await googleCatalogueFixture(context);
+  delete process.env.PRIVATE_EMAILS;
+  let own;
+  try {
+    own = await context.browser.newPage({baseURL, viewport: {width: 390, height: 844}});
+    own.setDefaultTimeout(8000);
+    const errors = []; own.on('pageerror', e => errors.push(e.message));
+    await own.route('https://accounts.google.com/**', route => route.abort());
+    const {token, user} = await (await own.request.post('/api/auth/google', {data: {credential: 'gd20-test-credential'}})).json();
+    await own.addInitScript(({token, user}) => localStorage.setItem('gdhome_session', JSON.stringify({token, user})), {token, user});
+    await own.goto('/ca-nhan/gia-pha', {waitUntil: 'domcontentloaded'});
+    const box = own.locator('#gp-dialog'), card = name => own.locator('.gp-card', {hasText: name});
+    const save = async () => { await box.getByRole('button', {name: 'Lưu', exact: true}).click(); await box.waitFor({state: 'hidden'}); };
+    const add = async (from, what, name, more = async () => {}) => { await card(from).click(); await box.getByRole('button', {name: what, exact: true}).click(); await box.getByLabel('Họ tên').fill(name); await more(); await save(); await card(name).waitFor(); };
+    await own.getByRole('button', {name: 'Thêm người đầu tiên'}).click();
+    await box.getByLabel('Họ tên').fill('Cụ <b>Mẫu</b>');
+    await box.getByLabel('Đã mất').check();
+    await box.getByLabel('Ngày giỗ (âm lịch)').fill('rằm');
+    await box.getByRole('button', {name: 'Lưu', exact: true}).click();
+    await box.getByText('ngày/tháng âm lịch').waitFor();
+    await box.getByLabel('Ngày giỗ (âm lịch)').fill('15/7');
+    // server hỏng: hộp vẫn mở, chữ còn nguyên, bấm lại là được, không thành 2 người
+    await own.route('**/gia-pha/data', route => route.fulfill({status: 500, json: {message: 'thử hỏng'}}));
+    await box.getByRole('button', {name: 'Lưu', exact: true}).click();
+    await own.locator('#save-status[data-save-state=error]').waitFor({state: 'attached'});
+    assert.equal(await box.getByLabel('Họ tên').inputValue(), 'Cụ <b>Mẫu</b>');
+    await own.unroute('**/gia-pha/data');
+    await save();
+    await add('Cụ', 'Thêm vợ', 'Bà Cả');
+    assert.equal(await card('Bà Cả').evaluate(e => e.classList.contains('is-f')), true, 'thêm vợ thì tự chọn Nữ');
+    await add('Cụ', 'Thêm vợ', 'Bà Hai');
+    await add('Cụ', 'Thêm con', 'Con thứ', async () => { await box.getByLabel('Mẹ').selectOption({label: 'Bà Cả'}); await box.getByLabel('Con thứ').fill('2'); });
+    await add('Cụ', 'Thêm con', 'Con trưởng', async () => { await box.getByLabel('Mẹ').selectOption({label: 'Bà Cả'}); await box.getByLabel('Con thứ').fill('1'); });
+    await add('Bà Hai', 'Thêm con', 'Con bà hai');
+    await add('Con trưởng', 'Thêm con', 'Cháu đích tôn');
+    await add('Bà Cả', 'Thêm cha', 'Cụ Ngoại');   // nhà ngoại thành cây thứ hai
+    await own.locator('#gp-roots button').nth(1).waitFor();
+    await own.locator('#gp-roots button', {hasText: 'Cụ <b>'}).click();
+    const at = async name => (await card(name).boundingBox());
+    assert.ok((await at('Con trưởng')).x < (await at('Con thứ')).x, 'con trưởng đứng trước');
+    assert.ok((await at('Cháu đích tôn')).y > (await at('Con trưởng')).y);
+    await own.reload({waitUntil: 'domcontentloaded'});
+    await own.getByText('8 người, 3 đời').waitFor();
+    // xem người, đi theo quan hệ, sửa, xoá
+    await card('Cụ <b>').click();
+    await box.getByText('15/7 âm lịch').waitFor();
+    await box.locator('.gp-who', {hasText: 'Con trưởng'}).click();
+    await box.getByRole('heading', {name: 'Con trưởng'}).waitFor();
+    await box.getByRole('button', {name: 'Xoá Con trưởng'}).click();
+    await own.locator('dialog.gd-ask').getByRole('button', {name: 'Xoá'}).click();
+    await own.getByText('Xoá các con trước').first().waitFor();
+    await box.locator('.gp-who', {hasText: 'Cháu đích tôn'}).click();
+    await box.getByRole('button', {name: 'Sửa thông tin'}).click();
+    await box.getByLabel('Sinh').fill('12/3/1990'); await save();
+    await card('sinh 1990').click();
+    await box.getByRole('button', {name: 'Xoá Cháu đích tôn'}).click();
+    await own.locator('dialog.gd-ask').getByRole('button', {name: 'Xoá'}).click();
+    await card('Cháu đích tôn').waitFor({state: 'detached'}); await box.waitFor({state: 'hidden'});
+    for (const width of [360, 390, 768, 1280, 1440, 1920, 2560]) {
+      await own.setViewportSize({width, height: width < 800 ? 844 : 900});
+      assert.ok(await own.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight + 1), width + ': trang không cuộn, chỉ sơ đồ cuộn');
+      const small = await own.evaluate(() => [...document.querySelectorAll('.kt-cats a,.gp-bar button')].filter(e => e.checkVisibility() && e.getBoundingClientRect().height < 43.5).length);
+      assert.equal(small, 0, width + ': nút đủ to để chạm');
+      await own.getByRole('button', {name: 'Xem cả cây'}).click();
+      const inside = await own.evaluate(() => { const v = document.querySelector('.gp-view').getBoundingClientRect(); return [...document.querySelectorAll('.gp-card')].every(e => { const r = e.getBoundingClientRect(); return r.left >= v.left - 1 && r.right <= v.right + 1; }); });
+      assert.ok(inside, width + ': Xem cả cây thấy đủ mọi người');
+      await own.getByRole('button', {name: 'Phóng to', exact: true}).click();
     }
     assert.deepEqual(errors, []);
   } finally {

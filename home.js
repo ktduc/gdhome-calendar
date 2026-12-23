@@ -64,8 +64,8 @@
     state = data; paintCover();
     if (data.order?.length) arrange(data.order);
     actions.hidden = !data.canEdit;
-    // Mục Cá nhân: khối riêng ngoài #home-tools nên không lẫn vào nhóm công việc và thứ tự ô dùng chung mọi tài khoản
-    if (data.privateOwner) tools.insertAdjacentHTML('afterend','<div class="home-tools" id="home-private"><div class="home-row"><a class="home-tile" href="/ca-nhan"><span class="home-tile-icon">' + GDHomeShell.TOOL_ICON.heart + '</span><strong>Cá nhân</strong><small>Chỉ nick của anh mở được.</small></a></div></div>');
+    // Mục KTD (cá nhân): khối riêng ngoài #home-tools nên không lẫn vào nhóm công việc và thứ tự ô dùng chung mọi tài khoản
+    if (data.privateOwner) tools.insertAdjacentHTML('afterend','<div class="home-tools" id="home-private"><div class="home-row"><a class="home-tile" href="/ca-nhan"><span class="home-tile-icon">' + GDHomeShell.TOOL_ICON.heart + '</span><strong>KTD</strong><small>Chỉ nick của anh mở được.</small></a></div></div>');
   }).catch(() => {});
   actions.onclick = async event => {
     if (event.target.closest('[data-cover-clear]')) return save({cover: ''});

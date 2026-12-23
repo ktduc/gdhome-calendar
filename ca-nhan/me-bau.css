@@ -1,35 +1,21 @@
-/* Sổ nhắc mẹ bầu: chữ to, 1 cột trên điện thoại; tab nằm trên (góc dưới dành cho Việc cần làm và R&D). Màu theo tông chung của web */
-.mb{--accent:var(--gd-primary);--on-accent:#fff;--card:#fff;--ink:var(--gd-ink);--mute:var(--gd-muted);--line:var(--gd-section-border);
-  --soft:color-mix(in srgb,var(--accent) 11%,var(--card));--red:#b3261e;--red-bg:#fdecea;
-  display:grid;grid-template-columns:var(--gd-sidebar-width) minmax(0,1fr);min-height:calc(100dvh - var(--gd-header-height));color:var(--ink);font:16px/1.55 var(--gd-font)}
-html[data-theme=dark] .mb{--accent:var(--gd-tone-accent);--on-accent:#1c1d20;--card:#26272b;--ink:#ececef;--mute:#b4b4bd;--line:#3a3b41;--red:#ff9a92;--red-bg:#3a2224}
-.mb *{box-sizing:border-box;min-width:0}
-.mb [hidden]{display:none!important}
+/* Sổ nhắc mẹ bầu: chữ to, 1 cột trên điện thoại; tab nằm trên (góc dưới dành cho Việc cần làm và R&D). Thẻ, nút, form ở khung.css */
+.mb{display:grid;grid-template-columns:var(--gd-sidebar-width) minmax(0,1fr);min-height:calc(100dvh - var(--gd-header-height))}
 .mb-nav{position:sticky;top:var(--gd-header-height);align-self:start;height:calc(100dvh - var(--gd-header-height));padding:16px 10px;display:grid;gap:4px;align-content:start;background:var(--gd-sidebar-background);border-right:1px solid var(--gd-section-border)}
 .mb-nav a{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 14px;border-radius:12px;color:var(--ink);text-decoration:none;font-weight:500;transition:background .15s}
 .mb-nav svg{width:20px;height:20px;flex:none}
 .mb-nav a:hover{background:color-mix(in srgb,var(--accent) 8%,transparent)}
 .mb-nav a[aria-current]{background:var(--accent);color:var(--on-accent)}
 .mb-body{width:100%;max-width:1240px;margin:0 auto;padding:24px 24px 110px}
-.mb :is(h1,h2,h3,p,ul,ol){margin:0}
-.mb-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
-.mb-top .save-status{flex:none}
-.mb h1{font-size:28px;line-height:1.2;font-weight:700;text-wrap:balance}
-.mb h2{font-size:19px;line-height:1.3;font-weight:700;margin-bottom:10px}
-.mb h3{font-size:15px;font-weight:700;margin:16px 0 4px}
-.mb-card{display:block;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:16px}
 .mb-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;align-items:start}
 .mb-narrow{max-width:560px}
-.mb-mute,.mb small{color:var(--mute);font-size:14px;line-height:1.45}
-.mb-card :is(ul,ol):not(.mb-list,.mb-miles){padding-left:20px}
-.mb-card :is(ul,ol):not(.mb-list,.mb-miles) li{margin:6px 0}
+.kt-card :is(ul,ol):not(.mb-list,.mb-miles){padding-left:20px}
+.kt-card :is(ul,ol):not(.mb-list,.mb-miles) li{margin:6px 0}
 /* vòng tuần thai */
 .mb-hero{display:grid;grid-template-columns:180px minmax(0,1fr);gap:24px;align-items:center;padding:20px}
 #mb-ring{width:100%;display:block}
 .mb-week{font-size:44px;line-height:1.1;font-weight:700;color:var(--accent)}
 .mb-week small{font-size:22px;color:inherit;font-weight:500;white-space:nowrap}
 .mb-hero p{margin-top:8px}
-.mb-pill{display:inline-block;padding:2px 10px;border-radius:99px;background:var(--soft);color:var(--accent);font-size:13px;font-weight:700;white-space:nowrap}
 /* danh sách có giờ */
 .mb-list{list-style:none;padding:0}
 .mb-list li{border-bottom:1px solid var(--line)}
@@ -44,25 +30,6 @@ html[data-theme=dark] .mb{--accent:var(--gd-tone-accent);--on-accent:#1c1d20;--c
 .mb-task input:checked{background:var(--accent)}
 .mb-task input:checked::after{opacity:1}
 .mb-task:has(input:checked)>span{color:var(--mute);text-decoration:line-through}
-/* nút */
-.mb-btn,.mb-chip,.mb-call{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 18px;border:0;border-radius:12px;background:var(--accent);color:var(--on-accent);font:600 15px/1.3 var(--gd-font);cursor:pointer;text-decoration:none;transition:filter .15s}
-.mb :is(.mb-btn,.mb-chip,.mb-call):hover{filter:brightness(1.12)}
-.mb-btn:disabled{opacity:.55;cursor:default}
-.mb-chip{padding:8px 14px;background:var(--soft);color:var(--accent);font-size:14px;white-space:nowrap}
-.mb-chips{display:flex;flex-wrap:wrap;gap:8px}
-.mb-chips .mb-chip{white-space:normal;text-align:left}
-.mb-del{display:grid;place-items:center;flex:none;width:44px;height:44px;border:0;border-radius:12px;background:none;color:var(--mute);cursor:pointer}
-.mb-del:hover{background:var(--red-bg);color:var(--red)}
-.mb-del svg{width:18px;height:18px}
-.mb-link{display:inline-flex;align-items:center;min-height:44px;color:var(--accent);font-weight:600;font-size:15px}
-.mb :is(a,button,input,select):focus-visible{outline:3px solid var(--accent);outline-offset:2px;box-shadow:none}
-/* form */
-.mb label:not(.mb-task){display:block;margin-bottom:12px;font-size:14px;font-weight:600}
-.mb label small{display:block;font-weight:400;margin-top:4px}
-.mb :is(input,select):not([type=checkbox]){display:block;width:100%;min-height:46px;margin-top:4px;padding:8px 12px;border:1px solid color-mix(in srgb,var(--ink) 45%,var(--card));border-radius:10px;background:var(--card);color:var(--ink);font:400 16px var(--gd-font)}
-.mb-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.mb-error{color:var(--red);font-weight:600;font-size:14px;margin-bottom:12px!important}
-.mb-error:empty{display:none}
 /* mốc khám, lịch hẹn */
 .mb-miles{list-style:none;padding:0;margin-top:10px!important}
 .mb-miles li,.mb-appt{display:grid;grid-template-columns:92px minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
@@ -70,7 +37,7 @@ html[data-theme=dark] .mb{--accent:var(--gd-tone-accent);--on-accent:#1c1d20;--c
 .mb-miles .is-now{background:var(--soft);border-radius:12px;border-color:transparent;margin:0 -10px;padding:12px 10px}
 .mb-miles li>b,.mb-appt time{color:var(--accent);width:auto}
 .mb-miles .is-past b{color:var(--mute);font-weight:500}
-.mb-miles .is-now :is(.mb-pill,.mb-chip){background:var(--card)}
+.mb-miles .is-now :is(.kt-pill,.kt-chip){background:var(--card)}
 .mb-miles .is-now+.is-now{margin-top:6px}
 .mb-miles small,.mb-appt small{display:block}
 .mb-appt time small{color:var(--mute);font-weight:500}
@@ -88,19 +55,15 @@ html[data-theme=dark] .mb{--accent:var(--gd-tone-accent);--on-accent:#1c1d20;--c
 .mb-banner{position:fixed;z-index:950;top:calc(var(--gd-header-height) + 10px);left:50%;transform:translateX(-50%);width:min(94vw,520px);padding:18px;border-radius:18px;background:var(--accent);color:var(--on-accent);box-shadow:var(--gd-overlay-shadow);animation:mb-drop .25s ease-out}
 .mb-banner h2{margin-bottom:4px}
 .mb-banner div{display:flex;gap:8px;margin-top:14px}
-.mb-banner .mb-btn{background:var(--card);color:var(--accent)}
-.mb-banner .mb-btn+.mb-btn{background:none;color:inherit;box-shadow:inset 0 0 0 1.5px currentColor}
+.mb-banner .kt-btn{background:var(--card);color:var(--accent)}
+.mb-banner .kt-btn+.kt-btn{background:none;color:inherit;box-shadow:inset 0 0 0 1.5px currentColor}
 @keyframes mb-drop{from{opacity:0;transform:translate(-50%,-14px)}}
-@media(prefers-reduced-motion:reduce){.mb *{animation:none!important;transition:none!important}}
 @media(max-width:860px){
-  .app-header #btn-toggle-sidebar{display:none}   /* chỗ giữ của nút thanh bên: trang này không có, nhường cho tên trang */
   .mb{display:block}
   .mb-nav{z-index:20;height:auto;padding:4px 6px;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;border:0;border-bottom:1px solid var(--gd-section-border)}
   .mb-nav a{flex-direction:column;justify-content:center;gap:2px;min-height:54px;padding:0 2px;font-size:12.5px;white-space:nowrap}
   .mb-body{padding:16px 14px 120px}
-  .mb h1{font-size:24px}.mb-top{margin-bottom:12px}
   .mb-cols{grid-template-columns:minmax(0,1fr)}
-  .mb-card{padding:16px}
 }
 @media(max-width:560px){
   .mb-hero{grid-template-columns:116px minmax(0,1fr);gap:16px;padding:16px}
@@ -111,5 +74,5 @@ html[data-theme=dark] .mb{--accent:var(--gd-tone-accent);--on-accent:#1c1d20;--c
   .mb-appt:not(.is-gone){grid-template-columns:92px minmax(0,1fr)}
   .mb-appt:not(.is-gone) .mb-appt-actions{grid-column:1/-1;justify-content:space-between}
   .mb-line{display:grid;grid-template-columns:46px minmax(0,1fr) 44px;row-gap:0;padding-bottom:10px}
-  .mb-line .mb-chip{grid-row:2;grid-column:2;justify-self:start}
+  .mb-line .kt-chip{grid-row:2;grid-column:2;justify-self:start}
 }
