@@ -45,8 +45,8 @@
 .can-span .lc-ev [data-edge]{display:block}
 .lc.is-drag,.lc.is-drag *{cursor:grabbing!important}
 .lc.is-drag .lc-ev{opacity:.6}
-.lc-ev.is-care{background:var(--kt-care)}.lc-ev.is-gio{background:var(--kt-gio)}
-html:not([data-theme=dark]) .lc-ev:is(.is-care,.is-gio){color:#fff}
+.lc-ev.is-care{background:var(--kt-care)}.lc-ev.is-gio{background:var(--kt-gio)}.lc-ev.is-sn{background:var(--kt-sn)}
+html:not([data-theme=dark]) .lc-ev:is(.is-care,.is-gio,.is-sn){color:#fff}
 .lc-ev.is-work{border-left:4px solid var(--dot,var(--mute));background:color-mix(in srgb,var(--dot,var(--mute)) 14%,var(--card));color:var(--ink);font-weight:400}
 .lc-more{padding:0 6px;color:var(--mute);font-size:12px;line-height:18px}
 .lc-side{overflow:auto;padding:14px 16px 90px;border-left:1px solid var(--line)}
@@ -58,10 +58,14 @@ html:not([data-theme=dark]) .lc-ev:is(.is-care,.is-gio){color:#fff}
 .lc-row{display:block;width:100%;min-height:44px;padding:8px 0 8px 14px;border:0;border-left:4px solid var(--dot,var(--accent));background:none;color:var(--ink);font:400 15px/1.4 var(--gd-font);text-align:left;text-decoration:none;overflow-wrap:anywhere}
 button.lc-row,a.lc-row{cursor:pointer}:is(button,a).lc-row:hover{background:var(--soft)}
 .lc-row small{display:block}
-.lc-row.is-care{--dot:var(--kt-care)}.lc-row.is-gio{--dot:var(--kt-gio)}
+.lc-row.is-care{--dot:var(--kt-care)}.lc-row.is-gio{--dot:var(--kt-gio)}.lc-row.is-sn{--dot:var(--kt-sn)}
 .lc-side h3{color:var(--mute)}
+/* ô hẹp: giỗ, sinh nhật chỉ ghi tên gọi; bấm ngày để xem đủ họ tên */
+.lc-ev b{font-weight:inherit}.lc-ev b+b{display:none}
+@media(max-width:1700px){.lc-ev b:has(+b){display:none}.lc-ev b+b{display:inline}}
 @media(max-width:1700px) and (min-width:861px){.lc-drag span{display:none}}
 @media(max-width:1500px) and (min-width:861px){.lc-bar{gap:8px;padding:10px 12px}.lc-bar h1{min-width:150px;font-size:19px}.lc-go .kt-chip{padding:8px 10px}.lc-bar .save-status{min-width:0;padding-left:8px;padding-right:8px}.lc-bar>.kt-btn{padding:8px 14px;font-size:14px}.lc-show{gap:4px 10px}.kt .lc-show label{font-size:14px}.lc-main{grid-template-columns:minmax(0,1fr) 300px}.lc-ev:not(.is-work){padding:0 4px;font-family:'Roboto Condensed',var(--gd-font);font-size:13px}}
+@media(max-width:1340px) and (min-width:861px){.lc-bar{gap:8px 6px}.lc-bar h1{min-width:138px;font-size:18px}.lc-show{gap:4px 8px}.kt .lc-show label{gap:5px;font-size:13.5px}.lc-go .kt-chip{padding:8px}}
 @media(max-width:1100px) and (min-width:861px){.lc-main{grid-template-columns:minmax(0,1fr) 280px}}
 @media(max-width:860px){
   .gd-app-main.kt:has(.lc){padding:0 0 120px;overflow:visible}

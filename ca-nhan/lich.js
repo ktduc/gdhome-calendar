@@ -1,14 +1,14 @@
 // Màn hình Lịch cá nhân; gộp các nguồn ở lich-tinh.js. Lịch công việc chỉ đọc, không có đường nào ghi ngược lại
 (() => {
   const {collect, bars} = window.GDHomeLich, {num, ymd} = window.GDHomeNuoiCon, {canChi} = window.GDHomeGiaPha, kho = window.GDHomePrivate, {send, also} = kho, esc = GDHomeShell.escape;
-  const $ = id => document.getElementById('lc-' + id), root = document.querySelector('.lc'), box = $('dialog'), SHOW = {care: 'Khám, tiêm', gio: 'Ngày giỗ', work: 'Lịch công việc'}, DOT = {care: 'var(--kt-care)', gio: 'var(--kt-gio)', work: 'var(--mute)'}, REP = {'': 'Không lặp', w: 'Hằng tuần', m: 'Hằng tháng', y: 'Hằng năm, ngày dương', l: 'Hằng năm, ngày âm'};
+  const $ = id => document.getElementById('lc-' + id), root = document.querySelector('.lc'), box = $('dialog'), SHOW = {care: 'Khám, tiêm', gio: 'Giỗ, sinh nhật', work: 'Lịch công việc'}, DOT = {care: 'var(--kt-care)', gio: 'var(--kt-gio)', work: 'var(--mute)'}, REP = {'': 'Không lặp', w: 'Hằng tuần', m: 'Hằng tháng', y: 'Hằng năm, ngày dương', l: 'Hằng năm, ngày âm'};
   const day = () => new Date().toLocaleDateString('en-CA', {timeZone: 'Asia/Ho_Chi_Minh'}), vn = d => d.split('-').reverse().join('/'), week = d => ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'][(num(d) + 4) % 7];
   const uid = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), b => (b % 36).toString(36)).join(''), icon = name => '<i data-lucide="' + name + '"></i>', dot = c => /^#[0-9a-f]{3,8}$/i.test(c) ? ' style="--dot:' + c + '"' : '';
   const KEY = 'ktd-lich-an', KEY_DRAG = 'ktd-lich-keo';   // nguồn đang ẩn, kiểu kéo đang tắt: nhớ theo từng máy
   const g = $('grid'), monday = n => n - (n + 3) % 7, MAX = 44;   // giữ tối đa 44 tuần trong trang, cuộn tới gần mép thì nối thêm 8 tuần
   let today = day(), pick = today, from = monday(num(today)) - 56, weeks = 28, drag = null, dropped = false, off = new Set((localStorage.getItem(KEY_DRAG) || '').split(',')), work = null, workError = '', hide = new Set((localStorage.getItem(KEY) || '').split(',').filter(k => SHOW[k]));
   const src = () => ({lich: kho.data, mebau: also['me-bau'], nuoicon: also['nuoi-con'], giapha: also['gia-pha'], work: hide.has('work') ? null : work, holiday: window.getVnHolidayInfo});
-  const days = (from, to) => collect(src(), from, to).map(d => ({...d, items: d.items.filter(x => !hide.has(x.kind))}));
+  const days = (from, to) => collect(src(), from, to).map(d => ({...d, items: d.items.filter(x => !hide.has(x.kind === 'sn' ? 'gio' : x.kind))}));
   const lunar = l => l.d + '/' + l.m + (l.leap ? ' nhuận' : '');
 
   const once = d => d.items.filter(x => x.first !== false).map(x => x.end ? {...x, title: x.title + ', đến ' + vn(x.end).slice(0, 5)} : x);   // việc nhiều ngày chỉ kể ngày đầu
@@ -25,7 +25,7 @@
     }).join('');
     const line = all.filter(b => b.lane < limit).map(b => {
       const x = b.x, own = x.kind === 'own', name = (x.time ? x.time + ' ' : '') + x.title, rep = own && kho.data.events.find(e => e.id === x.id)?.rep, at = ' style="grid-area:' + (b.lane + 1) + '/' + (b.from + 1) + '/auto/' + (b.to + 2) + (b.work && dot(x.color) ? ';--dot:' + x.color : '') + '"', cls = 'lc-ev is-' + (b.work ? 'work' : x.kind) + (b.begin ? '' : ' is-cont') + (b.done ? '' : ' is-more');
-      return own ? '<button type="button" tabindex="-1" class="' + cls + '"' + at + ' data-edit="' + x.id + '" title="' + esc(name) + '">' + (b.begin && !rep ? '<i data-edge="start"></i>' : '') + esc(name) + (b.done && !rep ? '<i data-edge="end"></i>' : '') + '</button>' : '<span class="' + cls + '"' + at + '>' + esc(name) + '</span>';
+      return own ? '<button type="button" tabindex="-1" class="' + cls + '"' + at + ' data-edit="' + x.id + '" title="' + esc(name) + '">' + (b.begin && !rep ? '<i data-edge="start"></i>' : '') + esc(name) + (b.done && !rep ? '<i data-edge="end"></i>' : '') + '</button>' : '<span class="' + cls + '"' + at + '>' + (x.short ? '<b>' + esc(name) + '</b><b>' + esc(x.short) + '</b>' : esc(name)) + '</span>';
     }).join('') + more.map((n, i) => n ? '<span class="lc-more" style="grid-area:' + (limit + 1) + '/' + (i + 1) + '">+' + n + ' việc nữa</span>' : '').join('');
     return '<div class="lc-w' + (now ? ' is-now' : '') + '" data-week="' + num(list[0].day) + '"><div class="lc-days">' + cells + '</div><div class="lc-bars">' + line + '</div></div>';
   }

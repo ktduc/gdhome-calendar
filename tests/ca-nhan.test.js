@@ -138,7 +138,13 @@ test('Gia phả: xếp cây không đè nhau, mỗi đời 1 hàng, đủ ngư�
   assert.equal(root, top); assert.equal(others.length, 0, 'vợ chưa có cha mẹ không tách thành cây riêng');
   const tree = GP.layout(data, root);
   assert.equal(tree.cards.length, people.length, 'đủ người'); assert.equal(new Set(tree.cards.map(c => c.id)).size, people.length);
-  for (const a of tree.cards) { assert.ok(a.x >= 0 && a.x + 168 <= tree.w && a.y + 76 <= tree.h); for (const b of tree.cards) if (a.id < b.id && a.y === b.y) assert.ok(Math.abs(a.x - b.x) >= 168 + 10, 'hai ô đè nhau'); }
+  for (const a of tree.cards) { assert.ok(a.x >= 0 && a.x + 150 <= tree.w && a.y + 76 <= tree.h); for (const b of tree.cards) if (a.id < b.id && a.y === b.y) assert.ok(Math.abs(a.x - b.x) >= 150 + 10, 'hai ô đè nhau'); }
+  // đường nối của 2 nhà cạnh nhau không chồng lên nhau, không đi xuyên ô
+  const runs = tree.lines.filter(l => !l.couple).map(l => { const [, x1, y0, bus, x2] = /M([\d.]+) ([\d.]+)V([\d.]+)H([\d.]+)/.exec(l.d).map(Number); return {from: x1 + '|' + y0, bus, a: Math.min(x1, x2), b: Math.max(x1, x2)}; });
+  for (const a of runs) for (const b of runs) if (a.from < b.from && a.bus === b.bus) assert.ok(a.b < b.a || b.b < a.a, 'đường nối 2 nhà chồng nhau');
+  // nhánh ngắn lọt vào chỗ trống cạnh nhánh dài: 3 anh em, con giữa không có con, 2 bên có 3 con -> hẹp hơn xếp nối đuôi
+  const P = (id, ...parents) => ({id, name: id, sex: 'm', parents}), slim = GP.layout({people: [P('o'), P('a', 'o'), P('b', 'o'), P('c', 'o'), ...['a', 'c'].flatMap(p => [1, 2, 3].map(i => P(p + i, p)))], couples: []}, 'o'), x = id => slim.cards.find(c => c.id === id).x;
+  assert.ok(slim.w - 80 <= 6 * 150 + 4 * 14 + 24, 'rộng vừa bằng 6 cháu'); assert.equal(x('b') - x('a'), x('c') - x('b'), 'con giữa đứng cách đều'); assert.equal(x('a2'), x('a'));
   for (const p of people) for (const id of p.parents) { const at = k => tree.cards.find(c => c.id === k).depth; assert.equal(at(p.id), at(id) + 1); }
   const ranks = tree.cards.filter(c => people.find(p => p.id === c.id).parents[0] === top).sort((a, b) => a.x - b.x).map(c => people.find(p => p.id === c.id).rank);
   assert.deepEqual(ranks, [...ranks].sort((a, b) => a - b), 'con trưởng đứng trước');
@@ -182,7 +188,7 @@ test('Gia phả: âm lịch Việt Nam, tuổi âm, con thứ tự đánh số',
   assert.equal(T.lunarText('31/2/1990'), 'Năm Canh Ngọ', 'ngày không có thật thì chỉ lấy năm'); assert.equal(T.lunarText('chưa rõ'), '');
   const now = {y: 2026};
   assert.equal(T.ageText({birth: '1990'}, now), '37 tuổi'); assert.equal(T.ageText({birth: '15/1/1990'}, now), '38 tuổi', 'sinh trước Tết tính năm âm cũ');
-  assert.equal(T.ageText({birth: '1905', gone: true, death: '1978'}, now), 'thọ 74'); assert.equal(T.ageText({birth: '1905', gone: true}, now), '');
+  assert.equal(T.ageText({birth: '1905', gone: true, death: '1978'}, now), 'mất năm 74 tuổi'); assert.equal(T.ageText({birth: '1905', gone: true}, now), '');
   const kid = (id, rank, birth) => ({id, name: id, sex: 'm', parents: ['bo'], rank, birth}), {by} = GP.index({people: [{id: 'bo', name: 'Bố', sex: 'm', parents: []}, kid('a', 0), kid('b', 2), kid('c', 0), kid('d', 0, '1950')], couples: []});
   assert.deepEqual(['a', 'b', 'c', 'd'].map(id => by.get(id).seq), [3, 2, 4, 1]);
 });
@@ -310,5 +316,8 @@ test('Lịch: gộp việc riêng, giỗ, khám tiêm, lịch công việc; lặ
   // thanh trong tuần: việc nhiều ngày liền 1 thanh, không đè nhau, việc riêng nằm trên việc công ty
   const wk = bars(collect({lich: {events: [ev('Dài', '2026-12-26', '', {end: '2026-12-29'}), ev('Lẻ', '2026-12-29', ''), ev('Lặp', '2026-12-28', 'w')]}, work: src.work}, '2026-12-28', '2027-01-03'));
   assert.deepEqual(wk.map(b => [b.x.title, b.from, b.to, b.begin, b.done, b.lane]), [['Dài', 0, 1, false, true, 0], ['Lặp', 0, 0, true, true, 1], ['Lẻ', 1, 1, true, true, 1], ['HSKT', 0, 1, false, true, 2]]);
+  // sinh nhật: có đủ ngày tháng năm, còn sống, không trùng bé ở Hành trình nuôi con
+  const born = [{name: 'A', birth: '30/12/1990'}, {name: 'B', birth: '1990'}, {name: 'C', birth: '30/12/1950', gone: true}, {name: 'D', birth: '30/12/2024'}, {name: 'E', birth: '2026-12-30'}];
+  assert.deepEqual(collect({giapha: {people: born}, nuoicon: {kids: [{id: 'k', name: 'D', birth: '2024-12-30', due: ''}], items: [], marks: {}}}, '2026-12-28', '2027-01-03').flatMap(x => x.items.filter(i => i.title.startsWith('Sinh nhật')).map(i => [x.day, i.kind, i.title, i.note])), [['2026-12-30', 'care', 'Sinh nhật D', ''], ['2026-12-30', 'sn', 'Sinh nhật A', 'tròn 36 tuổi']]);
   assert.deepEqual(collect({giapha: {people: [{name: 'B', gio: '30/11'}]}}, '2026-12-28', '2027-01-31').filter(x => x.items.length).length, 1);
 });

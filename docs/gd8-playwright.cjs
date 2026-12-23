@@ -7846,10 +7846,8 @@ cases['gia-pha'] = async (page, context) => {
     await card('Bà Cả').click(); assert.match(await pair.innerText(), /Bà Cả là bà nội của Cháu đích tôn, gọi là bà/);
     await pair.getByRole('button', {name: 'Đổi chỗ'}).click(); assert.match(await pair.innerText(), /^Cháu đích tôn là cháu nội của Bà Cả/);
     await pair.getByRole('button', {name: 'Thoát'}).click(); await pair.waitFor({state: 'hidden'});
-    // tuổi âm: hiện trên ô, nhớ lựa chọn
-    await own.getByRole('button', {name: 'Lọc', exact: true}).click(); await own.getByLabel('Tuổi âm').check();
-    assert.match(await card('Cháu đích tôn').innerText(), /sinh 1990 · \d+ tuổi/);
-    await own.getByRole('button', {name: 'Lọc', exact: true}).click();
+    // tuổi luôn hiện trên ô
+    assert.match(await card('Cháu đích tôn').innerText(), /sinh 1990\s+\d+ tuổi/);
     await card('Cháu đích tôn').click(); await box.getByRole('button', {name: 'Thêm con', exact: true}).click(); await own.keyboard.press('Escape'); await box.waitFor({state: 'hidden'});
     // form mở đủ, không phải cuộn, ở điện thoại và máy tính (cả khi đã mất và có chọn mẹ)
     await card('Con trưởng').click(); await box.getByLabel('Đã mất').check();

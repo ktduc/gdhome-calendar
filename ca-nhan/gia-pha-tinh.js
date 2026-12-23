@@ -34,13 +34,17 @@
     return {d: day - start + 1, m: month, y: year, leap};
   }
   const canChi = y => ['Giáp', 'Ất', 'Bính', 'Đinh', 'Mậu', 'Kỷ', 'Canh', 'Tân', 'Nhâm', 'Quý'][(y + 6) % 10] + ' ' + ['Tý', 'Sửu', 'Dần', 'Mão', 'Thìn', 'Tỵ', 'Ngọ', 'Mùi', 'Thân', 'Dậu', 'Tuất', 'Hợi'][(y + 8) % 12];
+  // 'yyyy-mm-dd' dương lịch nếu gõ đủ ngày tháng năm, không thì ''
+  function solar(text) {
+    const s = String(text || ''), iso = /(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s), vn = /(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})/.exec(s), part = iso ? [iso[3], iso[2], iso[1]] : vn?.slice(1);
+    if (!part) return '';
+    const [d, m, y] = part.map(Number), real = new Date(Date.UTC(y, m - 1, d));
+    return y > 1800 && real.getUTCMonth() === m - 1 && real.getUTCDate() === d ? real.toISOString().slice(0, 10) : '';
+  }
   // Chữ người dùng gõ -> {y, date:{d,m,y,leap} nếu đủ ngày tháng}; chỉ có năm thì coi là năm âm. Không đọc được -> null
   function when(text) {
-    const s = String(text || ''), iso = /(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s), vn = /(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})/.exec(s), part = iso ? [iso[3], iso[2], iso[1]] : vn?.slice(1), year = /\d{4}/.exec(s);
-    if (part) {
-      const [d, m, y] = part.map(Number), real = new Date(Date.UTC(y, m - 1, d));
-      if (y > 1800 && real.getUTCMonth() === m - 1 && real.getUTCDate() === d) { const date = lunar(d, m, y); return {y: date.y, date}; }
-    }
+    const at = solar(text), year = /\d{4}/.exec(text || '');
+    if (at) { const [y, m, d] = at.split('-').map(Number), date = lunar(d, m, y); return {y: date.y, date}; }
     return year && +year[0] > 1000 ? {y: +year[0]} : null;
   }
   // 'Âm: 17/2 Canh Ngọ' | 'Năm Canh Ngọ' | ''
@@ -48,7 +52,7 @@
   const today = (now = new Date()) => { const [y, m, d] = new Intl.DateTimeFormat('en-CA', {timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit'}).format(now).split('-').map(Number); return lunar(d, m, y); };
   // Tuổi âm (tuổi mụ): năm âm hiện tại, hoặc năm mất, trừ năm sinh cộng 1. 0 = chưa đủ thông tin
   function age(p, now) { const a = when(p.birth), b = p.gone ? when(p.death) : now; return a && b && b.y >= a.y ? b.y - a.y + 1 : 0; }
-  const ageText = (p, now) => { const n = age(p, now); return n ? (p.gone ? 'thọ ' + n : n + ' tuổi') : ''; };
+  const ageText = (p, now) => { const n = age(p, now); return n ? (p.gone ? 'mất năm ' + n + ' tuổi' : n + ' tuổi') : ''; };
 
   // Số thứ tự con: đã ghi thì giữ; chưa ghi thì lấy số nhỏ nhất còn trống theo năm sinh rồi thứ tự nhập
   const father = (p, by) => { const up = p.parents.map(id => by.get(id)).filter(Boolean); return up.find(x => x.sex === 'm') || up[0]; };
@@ -138,6 +142,6 @@
   // Tuổi b so với a theo năm âm: số dương = b nhiều tuổi hơn; null = thiếu năm sinh
   const gap = (a, b) => { const x = when(a.birth), y = when(b.birth); return x && y ? x.y - y.y : null; };
 
-  const api = {lunar, canChi, when, lunarText, today, age, ageText, number, kin, gap};
+  const api = {lunar, canChi, solar, when, lunarText, today, age, ageText, number, kin, gap};
   if (typeof module === 'object' && module.exports) module.exports = api; else window.GDHomeGiaPha = api;
 })();

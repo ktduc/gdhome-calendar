@@ -1,7 +1,7 @@
 // Cây gia phả. Phần tính cây (GP) không đụng tới trang nên test được bằng Node
 (() => {
   const TINH = typeof module === 'object' && module.exports ? require('./gia-pha-tinh.js') : window.GDHomeGiaPha;
-  const W = 168, H = 76, GAP = 18, SIB = 30, ROW = 156, PAD = 40;
+  const W = 150, H = 76, GAP = 14, SIB = 14, ROW = 148, PAD = 40;
   const yearOf = s => /\d{4}/.exec(s || '')?.[0] || '';
   function index(data) {
     const by = new Map(data.people.map((p, i) => [p.id, {...p, i}]));
@@ -21,28 +21,46 @@
       const side = k => mates.findIndex(m => k.parents.includes(m));   // -1 = chưa ghi cha / mẹ còn lại
       // con riêng của vợ / chồng (chỉ ghi 1 cha hoặc mẹ) cũng nằm dưới người đó
       const children = [...kids(id), ...mates.flatMap(m => kids(m).filter(k => k.parents.length === 1))].filter(k => !placed.has(k.id)).sort((a, b) => side(a) - side(b) || order(a, b)).map(k => placed.has(k.id) ? null : {...build(k.id), side: side(k)}).filter(Boolean);
-      const own = W + mates.length * (W + GAP), below = children.reduce((sum, c) => sum + c.w, 0) + SIB * Math.max(0, children.length - 1);
-      return {id, mates, children, own, below, w: Math.max(own, below)};
+      const own = W + mates.length * (W + GAP), node = {id, mates, children, own, low: [0], high: [own]};
+      if (!children.length) return node;
+      pack(children);
+      const last = children.at(-1), move = (own - last.at - last.own) / 2, reach = [stem(node, -1), ...children.map(c => { c.at += move; return stem(node, c.side); }), ...children.map(c => c.at + W / 2)];
+      node.low[1] = Math.min(...reach); node.high[1] = Math.max(...reach);
+      for (const c of children) c.low.forEach((v, k) => { node.low[k + 2] = Math.min(node.low[k + 2] ?? Infinity, c.at + v); node.high[k + 2] = Math.max(node.high[k + 2] ?? -Infinity, c.at + c.high[k]); });
+      return node;
     }
-    function place(node, left, depth) {
-      const x = left + (node.w - node.own) / 2, y = PAD + depth * ROW, mid = y + H / 2;
+    // chỗ đường nối xuống con bắt đầu, tính từ mép trái ô người chồng (vợ) đứng đầu
+    const stem = (node, side) => side < 0 ? W / 2 : (side + 1) * (W + GAP) - GAP / 2;
+    // Ghép các nhánh anh em sát nhau theo từng tầng (low / high = mép trái / phải của nhánh ở mỗi tầng: ô, đường nối, ô…), nhánh ngắn lọt vào chỗ trống cạnh nhánh dài.
+    // Dồn hết sang trái rồi hết sang phải, lấy giữa: vẫn không đè nhau mà khoảng cách đều
+    function pack(list) {
+      const gap = k => k ? 24 : SIB, left = []; let wall = [];
+      list.forEach((c, i) => { left[i] = Math.max(0, ...c.low.map((v, k) => k in wall ? wall[k] + gap(k) - v : 0)); c.high.forEach((v, k) => { wall[k] = Math.max(wall[k] ?? -Infinity, left[i] + v); }); });
+      wall = [];
+      for (let i = list.length - 1; i >= 0; i--) {
+        const c = list[i], right = wall.length ? Math.min(...c.high.map((v, k) => k in wall ? wall[k] - gap(k) - v : Infinity)) : left[i];
+        c.low.forEach((v, k) => { wall[k] = Math.min(wall[k] ?? Infinity, right + v); });
+        c.at = (left[i] + right) / 2;
+      }
+      const first = list[0].at; for (const c of list) c.at -= first;
+    }
+    function place(node, x, depth) {
+      const y = PAD + depth * ROW, mid = y + H / 2;
       cards.push({id: node.id, x, y, depth});
       node.mates.forEach((id, i) => {
         const mx = x + (i + 1) * (W + GAP);
         cards.push({id, x: mx, y, depth, mate: node.id});
         lines.push({couple: true, d: 'M' + (mx - GAP) + ' ' + mid + 'H' + mx});
       });
-      let cx = left + (node.w - node.below) / 2;
       for (const c of node.children) {
-        const from = c.side < 0 ? x + W / 2 : x + (c.side + 1) * (W + GAP) - GAP / 2, bus = y + H + 22 + (c.side + 1) * 7;
-        lines.push({alt: c.side > 0 && c.side % 2 > 0, d: 'M' + from + ' ' + (c.side < 0 ? y + H : mid) + 'V' + bus + 'H' + (cx + (c.w - c.own) / 2 + W / 2) + 'V' + (y + ROW)});
-        place(c, cx, depth + 1);
-        cx += c.w + SIB;
+        const from = x + stem(node, c.side), bus = y + H + 22 + (c.side + 1) * 7;
+        lines.push({alt: c.side > 0 && c.side % 2 > 0, d: 'M' + from + ' ' + (c.side < 0 ? y + H : mid) + 'V' + bus + 'H' + (x + c.at + W / 2) + 'V' + (y + ROW)});
+        place(c, x + c.at, depth + 1);
       }
     }
-    const top = build(root);
-    place(top, PAD, 0);
-    return {cards, lines, w: top.w + PAD * 2, h: PAD * 2 + H + ROW * Math.max(...cards.map(c => c.depth)), ids: placed, by};
+    const top = build(root), low = Math.min(...top.low);
+    place(top, PAD - low, 0);
+    return {cards, lines, w: Math.max(...top.high) - low + PAD * 2, h: PAD * 2 + H + ROW * Math.max(...cards.map(c => c.depth)), ids: placed, by};
   }
   // Những người đứng đầu 1 cây. Cây chính (đứng đầu danh sách) = họ của người nhập đầu tiên, đi ngược theo cha.
   // Rồi tới các nhà khác: không có cha mẹ, không phải dâu / rể của nhà đã có cha mẹ; vợ chồng cùng đời đầu thì lấy ông. Không sót ai
@@ -88,11 +106,11 @@
   const uid = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => (b % 36).toString(36)).join('');
   const now = TINH.today();
   const SORTS = sorts(now.m * 100 + now.d), filter = $('filter'), KEY = 'ktd-gia-pha-xem', saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
-  let data = kho.data, ix = index(data), root = '', focus = '', zoom = 1, tree = null, mode = saved.mode === 'ds' ? 'ds' : 'cay', sort = Object.hasOwn(SORTS, saved.sort) ? saved.sort : 'doi', loc = {}, showAge = !!saved.age, col = Object.hasOwn(COLS, saved.col?.key) ? saved.col : null, pick = null;   // pick = [người thứ nhất, người thứ hai] khi đang xem xưng hô
-  filter.elements.sort.innerHTML = Object.entries(SORTS).map(([k, [name]]) => '<option value="' + k + '">Xếp: ' + name + '</option>').join(''); filter.elements.sort.value = sort; filter.elements.age.checked = showAge;
+  let data = kho.data, ix = index(data), root = '', focus = '', zoom = 1, tree = null, mode = saved.mode === 'ds' ? 'ds' : 'cay', sort = Object.hasOwn(SORTS, saved.sort) ? saved.sort : 'doi', loc = {}, col = Object.hasOwn(COLS, saved.col?.key) ? saved.col : null, pick = null;   // pick = [người thứ nhất, người thứ hai] khi đang xem xưng hô
+  filter.elements.sort.innerHTML = Object.entries(SORTS).map(([k, [name]]) => '<option value="' + k + '">Xếp: ' + name + '</option>').join(''); filter.elements.sort.value = sort;
   filter.elements.gio.innerHTML = '<option value="">Tất cả</option>' + Array.from({length: 12}, (x, i) => '<option value="' + (i + 1) + '">Tháng ' + (i + 1) + '</option>').join('');
   const person = id => ix.by.get(id);
-  const ages = p => showAge ? TINH.ageText(p, now) : '', withAge = p => [life(p), ages(p)].filter(Boolean).join(' · ');
+  const ages = p => TINH.ageText(p, now), withAge = p => [life(p), ages(p)].filter(Boolean).join(' · ');
   const life = p => { const a = yearOf(p.birth) || p.birth, b = yearOf(p.death) || p.death; return p.gone ? (a || b ? (a || '?') + ' – ' + (b || '?') : 'đã mất') : a ? 'sinh ' + a : ''; };
 
   // go: người cần đưa ra giữa khung (vừa thêm, vừa chọn)
@@ -125,7 +143,7 @@
     const depths = [...new Set(tree.cards.map(c => c.depth))];
     $('stage').innerHTML = '<svg width="' + tree.w + '" height="' + tree.h + '" aria-hidden="true">' + tree.lines.map(l => '<path d="' + l.d + '"' + (l.couple ? ' class="is-couple"' : l.alt ? ' class="is-alt"' : '') + '/>').join('') + '</svg>' +
       depths.map(d => '<div class="gp-gen" style="top:' + (PAD + d * ROW - 28) + 'px"><span>Đời ' + (d + 1) + '</span></div>').join('') +
-      tree.cards.map(c => { const p = person(c.id); return '<button type="button" class="gp-card' + (p.sex === 'f' ? ' is-f' : '') + (p.gone ? ' is-gone' : '') + (p.id === focus ? ' is-focus' : '') + (pick?.includes(p.id) ? ' is-pick' : '') + (off && !off.has(p.id) ? ' is-off' : '') + '" data-id="' + p.id + '" style="left:' + c.x + 'px;top:' + c.y + 'px"><b>' + esc(p.name) + '</b><span>' + esc(withAge(p) || (p.sex === 'f' ? 'nữ' : 'nam')) + '</span></button>'; }).join('');
+      tree.cards.map(c => { const p = person(c.id); return '<button type="button" class="gp-card' + (p.sex === 'f' ? ' is-f' : '') + (p.gone ? ' is-gone' : '') + (p.id === focus ? ' is-focus' : '') + (pick?.includes(p.id) ? ' is-pick' : '') + (off && !off.has(p.id) ? ' is-off' : '') + '" data-id="' + p.id + '" style="left:' + c.x + 'px;top:' + c.y + 'px"><b>' + esc(p.name) + '</b><span>' + esc(life(p) || (p.sex === 'f' ? 'nữ' : 'nam')) + '</span>' + (ages(p) ? '<span>' + ages(p) + '</span>' : '') + '</button>'; }).join('');
     fitNames(); setZoom(zoom);
     if (go) center(go);
   }
@@ -134,14 +152,14 @@
     const names = ids => esc(ids.map(id => person(id).name).join(', '));
     return '<table class="gp-table"><thead><tr>' + Object.entries(COLS).map(([k, [name]]) => '<th aria-sort="' + (col?.key !== k ? 'none' : col.down ? 'descending' : 'ascending') + '"><button type="button" data-col="' + k + '">' + name + '</button></th>').join('') + '</tr></thead><tbody>' + cards.map(c => {
       const p = person(c.id), sub = [withAge(p), p.gio && 'giỗ ' + p.gio, p.parents.length && 'con ' + p.parents.map(id => person(id).name).join(', ')].filter(Boolean).join(' · ');
-      return '<tr data-id="' + p.id + '"' + (p.id === focus || pick?.includes(p.id) ? ' class="is-focus"' : '') + '><td>' + (c.depth + 1) + '</td><td><button type="button">' + esc(p.name) + '</button>' + (p.alias ? '<small>' + esc(p.alias) + '</small>' : '') + '<small class="gp-sub">' + esc(sub) + '</small></td><td>' + (p.sex === 'f' ? 'Nữ' : 'Nam') + '</td><td>' + esc(p.birth) + (showAge && p.birth ? '<small>' + esc([TINH.lunarText(p.birth), ages(p)].filter(Boolean).join(', ')) + '</small>' : '') + '</td><td>' + esc(p.death || (p.gone ? 'đã mất' : '')) + '</td><td>' + esc(p.gio) + '</td><td>' + names(p.parents) + '</td><td>' + names(ix.spouses(p.id)) + '</td></tr>';
+      return '<tr data-id="' + p.id + '"' + ' class="' + (p.id === focus || pick?.includes(p.id) ? 'is-focus' : '') + (p.gone ? ' is-gone' : '') + '"><td>' + (c.depth + 1) + '</td><td><button type="button">' + esc(p.name) + '</button>' + (p.alias ? '<small>' + esc(p.alias) + '</small>' : '') + '<small class="gp-sub">' + esc(sub) + '</small></td><td>' + (p.sex === 'f' ? 'Nữ' : 'Nam') + '</td><td>' + esc(p.birth) + '<small>' + esc([TINH.lunarText(p.birth), !p.gone && ages(p)].filter(Boolean).join(', ')) + '</small>' + '</td><td>' + esc(p.death || (p.gone ? 'đã mất' : '')) + (p.gone && TINH.age(p, now) ? '<small>' + TINH.age(p, now) + ' tuổi</small>' : '') + '</td><td>' + esc(p.gio) + '</td><td>' + names(p.parents) + '</td><td>' + names(ix.spouses(p.id)) + '</td></tr>';
     }).join('') + '</tbody></table>';
   }
   // Tên luôn 1 dòng: chữ hẹp ngang, tên quá dài thì nhỏ dần cho vừa ô
-  const pen = document.createElement('canvas').getContext('2d'), NAME = 15, ROOM = W - 20;
+  const pen = document.createElement('canvas').getContext('2d'), NAME = 15, ROOM = W - 12;
   function fitNames() {
     pen.font = '700 ' + NAME + 'px "Roboto Condensed","Arial Narrow",sans-serif';
-    for (const b of $('stage').querySelectorAll('.gp-card b')) b.style.fontSize = Math.max(8, Math.min(NAME, NAME * ROOM / pen.measureText(b.textContent).width)) + 'px';
+    for (const b of $('stage').querySelectorAll('.gp-card b')) b.style.fontSize = Math.max(7, Math.min(NAME, NAME * ROOM / pen.measureText(b.textContent).width)) + 'px';
   }
   document.fonts.load('700 15px "Roboto Condensed"', 'Ễ').then(fitNames, () => {});
   function setZoom(next) {
@@ -276,9 +294,9 @@
     pick = d === 'quit' ? null : d === 'swap' ? [pick[1], pick[0]] : []; render();
   });
   // Lọc, sắp xếp, đổi cách xem
-  function keep() { try { localStorage.setItem(KEY, JSON.stringify({mode, sort, age: showAge, col})); } catch { /* trình duyệt chặn lưu: lần sau về mặc định */ } }
+  function keep() { try { localStorage.setItem(KEY, JSON.stringify({mode, sort, col})); } catch { /* trình duyệt chặn lưu: lần sau về mặc định */ } }
   function look() {
-    const {sort: by, age, ...rest} = Object.fromEntries(new FormData(filter)); if (by !== sort) col = null; sort = by; showAge = !!age; loc = rest;
+    const {sort: by, ...rest} = Object.fromEntries(new FormData(filter)); if (by !== sort) col = null; sort = by; loc = rest;
     keep(); render();
     const first = Object.values(loc).some(Boolean) && tree?.hit[0];
     if (first && mode === 'cay') center(first.id);
@@ -289,7 +307,7 @@
     const b = event.target.closest('button'); if (!b) return;
     if (b.dataset.mode) { mode = b.dataset.mode; look(); if (mode === 'cay') center(focus || root); else view.scrollTo(0, 0); }
     else if (b.id === 'gp-more') b.setAttribute('aria-expanded', filter.classList.toggle('is-open'));
-    else if (b.id === 'gp-clear') { const by = sort, old = showAge; filter.reset(); filter.elements.sort.value = by; filter.elements.age.checked = old; look(); }
+    else if (b.id === 'gp-clear') { const by = sort; filter.reset(); filter.elements.sort.value = by; look(); }
     else if (b.id === 'gp-pick') { pick = pick ? null : []; render(); }
   });
   box.addEventListener('click', async event => {

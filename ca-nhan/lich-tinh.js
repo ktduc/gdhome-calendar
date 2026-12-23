@@ -1,4 +1,4 @@
-// Gộp lịch: việc cá nhân, khám thai, tiêm khám của bé, ngày giỗ, ngày lễ và lịch công việc (chỉ đọc). Không đụng tới trang nên test được bằng Node; ngày là chuỗi yyyy-mm-dd
+// Gộp lịch: việc cá nhân, khám thai, tiêm khám của bé, ngày giỗ, sinh nhật, ngày lễ và lịch công việc (chỉ đọc). Không đụng tới trang nên test được bằng Node; ngày là chuỗi yyyy-mm-dd
 (() => {
   const node = typeof module === 'object' && module.exports, GP = node ? require('./gia-pha-tinh.js') : window.GDHomeGiaPha, NC = node ? require('./nuoi-con-tinh.js') : window.GDHomeNuoiCon, {num, ymd} = NC;
   const lastDay = day => { const [y, m] = day.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).getUTCDate(); };
@@ -15,7 +15,7 @@
     const l = lunarOf(e.date); return lunarHit(l.d, l.m, now, next);
   }
   // src = {lich, mebau, nuoicon, giapha, work, holiday(ngày)}; thiếu nguồn nào thì bỏ qua nguồn đó
-  // -> [{day, lunar, holiday, items: [{kind: own | care | gio, id, title, time, place, note}], work: [{title, cal, color, start, end}]}]
+  // -> [{day, lunar, holiday, items: [{kind: own | care | gio | sn, id, title, time, place, note}], work: [{title, cal, color, start, end}]}]
   function collect(src, from, to) {
     const due = src.mebau?.due || '', kids = src.nuoicon ? (src.nuoicon.kids.length ? src.nuoicon.kids : due ? [{id: 'be1a', name: '', birth: '', due: ''}] : []) : [], care = [];
     for (const kid of kids) {
@@ -26,6 +26,8 @@
     }
     for (const a of src.mebau?.appts || []) care.push({day: a.date, time: a.time, title: a.title, place: a.place, href: 'me-bau#lich-kham'});
     const gio = (src.giapha?.people || []).map(p => ({p, at: String(p.gio || '').split('/').map(Number)})).filter(x => x.at[0] && x.at[1]);
+    // sinh nhật: người còn sống có đủ ngày tháng năm sinh; bé đã có ở Hành trình nuôi con thì không ghi 2 lần
+    const births = (src.giapha?.people || []).filter(p => !p.gone).map(p => ({p, at: GP.solar(p.birth)})).filter(x => x.at && !kids.some(k => k.birth === x.at));
     const hidden = new Set((src.work?.calendars || []).filter(c => c.visible === false).map(c => c.id)), cals = new Map((src.work?.calendars || []).map(c => [c.id, c]));
     const tasks = (src.work?.tasks || []).filter(t => t.startDate && !hidden.has(t.calendarId)).map(t => ({title: t.title || 'Việc', cal: cals.get(t.calendarId)?.name || '', color: t.color || cals.get(t.calendarId)?.color || '', start: t.startDate, end: t.endDate || t.startDate}));
     const out = [];
@@ -33,7 +35,8 @@
       const day = ymd(n), lunar = lunarOf(day), next = () => lunarOf(ymd(n + 1)), items = [];
       for (const e of src.lich?.events || []) if (falls(e, day, lunar, next)) items.push({kind: 'own', id: e.id, title: e.title, time: e.date === day || e.rep ? e.time : '', place: e.place, note: e.note, date: e.date, end: e.end, first: !e.end || day === e.date || day === from});
       for (const c of care) if (c.birth ? day > c.birth && falls({rep: 'y', date: c.birth}, day) : c.day === day) items.push({kind: 'care', title: c.title, time: c.time || '', place: c.place || '', note: c.note || '', href: c.href});
-      for (const {p, at} of gio) if (lunarHit(at[0], at[1], lunar, next)) items.push({kind: 'gio', title: 'Giỗ ' + p.name, time: '', place: '', note: at.join('/') + ' âm lịch', href: 'gia-pha'});
+      for (const {p, at} of gio) if (lunarHit(at[0], at[1], lunar, next)) items.push({kind: 'gio', title: 'Giỗ ' + p.name, short: 'Giỗ ' + p.name.split(' ').at(-1), time: '', place: '', note: at.join('/') + ' âm lịch', href: 'gia-pha'});
+      for (const {p, at} of births) if (day > at && falls({rep: 'y', date: at}, day)) items.push({kind: 'sn', title: 'Sinh nhật ' + p.name, short: 'SN ' + p.name.split(' ').at(-1), time: '', place: '', note: 'tròn ' + (day.slice(0, 4) - at.slice(0, 4)) + ' tuổi', href: 'gia-pha'});
       items.sort((a, b) => (a.time || '00') < (b.time || '00') ? -1 : (a.time || '00') > (b.time || '00') ? 1 : 0);
       out.push({day, lunar, holiday: src.holiday?.(day)?.name || '', items, work: tasks.filter(t => t.start <= day && t.end >= day)});
     }
