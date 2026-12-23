@@ -14,6 +14,9 @@
 .kt .gp-filter :is(input,select){margin:0;font-size:15px;min-height:44px;border-color:var(--line)}
 .kt .gp-filter .gp-q{width:240px}
 .kt .gp-filter .gp-sort{width:200px}
+@media(max-width:1340px) and (min-width:861px){.kt .gp-filter .gp-q{width:200px}.kt .gp-filter .gp-sort{width:190px}}
+.gp-mode[hidden]{display:none!important}
+.gp-fields input[name=name]{text-transform:uppercase}
 .gp-mode{display:flex;padding:2px;border-radius:12px;background:var(--soft)}
 .gp-mode button{min-height:44px;padding:0 14px;border:0;border-radius:10px;background:none;color:var(--accent);font:600 14px var(--gd-font);cursor:pointer;white-space:nowrap}
 .gp-mode button[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
@@ -60,8 +63,8 @@
 .gp-gen{position:absolute;left:0;right:0;pointer-events:none}
 .gp-gen span{position:sticky;left:10px;display:inline-block;padding:1px 9px;border-radius:99px;background:var(--gd-sidebar-background);color:var(--gd-text-2);font-size:12.5px;font-weight:700}
 html[data-theme=dark] .gp-gen span{color:var(--ink)}
-.gp-card{position:absolute;display:grid;align-content:center;gap:1px;width:150px;height:76px;padding:4px;border:1.5px solid color-mix(in srgb,#2b5c8a 55%,var(--card));border-radius:8px;background:color-mix(in srgb,#2b5c8a 9%,var(--card));color:var(--ink);font:400 13px/1.3 var(--gd-font);text-align:center;cursor:pointer;transition:border-color .15s}
-.gp-card.is-f{border-color:color-mix(in srgb,#a8456a 55%,var(--card));border-radius:26px;background:color-mix(in srgb,#a8456a 9%,var(--card))}
+.gp-card{position:absolute;display:grid;align-content:center;gap:1px;width:150px;height:76px;padding:4px;border:1.5px solid color-mix(in srgb,#2b5c8a 55%,var(--card));border-radius:4px;background:color-mix(in srgb,#2b5c8a 9%,var(--card));color:var(--ink);font:400 13px/1.3 var(--gd-font);text-align:center;cursor:pointer;transition:border-color .15s}
+.gp-card.is-f{border-color:color-mix(in srgb,#a8456a 55%,var(--card));border-radius:10px;background:color-mix(in srgb,#a8456a 9%,var(--card))}
 /* rê chuột: chỉ thêm viền bóng, không đổi cỡ viền để tên không nhảy */
 .gp-card:hover,.gp-card.is-focus{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 .gp-card b{font:700 15px/1.3 'Roboto Condensed','Arial Narrow',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

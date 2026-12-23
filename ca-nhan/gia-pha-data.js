@@ -3,7 +3,8 @@
 const MAX = 1500, ID = /^[a-z0-9]{4,20}$/;
 const GIO = /^(0?[1-9]|[12]\d|30)\/(0?[1-9]|1[0-2])$/;   // ngày giỗ âm lịch: ngày/tháng
 const line = (v, max) => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '';
-const details = p => ({name: line(p.name, 120), alias: line(p.alias, 120), sex: p.sex === 'f' ? 'f' : 'm', birth: line(p.birth, 40), gone: !!(p.gone || p.death || p.gio || p.grave),
+// họ tên luôn viết hoa cả chữ, giữ dấu; tên cũ tự đổi khi đọc ra
+const details = p => ({name: line(p.name, 120).normalize('NFC').toLocaleUpperCase('vi'), alias: line(p.alias, 120), sex: p.sex === 'f' ? 'f' : 'm', birth: line(p.birth, 40), gone: !!(p.gone || p.death || p.gio || p.grave),
   death: line(p.death, 40), gio: GIO.test(line(p.gio, 5)) ? line(p.gio, 5) : '', grave: line(p.grave, 200), place: line(p.place, 200),
   rank: Math.min(30, Math.max(0, Math.round(+p.rank) || 0)), note: typeof p.note === 'string' ? p.note.trim().slice(0, 3000) : ''});
 

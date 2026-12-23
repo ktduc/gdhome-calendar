@@ -114,14 +114,14 @@ test('Gia phả: thêm con / vợ chồng / cha mẹ tự nối đúng, không m
   await add('ba02', 'Lê D', 'spouse', 'ong1', {sex: 'f'});
   doc = (await add('con2', 'Nguyễn E', 'child', 'ong1', {sex: 'f', other: 'ba02'})).json;
   assert.deepEqual([by('con1').parents, by('con2').parents], [['ong1', 'ba01'], ['ong1', 'ba02']], 'con bà nào về bà đó');
-  doc = (await add('con2', 'Gửi lại', 'child', 'ong1')).json; assert.equal(by('con2').name, 'Nguyễn E'); assert.equal(doc.people.length, 5);
+  doc = (await add('con2', 'Gửi lại', 'child', 'ong1')).json; assert.equal(by('con2').name, 'NGUYỄN E', 'họ tên luôn viết hoa'); assert.equal(doc.people.length, 5);
   // nhà ngoại: thêm cha rồi mẹ cho bà C -> thành vợ chồng, có thêm cây thứ hai
   await add('cu01', 'Trần F', 'parent', 'ba01', {sex: 'm'});
   doc = (await add('cu02', 'Phạm G', 'parent', 'ba01', {sex: 'f'})).json;
   assert.deepEqual(by('ba01').parents, ['cu01', 'cu02']); assert.ok(doc.couples.some(c => c.join() === 'cu01,cu02'));
   assert.equal((await add('cu03', 'X', 'parent', 'ba01')).status, 400);
   doc = (await send({edit: {id: 'con2', name: 'Nguyễn Thị E', other: 'ba01', gio: ''}})).json;
-  assert.deepEqual([by('con2').name, by('con2').parents], ['Nguyễn Thị E', ['ong1', 'ba01']]);
+  assert.deepEqual([by('con2').name, by('con2').parents], ['NGUYỄN THỊ E', ['ong1', 'ba01']]);
   assert.equal((await send({edit: {id: 'con2', name: 'E', gio: '40/7'}})).status, 400);
   const refuse = await send({del: 'ong1'}); assert.equal(refuse.status, 200, 'con còn mẹ thì xoá được cha');
   doc = refuse.json; assert.deepEqual(by('con1').parents, ['ba01']);
@@ -136,15 +136,18 @@ test('Gia phả: xếp cây không đè nhau, mỗi đời 1 hàng, đủ ngư�
   const top = add('Cụ', 'm'); grow(top, 0);
   const data = {people, couples}, [root, ...others] = GP.roots(data);
   assert.equal(root, top); assert.equal(others.length, 0, 'vợ chưa có cha mẹ không tách thành cây riêng');
-  const tree = GP.layout(data, root);
+  for (const space of [GP.SPACE.sat, GP.SPACE.roi]) {
+  const tree = GP.layout(data, root, undefined, undefined, space);
   assert.equal(tree.cards.length, people.length, 'đủ người'); assert.equal(new Set(tree.cards.map(c => c.id)).size, people.length);
-  for (const a of tree.cards) { assert.ok(a.x >= 0 && a.x + 150 <= tree.w && a.y + 76 <= tree.h); for (const b of tree.cards) if (a.id < b.id && a.y === b.y) assert.ok(Math.abs(a.x - b.x) >= 150 + 10, 'hai ô đè nhau'); }
+  for (const a of tree.cards) { assert.ok(a.x >= 0 && a.x + 150 <= tree.w && a.y + 76 <= tree.h); for (const b of tree.cards) if (a.id < b.id && a.y === b.y) assert.ok(Math.abs(a.x - b.x) >= 150 + space.gap, 'hai ô đè nhau'); }
   // đường nối của 2 nhà cạnh nhau không chồng lên nhau, không đi xuyên ô
   const runs = tree.lines.filter(l => !l.couple).map(l => { const [, x1, y0, bus, x2] = /M([\d.]+) ([\d.]+)V([\d.]+)H([\d.]+)/.exec(l.d).map(Number); return {from: x1 + '|' + y0, bus, a: Math.min(x1, x2), b: Math.max(x1, x2)}; });
   for (const a of runs) for (const b of runs) if (a.from < b.from && a.bus === b.bus) assert.ok(a.b < b.a || b.b < a.a, 'đường nối 2 nhà chồng nhau');
+  }
+  const tree = GP.layout(data, root);
   // nhánh ngắn lọt vào chỗ trống cạnh nhánh dài: 3 anh em, con giữa không có con, 2 bên có 3 con -> hẹp hơn xếp nối đuôi
   const P = (id, ...parents) => ({id, name: id, sex: 'm', parents}), slim = GP.layout({people: [P('o'), P('a', 'o'), P('b', 'o'), P('c', 'o'), ...['a', 'c'].flatMap(p => [1, 2, 3].map(i => P(p + i, p)))], couples: []}, 'o'), x = id => slim.cards.find(c => c.id === id).x;
-  assert.ok(slim.w - 80 <= 6 * 150 + 4 * 14 + 24, 'rộng vừa bằng 6 cháu'); assert.equal(x('b') - x('a'), x('c') - x('b'), 'con giữa đứng cách đều'); assert.equal(x('a2'), x('a'));
+  assert.ok(slim.w - 80 <= 6 * 150 + 4 * 12 + 20, 'rộng vừa bằng 6 cháu'); assert.equal(x('b') - x('a'), x('c') - x('b'), 'con giữa đứng cách đều'); assert.equal(x('a2'), x('a'));
   for (const p of people) for (const id of p.parents) { const at = k => tree.cards.find(c => c.id === k).depth; assert.equal(at(p.id), at(id) + 1); }
   const ranks = tree.cards.filter(c => people.find(p => p.id === c.id).parents[0] === top).sort((a, b) => a.x - b.x).map(c => people.find(p => p.id === c.id).rank);
   assert.deepEqual(ranks, [...ranks].sort((a, b) => a - b), 'con trưởng đứng trước');
@@ -190,7 +193,8 @@ test('Gia phả: âm lịch Việt Nam, tuổi âm, con thứ tự đánh số',
   const now = '2026-12-23';
   assert.equal(T.ageText({birth: '1990'}, now), '36 tuổi', 'tuổi thật, không cộng tuổi mụ'); assert.equal(T.ageText({birth: '24/12/1990'}, now), '35 tuổi', 'chưa tới sinh nhật'); assert.equal(T.ageText({birth: '23/12/1990'}, now), '36 tuổi');
   assert.equal(T.ageTag({birth: '1995'}, now), 'Ất Hợi - 31 tuổi'); assert.equal(T.ageTag({birth: '15/1/1990'}, now), 'Kỷ Tỵ - 36 tuổi', 'sinh trước Tết là con giáp năm cũ'); assert.equal(T.ageTag({birth: '1905', gone: true}, now), 'Ất Tỵ'); assert.equal(T.ageTag({}, now), '');
-  assert.equal(T.ageText({birth: '1/12/2026'}, now), 'dưới 1 tuổi'); assert.equal(T.ageText({birth: '2030'}, now), '');
+  assert.deepEqual(['1/12/2026', '30/11/2026', '24/1/2026', '23/12/2023', '25/12/2022', '2024', '22/12/2021'].map(birth => T.ageText({birth}, now)), ['dưới 1 tháng', 'dưới 1 tháng', '10 tháng', '3 tuổi', '3 tuổi 11 tháng', '2 tuổi', '5 tuổi'], 'dưới 5 tuổi thì kèm tháng');
+  assert.equal(T.ageText({birth: '1/1/2020', gone: true, death: '5/8/2020'}, now), 'mất lúc 7 tháng'); assert.equal(T.ageText({birth: '2030'}, now), '');
   assert.equal(T.ageText({birth: '1905', gone: true, death: '1978'}, now), 'mất năm 73 tuổi'); assert.equal(T.ageText({birth: '1905', gone: true}, now), '');
   const kid = (id, rank, birth) => ({id, name: id, sex: 'm', parents: ['bo'], rank, birth}), {by} = GP.index({people: [{id: 'bo', name: 'Bố', sex: 'm', parents: []}, kid('a', 0), kid('b', 2), kid('c', 0), kid('d', 0, '1950')], couples: []});
   assert.deepEqual(['a', 'b', 'c', 'd'].map(id => by.get(id).seq), [3, 2, 4, 1]);
@@ -242,7 +246,7 @@ test('KTD: mỗi ngày 1 bản sao trên B2, giữ 30 bản, xoá hẳn bản c�
   for (let i = 0; i < 32; i++) assert.equal(await backupPrivate(store, nick, objects, at(i)), true);
   assert.equal(await backupPrivate(store, nick, objects, at(31)), false, 'cùng ngày không chép lại');
   assert.deepEqual([files.size, list().length, list()[0].date, list().at(-1).date], [30, 30, '2027-01-03', '2027-02-01']);
-  const last = JSON.parse(require('node:zlib').gunzipSync([...files.values()].at(-1))); assert.equal(last.data['gia-pha'].people[0].name, 'Người Mẫu');
+  const last = JSON.parse(require('node:zlib').gunzipSync([...files.values()].at(-1))); assert.equal(last.data['gia-pha'].people[0].name, 'NGƯỜI MẪU');
   assert.ok(![...files.keys()].some(k => k.includes('chu')), 'tên tệp không lộ email');
   broken = true; await backupPrivate(store, nick, objects, at(32)); assert.equal(list().length, 31, 'xoá hỏng thì nhớ để hôm sau xoá');
   broken = false; await backupPrivate(store, nick, objects, at(33)); assert.deepEqual([files.size, list().length], [30, 30]);
@@ -251,9 +255,9 @@ test('KTD: mỗi ngày 1 bản sao trên B2, giữ 30 bản, xoá hẳn bản c�
   await store.put(key, {people: [{id: 'mau2', name: 'Người Mới', sex: 'f', parents: []}], couples: []}); await store.put(keyFor('me-bau', nick), {mom: 'Mẫu'});
   await assert.rejects(restorePrivate(store, nick, '2027-01-20', {...full, put: async () => { throw new Error('B2 bận'); }}, at(33))); assert.deepEqual(names(), ['Người Mới']);
   await assert.rejects(restorePrivate(store, nick, '2027-01-20', {...full, get: async () => ({buffer: require('node:zlib').gzipSync('{}')})}, at(33))); assert.deepEqual(names(), ['Người Mới']);
-  await restorePrivate(store, nick, '2027-01-20', full, at(33)); assert.deepEqual(names(), ['Người Mẫu']); assert.equal(box.get(keyFor('me-bau', nick)).mom, 'Mẫu', 'danh mục không có trong bản sao thì giữ nguyên');
+  await restorePrivate(store, nick, '2027-01-20', full, at(33)); assert.deepEqual(names(), ['NGƯỜI MẪU']); assert.equal(box.get(keyFor('me-bau', nick)).mom, 'Mẫu', 'danh mục không có trong bản sao thì giữ nguyên');
   assert.equal(list().at(-1).date, '2027-02-03T120000'); assert.equal(await backupPrivate(store, nick, objects, at(33)), false);
-  await restorePrivate(store, nick, '2027-02-03T120000', full, new Date(+at(33) + 60000)); assert.deepEqual(names(), ['Người Mới'], 'quay lại được bản trước khi khôi phục');
+  await restorePrivate(store, nick, '2027-02-03T120000', full, new Date(+at(33) + 60000)); assert.deepEqual(names(), ['NGƯỜI MỚI'], 'quay lại được bản trước khi khôi phục');
   const before = files.size; await backupAll(store, () => false, objects); assert.equal(files.size, before, 'nick không còn quyền thì thôi');
   await assert.rejects(backupPrivate(store, nick, {...objects, put: async () => { throw new Error('B2 bận'); }}, at(40))); assert.equal(await backupPrivate(store, nick, objects, at(40)), true, 'hỏng thì lần sau chép lại được');
   for (const email of ['quantri@example.com', 'nhanvien@example.com']) assert.equal((await call(email, '/api/ca-nhan/sao-luu/2027-01-05')).status, 404);

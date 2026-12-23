@@ -7797,7 +7797,7 @@ cases['gia-pha'] = async (page, context) => {
     const save = async () => { await box.getByRole('button', {name: 'Lưu', exact: true}).click(); await box.waitFor({state: 'hidden'}); };
     const add = async (from, what, name, more = async () => {}) => { await card(from).click(); await box.getByRole('button', {name: what, exact: true}).click(); await box.getByLabel('Họ tên').fill(name); await more(); await save(); await card(name).waitFor(); };
     await own.getByRole('button', {name: 'Thêm người đầu tiên'}).click();
-    await box.getByLabel('Họ tên').fill('Cụ <b>Mẫu</b>');
+    await box.getByLabel('Họ tên').fill('CỤ <B>MẪU</B>');
     await box.getByLabel('Đã mất').check();
     await box.getByLabel('Ngày giỗ (âm lịch)').fill('rằm');
     await box.getByRole('button', {name: 'Lưu', exact: true}).click();
@@ -7807,14 +7807,14 @@ cases['gia-pha'] = async (page, context) => {
     await own.route('**/gia-pha/data', route => route.fulfill({status: 500, json: {message: 'thử hỏng'}}));
     await box.getByRole('button', {name: 'Lưu', exact: true}).click();
     await own.locator('#save-status[data-save-state=error]').waitFor({state: 'attached'});
-    assert.equal(await box.getByLabel('Họ tên').inputValue(), 'Cụ <b>Mẫu</b>');
+    assert.equal(await box.getByLabel('Họ tên').inputValue(), 'CỤ <B>MẪU</B>');
     await own.unroute('**/gia-pha/data');
     await save();
     await add('Cụ', 'Thêm vợ', 'Bà Cả');
     assert.equal(await card('Bà Cả').evaluate(e => e.classList.contains('is-f')), true, 'thêm vợ thì tự chọn Nữ');
     await add('Cụ', 'Thêm vợ', 'Bà Hai');
-    await add('Cụ', 'Thêm con', 'Con thứ', async () => { await box.getByLabel('Mẹ').selectOption({label: 'Bà Cả'}); await box.getByLabel('Con thứ').fill('2'); });
-    await add('Cụ', 'Thêm con', 'Con trưởng', async () => { await box.getByLabel('Mẹ').selectOption({label: 'Bà Cả'}); await box.getByLabel('Con thứ').fill('1'); });
+    await add('Cụ', 'Thêm con', 'Con thứ', async () => { await box.getByLabel('Mẹ').selectOption({label: 'BÀ CẢ'}); await box.getByLabel('Con thứ').fill('2'); });
+    await add('Cụ', 'Thêm con', 'Con trưởng', async () => { await box.getByLabel('Mẹ').selectOption({label: 'BÀ CẢ'}); await box.getByLabel('Con thứ').fill('1'); });
     await add('Bà Hai', 'Thêm con', 'Con bà hai');
     await add('Con trưởng', 'Thêm con', 'Cháu đích tôn');
     await add('Bà Cả', 'Thêm cha', 'Cụ Ngoại');   // nhà ngoại thành cây thứ hai
@@ -7856,10 +7856,10 @@ cases['gia-pha'] = async (page, context) => {
     // xưng hô: chọn từ bảng sửa, rồi bấm người thứ hai; đổi chỗ; bấm người khác thì đổi người thứ hai
     const pair = own.locator('#gp-pair');
     await card('Cháu đích tôn').click(); await box.getByRole('button', {name: 'Xưng hô với…'}).click(); await pair.getByText('Bấm chọn người thứ hai').waitFor();
-    await card('Con thứ').click(); assert.match(await pair.innerText(), /Con thứ là chú ruột của Cháu đích tôn, gọi là chú \(em trai của bố\)[^]*Cháu đích tôn là cháu ruột của Con thứ, gọi là cháu \(con của anh trai\)[^]*Chưa đủ năm sinh/);
+    await card('Con thứ').click(); assert.match(await pair.innerText(), /Con thứ là chú ruột của Cháu đích tôn, gọi là chú \(em trai của bố\)[^]*Cháu đích tôn là cháu ruột của Con thứ, gọi là cháu \(con của anh trai\)[^]*Chưa đủ năm sinh/i);
     assert.equal(await own.locator('.gp-card.is-pick').count(), 2);
-    await card('Bà Cả').click(); assert.match(await pair.innerText(), /Bà Cả là bà nội của Cháu đích tôn, gọi là bà/);
-    await pair.getByRole('button', {name: 'Đổi chỗ'}).click(); assert.match(await pair.innerText(), /^Cháu đích tôn là cháu nội của Bà Cả/);
+    await card('Bà Cả').click(); assert.match(await pair.innerText(), /Bà Cả là bà nội của Cháu đích tôn, gọi là bà/i);
+    await pair.getByRole('button', {name: 'Đổi chỗ'}).click(); assert.match(await pair.innerText(), /^Cháu đích tôn là cháu nội của Bà Cả/i);
     await pair.getByRole('button', {name: 'Thoát'}).click(); await pair.waitFor({state: 'hidden'});
     // tuổi luôn hiện trên ô
     assert.match(await card('Cháu đích tôn').innerText(), /sinh 1990\s+Canh Ngọ - \d+ tuổi/); await own.getByText('chưa cộng tuổi mụ').waitFor();
@@ -7875,25 +7875,27 @@ cases['gia-pha'] = async (page, context) => {
     const q = own.getByLabel('Tìm trong gia phả');
     await q.fill('chau dich'); await own.getByText('Khớp 1 / 7 người').waitFor();
     assert.equal(await own.locator('.gp-card:not(.is-off)').count(), 1);
-    await own.getByRole('button', {name: 'Danh sách'}).click();
+    // Tách rời / Ghép sát: đổi khoảng cách, nhớ lựa chọn; ở Danh sách thì ẩn
+    await own.getByRole('button', {name: 'Lọc', exact: true}).click(); const broad = () => own.locator('#gp-stage').evaluate(e => e.offsetWidth), tight = await broad(); await own.getByRole('button', {name: 'Tách rời'}).click(); assert.ok(await broad() > tight); assert.equal(await own.evaluate(() => JSON.parse(localStorage.getItem('ktd-gia-pha-xem')).space), 'roi'); await own.getByRole('button', {name: 'Ghép sát'}).click(); assert.equal(await broad(), tight); await own.getByRole('button', {name: 'Lọc', exact: true}).click();
+    await own.getByRole('button', {name: 'Danh sách'}).click(); assert.equal(await own.locator('#gp-space').isVisible(), false);
     assert.equal(await own.locator('.gp-table tbody tr').count(), 1);
     await own.getByRole('button', {name: 'Xoá lọc'}).click();
     assert.equal(await own.locator('.gp-table tbody tr').count(), 7);
     await own.getByRole('button', {name: 'Lọc', exact: true}).click();
     await own.getByLabel('Quan hệ').selectOption('dau'); await own.getByRole('button', {name: 'Lọc (1)'}).waitFor();
-    assert.deepEqual((await own.locator('.gp-table td button').allTextContents()).sort(), ['Bà Cả', 'Bà Hai']);
+    assert.deepEqual((await own.locator('.gp-table td button').allTextContents()).sort(), ['BÀ CẢ', 'BÀ HAI']);
     await own.getByRole('button', {name: 'Xoá lọc'}).click();
     // xếp theo ngày mất, ngày giỗ: từ Sơ đồ chọn là sang Danh sách, chỉ kể người đã mất, không theo đời
     await own.getByRole('button', {name: 'Sơ đồ'}).click(); await own.getByLabel('Sắp xếp', {exact: true}).selectOption('mat'); await own.locator('.gp-table').waitFor();
     assert.equal(await own.locator('.gp-table tbody tr').count(), await own.locator('.gp-table tbody tr.is-gone').count()); assert.ok(await own.locator('.gp-table tbody tr').count() >= 1);
     await own.getByLabel('Sắp xếp', {exact: true}).selectOption('ten');
-    assert.deepEqual((await own.locator('.gp-table td button').allTextContents()).slice(1, 3), ['Bà Cả', 'Bà Hai'], 'xếp theo tên gọi');
+    assert.deepEqual((await own.locator('.gp-table td button').allTextContents()).slice(1, 3), ['BÀ CẢ', 'BÀ HAI'], 'xếp theo tên gọi');
     // bấm tiêu đề cột: tăng, bấm lại: giảm; người chưa ghi năm sinh đứng cuối; nhớ khi mở lại
     await own.setViewportSize({width: 1280, height: 900});
     const born = own.locator('.gp-table th', {has: own.getByRole('button', {name: 'Sinh'})}), firstName = () => own.locator('.gp-table td button').first().textContent();
-    await born.getByRole('button').click(); assert.equal(await born.getAttribute('aria-sort'), 'ascending'); assert.equal(await firstName(), 'Cháu đích tôn');
-    await born.getByRole('button').click(); assert.equal(await born.getAttribute('aria-sort'), 'descending'); assert.equal(await firstName(), 'Cháu đích tôn', 'ô trống vẫn đứng cuối');
-    await own.getByRole('columnheader', {name: 'Họ tên'}).getByRole('button').click(); await own.getByRole('columnheader', {name: 'Họ tên'}).getByRole('button').click(); assert.equal(await firstName(), 'Con trưởng', 'tên Z đến A');
+    await born.getByRole('button').click(); assert.equal(await born.getAttribute('aria-sort'), 'ascending'); assert.equal(await firstName(), 'CHÁU ĐÍCH TÔN');
+    await born.getByRole('button').click(); assert.equal(await born.getAttribute('aria-sort'), 'descending'); assert.equal(await firstName(), 'CHÁU ĐÍCH TÔN', 'ô trống vẫn đứng cuối');
+    await own.getByRole('columnheader', {name: 'Họ tên'}).getByRole('button').click(); await own.getByRole('columnheader', {name: 'Họ tên'}).getByRole('button').click(); assert.equal(await firstName(), 'CON TRƯỞNG', 'tên Z đến A');
     await own.setViewportSize({width: 390, height: 844});
     await own.reload({waitUntil: 'domcontentloaded'}); await own.locator('.gp-table').waitFor(); assert.equal(await own.locator('.gp-table th[aria-sort=descending]').count(), 1, 'nhớ cột đang xếp');
     assert.equal(await own.getByLabel('Sắp xếp', {exact: true}).inputValue(), 'ten', 'nhớ cách xem và sắp xếp');

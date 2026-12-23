@@ -57,7 +57,13 @@
     const n = b.slice(0, 4) - a.slice(0, 4) - (a[9] && b[9] && b.slice(5) < a.slice(5) ? 1 : 0);
     return n < 0 ? null : n;
   }
-  const ageText = (p, day) => { const n = age(p, day), text = n ? n + ' tuổi' : 'dưới 1 tuổi'; return n === null ? '' : p.gone ? 'mất năm ' + text : text; };
+  // dưới 5 tuổi mà đủ ngày tháng thì kèm số tháng lẻ: '3 tuổi 2 tháng', '7 tháng'
+  function ageWords(p, day) {
+    const n = age(p, day), a = solar(p.birth), b = p.gone ? solar(p.death) : day; if (n === null) return '';
+    const odd = n < 5 && a && b ? ((b.slice(5, 7) - a.slice(5, 7) - (b.slice(8) < a.slice(8) ? 1 : 0)) + 24) % 12 : 0;
+    return [n && n + ' tuổi', odd && odd + ' tháng'].filter(Boolean).join(' ') || (a && b ? 'dưới 1 tháng' : 'dưới 1 tuổi');
+  }
+  const ageText = (p, day) => { const text = ageWords(p, day); return text && p.gone ? (age(p, day) ? 'mất năm ' : 'mất lúc ') + text : text; };
   // 'Ất Hợi - 31 tuổi': tuổi con gì theo năm âm lúc sinh, kèm tuổi thật
   const ageTag = (p, day) => { const w = when(p.birth); return [w && canChi(w.y), ageText(p, day)].filter(Boolean).join(' - '); };
 
