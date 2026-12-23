@@ -231,9 +231,18 @@ test('KTD: mỗi ngày 1 bản sao trên B2, giữ 30 bản, xoá hẳn bản c�
   assert.ok(![...files.keys()].some(k => k.includes('chu')), 'tên tệp không lộ email');
   broken = true; await backupPrivate(store, nick, objects, at(32)); assert.equal(list().length, 31, 'xoá hỏng thì nhớ để hôm sau xoá');
   broken = false; await backupPrivate(store, nick, objects, at(33)); assert.deepEqual([files.size, list().length], [30, 30]);
+  // khôi phục: về đúng bản đã chọn, bản hiện tại được chép trước; chép hỏng hoặc bản sao hỏng thì không đụng dữ liệu
+  const {restorePrivate} = require('../private-pages'), key = keyFor('gia-pha', nick), names = () => box.get(key).people.map(p => p.name), get = async k => ({buffer: files.get(k)}), full = {...objects, get};
+  await store.put(key, {people: [{id: 'mau2', name: 'Người Mới', sex: 'f', parents: []}], couples: []}); await store.put(keyFor('me-bau', nick), {mom: 'Mẫu'});
+  await assert.rejects(restorePrivate(store, nick, '2027-01-20', {...full, put: async () => { throw new Error('B2 bận'); }}, at(33))); assert.deepEqual(names(), ['Người Mới']);
+  await assert.rejects(restorePrivate(store, nick, '2027-01-20', {...full, get: async () => ({buffer: require('node:zlib').gzipSync('{}')})}, at(33))); assert.deepEqual(names(), ['Người Mới']);
+  await restorePrivate(store, nick, '2027-01-20', full, at(33)); assert.deepEqual(names(), ['Người Mẫu']); assert.equal(box.get(keyFor('me-bau', nick)).mom, 'Mẫu', 'danh mục không có trong bản sao thì giữ nguyên');
+  assert.equal(list().at(-1).date, '2027-02-03T120000'); assert.equal(await backupPrivate(store, nick, objects, at(33)), false);
+  await restorePrivate(store, nick, '2027-02-03T120000', full, new Date(+at(33) + 60000)); assert.deepEqual(names(), ['Người Mới'], 'quay lại được bản trước khi khôi phục');
   const before = files.size; await backupAll(store, () => false, objects); assert.equal(files.size, before, 'nick không còn quyền thì thôi');
   await assert.rejects(backupPrivate(store, nick, {...objects, put: async () => { throw new Error('B2 bận'); }}, at(40))); assert.equal(await backupPrivate(store, nick, objects, at(40)), true, 'hỏng thì lần sau chép lại được');
   for (const email of ['quantri@example.com', 'nhanvien@example.com']) assert.equal((await call(email, '/api/ca-nhan/sao-luu/2027-01-05')).status, 404);
+  for (const email of ['', 'quantri@example.com', 'chu@example.com']) assert.equal((await call(email, '/api/ca-nhan/sao-luu/2027-01-05', {})).status, email ? 404 : 401, 'không khôi phục được');
   assert.equal((await call('chu@example.com', '/api/ca-nhan/sao-luu/2027-01-05')).status, 404, 'ngày không có bản sao'); assert.deepEqual((await call('chu@example.com', '/api/ca-nhan')).json.copies, []);
 });
 

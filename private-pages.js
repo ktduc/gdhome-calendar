@@ -63,9 +63,25 @@ const COPIES = 'ca-nhan-sao-luu-v1', KEEP = 30, busy = new Set();
 const b2 = {ready: storage.isConfigured, put: storage.putObject, get: storage.getObject, del: storage.deleteObject};
 const copyName = (dataKey, date) => 'ktd-backup/' + owner(dataKey) + '/' + date + '.json.gz';
 const copiesOf = async (store, dataKey) => (await store.get(COPIES))?.[dataKey] || [];
+const vnTime = now => now.toLocaleString('sv-SE', {timeZone: 'Asia/Ho_Chi_Minh'}).replace(' ', 'T').replaceAll(':', '');   // 2026-12-23T153000
+const readCopy = async (dataKey, date, objects = b2) => JSON.parse(zlib.gunzipSync((await objects.get(copyName(dataKey, date))).buffer));
 async function backupPrivate(store, dataKey, objects = b2, now = new Date()) {
-  const date = new Intl.DateTimeFormat('en-CA', {timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit'}).format(now);
+  const date = vnTime(now).slice(0, 10);
   if (!objects.ready() || busy.has(dataKey) || (await copiesOf(store, dataKey)).at(-1)?.date >= date) return false;
+  return saveCopy(store, dataKey, objects, now, date);
+}
+// Đưa dữ liệu về đúng bản đã chọn. Chép bản hiện tại lên B2 trước (tên có thêm giờ), chép hỏng thì không khôi phục.
+// Danh mục chưa có trong bản sao thì giữ nguyên dữ liệu đang có
+async function restorePrivate(store, dataKey, date, objects = b2, now = new Date()) {
+  if (busy.has(dataKey)) throw Object.assign(new Error('Đang sao lưu, thử lại sau ít giây.'), {status: 409});
+  const copy = await readCopy(dataKey, date, objects);
+  if (copy?.format !== 'ktd-backup/v1' || !copy.data) throw Object.assign(new Error('Bản sao này không đọc được.'), {status: 422});
+  await saveCopy(store, dataKey, objects, now, vnTime(now));
+  for (const [slug, page] of Object.entries(PRIVATE)) if (Object.hasOwn(copy.data, slug)) {
+    const key = keyFor(slug, dataKey); await withScheduleWrite(key, async () => store.put(key, page.clean(copy.data[slug])));
+  }
+}
+async function saveCopy(store, dataKey, objects, now, date) {
   busy.add(dataKey);
   try {
     const data = {};
@@ -88,13 +104,20 @@ async function backupAll(store, allowed, objects) {
   for (const dataKey of Object.keys(await store.get(COPIES) || {}).filter(allowed)) await backupPrivate(store, dataKey, objects).catch(error => console.error('[KTD] Chưa sao lưu được sang B2:', error.message));
 }
 
-// /api/ca-nhan -> {pages, css, copies}; /api/ca-nhan/sao-luu/<ngày> -> 1 bản sao | /api/ca-nhan/<trang> -> {pages, html, css, js, data}; /api/ca-nhan/<trang>/data: GET dữ liệu, POST 1 thay đổi
+// /api/ca-nhan -> {pages, css, copies}; /api/ca-nhan/sao-luu/<ngày>: GET 1 bản sao, POST khôi phục về bản đó | /api/ca-nhan/<trang> -> {pages, html, css, js, data}; /api/ca-nhan/<trang>/data: GET dữ liệu, POST 1 thay đổi
 async function handlePrivate(req, res, urlPath, {store, dataKey, readJsonBody, sendJson}) {
   const [slug, part, more] = urlPath.split('/').slice(3).filter(Boolean), read = name => fs.readFile(path.join(DIR, name), 'utf8');
   if (req.method === 'GET') backupPrivate(store, dataKey).catch(error => console.error('[KTD] Chưa sao lưu được sang B2:', error.message));
-  if (!slug && req.method === 'GET') return sendJson(res, 200, {pages: PAGES, css: await read('khung.css'), copies: (await copiesOf(store, dataKey)).map(({date, size}) => ({date, size})).reverse()});
-  if (slug === 'sao-luu' && req.method === 'GET' && !more && (await copiesOf(store, dataKey)).some(c => c.date === part))
-    return sendJson(res, 200, JSON.parse(zlib.gunzipSync((await b2.get(copyName(dataKey, part))).buffer)));
+  const copies = async () => (await copiesOf(store, dataKey)).map(({date, size}) => ({date, size})).reverse();
+  if (!slug && req.method === 'GET') return sendJson(res, 200, {pages: PAGES, css: await read('khung.css'), copies: await copies()});
+  if (slug === 'sao-luu' && !more && ['GET', 'POST'].includes(req.method) && (await copies()).some(c => c.date === part)) {
+    if (req.method === 'GET') return sendJson(res, 200, await readCopy(dataKey, part));
+    try { await restorePrivate(store, dataKey, part); } catch (error) {
+      console.error('[KTD] Chưa khôi phục được:', error.message);
+      return sendJson(res, error.status || 502, {success: false, message: error.message + ' Dữ liệu đang có vẫn giữ nguyên.'});
+    }
+    return sendJson(res, 200, {copies: await copies()});
+  }
   const page = Object.hasOwn(PRIVATE, slug) && PRIVATE[slug];
   if (!page || more || (part && part !== 'data')) return sendJson(res, 404, {success: false, message: 'Không có trang này.'});
   const key = keyFor(slug, dataKey);
@@ -116,4 +139,4 @@ async function handlePrivate(req, res, urlPath, {store, dataKey, readJsonBody, s
   });
 }
 
-module.exports = {handlePrivate, keyFor, PRIVATE, backupPrivate, backupAll};
+module.exports = {handlePrivate, keyFor, PRIVATE, backupPrivate, backupAll, restorePrivate};

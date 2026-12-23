@@ -7608,11 +7608,17 @@ cases['ca-nhan'] = async (page, context) => {
     const [saved1] = await Promise.all([own.waitForEvent('download'), own.getByRole('button', {name: 'Tải bản sao về máy'}).click()]);
     assert.match(saved1.suggestedFilename(), /^KTD-sao-luu-\d{4}-\d{2}-\d{2}\.json$/);
     assert.deepEqual(Object.keys(JSON.parse(await require('node:fs/promises').readFile(await saved1.path(), 'utf8')).data), ['me-bau', 'gia-pha'], 'bản sao có đủ danh mục');
-    // danh sách bản sao B2 (giả lập): bấm 1 ngày là tải bản đó
-    await own.route('**/api/ca-nhan', async route => { const r = await route.fetch(); await route.fulfill({json: {...await r.json(), copies: [{date: '2027-01-02', size: 9}, {date: '2027-01-01', size: 9}]}}); });
-    await own.route('**/api/ca-nhan/sao-luu/*', route => route.fulfill({json: {format: 'ktd-backup/v1', data: {}}}));
+    // danh sách bản sao B2 (giả lập): chọn bản rồi tải về hoặc khôi phục (hỏi lại trước)
+    const posts = []; await own.route('**/api/ca-nhan', async route => { const r = await route.fetch(); await route.fulfill({json: {...await r.json(), copies: [{date: '2027-01-02', size: 9}, {date: '2027-01-01', size: 9}]}}); });
+    await own.route('**/api/ca-nhan/sao-luu/*', route => { posts.push(route.request().method()); return route.fulfill({json: route.request().method() === 'POST' ? {copies: [{date: '2027-01-02T153000'}, {date: '2027-01-02'}, {date: '2027-01-01'}]} : {format: 'ktd-backup/v1', data: {}}}); });
     await own.reload({waitUntil: 'domcontentloaded'}); await own.getByText('bản gần nhất 02/01/2027').click();
-    const [old1] = await Promise.all([own.waitForEvent('download'), own.getByRole('button', {name: '01/01/2027'}).click()]); assert.equal(old1.suggestedFilename(), 'KTD-sao-luu-2027-01-01.json');
+    await own.getByLabel('Chọn bản sao').selectOption('2027-01-01');
+    const [old1] = await Promise.all([own.waitForEvent('download'), own.getByRole('button', {name: 'Tải về máy', exact: true}).click()]); assert.equal(old1.suggestedFilename(), 'KTD-sao-luu-2027-01-01.json');
+    const ask = own.locator('dialog.gd-ask'), back = own.getByRole('button', {name: 'Khôi phục bản này'});
+    await back.click(); await ask.getByText('Khôi phục về bản 01/01/2027?').waitFor(); if (process.env.KT_SHOT) await own.screenshot({path: process.env.KT_SHOT + '/kp-hoi.png'});
+    await own.keyboard.press('Escape'); await ask.waitFor({state: 'hidden'}); assert.deepEqual(posts, ['GET'], 'chưa đồng ý thì không khôi phục'); if (process.env.KT_SHOT) await own.screenshot({path: process.env.KT_SHOT + '/kp.png'});
+    await back.click(); await ask.getByRole('button', {name: 'Khôi phục', exact: true}).click(); await own.getByText('bản gần nhất 02/01/2027 15:30').waitFor(); assert.deepEqual(posts, ['GET', 'POST']);
+    assert.match(await own.locator('.kt-copies option').first().textContent(), /15:30, trước khi khôi phục/);
     await own.locator('.kt-tile', {hasText: 'Cây gia phả'}).click();
     await own.getByText('Chưa có ai trong gia phả').waitFor();
     await own.locator('.kt-cats a', {hasText: 'Sổ nhắc mẹ bầu'}).click();

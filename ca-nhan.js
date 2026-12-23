@@ -32,14 +32,19 @@
     setTimeout(() => URL.revokeObjectURL(url), 60000);
     GDHomeShell.toast('Đã tải bản sao, ' + Math.max(1, Math.round(file.size / 1024)) + ' KB.');
   }
-  // Các bản server tự chép mỗi ngày: bấm 1 ngày là tải bản đó về
-  const dmy = date => date.split('-').reverse().join('/');
-  const copyList = copies => copies.length ? '<details class="kt-copies"><summary>Tự sao lưu mỗi ngày, bản gần nhất ' + dmy(copies[0].date) + '</summary><p class="kt-mute">Giữ 30 bản gần nhất. Bấm vào ngày để tải bản đó về.</p><div class="kt-chips">' +
-    copies.map(c => '<button type="button" class="kt-chip" data-copy="' + esc(c.date) + '">' + dmy(c.date) + '</button>').join('') + '</div></details>' : '';
+  // Các bản server tự chép mỗi ngày: chọn 1 bản để khôi phục hoặc tải về. Tên bản: 2026-12-23, hoặc 2026-12-23T153000 = bản lưu ngay trước một lần khôi phục
+  const dmy = date => date.slice(0, 10).split('-').reverse().join('/') + (date[10] ? ' ' + date.slice(11, 13) + ':' + date.slice(13, 15) : '');
+  const copyList = copies => copies.length ? '<details class="kt-copies"><summary>Tự sao lưu mỗi ngày, bản gần nhất ' + dmy(copies[0].date) + '</summary><label>Chọn bản sao<select>' +
+    copies.map(c => '<option value="' + esc(c.date) + '">' + dmy(c.date) + (c.date[10] ? ', trước khi khôi phục' : '') + '</option>').join('') + '</select></label><div class="kt-chips"><button type="button" class="kt-btn" data-copy="restore">Khôi phục bản này</button><button type="button" class="kt-chip" data-copy="save">Tải về máy</button></div></details>' : '';
   async function copyClick(event) {
     const b = event.target.closest('[data-copy]'); if (!b) return;
+    const list = b.closest('.kt-copies'), date = list.querySelector('select').value, url = '/api/ca-nhan/sao-luu/' + date, restore = b.dataset.copy === 'restore';
+    if (restore && !await GDHomeShell.confirm({title: 'Khôi phục về bản ' + dmy(date) + '?', message: 'Mọi danh mục KTD trở về như trong bản này, những gì nhập sau đó không còn trên trang. Bản hiện tại được lưu lại trước, nên vẫn quay về được.', okText: 'Khôi phục', danger: true})) return;
     b.disabled = true;
-    try { saveFile(await GDHomeShell.api('/api/ca-nhan/sao-luu/' + b.dataset.copy), b.dataset.copy); } catch (error) { GDHomeShell.toast('Chưa tải được: ' + error.message); }
+    try {
+      if (restore) { const {copies} = await GDHomeShell.api(url, {method: 'POST', body: {}}); list.outerHTML = copyList(copies); GDHomeShell.toast('Đã khôi phục về bản ' + dmy(date) + '.'); }
+      else saveFile(await GDHomeShell.api(url), date);
+    } catch (error) { GDHomeShell.toast((restore ? 'Chưa khôi phục được: ' : 'Chưa tải được: ') + error.message); }
     b.disabled = false;
   }
   // Tải dữ liệu mọi danh mục về máy thành 1 tệp

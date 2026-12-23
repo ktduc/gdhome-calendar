@@ -24,7 +24,8 @@ html[data-theme=dark] .kt{--accent:var(--gd-tone-accent);--on-accent:#1c1d20;--c
 .kt-save svg{width:18px;height:18px}
 .kt-copies{margin-top:12px}
 .kt-copies summary{display:flex;align-items:center;min-height:44px;color:var(--mute);font-size:15px;cursor:pointer}
-.kt-copies .kt-chips{margin-top:8px}
+.kt-copies label{display:block;max-width:360px}
+.kt-copies .kt-chips{margin-top:12px}
 /* thẻ, chữ phụ, nhãn */
 .kt-card{display:block;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:16px}
 .kt-mute,.kt small{color:var(--mute);font-size:14px;line-height:1.45}
