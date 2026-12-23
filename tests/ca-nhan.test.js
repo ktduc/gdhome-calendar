@@ -150,3 +150,20 @@ test('Gia phả: xếp cây không đè nhau, mỗi đời 1 hàng, đủ ngư�
   assert.ok(GP.roots(loop).length >= 1);
   assert.deepEqual(GP.roots({people: [], couples: []}), []);
 });
+
+test('Gia phả: lọc và sắp xếp', () => {
+  const P = (id, name, more = {}) => ({id, name, sex: 'm', parents: [], ...more});
+  const people = [P('a001', 'Nguyễn Văn Đức', {birth: '1930', gone: true, death: '12/3/2001', gio: '15/7', parents: ['x', 'y'], place: 'Làng Mẫu'}), P('a002', 'Trần Thị Ánh', {sex: 'f', birth: '2/9/1950'}), P('a003', 'Lê Bình', {gone: true, gio: '2/3'}), P('a004', 'Phạm An', {birth: '1980', gone: true, death: '2020', gio: '20/12'})];
+  const S = GP.sorts(710), by = k => [...people].sort(S[k][1]).map(p => p.name.split(' ').at(-1));
+  assert.deepEqual(by('ten'), ['An', 'Ánh', 'Bình', 'Đức']);
+  assert.deepEqual(by('sinh'), ['Đức', 'Ánh', 'An', 'Bình'], 'chưa ghi năm sinh đứng cuối'); assert.deepEqual(by('tre'), ['An', 'Ánh', 'Đức', 'Bình']);
+  assert.deepEqual(by('mat').slice(0, 2), ['An', 'Đức']);
+  assert.deepEqual(by('gio'), ['Đức', 'An', 'Bình', 'Ánh'], 'mùng 10/7: giỗ 15/7 tới trước, rồi 20/12, sang năm 2/3; chưa ghi đứng cuối');
+  const hit = (f, c = {depth: 1}) => people.filter(p => GP.match(p, f, c)).map(p => p.name.split(' ').at(-1));
+  assert.equal(hit({}).length, 4);
+  assert.deepEqual(hit({q: 'duc nguyen'}), ['Đức'], 'gõ không dấu, không cần đúng thứ tự'); assert.deepEqual(hit({q: 'lang mau'}), ['Đức']);
+  assert.deepEqual(hit({sex: 'f'}), ['Ánh']); assert.deepEqual(hit({life: 'con'}), ['Ánh']); assert.equal(hit({gen: '3'}).length, 0); assert.equal(hit({gen: '2'}).length, 4);
+  assert.equal(hit({kind: 'dau'}).length, 0); assert.equal(hit({kind: 'dau'}, {depth: 1, mate: 'a001'}).length, 4);
+  assert.deepEqual(hit({from: '1940', to: '1980'}), ['Ánh', 'An']); assert.equal(hit({to: '19'}).length, 4, 'đang gõ dở năm thì chưa lọc'); assert.deepEqual(hit({gio: '7'}), ['Đức']);
+  assert.deepEqual(hit({miss: 'mat'}), ['Bình']); assert.deepEqual(hit({miss: 'chame', life: 'mat'}), ['Bình', 'An']);
+});

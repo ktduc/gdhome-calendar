@@ -9,6 +9,23 @@
       <button type="button" class="kt-del" data-zoom="0" aria-label="Xem cả cây" title="Xem cả cây"><i data-lucide="maximize"></i></button>
     </div>
   </div>
+  <form class="gp-filter" id="gp-filter" aria-label="Lọc và sắp xếp">
+    <div class="gp-mode" role="group" aria-label="Cách xem"><button type="button" data-mode="cay">Sơ đồ</button><button type="button" data-mode="ds">Danh sách</button></div>
+    <input class="gp-q" name="q" type="search" placeholder="Tìm tên, quê, ghi chú" aria-label="Tìm trong gia phả" autocomplete="off">
+    <select class="gp-sort" name="sort" aria-label="Sắp xếp" title="Danh sách: thứ tự các dòng. Sơ đồ: thứ tự anh em trong một nhà"></select>
+    <button type="button" class="kt-chip" id="gp-more" aria-expanded="false" aria-controls="gp-adv"></button>
+    <button type="button" class="kt-link gp-clear" id="gp-clear" hidden>Xoá lọc</button>
+    <div class="gp-adv" id="gp-adv">
+      <label>Đời<select name="gen"></select></label>
+      <label>Giới tính<select name="sex"><option value="">Tất cả</option><option value="m">Nam</option><option value="f">Nữ</option></select></label>
+      <label>Còn, mất<select name="life"><option value="">Tất cả</option><option value="con">Còn sống</option><option value="mat">Đã mất</option></select></label>
+      <label>Quan hệ<select name="kind"><option value="">Tất cả</option><option value="ho">Con cháu trong họ</option><option value="dau">Dâu, rể</option></select></label>
+      <label>Sinh từ năm<input name="from" inputmode="numeric" maxlength="4" placeholder="1950" autocomplete="off"></label>
+      <label>Đến năm<input name="to" inputmode="numeric" maxlength="4" placeholder="1980" autocomplete="off"></label>
+      <label>Giỗ tháng (âm)<select name="gio"></select></label>
+      <label>Còn thiếu<select name="miss"><option value="">Không lọc</option><option value="sinh">Năm sinh</option><option value="chame">Cha hoặc mẹ</option><option value="mat">Năm mất</option><option value="gio">Ngày giỗ</option><option value="mo">Nơi an táng</option></select></label>
+    </div>
+  </form>
   <div class="gp-view" id="gp-view" tabindex="0" role="region" aria-label="Sơ đồ gia phả"><div class="gp-stage" id="gp-stage"></div></div>
   <dialog class="shell-dialog gp-dialog" id="gp-dialog" aria-labelledby="gp-name"></dialog>
 </div>
