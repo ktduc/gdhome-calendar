@@ -2,7 +2,7 @@
 
 Mở **⚙ Kết nối → Sao lưu Google Drive → Liên kết thư mục Drive** rồi cấp quyền bằng Gmail đang đăng nhập GD HOME. Ứng dụng tạo hoặc mở lại thư mục riêng **GD HOME - Sao lưu** trong Drive của tài khoản đó. Bản đầu tiên chạy sau khi liên kết. Các bản tiếp theo chạy mỗi ngày khi máy chủ hoạt động từ 02:00 giờ Việt Nam. Có thể bấm **Sao lưu ngay** và xem trạng thái lần gần nhất. **Hủy liên kết** dừng lịch và giữ các bản sao đã tạo.
 
-Mỗi tệp `.ndjson.gz` chứa lịch, dự án, bảng Chốt mã, bản phát hành, thư viện vật liệu và tệp đính kèm còn truy cập được. Bản sao gắn với Gmail của tài khoản. Các khóa tích hợp AI và Notion được kết nối lại riêng. Trạng thái báo số tệp đã mất ở kho nguồn nếu bản sao bị thiếu.
+Mỗi tệp `.ndjson.gz` chứa lịch, dự án, bảng Chốt mã, bản phát hành, thư viện vật liệu, tệp đính kèm còn truy cập được và dữ liệu mục KTD (chỉ có ở bản sao của nick chủ). Khôi phục từ bản sao không có KTD thì dữ liệu KTD đang có được giữ nguyên. Bản sao gắn với Gmail của tài khoản. Các khóa tích hợp AI và Notion được kết nối lại riêng. Trạng thái báo số tệp đã mất ở kho nguồn nếu bản sao bị thiếu.
 
 ## Bật trên máy chủ
 

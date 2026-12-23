@@ -12,6 +12,7 @@ const {driveBackup} = require('../drive-backup');
 const {MaterialStore} = require('../materials');
 const {ProjectHubStore} = require('../project-hub');
 const {libraryKey} = require('../shared-library');
+const {PRIVATE,keyFor} = require('../private-pages');
 
 function memoryStore(entries = []) {
   const values = new Map(entries);
@@ -63,6 +64,33 @@ test('Khôi phục bản sao đúng tài khoản, kèm ảnh, PDF và lịch s�
   assert.equal((await current.get(account))._version,8);
   assert.equal((await current.get(materialKey+'-rev')).entries[0].value.id,'rev');
   assert.deepEqual(await current.get('someone@example.com'),{keep:true});
+});
+
+test('Mục KTD: có trong bản sao, khôi phục được; bản sao cũ không có KTD thì giữ nguyên dữ liệu đang có; không lẫn tài khoản khác',async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(),'gdhome-drive-ktd-'));
+  t.after(() => fs.rm(dir,{recursive:true,force:true}));
+  const save = async (name,values,owner = account) => {
+    const {stream} = createSnapshot({store:memoryStore(values),account:owner,assets:{read:async () => null}});
+    const file = path.join(dir,name); await pipeline(stream,createWriteStream(file));
+    return {file,records:JSON.parse(gunzipSync(await fs.readFile(file)).toString('utf8').split('\n')[0]).records};
+  };
+  const tree = keyFor('gia-pha',account), diary = keyFor('me-bau',account);
+  const people = [{id:'cu01',name:'Cụ Mẫu',sex:'m',parents:[]}];
+  const full = await save('full.gz',[[tree,{people,couples:[]}],[diary,{mom:'Mẫu'}],[account,{_version:1}]]);
+  assert.deepEqual(Object.keys(full.records).filter(k => k.startsWith('ca-nhan/')).sort(),Object.keys(PRIVATE).map(s => 'ca-nhan/'+s).sort(),'đủ mọi danh mục KTD');
+  // bản sao cũ và bản sao của người khác: không có mục KTD
+  const old = await save('old.gz',[[account,{_version:1,tasks:[{title:'Cũ'}]}]]);
+  const other = await save('other.gz',[[tree,{people,couples:[]}]],'nhanvien@example.com');
+  for (const {records} of [old,other]) assert.deepEqual(Object.keys(records),['schedule','materials','revisions','library','projects']);
+  const store = memoryStore([[tree,{_version:3,people:[{id:'moi1',name:'Đang có'}],couples:[]}]]);
+  const options = {store,account,apply:true,assets:{write:async () => {}}};
+  await restoreSnapshot(old.file,options);
+  assert.equal((await store.get(account)).tasks[0].title,'Cũ');
+  assert.equal((await store.get(tree)).people[0].name,'Đang có','bản sao cũ không xoá gia phả');
+  assert.equal(await store.get(diary),null);
+  await restoreSnapshot(full.file,options);
+  assert.deepEqual((await store.get(tree)).people,people);
+  assert.equal((await store.get(diary)).mom,'Mẫu');
 });
 
 test('OAuth Drive, sao lưu theo ngày Việt Nam và dừng khi hủy liên kết',async () => {

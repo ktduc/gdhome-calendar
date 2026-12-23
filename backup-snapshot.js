@@ -6,6 +6,7 @@ const {MaterialStore} = require('./materials');
 const {MaterialAssets,imageName} = require('./material-assets');
 const {ProjectAssets,ProjectHubStore} = require('./project-hub');
 const {libraryKey,defaultLibrary} = require('./shared-library');
+const {PRIVATE,keyFor} = require('./private-pages');
 
 const format = 'gdhome-account-backup/v1';
 const digest = input => createHash('sha256').update(input).digest('hex');
@@ -21,6 +22,9 @@ function repositories(store,account) {
     projects:[new ProjectHubStore(store,account).key,{projects:{}}]
   };
 }
+
+// Mục KTD: chỉ có trong bản sao khi tài khoản đã có dữ liệu. Bản sao không có (bản cũ, hoặc lúc đó chưa nhập) thì khôi phục giữ nguyên dữ liệu đang có
+const privateKeys = account => Object.fromEntries(Object.keys(PRIVATE).map(slug => ['ca-nhan/'+slug,keyFor(slug,account)]));
 
 function referencedFiles(records) {
   const files = new Set();
@@ -63,6 +67,10 @@ function createSnapshot({store,account,dataDir,signal,assets = accountAssets(sto
   async function* lines() {
     const records = Object.fromEntries(await Promise.all(Object.entries(repositories(store,account))
       .map(async ([name,[key]]) => [name,await store.get(key)])));
+    for (const [name,key] of Object.entries(privateKeys(account))) {
+      const data = await store.get(key);
+      if (data) records[name] = data;
+    }
     checkRevisions(records);
     const refs = referencedFiles(records);
     yield JSON.stringify({format,account:digest(account),createdAt:now.toISOString(),records})+'\n';
@@ -118,6 +126,7 @@ async function inspectSnapshot(path,{account,writeAsset}) {
     if (footer) throw new Error('Bản sao có nội dung dư sau phần kết thúc.');
     if (!header) {
       const keys = Object.keys(repositories(null,account));
+      if (entry.records) keys.push(...Object.keys(privateKeys(account)).filter(key => Object.hasOwn(entry.records,key)));
       if (entry.format !== format || entry.account !== digest(account) ||
           !entry.records || Object.keys(entry.records).length !== keys.length || !keys.every(key =>
             Object.hasOwn(entry.records,key) && (entry.records[key] === null || (
@@ -156,7 +165,9 @@ async function restoreSnapshot(path,{store,account,dataDir,apply,allowMissing,as
   if (snapshot.createdAt !== checked.createdAt || (snapshot.missing.length && !allowMissing)) {
     throw new Error('Bản sao đã thay đổi trong lúc kiểm tra.');
   }
-  const writes = await Promise.all(Object.entries(repositories(store,account)).map(async ([name,[key,fallback]]) => {
+  const targets = [...Object.entries(repositories(store,account)),
+    ...Object.entries(privateKeys(account)).filter(([name]) => snapshot.records[name]).map(([name,key]) => [name,[key,{}]])];
+  const writes = await Promise.all(targets.map(async ([name,[key,fallback]]) => {
     const previous = await store.get(key);
     const data = {...(snapshot.records[name] || fallback),
       _version:Math.max(previous?._version || 0,snapshot.records[name]?._version || 0)+1,
