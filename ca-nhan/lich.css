@@ -81,6 +81,9 @@ html:not([data-theme=dark]) .lc-ev:is(.is-care,.is-gio,.is-sn){color:#fff}
 .lc-slot [data-edge]{top:auto;bottom:0;left:0;right:0;width:auto;height:7px;cursor:ns-resize}
 .lc-slot [data-edge=start]{top:0;bottom:auto}
 .lc-ghost{position:absolute;z-index:3;padding:2px 7px;border-radius:5px;background:var(--dot,var(--accent));box-shadow:0 4px 12px rgb(0 0 0/.3);font:600 13px/16px var(--gd-font);pointer-events:none}
+/* Chủ nhật: gạch chéo mảnh, mờ, nằm trên nền và dưới chữ */
+.lc-cell:nth-child(7n),.lc-col.is-sun{position:relative;isolation:isolate}
+.lc-cell:nth-child(7n):before,.lc-col.is-sun:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:repeating-linear-gradient(135deg,transparent 0 9px,color-mix(in srgb,var(--ink) 13%,transparent) 9px 10px)}
 .lc-now{position:absolute;z-index:2;left:0;right:0;border-top:2px solid var(--red);pointer-events:none}
 .lc-now:before{content:"";position:absolute;left:-5px;top:-6px;width:10px;height:10px;border-radius:50%;background:var(--red)}
 /* màu việc riêng: chọn bộ, 20 ô màu trong bảng sửa và menu */
