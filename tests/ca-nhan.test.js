@@ -187,9 +187,11 @@ test('Gia phả: âm lịch Việt Nam, tuổi âm, con thứ tự đánh số',
   for (const [d, want] of [[[29, 1, 1968], '1/1/1968'], [[21, 1, 1985], '1/1/1985'], [[17, 2, 2007], '1/1/2007'], [[17, 2, 2026], '1/1/2026'], [[25, 7, 2025], '1/6/2025n']]) assert.equal(day(...d), want);
   assert.equal(T.lunarText('12/3/1990'), 'Âm: 16/2 Canh Ngọ'); assert.equal(T.lunarText('1990'), 'Năm Canh Ngọ'); assert.equal(T.lunarText('khoảng 1990'), 'Năm Canh Ngọ');
   assert.equal(T.lunarText('31/2/1990'), 'Năm Canh Ngọ', 'ngày không có thật thì chỉ lấy năm'); assert.equal(T.lunarText('chưa rõ'), '');
-  const now = {y: 2026};
-  assert.equal(T.ageText({birth: '1990'}, now), '37 tuổi'); assert.equal(T.ageText({birth: '15/1/1990'}, now), '38 tuổi', 'sinh trước Tết tính năm âm cũ');
-  assert.equal(T.ageText({birth: '1905', gone: true, death: '1978'}, now), 'mất năm 74 tuổi'); assert.equal(T.ageText({birth: '1905', gone: true}, now), '');
+  const now = '2026-12-23';
+  assert.equal(T.ageText({birth: '1990'}, now), '36 tuổi', 'tuổi thật, không cộng tuổi mụ'); assert.equal(T.ageText({birth: '24/12/1990'}, now), '35 tuổi', 'chưa tới sinh nhật'); assert.equal(T.ageText({birth: '23/12/1990'}, now), '36 tuổi');
+  assert.equal(T.ageTag({birth: '1995'}, now), 'Ất Hợi - 31 tuổi'); assert.equal(T.ageTag({birth: '15/1/1990'}, now), 'Kỷ Tỵ - 36 tuổi', 'sinh trước Tết là con giáp năm cũ'); assert.equal(T.ageTag({birth: '1905', gone: true}, now), 'Ất Tỵ'); assert.equal(T.ageTag({}, now), '');
+  assert.equal(T.ageText({birth: '1/12/2026'}, now), 'dưới 1 tuổi'); assert.equal(T.ageText({birth: '2030'}, now), '');
+  assert.equal(T.ageText({birth: '1905', gone: true, death: '1978'}, now), 'mất năm 73 tuổi'); assert.equal(T.ageText({birth: '1905', gone: true}, now), '');
   const kid = (id, rank, birth) => ({id, name: id, sex: 'm', parents: ['bo'], rank, birth}), {by} = GP.index({people: [{id: 'bo', name: 'Bố', sex: 'm', parents: []}, kid('a', 0), kid('b', 2), kid('c', 0), kid('d', 0, '1950')], couples: []});
   assert.deepEqual(['a', 'b', 'c', 'd'].map(id => by.get(id).seq), [3, 2, 4, 1]);
 });

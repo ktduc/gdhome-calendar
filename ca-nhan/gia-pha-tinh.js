@@ -50,9 +50,16 @@
   // 'Âm: 17/2 Canh Ngọ' | 'Năm Canh Ngọ' | ''
   const lunarText = text => { const w = when(text); return !w ? '' : w.date ? 'Âm: ' + w.date.d + '/' + w.date.m + (w.date.leap ? ' nhuận ' : ' ') + canChi(w.y) : 'Năm ' + canChi(w.y); };
   const today = (now = new Date()) => { const [y, m, d] = new Intl.DateTimeFormat('en-CA', {timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit'}).format(now).split('-').map(Number); return lunar(d, m, y); };
-  // Tuổi âm (tuổi mụ): năm âm hiện tại, hoặc năm mất, trừ năm sinh cộng 1. 0 = chưa đủ thông tin
-  function age(p, now) { const a = when(p.birth), b = p.gone ? when(p.death) : now; return a && b && b.y >= a.y ? b.y - a.y + 1 : 0; }
-  const ageText = (p, now) => { const n = age(p, now); return n ? (p.gone ? 'mất năm ' + n + ' tuổi' : n + ' tuổi') : ''; };
+  // Tuổi thật (không cộng tuổi mụ), day = hôm nay 'yyyy-mm-dd'; người đã mất thì tính tới lúc mất. Đủ ngày tháng cả 2 đầu thì xét đã qua sinh nhật chưa, không thì năm trừ năm. null = chưa đủ thông tin
+  function age(p, day) {
+    const read = text => solar(text) || /\d{4}/.exec(text || '')?.[0] || '', a = read(p.birth), b = p.gone ? read(p.death) : day;
+    if (!a || !b) return null;
+    const n = b.slice(0, 4) - a.slice(0, 4) - (a[9] && b[9] && b.slice(5) < a.slice(5) ? 1 : 0);
+    return n < 0 ? null : n;
+  }
+  const ageText = (p, day) => { const n = age(p, day), text = n ? n + ' tuổi' : 'dưới 1 tuổi'; return n === null ? '' : p.gone ? 'mất năm ' + text : text; };
+  // 'Ất Hợi - 31 tuổi': tuổi con gì theo năm âm lúc sinh, kèm tuổi thật
+  const ageTag = (p, day) => { const w = when(p.birth); return [w && canChi(w.y), ageText(p, day)].filter(Boolean).join(' - '); };
 
   // Số thứ tự con: đã ghi thì giữ; chưa ghi thì lấy số nhỏ nhất còn trống theo năm sinh rồi thứ tự nhập
   const father = (p, by) => { const up = p.parents.map(id => by.get(id)).filter(Boolean); return up.find(x => x.sex === 'm') || up[0]; };
@@ -142,6 +149,6 @@
   // Tuổi b so với a theo năm âm: số dương = b nhiều tuổi hơn; null = thiếu năm sinh
   const gap = (a, b) => { const x = when(a.birth), y = when(b.birth); return x && y ? x.y - y.y : null; };
 
-  const api = {lunar, canChi, solar, when, lunarText, today, age, ageText, number, kin, gap};
+  const api = {lunar, canChi, solar, when, lunarText, today, age, ageText, ageTag, number, kin, gap};
   if (typeof module === 'object' && module.exports) module.exports = api; else window.GDHomeGiaPha = api;
 })();
