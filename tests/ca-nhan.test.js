@@ -301,7 +301,7 @@ test('Nuôi con và lịch: lưu từng thay đổi, lọc dữ liệu lạ', as
   json = (await kid({mark: {kid: 'be1a', key: 'folic', s: ''}})).json; assert.deepEqual(json.marks.be1a, {});
   json = (await kid({delKid: 'be1a'})).json; assert.deepEqual([json.kids, json.marks, json.items.length], [[], {}, 1]);
   json = (await cal({event: {id: 'ev01', title: 'Về quê', date: '2026-12-30', end: '2027-01-02', rep: ''}})).json;
-  assert.deepEqual(json.events, [{id: 'ev01', title: 'Về quê', date: '2026-12-30', end: '2027-01-02', time: '', place: '', note: '', rep: ''}]);
+  assert.deepEqual(json.events, [{id: 'ev01', title: 'Về quê', date: '2026-12-30', end: '2027-01-02', time: '', place: '', note: '', rep: '', color: 0}]);
   json = (await cal({event: {id: 'ev01', title: 'Về quê ngoại', date: '2026-12-30', end: '', rep: 'y'}})).json; assert.equal(json.events.length, 1); assert.equal(json.events[0].title, 'Về quê ngoại');
   for (const bad of [{}, {event: {id: 'ev02', title: '', date: '2026-12-30'}}, {event: {id: 'ev02', title: 'x', date: '2026-02-30'}}, {event: {id: 'ev02', title: 'x', date: '2026-12-30', end: '2026-12-01'}}, {event: {id: '<b>', title: 'x', date: '2026-12-30'}}]) assert.equal((await cal(bad)).status, 400, JSON.stringify(bad));
   assert.deepEqual((await cal({del: 'ev01'})).json.events, []);
@@ -327,4 +327,14 @@ test('Lịch: gộp việc riêng, giỗ, khám tiêm, lịch công việc; lặ
   const born = [{name: 'A', birth: '30/12/1990'}, {name: 'B', birth: '1990'}, {name: 'C', birth: '30/12/1950', gone: true}, {name: 'D', birth: '30/12/2024'}, {name: 'E', birth: '2026-12-30'}];
   assert.deepEqual(collect({giapha: {people: born}, nuoicon: {kids: [{id: 'k', name: 'D', birth: '2024-12-30', due: ''}], items: [], marks: {}}}, '2026-12-28', '2027-01-03').flatMap(x => x.items.filter(i => i.title.startsWith('Sinh nhật')).map(i => [x.day, i.kind, i.title, i.note])), [['2026-12-30', 'care', 'Sinh nhật D', ''], ['2026-12-30', 'sn', 'Sinh nhật A', 'tròn 36 tuổi']]);
   assert.deepEqual(collect({giapha: {people: [{name: 'B', gio: '30/11'}]}}, '2026-12-28', '2027-01-31').filter(x => x.items.length).length, 1);
+});
+
+test('Lịch cá nhân: việc mới tự lấy màu kế tiếp, đổi bộ màu, tô lại theo ngày', () => {
+  const {clean, apply} = require('../ca-nhan/lich-data.js'), ev = (id, date, more) => ({id, title: id, date, ...more}), colors = doc => Object.fromEntries(doc.events.map(e => [e.id, e.color]));
+  const doc = clean({palette: '__proto__', events: [ev('viec1', '2026-12-30'), ev('viec2', '2026-12-20', {color: 99}), ev('viec3', '2026-12-25', {color: '7'})]});
+  assert.equal(doc.palette, 'default'); assert.deepEqual(colors(doc), {viec1: 0, viec2: 1, viec3: 7}, 'việc cũ chưa có màu thì tự tô');
+  apply(doc, {event: ev('viec4', '2026-12-21')}); apply(doc, {event: ev('viec1', '2026-12-30', {title: 'Đổi tên'})}); assert.deepEqual(colors(doc), {viec1: 0, viec2: 1, viec3: 7, viec4: 8});
+  apply(doc, {event: ev('viec5', '2026-12-22', {color: 19})}); apply(doc, {event: ev('viec6', '2026-12-23')}); assert.equal(colors(doc).viec6, 0, 'hết 20 màu thì quay lại đầu');
+  assert.equal(apply(doc, {palette: 'olive'}), true); assert.equal(apply(doc, {palette: 'constructor'}), false); assert.equal(doc.palette, 'olive');
+  apply(doc, {fill: true}); assert.deepEqual(colors(doc), {viec2: 0, viec4: 1, viec5: 2, viec6: 3, viec3: 4, viec1: 5}); assert.deepEqual(clean(doc), doc);
 });

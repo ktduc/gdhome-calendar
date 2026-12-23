@@ -5,6 +5,7 @@
   const day = () => new Date().toLocaleDateString('en-CA', {timeZone: 'Asia/Ho_Chi_Minh'}), vn = d => d.split('-').reverse().join('/'), week = d => ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'][(num(d) + 4) % 7];
   const uid = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), b => (b % 36).toString(36)).join(''), icon = name => '<i data-lucide="' + name + '"></i>', dot = c => /^#[0-9a-f]{3,8}$/i.test(c) ? ' style="--dot:' + c + '"' : '';
   const KEY = 'ktd-lich-an', KEY_DRAG = 'ktd-lich-keo';   // nguồn đang ẩn, kiểu kéo đang tắt: nhớ theo từng máy
+  const tone = i => COLOR_PALETTES[kho.data.palette][i], swatches = html => COLOR_PALETTES[kho.data.palette].map((c, i) => html(i, 'style="--dot:' + c + '" aria-label="Màu ' + (i + 1) + '"')).join('');
   const g = $('grid'), monday = n => n - (n + 3) % 7, MAX = 44;   // giữ tối đa 44 tuần trong trang, cuộn tới gần mép thì nối thêm 8 tuần
   let today = day(), pick = today, from = monday(num(today)) - 56, weeks = 28, drag = null, dropped = false, off = new Set((localStorage.getItem(KEY_DRAG) || '').split(',')), work = null, workError = '', hide = new Set((localStorage.getItem(KEY) || '').split(',').filter(k => SHOW[k]));
   const src = () => ({lich: kho.data, mebau: also['me-bau'], nuoicon: also['nuoi-con'], giapha: also['gia-pha'], work: hide.has('work') ? null : work, holiday: window.getVnHolidayInfo});
@@ -14,7 +15,7 @@
   const once = d => d.items.filter(x => x.first !== false).map(x => x.end ? {...x, title: x.title + ', đến ' + vn(x.end).slice(0, 5)} : x);   // việc nhiều ngày chỉ kể ngày đầu
   function row(x) {
     const inner = (x.time ? '<b>' + x.time + '</b> ' : '') + '<b>' + esc(x.title) + '</b>' + (x.place || x.note ? '<small>' + esc([x.place, x.note].filter(Boolean).join('. ')) + '</small>' : '');
-    return '<li>' + (x.kind === 'own' ? '<button type="button" class="lc-row" data-edit="' + x.id + '">' + inner + '</button>' : '<a class="lc-row is-' + x.kind + '" href="/ktd/' + x.href + '">' + inner + '</a>') + '</li>';
+    return '<li>' + (x.kind === 'own' ? '<button type="button" class="lc-row"' + dot(tone(x.color)) + ' data-edit="' + x.id + '">' + inner + '</button>' : '<a class="lc-row is-' + x.kind + '" href="/ktd/' + x.href + '">' + inner + '</a>') + '</li>';
   }
   function weekHtml(list, room) {
     const now = list.some(d => d.day === today), all = bars(list), lanes = all.reduce((n, b) => Math.max(n, b.lane + 1), 0), limit = now || lanes <= room ? lanes : room - 1, more = [0, 0, 0, 0, 0, 0, 0];   // tuần này hiện đủ việc
@@ -24,7 +25,7 @@
       return '<button type="button" class="lc-cell' + (+d.day.slice(5, 7) % 2 ? '' : ' is-alt') + (first ? ' is-one' : '') + (d.day === today ? ' is-today' : '') + (d.holiday || week(d.day) === 'Chủ nhật' ? ' is-red' : '') + '" data-day="' + d.day + '" aria-pressed="' + (d.day === pick) + '" aria-label="' + esc(label) + '"><span class="lc-num"><b>' + +d.day.slice(8) + (first ? '/' + +d.day.slice(5, 7) : '') + '</b><small' + (d.lunar.d === 1 ? ' class="is-first"' : '') + '>' + (d.lunar.d === 1 || first ? lunar(d.lunar) : d.lunar.d) + '</small>' + (cake ? '<i data-lucide="cake"></i>' : '') + (d.holiday ? '<em>' + esc(d.holiday) + '</em>' : '') + '</span></button>';
     }).join('');
     const line = all.filter(b => b.lane < limit).map(b => {
-      const x = b.x, own = x.kind === 'own', name = (x.time ? x.time + ' ' : '') + x.title, rep = own && kho.data.events.find(e => e.id === x.id)?.rep, at = ' style="grid-area:' + (b.lane + 1) + '/' + (b.from + 1) + '/auto/' + (b.to + 2) + (b.work && dot(x.color) ? ';--dot:' + x.color : '') + '"', cls = 'lc-ev is-' + (b.work ? 'work' : x.kind) + (b.begin ? '' : ' is-cont') + (b.done ? '' : ' is-more');
+      const x = b.x, own = x.kind === 'own', name = (x.time ? x.time + ' ' : '') + x.title, rep = own && kho.data.events.find(e => e.id === x.id)?.rep, at = ' style="grid-area:' + (b.lane + 1) + '/' + (b.from + 1) + '/auto/' + (b.to + 2) + (own ? ';--dot:' + tone(x.color) + ';color:' + getContrastTextColor(tone(x.color), .55) : b.work && dot(x.color) ? ';--dot:' + x.color : '') + '"', cls = 'lc-ev is-' + (b.work ? 'work' : x.kind) + (b.begin ? '' : ' is-cont') + (b.done ? '' : ' is-more');
       return own ? '<button type="button" tabindex="-1" class="' + cls + '"' + at + ' data-edit="' + x.id + '" title="' + esc(name) + '">' + (b.begin && !rep ? '<i data-edge="start"></i>' : '') + esc(name) + (b.done && !rep ? '<i data-edge="end"></i>' : '') + '</button>' : '<span class="' + cls + '"' + at + ' data-href="' + (b.work ? '/' : '/ktd/' + x.href) + '">' + (x.short ? '<b>' + esc(name) + '</b><b>' + esc(x.short) + '</b>' : esc(name)) + '</span>';
     }).join('') + more.map((n, i) => n ? '<span class="lc-more" style="grid-area:' + (limit + 1) + '/' + (i + 1) + '">+' + n + ' việc nữa</span>' : '').join('');
     return '<div class="lc-w' + (now ? ' is-now' : '') + '" data-week="' + num(list[0].day) + '"><div class="lc-days">' + cells + '</div><div class="lc-bars">' + line + '</div></div>';
@@ -59,14 +60,17 @@
     $('day').innerHTML = '<div class="lc-date">' + week(pick) + ', ' + vn(pick) + '</div><p class="kt-mute">Âm lịch ' + lunar(d.lunar) + ' năm ' + canChi(d.lunar.y) + (wait ? ', ' + (wait > 0 ? 'còn ' + wait + ' ngày' : Math.abs(wait) + ' ngày trước') : ', hôm nay') + (d.holiday ? '. ' + esc(d.holiday) : '') + '</p>' +
       '<ul class="lc-list">' + (d.items.map(row).join('') || '<li><p class="kt-mute lc-row" style="--dot:transparent">Chưa có việc riêng.</p></li>') + '</ul><button type="button" class="kt-chip" data-new>' + icon('plus') + 'Thêm vào ngày này</button>' +
       (hide.has('work') ? '' : '<h3>Lịch công việc' + (d.work.length ? ' (' + d.work.length + ')' : '') + ', chỉ xem</h3>' + (workError ? '<p class="kt-mute">Chưa lấy được lịch công việc: ' + esc(workError) + '</p>' : '<ul class="lc-list">' + (d.work.map(t => '<li><div class="lc-row"' + dot(t.color) + '>' + esc(t.title) + '<small>' + esc([t.cal, t.start === t.end ? '' : vn(t.start).slice(0, 5) + ' đến ' + vn(t.end).slice(0, 5)].filter(Boolean).join(', ')) + '</small></div></li>').join('') || '<li><p class="kt-mute lc-row" style="--dot:transparent">' + (work ? 'Không có việc công ty.' : 'Đang tải…') + '</p></li>') + '</ul>'));
-    $('soon').innerHTML = days(ymd(num(today) + 1), ymd(num(today) + 30)).map(x => ({...x, items: once(x)})).filter(x => x.items.length).slice(0, 12).map(x => '<li><time>' + vn(x.day).slice(0, 5) + '<small>còn ' + (num(x.day) - num(today)) + ' ngày</small></time><div>' + x.items.map(i => '<div class="kt-ev is-' + i.kind + '"><span>' + (i.time ? i.time + ' ' : '') + esc(i.title) + '</span></div>').join('') + '</div></li>').join('') || '<li class="kt-mute" style="display:block">Chưa có gì.</li>';
+    $('soon').innerHTML = days(ymd(num(today) + 1), ymd(num(today) + 30)).map(x => ({...x, items: once(x)})).filter(x => x.items.length).slice(0, 12).map(x => '<li><time>' + vn(x.day).slice(0, 5) + '<small>còn ' + (num(x.day) - num(today)) + ' ngày</small></time><div>' + x.items.map(i => '<div class="kt-ev is-' + i.kind + '"' + (i.kind === 'own' ? dot(tone(i.color)) : '') + '><span>' + (i.time ? i.time + ' ' : '') + esc(i.title) + '</span></div>').join('') + '</div></li>').join('') || '<li class="kt-mute" style="display:block">Chưa có gì.</li>';
   }
   function render() {
+    $('palette').value = kho.data.palette; $('strip').innerHTML = COLOR_PALETTES[kho.data.palette].map(c => '<i style="background:' + c + '"></i>').join('');
     const focus = root.contains(document.activeElement) && document.activeElement.dataset.day;
     grid(); side(); GDHomeShell.icons();
     if (focus) root.querySelector('[data-day="' + pick + '"]')?.focus({preventScroll: true});
   }
   $('show').innerHTML = Object.entries(SHOW).map(([k, name]) => '<label class="kt-inline" style="--dot:' + DOT[k] + '"><input type="checkbox" data-show="' + k + '"' + (hide.has(k) ? '' : ' checked') + '>' + name + '</label>').join('');
+  $('palette').innerHTML = Object.entries(PALETTE_NAMES).map(([k, name]) => '<option value="' + k + '">' + name + '</option>').join('');
+  $('palette').addEventListener('change', event => { const palette = event.target.value; kho.data.palette = palette; render(); send({palette}); });
   async function loadWork() {
     if (hide.has('work') || work) return;
     try { const r = await GDHomeShell.api('/api/schedule'); work = r.data || {tasks: [], calendars: []}; workError = ''; } catch (error) { workError = error.message; }
@@ -76,9 +80,9 @@
   function go(to, top) { choose(to); show(to, top); }
   // e = việc đang có để sửa; fill = điền sẵn cho việc mới
   function open(e, fill = {}) {
-    const v = e || {id: uid(), title: '', date: pick, end: '', time: '', rep: '', place: '', note: '', ...fill}, input = (name, label, more) => '<label>' + label + '<input name="' + name + '" value="' + esc(v[name]) + '" ' + more + '></label>';
+    const v = e || {id: uid(), title: '', date: pick, end: '', time: '', rep: '', place: '', note: '', color: ((kho.data.events.at(-1)?.color ?? -1) + 1) % 20, ...fill}, input = (name, label, more) => '<label>' + label + '<input name="' + name + '" value="' + esc(v[name]) + '" ' + more + '></label>';
     box.innerHTML = '<form data-id="' + v.id + '"><h2 id="lc-dialog-name">' + (e ? 'Sửa việc' : 'Thêm việc') + '</h2>' + input('title', 'Nội dung', 'required maxlength="200" autocomplete="off"') + '<div class="kt-row">' + input('date', 'Ngày', 'type="date" required') + input('time', 'Giờ, bỏ trống là cả ngày', 'type="time"') + '</div><div class="kt-row"><label>Lặp lại<select name="rep">' + Object.entries(REP).map(([k, n]) => '<option value="' + k + '"' + (k === v.rep ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' + input('end', 'Đến ngày, nếu nhiều ngày', 'type="date"') + '</div>' +
-      input('place', 'Nơi', 'maxlength="200"') + input('note', 'Ghi chú', 'maxlength="2000"') + '<p class="kt-error" role="alert"></p><div class="kt-chips"><button class="kt-btn">Lưu</button>' + (e ? '<button type="button" class="kt-chip" data-del="' + e.id + '">Xoá</button>' : '') + '<button type="button" class="kt-chip" data-close>Đóng</button></div></form>';
+      input('place', 'Nơi', 'maxlength="200"') + input('note', 'Ghi chú', 'maxlength="2000"') + '<fieldset class="lc-colors"><legend>Màu</legend>' + swatches((i, at) => '<input type="radio" name="color" value="' + i + '" ' + at + (i === v.color ? ' checked' : '') + '>') + '</fieldset>' + '<p class="kt-error" role="alert"></p><div class="kt-chips"><button class="kt-btn">Lưu</button>' + (e ? '<button type="button" class="kt-chip" data-del="' + e.id + '">Xoá</button>' : '') + '<button type="button" class="kt-chip" data-close>Đóng</button></div></form>';
     lock(); box.showModal(); if (!e) box.querySelector('[name=title]').focus();
   }
   const lock = () => { const f = box.querySelector('form').elements; f.end.disabled = !!f.rep.value; f.end.min = f.date.value; };
@@ -102,6 +106,8 @@
     else if ('new' in d) open(null, {rep: d.new});
     else if (d.copy) { const {id, ...x} = kho.data.events.find(e => e.id === d.copy); open(null, x); }
     else if (d.shift) { const e = kho.data.events.find(x => x.id === d.id), to = n => ymd(num(n) + +d.shift); shift(e, {...e, date: to(e.date), end: e.end && to(e.end)}, to(pick)); }
+    else if (d.paint) { const next = {...kho.data.events.find(e => e.id === d.id), color: +d.paint}; kho.data.events = kho.data.events.map(e => e.id === next.id ? next : e); render(); send({event: next}); }
+    else if ('fill' in d) { if (await GDHomeShell.confirm({title: 'Tô lại màu các việc riêng?', message: 'Mỗi việc lấy một màu theo thứ tự ngày. Màu đã chọn tay cũng được tô lại.', okText: 'Tô lại'}) && await send({fill: true})) GDHomeShell.toast('Đã tô lại màu theo thứ tự ngày.'); }
     else if (d.edit) open(kho.data.events.find(e => e.id === d.edit));
     else if ('close' in d) box.close();
     else if (d.del) { const e = kho.data.events.find(x => x.id === d.del); if (await GDHomeShell.confirm({title: 'Xoá việc này?', message: e.title + (e.rep ? '. Xoá cả các lần lặp.' : ''), okText: 'Xoá', danger: true})) { box.close(); send({del: d.del}); } }
@@ -134,7 +140,7 @@
     const item = (attr, name, pic, cls = '') => '<button type="button" role="menuitem" ' + attr + cls + '>' + icon(pic) + name + '</button>', at = vn(pick).slice(0, 5);   // data-lucide="copy" data-lucide="repeat" data-lucide="arrow-right" data-lucide="pencil" data-lucide="external-link" data-lucide="trash-2" data-lucide="calendar-days"
     menu = document.createElement('div'); menu.className = 'lc-menu'; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', 'Thao tác nhanh');
     menu.innerHTML = '<p>' + (e ? esc(e.title) : other ? esc(other.querySelector('b')?.textContent || other.textContent) : week(pick) + ', ' + at) + '</p>' +
-      (e ? item('data-edit="' + e.id + '"', 'Sửa', 'pencil') + item('data-id="' + e.id + '" data-shift="1"', 'Dời sang hôm sau', 'arrow-right') + item('data-id="' + e.id + '" data-shift="7"', 'Dời sang tuần sau', 'arrow-right') + item('data-copy="' + e.id + '"', 'Nhân đôi', 'copy') + item('data-del="' + e.id + '"', 'Xoá', 'trash-2', ' class="is-del"') + '<hr>' : '') +
+      (e ? item('data-edit="' + e.id + '"', 'Sửa', 'pencil') + item('data-id="' + e.id + '" data-shift="1"', 'Dời sang hôm sau', 'arrow-right') + item('data-id="' + e.id + '" data-shift="7"', 'Dời sang tuần sau', 'arrow-right') + item('data-copy="' + e.id + '"', 'Nhân đôi', 'copy') + '<div class="lc-paint" role="group" aria-label="Màu">' + swatches((i, at) => '<button type="button" role="menuitemradio" aria-checked="' + (i === e.color) + '" data-id="' + e.id + '" data-paint="' + i + '" ' + at + '></button>') + '</div>' + item('data-del="' + e.id + '"', 'Xoá', 'trash-2', ' class="is-del"') + '<hr>' : '') +
       (other ? '<a role="menuitem" href="' + other.dataset.href + '">' + icon('external-link') + PAGE[other.dataset.href.split('#')[0]] + '</a><hr>' : '') +
       item('data-new=""', 'Thêm việc ngày ' + at, 'plus') + (e || other ? '' : item('data-new="w"', 'Thêm việc hằng tuần', 'repeat') + item('data-new="y"', 'Thêm việc hằng năm', 'repeat') + '<hr>' + item('data-go="0"', 'Về hôm nay', 'calendar-days'));
     root.append(menu);
@@ -145,7 +151,7 @@
   g.addEventListener('wheel', () => unmenu(), {passive: true}); addEventListener('resize', () => unmenu()); addEventListener('blur', () => unmenu());
   root.addEventListener('keydown', event => {
     if (!menu) return;
-    const list = [...menu.querySelectorAll('[role=menuitem]')], n = {ArrowDown: 1, ArrowUp: -1}[event.key];
+    const list = [...menu.querySelectorAll('[role^=menuitem]')], n = {ArrowDown: 1, ArrowUp: -1}[event.key];
     if (n) { event.preventDefault(); list[(list.indexOf(document.activeElement) + n + list.length) % list.length].focus(); }
     else if (event.key === 'Escape' || event.key === 'Tab') { event.preventDefault(); unmenu(true); }
   });
