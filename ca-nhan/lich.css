@@ -84,6 +84,7 @@ html:not([data-theme=dark]) .lc-ev:is(.is-care,.is-gio,.is-sn){color:#fff}
 .lc-now{position:absolute;z-index:2;left:0;right:0;border-top:2px solid var(--red);pointer-events:none}
 .lc-now:before{content:"";position:absolute;left:-5px;top:-6px;width:10px;height:10px;border-radius:50%;background:var(--red)}
 /* màu việc riêng: chọn bộ, 20 ô màu trong bảng sửa và menu */
+.lc-google .kt-chips{margin-top:8px}
 .lc-tone{display:flex;gap:8px;margin-top:8px}.lc-tone select{flex:1;min-width:0;margin:0}.lc-tone .kt-chip{flex:none}
 .lc-strip{display:grid;grid-template-columns:repeat(20,1fr);height:12px;margin-top:8px;border-radius:6px;overflow:hidden}
 .lc-colors{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:0 4px;margin:0;padding:0;border:0}

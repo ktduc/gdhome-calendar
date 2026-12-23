@@ -19,11 +19,12 @@
       },
     };
     // Quay lại trang: lấy bản mới (điện thoại và máy tính cùng dùng); mất mạng thì giữ bản đang xem
-    document.addEventListener('visibilitychange', async () => {
+    kho.refresh = async () => {
       if (document.hidden || waiting) return;
       const next = await GDHomeShell.api(url).catch(() => null);
       if (next && !waiting) { saved = next; kho.data = structuredClone(next); kho.onchange(); }
-    });
+    };
+    document.addEventListener('visibilitychange', kho.refresh);
     setTimeout(status, 0, 'saved');
     return kho;
   }

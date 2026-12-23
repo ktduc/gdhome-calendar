@@ -109,9 +109,10 @@
   }
   function choose(to) { pick = to; root.querySelectorAll('.lc-month [aria-pressed]').forEach(c => c.setAttribute('aria-pressed', c.dataset.day === pick)); side(); GDHomeShell.icons(); }
   function go(to, top) { choose(to); show(to, top); }
+  const fresh = () => ((kho.data.events.at(-1)?.color ?? -1) + 1) % 20;   // màu kế tiếp cho việc mới
   // e = việc đang có để sửa; fill = điền sẵn cho việc mới
   function open(e, fill = {}) {
-    const v = e || {id: uid(), title: '', date: pick, end: '', time: '', till: '', rep: '', place: '', note: '', color: ((kho.data.events.at(-1)?.color ?? -1) + 1) % 20, ...fill}, input = (name, label, more) => '<label>' + label + '<input name="' + name + '" value="' + esc(v[name]) + '" ' + more + '></label>';
+    const v = e || {id: uid(), title: '', date: pick, end: '', time: '', till: '', rep: '', place: '', note: '', color: fresh(), ...fill}, input = (name, label, more) => '<label>' + label + '<input name="' + name + '" value="' + esc(v[name]) + '" ' + more + '></label>';
     box.innerHTML = '<form data-id="' + v.id + '"><h2 id="lc-dialog-name">' + (e ? 'Sửa việc' : 'Thêm việc') + '</h2>' + input('title', 'Nội dung', 'required maxlength="200" autocomplete="off"') + '<div class="kt-row">' + input('date', 'Ngày', 'type="date" required') + input('end', 'Đến ngày, nếu nhiều ngày', 'type="date"') + '</div><div class="kt-row">' + input('time', 'Giờ, bỏ trống là cả ngày', 'type="time"') + input('till', 'Đến giờ', 'type="time"') + '</div><div class="kt-row"><label>Lặp lại<select name="rep">' + Object.entries(REP).map(([k, n]) => '<option value="' + k + '"' + (k === v.rep ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' +
       input('place', 'Nơi', 'maxlength="200"') + '</div>' + input('note', 'Ghi chú', 'maxlength="2000"') + '<fieldset class="lc-colors"><legend>Màu</legend>' + swatches((i, at) => '<input type="radio" name="color" value="' + i + '" ' + at + (i === v.color ? ' checked' : '') + '>') + '</fieldset>' + '<p class="kt-error" role="alert"></p><div class="kt-chips"><button class="kt-btn">Lưu</button>' + (e ? '<button type="button" class="kt-chip" data-del="' + e.id + '">Xoá</button>' : '') + '<button type="button" class="kt-chip" data-close>Đóng</button></div></form>';
     lock(); box.showModal(); if (!e) box.querySelector('[name=title]').focus();
@@ -278,5 +279,53 @@
   addEventListener('keydown', event => { if (event.key === 'Escape' && hold) drop(); });
   $('cols').addEventListener('click', event => { const c = event.target.closest('.lc-col'); if (c && !dropped && !event.target.closest('[data-edit]') && c.dataset.day !== pick) choose(c.dataset.day); });
   $('clock').innerHTML = Array.from({length: 23}, (_, i) => '<span style="top:' + (i + 1) * H + 'px">' + (i + 1) + ':00</span>').join('');
+
+  // Kéo việc từ bảng Việc cần làm vào lịch: ô ngày = cả ngày, cột giờ = 1 tiếng. Mã việc lấy theo mã bên Việc cần làm nên thả lại thì dời, không thêm trùng
+  const TODO = 'application/x-gd-todo', month = root.querySelector('.lc-month'), clearTodo = () => { drop(); paint(); };
+  function under(event) {
+    if (mode !== 'm') return $('time').contains(event.target) ? spot(event.clientX, event.clientY) : null;
+    const c = document.elementsFromPoint(event.clientX, event.clientY).find(n => n.matches('.lc-cell')); return c && {day: c.dataset.day, c, min: null};
+  }
+  month.addEventListener('dragover', event => {
+    if (!event.dataTransfer.types.includes(TODO)) return;
+    const at = under(event); clearTodo(); if (!at) return;
+    event.preventDefault(); event.dataTransfer.dropEffect = 'copy';
+    if (at.c) return at.c.classList.add('is-drop');
+    hold = {kind: 'move', e: {date: at.day, color: fresh()}, day: at.day, i: at.i, from: 0, to: 60, grab: 0, x: event.clientX, y: event.clientY, on: true}; ghost();
+  });
+  month.addEventListener('dragleave', event => { if (event.dataTransfer.types.includes(TODO) && !month.contains(event.relatedTarget)) clearTodo(); });
+  addEventListener('dragend', clearTodo);
+  month.addEventListener('drop', event => {
+    const key = event.dataTransfer.getData(TODO), at = key && under(event), to = at && (hold ? landing() : {time: '', till: ''}); if (!key) return;
+    event.preventDefault(); clearTodo(); if (!at) return;
+    const id = key.replace(/[^a-z0-9]/g, '').slice(0, 18), old = kho.data.events.find(e => e.id === id), next = {...(old || {id, title: event.dataTransfer.getData('text/plain').replace(/\s+/g, ' ').trim().slice(0, 200), rep: '', place: '', note: '', color: fresh()}), date: at.day, end: '', time: to.time, till: to.till};
+    if (!old) kho.data.events.push(next);
+    shift(next, next, at.day);
+  });
+
+  // Google Lịch: máy chủ giữ quyền và tự gửi sau mỗi lần lưu; trang xin đồng bộ khi mở, khi quay lại và mỗi 5 phút
+  let google = {}, syncing = false;
+  function googleBox(note = '') {
+    const {available, linked, account, at, error, skipped} = google, chip = (act, name) => '<button type="button" class="kt-chip" data-google="' + act + '"' + (syncing ? ' disabled' : '') + '>' + name + '</button>';
+    $('google').innerHTML = '<p class="kt-mute">' + (available === undefined ? 'Đang kiểm tra…' : !available ? 'Chưa bật: máy chủ còn thiếu khoá Google.' : !linked ? 'Việc riêng ở đây và lịch Google của ' + esc(account) + ' tự cập nhật cho nhau.' : syncing ? 'Đang đồng bộ…' : 'Đang đồng bộ 2 chiều với ' + esc(account) + (at ? ', lần gần nhất ' + new Date(at).toLocaleTimeString('vi-VN', {hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh'}) : '') + '.') + (linked && skipped ? ' Có ' + skipped + ' việc Google không cho sửa.' : '') + '</p>' + (note || error ? '<p class="kt-error" role="alert">' + esc(note || error) + '</p>' : '') +
+      (available ? '<div class="kt-chips">' + (linked ? chip('sync', 'Đồng bộ ngay') + chip('unlink', 'Ngắt') : chip('connect', 'Liên kết Google Lịch')) + '</div>' : '');
+  }
+  async function syncGoogle() {
+    if (!google.linked || syncing || document.hidden) return;
+    syncing = true; googleBox(); let note = '';
+    try { google = await GDHomeShell.api('/api/ca-nhan/google/sync', {method: 'POST', body: {}}); if (google.changed) await kho.refresh(); } catch (error) { note = 'Chưa đồng bộ được: ' + error.message; }
+    syncing = false; googleBox(note);
+  }
+  $('google').addEventListener('click', async event => {
+    const act = event.target.closest('[data-google]')?.dataset.google; if (!act) return;
+    if (act === 'sync') return syncGoogle();
+    if (act === 'unlink' && !await GDHomeShell.confirm({title: 'Ngắt Google Lịch?', message: 'Việc đang có ở cả hai bên vẫn giữ nguyên, chỉ không tự cập nhật cho nhau nữa.', okText: 'Ngắt'})) return;
+    try { const r = await GDHomeShell.api('/api/ca-nhan/google/' + act, {method: 'POST', body: {}}); if (r.url) return location.assign(r.url); google = r; googleBox(); } catch (error) { googleBox(error.message); }
+  });
+  const back = new URLSearchParams(location.search).get('google'); if (back) history.replaceState(null, '', location.pathname);
+  const BACK = {scope: 'Anh chưa tick quyền xem và sửa lịch ở màn hình Google. Liên kết lại và tick ô đó.', account: 'Anh cần chọn đúng tài khoản Google đang đăng nhập web này.', error: 'Chưa liên kết được, thử lại giúp em.'};
+  googleBox();
+  GDHomeShell.api('/api/ca-nhan/google').then(r => { google = r; googleBox(BACK[back]); syncGoogle(); }, () => { google = {available: false}; googleBox(); });
+  document.addEventListener('visibilitychange', syncGoogle); setInterval(syncGoogle, 5 * 60e3);
   tools(); look(mode); loadWork();
 })();

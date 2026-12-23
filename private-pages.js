@@ -113,7 +113,7 @@ async function backupAll(store, allowed, objects) {
 }
 
 // /api/ca-nhan -> {pages, css, js, also, copies}; /api/ca-nhan/sao-luu/<ngày>: GET 1 bản sao, POST khôi phục về bản đó | /api/ca-nhan/<trang> -> {pages, html, css, js, data, also: {danh mục khác: dữ liệu, chỉ xem}}; /api/ca-nhan/<trang>/data: GET dữ liệu, POST 1 thay đổi
-async function handlePrivate(req, res, urlPath, {store, dataKey, readJsonBody, sendJson}) {
+async function handlePrivate(req, res, urlPath, {store, dataKey, readJsonBody, sendJson, gcal}) {
   const [slug, part, more] = urlPath.split('/').slice(3).filter(Boolean), read = name => fs.readFile(path.join(DIR, name), 'utf8');
   if (req.method === 'GET') backupPrivate(store, dataKey).catch(error => console.error('[KTD] Chưa sao lưu được sang B2:', error.message));
   const copies = async () => (await copiesOf(store, dataKey)).map(({date, size}) => ({date, size})).reverse();
@@ -122,11 +122,17 @@ async function handlePrivate(req, res, urlPath, {store, dataKey, readJsonBody, s
   if (!slug && req.method === 'GET') return sendJson(res, 200, {pages: PAGES, css: await read('khung.css'), js: await script([...LICH_LIB, 'trang-chu.js']), also: await also(Object.keys(PRIVATE)), copies: await copies()});
   if (slug === 'sao-luu' && !more && ['GET', 'POST'].includes(req.method) && (await copies()).some(c => c.date === part)) {
     if (req.method === 'GET') return sendJson(res, 200, await readCopy(dataKey, part));
-    try { await restorePrivate(store, dataKey, part); } catch (error) {
+    try { const job = () => restorePrivate(store, dataKey, part); await (gcal ? gcal.guard(store, dataKey, job) : job()); } catch (error) {
       console.error('[KTD] Chưa khôi phục được:', error.message);
       return sendJson(res, error.status || 502, {success: false, message: error.message + ' Dữ liệu đang có vẫn giữ nguyên.'});
     }
     return sendJson(res, 200, {copies: await copies()});
+  }
+  // Google Lịch: GET trạng thái; POST connect -> {url}, sync, unlink
+  if (slug === 'google' && gcal && !more) {
+    if (!part && req.method === 'GET') return sendJson(res, 200, await gcal.status(store, dataKey));
+    if (req.method === 'POST' && part === 'connect') return gcal.available ? sendJson(res, 200, {url: gcal.connect(dataKey)}) : sendJson(res, 503, {success: false, message: 'Máy chủ chưa khai báo khoá Google.'});
+    if (req.method === 'POST' && ['sync', 'unlink'].includes(part)) return sendJson(res, 200, await gcal[part](store, dataKey));
   }
   const page = Object.hasOwn(PRIVATE, slug) && PRIVATE[slug];
   if (!page || more || (part && part !== 'data')) return sendJson(res, 404, {success: false, message: 'Không có trang này.'});
@@ -145,6 +151,7 @@ async function handlePrivate(req, res, urlPath, {store, dataKey, readJsonBody, s
     if (result !== true) return sendJson(res, 400, {success: false, message: result || 'Thông tin chưa đúng hoặc đã đủ số lượng.'});
     const next = page.clean(doc);
     await store.put(key, next);
+    if (slug === 'lich') gcal?.soon(store, dataKey);
     return sendJson(res, 200, next);
   });
 }
