@@ -33,7 +33,7 @@
     const out = [];
     for (let n = num(from); n <= num(to); n++) {
       const day = ymd(n), lunar = lunarOf(day), next = () => lunarOf(ymd(n + 1)), items = [];
-      for (const e of src.lich?.events || []) if (falls(e, day, lunar, next)) items.push({kind: 'own', id: e.id, title: e.title, color: e.color, time: e.date === day || e.rep ? e.time : '', place: e.place, note: e.note, date: e.date, end: e.end, first: !e.end || day === e.date || day === from});
+      for (const e of src.lich?.events || []) if (falls(e, day, lunar, next)) items.push({kind: 'own', id: e.id, title: e.title, color: e.color, till: e.till, time: e.date === day || e.rep ? e.time : '', place: e.place, note: e.note, date: e.date, end: e.end, first: !e.end || day === e.date || day === from});
       for (const c of care) if (c.birth ? day > c.birth && falls({rep: 'y', date: c.birth}, day) : c.day === day) items.push({kind: 'care', title: c.title, cake: !!c.birth, time: c.time || '', place: c.place || '', note: c.note || '', href: c.href});
       for (const {p, at} of gio) if (lunarHit(at[0], at[1], lunar, next)) items.push({kind: 'gio', title: 'Giỗ ' + p.name, short: 'Giỗ ' + p.name.split(' ').at(-1), time: '', place: '', note: at.join('/') + ' âm lịch', href: 'gia-pha'});
       for (const {p, at} of births) if (day > at && falls({rep: 'y', date: at}, day)) items.push({kind: 'sn', cake: true, title: 'Sinh nhật ' + p.name, short: 'SN ' + p.name.split(' ').at(-1), time: '', place: '', note: 'tròn ' + (day.slice(0, 4) - at.slice(0, 4)) + ' tuổi', href: 'gia-pha'});
@@ -60,6 +60,19 @@
     }
     return out;
   }
-  const api = {collect, bars, falls};
+  // Việc có giờ trong 1 ngày -> [{x, from, to: phút trong ngày, col, cols}]; trùng giờ thì chia cột cạnh nhau. Chưa có giờ xong thì vẽ 1 tiếng
+  const mins = t => t === '23:59' ? 1440 : t.slice(0, 2) * 60 + +t.slice(3);
+  function slots(items) {
+    const out = items.filter(x => x.time && !x.end).map(x => { const from = mins(x.time); return {x, from, to: x.till ? mins(x.till) : Math.min(1440, from + 60)}; }).sort((a, b) => a.from - b.from || b.to - a.to);
+    let group = [], ends = [];
+    const close = () => { for (const s of group) s.cols = ends.length; group = []; ends = []; };
+    for (const s of out) {
+      if (ends.every(e => e <= s.from)) close();
+      s.col = ends.findIndex(e => e <= s.from); if (s.col < 0) s.col = ends.length;
+      ends[s.col] = Math.max(s.to, s.from + 25); group.push(s);   // việc ngắn vẫn vẽ cao bằng 25 phút
+    }
+    close(); return out;
+  }
+  const api = {collect, bars, falls, slots, mins};
   if (node) module.exports = api; else window.GDHomeLich = api;
 })();

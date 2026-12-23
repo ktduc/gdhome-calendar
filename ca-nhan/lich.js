@@ -1,21 +1,26 @@
 // Màn hình Lịch cá nhân; gộp các nguồn ở lich-tinh.js. Lịch công việc chỉ đọc, không có đường nào ghi ngược lại
 (() => {
-  const {collect, bars} = window.GDHomeLich, {num, ymd} = window.GDHomeNuoiCon, {canChi} = window.GDHomeGiaPha, kho = window.GDHomePrivate, {send, also} = kho, esc = GDHomeShell.escape;
+  const {collect, bars, slots, mins} = window.GDHomeLich, {num, ymd} = window.GDHomeNuoiCon, {canChi} = window.GDHomeGiaPha, kho = window.GDHomePrivate, {send, also} = kho, esc = GDHomeShell.escape;
   const $ = id => document.getElementById('lc-' + id), root = document.querySelector('.lc'), box = $('dialog'), SHOW = {care: 'Khám, tiêm', gio: 'Giỗ, sinh nhật', work: 'Lịch công việc'}, DOT = {care: 'var(--kt-care)', gio: 'var(--kt-gio)', work: 'var(--mute)'}, REP = {'': 'Không lặp', w: 'Hằng tuần', m: 'Hằng tháng', y: 'Hằng năm, ngày dương', l: 'Hằng năm, ngày âm'};
   const day = () => new Date().toLocaleDateString('en-CA', {timeZone: 'Asia/Ho_Chi_Minh'}), vn = d => d.split('-').reverse().join('/'), week = d => ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'][(num(d) + 4) % 7];
   const uid = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), b => (b % 36).toString(36)).join(''), icon = name => '<i data-lucide="' + name + '"></i>', dot = c => /^#[0-9a-f]{3,8}$/i.test(c) ? ' style="--dot:' + c + '"' : '';
-  const KEY = 'ktd-lich-an', KEY_DRAG = 'ktd-lich-keo';   // nguồn đang ẩn, kiểu kéo đang tắt: nhớ theo từng máy
+  const KEY = 'ktd-lich-an', KEY_DRAG = 'ktd-lich-keo', KEY_MODE = 'ktd-lich-xem';   // nguồn đang ẩn, kiểu kéo đang tắt, kiểu xem: nhớ theo từng máy
+  const MODE = {m: 'Tháng', w: 'Tuần', d: 'Ngày'}, hm = n => n >= 1440 ? '23:59' : String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0'), hours = x => x.time + (x.till ? ' – ' + x.till : '');
   const tone = i => COLOR_PALETTES[kho.data.palette][i], swatches = html => COLOR_PALETTES[kho.data.palette].map((c, i) => html(i, 'style="--dot:' + c + '" aria-label="Màu ' + (i + 1) + '"')).join('');
   const g = $('grid'), monday = n => n - (n + 3) % 7, MAX = 44;   // giữ tối đa 44 tuần trong trang, cuộn tới gần mép thì nối thêm 8 tuần
-  let today = day(), pick = today, from = monday(num(today)) - 56, weeks = 28, drag = null, dropped = false, off = new Set((localStorage.getItem(KEY_DRAG) || '').split(',')), work = null, workError = '', hide = new Set((localStorage.getItem(KEY) || '').split(',').filter(k => SHOW[k]));
+  let mode = MODE[localStorage.getItem(KEY_MODE)] ? localStorage.getItem(KEY_MODE) : 'm', today = day(), pick = today, from = monday(num(today)) - 56, weeks = 28, drag = null, dropped = false, off = new Set((localStorage.getItem(KEY_DRAG) || '').split(',')), work = null, workError = '', hide = new Set((localStorage.getItem(KEY) || '').split(',').filter(k => SHOW[k]));
   const src = () => ({lich: kho.data, mebau: also['me-bau'], nuoicon: also['nuoi-con'], giapha: also['gia-pha'], work: hide.has('work') ? null : work, holiday: window.getVnHolidayInfo});
   const days = (from, to) => collect(src(), from, to).map(d => ({...d, items: d.items.filter(x => !hide.has(x.kind === 'sn' ? 'gio' : x.kind))}));
   const lunar = l => l.d + '/' + l.m + (l.leap ? ' nhuận' : '');
 
   const once = d => d.items.filter(x => x.first !== false).map(x => x.end ? {...x, title: x.title + ', đến ' + vn(x.end).slice(0, 5)} : x);   // việc nhiều ngày chỉ kể ngày đầu
   function row(x) {
-    const inner = (x.time ? '<b>' + x.time + '</b> ' : '') + '<b>' + esc(x.title) + '</b>' + (x.place || x.note ? '<small>' + esc([x.place, x.note].filter(Boolean).join('. ')) + '</small>' : '');
+    const inner = (x.time ? '<b>' + hours(x) + '</b> ' : '') + '<b>' + esc(x.title) + '</b>' + (x.place || x.note ? '<small>' + esc([x.place, x.note].filter(Boolean).join('. ')) + '</small>' : '');
     return '<li>' + (x.kind === 'own' ? '<button type="button" class="lc-row"' + dot(tone(x.color)) + ' data-edit="' + x.id + '">' + inner + '</button>' : '<a class="lc-row is-' + x.kind + '" href="/ktd/' + x.href + '">' + inner + '</a>') + '</li>';
+  }
+  function barHtml(b) {
+    const x = b.x, own = x.kind === 'own', name = (x.time ? x.time + ' ' : '') + x.title, rep = own && kho.data.events.find(e => e.id === x.id)?.rep, at = ' style="grid-area:' + (b.lane + 1) + '/' + (b.from + 1) + '/auto/' + (b.to + 2) + (own ? ';--dot:' + tone(x.color) + ';color:' + getContrastTextColor(tone(x.color), .55) : b.work && dot(x.color) ? ';--dot:' + x.color : '') + '"', cls = 'lc-ev is-' + (b.work ? 'work' : x.kind) + (b.begin ? '' : ' is-cont') + (b.done ? '' : ' is-more');
+    return own ? '<button type="button" tabindex="-1" class="' + cls + '"' + at + ' data-edit="' + x.id + '" title="' + esc(name) + '">' + (b.begin && !rep ? '<i data-edge="start"></i>' : '') + esc(name) + (b.done && !rep ? '<i data-edge="end"></i>' : '') + '</button>' : '<span class="' + cls + '"' + at + ' data-href="' + (b.work ? '/' : '/ktd/' + x.href) + '">' + (x.short ? '<b>' + esc(name) + '</b><b>' + esc(x.short) + '</b>' : esc(name)) + '</span>';
   }
   function weekHtml(list, room) {
     const now = list.some(d => d.day === today), all = bars(list), lanes = all.reduce((n, b) => Math.max(n, b.lane + 1), 0), limit = now || lanes <= room ? lanes : room - 1, more = [0, 0, 0, 0, 0, 0, 0];   // tuần này hiện đủ việc
@@ -24,15 +29,13 @@
       const first = d.day.slice(8) === '01', cake = d.items.some(x => x.cake), label = week(d.day) + ' ' + vn(d.day) + ', âm lịch ' + lunar(d.lunar) + (d.holiday ? ', ' + d.holiday : '') + (cake ? ', có sinh nhật' : '') + (d.items.length ? ', ' + d.items.length + ' việc riêng' : '') + (d.work.length ? ', ' + d.work.length + ' việc công ty' : '');
       return '<button type="button" class="lc-cell' + (+d.day.slice(5, 7) % 2 ? '' : ' is-alt') + (first ? ' is-one' : '') + (d.day === today ? ' is-today' : '') + (d.holiday || week(d.day) === 'Chủ nhật' ? ' is-red' : '') + '" data-day="' + d.day + '" aria-pressed="' + (d.day === pick) + '" aria-label="' + esc(label) + '"><span class="lc-num"><b>' + +d.day.slice(8) + (first ? '/' + +d.day.slice(5, 7) : '') + '</b><small' + (d.lunar.d === 1 ? ' class="is-first"' : '') + '>' + (d.lunar.d === 1 || first ? lunar(d.lunar) : d.lunar.d) + '</small>' + (cake ? '<i data-lucide="cake"></i>' : '') + (d.holiday ? '<em>' + esc(d.holiday) + '</em>' : '') + '</span></button>';
     }).join('');
-    const line = all.filter(b => b.lane < limit).map(b => {
-      const x = b.x, own = x.kind === 'own', name = (x.time ? x.time + ' ' : '') + x.title, rep = own && kho.data.events.find(e => e.id === x.id)?.rep, at = ' style="grid-area:' + (b.lane + 1) + '/' + (b.from + 1) + '/auto/' + (b.to + 2) + (own ? ';--dot:' + tone(x.color) + ';color:' + getContrastTextColor(tone(x.color), .55) : b.work && dot(x.color) ? ';--dot:' + x.color : '') + '"', cls = 'lc-ev is-' + (b.work ? 'work' : x.kind) + (b.begin ? '' : ' is-cont') + (b.done ? '' : ' is-more');
-      return own ? '<button type="button" tabindex="-1" class="' + cls + '"' + at + ' data-edit="' + x.id + '" title="' + esc(name) + '">' + (b.begin && !rep ? '<i data-edge="start"></i>' : '') + esc(name) + (b.done && !rep ? '<i data-edge="end"></i>' : '') + '</button>' : '<span class="' + cls + '"' + at + ' data-href="' + (b.work ? '/' : '/ktd/' + x.href) + '">' + (x.short ? '<b>' + esc(name) + '</b><b>' + esc(x.short) + '</b>' : esc(name)) + '</span>';
-    }).join('') + more.map((n, i) => n ? '<span class="lc-more" style="grid-area:' + (limit + 1) + '/' + (i + 1) + '">+' + n + ' việc nữa</span>' : '').join('');
+    const line = all.filter(b => b.lane < limit).map(barHtml).join('') + more.map((n, i) => n ? '<span class="lc-more" style="grid-area:' + (limit + 1) + '/' + (i + 1) + '">+' + n + ' việc nữa</span>' : '').join('');
     return '<div class="lc-w' + (now ? ' is-now' : '') + '" data-week="' + num(list[0].day) + '"><div class="lc-days">' + cells + '</div><div class="lc-bars">' + line + '</div></div>';
   }
   const rowAt = y => [...g.children].find(r => r.offsetTop + r.offsetHeight > y) || g.lastElementChild, rowOf = n => g.querySelector('[data-week="' + monday(n) + '"]');
   // Vẽ lại các tuần đang giữ, tuần trên cùng đang nhìn đứng yên tại chỗ
   function grid() {
+    if (mode !== 'm') return times();
     const phone = matchMedia('(max-width:860px)').matches, top = g.firstElementChild && rowAt(g.scrollTop), keep = top && {n: +top.dataset.week, shift: g.scrollTop - top.offsetTop};
     const height = phone ? 66 : Math.max(112, Math.floor(g.clientHeight / 5)), room = Math.max(1, Math.floor((height - (phone ? 40 : 34)) / (phone ? 8 : 22))), list = days(ymd(from), ymd(from + weeks * 7 - 1));
     g.style.setProperty('--row', height + 'px');
@@ -42,6 +45,7 @@
   }
   // Tên tháng theo phần đang nhìn; gần mép thì nối thêm tuần, dài quá thì bỏ bớt đầu kia
   function scrolled() {
+    if (mode !== 'm') return;
     const near = 3 * g.firstElementChild.offsetHeight;
     if (g.scrollTop < near) { from -= 56; weeks = Math.min(MAX, weeks + 8); grid(); }
     else if (g.scrollTop + g.clientHeight > g.scrollHeight - near) { const cut = Math.max(0, weeks + 8 - MAX); from += cut * 7; weeks += 8 - cut; grid(); }
@@ -49,11 +53,38 @@
   }
   const shown = () => ymd(+rowAt(g.scrollTop + g.clientHeight * .3).dataset.week + 3).slice(0, 7);
   function show(to, top) {
+    if (mode !== 'm') return times();   // Tuần, Ngày: luôn theo ngày đang chọn
     const n = monday(num(to));
     if (n < from + 28 || n > from + weeks * 7 - 70) { from = n - 56; weeks = 28; grid(); }
     const r = rowOf(n);
     if (top || r.offsetTop < g.scrollTop) g.scrollTop = r.offsetTop; else if (r.offsetTop + r.offsetHeight > g.scrollTop + g.clientHeight) g.scrollTop = Math.min(r.offsetTop, r.offsetTop + r.offsetHeight - g.clientHeight);
     scrolled();
+  }
+  // Kiểu xem Tuần, Ngày: việc cả ngày nằm trên, việc có giờ nằm theo cột giờ
+  const span = () => mode === 'w' ? 7 : 1, first = () => mode === 'w' ? monday(num(pick)) : num(pick), H = 48, nowMin = () => mins(new Date().toLocaleTimeString('en-GB', {timeZone: 'Asia/Ho_Chi_Minh'}).slice(0, 5));
+  function times() {
+    const n = span(), at = first(), list = days(ymd(at), ymd(at + n - 1)), end = ymd(at + n - 1), short = d => +d.slice(8) + '/' + +d.slice(5, 7);
+    $('time').style.setProperty('--n', n); $('time').classList.toggle('is-week', n > 1);
+    $('title').textContent = n > 1 ? short(ymd(at)) + ' – ' + short(end) + '/' + end.slice(0, 4) : vn(pick);
+    $('heads').innerHTML = list.map(d => '<button type="button" class="lc-head' + (d.day === today ? ' is-today' : '') + (d.holiday || week(d.day) === 'Chủ nhật' ? ' is-red' : '') + '" data-day="' + d.day + '" aria-pressed="' + (d.day === pick) + '" aria-label="' + esc(week(d.day) + ' ' + vn(d.day) + ', âm lịch ' + lunar(d.lunar) + (d.holiday ? ', ' + d.holiday : '')) + '"><span>' + ['CN', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'][(num(d.day) + 4) % 7] + '</span><b>' + +d.day.slice(8) + '</b><small>' + lunar(d.lunar) + '</small>' + (d.items.some(x => x.cake) ? '<i data-lucide="cake"></i>' : '') + (d.holiday ? '<em>' + esc(d.holiday) + '</em>' : '') + '</button>').join('');
+    $('all').innerHTML = '<div class="lc-bars">' + bars(list.map(d => ({...d, items: d.items.filter(x => !x.time || x.end)}))).map(barHtml).join('') + '</div>';
+    $('cols').innerHTML = list.map(d => '<div class="lc-col' + (d.day === today ? ' is-today' : '') + '" data-day="' + d.day + '">' + slots(d.items).map(slotHtml).join('') + (d.day === today ? '<div class="lc-now" style="top:' + nowMin() * H / 60 + 'px"></div>' : '') + '</div>').join('');
+  }
+  function slotHtml({x, from, to, col, cols}) {
+    const own = x.kind === 'own', tall = (to - from) * H / 60, low = tall < 38, time = '<small>' + (low ? x.time : hours(x)) + '</small>', name = esc(x.title);
+    const at = ' style="top:' + from * H / 60 + 'px;height:' + Math.max(20, tall) + 'px;left:' + col / cols * 100 + '%;width:calc(' + 100 / cols + '% - 3px)' + (own ? ';--dot:' + tone(x.color) + ';color:' + getContrastTextColor(tone(x.color), .55) : '') + '" title="' + esc(hours(x) + ' ' + x.title + (x.place ? ', ' + x.place : '')) + '"', cls = 'lc-ev lc-slot is-' + x.kind + (low ? ' is-low' : '');
+    const inner = '<b>' + name + '</b>' + time;
+    return own ? '<button type="button" tabindex="-1" class="' + cls + '"' + at + ' data-edit="' + x.id + '"><i data-edge="start"></i>' + inner + '<i data-edge="end"></i></button>' : '<span class="' + cls + '"' + at + ' data-href="/ktd/' + x.href + '">' + inner + '</span>';
+  }
+  setInterval(() => { const line = root.querySelector('.lc-now'); if (line) line.style.top = nowMin() * H / 60 + 'px'; }, 60e3);
+  // Đổi kiểu xem; vào Tuần, Ngày thì cuộn sẵn tới 7 giờ, hoặc giờ sớm nhất có việc
+  function look(to) {
+    mode = to; localStorage.setItem(KEY_MODE, mode); const month = mode === 'm';
+    root.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === mode));
+    for (const [n, name] of [[-1, 'trước'], [1, 'sau']]) { const b = root.querySelector('.lc-bar [data-go="' + n + '"]'); b.title = MODE[mode] + ' ' + name; b.setAttribute('aria-label', b.title); }
+    g.hidden = root.querySelector('.lc-week').hidden = !month; $('time').hidden = month; if (!month) g.innerHTML = '';
+    render(); if (month) return show(pick, true);
+    $('hours').scrollTop = Math.min(420, ...[...root.querySelectorAll('.lc-slot')].map(s => s.offsetTop / H * 60)) * H / 60 - 14;
   }
   function side() {
     const [d] = days(pick, pick), wait = num(pick) - num(today);
@@ -66,7 +97,7 @@
     $('palette').value = kho.data.palette; $('strip').innerHTML = COLOR_PALETTES[kho.data.palette].map(c => '<i style="background:' + c + '"></i>').join('');
     const focus = root.contains(document.activeElement) && document.activeElement.dataset.day;
     grid(); side(); GDHomeShell.icons();
-    if (focus) root.querySelector('[data-day="' + pick + '"]')?.focus({preventScroll: true});
+    if (focus) root.querySelector('.lc-month [data-day="' + pick + '"]')?.focus({preventScroll: true});
   }
   $('show').innerHTML = Object.entries(SHOW).map(([k, name]) => '<label class="kt-inline" style="--dot:' + DOT[k] + '"><input type="checkbox" data-show="' + k + '"' + (hide.has(k) ? '' : ' checked') + '>' + name + '</label>').join('');
   $('palette').innerHTML = Object.entries(PALETTE_NAMES).map(([k, name]) => '<option value="' + k + '">' + name + '</option>').join('');
@@ -76,20 +107,24 @@
     try { const r = await GDHomeShell.api('/api/schedule'); work = r.data || {tasks: [], calendars: []}; workError = ''; } catch (error) { workError = error.message; }
     render();
   }
-  function choose(to) { pick = to; g.querySelectorAll('.lc-cell').forEach(c => c.setAttribute('aria-pressed', c.dataset.day === pick)); side(); GDHomeShell.icons(); }
+  function choose(to) { pick = to; root.querySelectorAll('.lc-month [aria-pressed]').forEach(c => c.setAttribute('aria-pressed', c.dataset.day === pick)); side(); GDHomeShell.icons(); }
   function go(to, top) { choose(to); show(to, top); }
   // e = việc đang có để sửa; fill = điền sẵn cho việc mới
   function open(e, fill = {}) {
-    const v = e || {id: uid(), title: '', date: pick, end: '', time: '', rep: '', place: '', note: '', color: ((kho.data.events.at(-1)?.color ?? -1) + 1) % 20, ...fill}, input = (name, label, more) => '<label>' + label + '<input name="' + name + '" value="' + esc(v[name]) + '" ' + more + '></label>';
-    box.innerHTML = '<form data-id="' + v.id + '"><h2 id="lc-dialog-name">' + (e ? 'Sửa việc' : 'Thêm việc') + '</h2>' + input('title', 'Nội dung', 'required maxlength="200" autocomplete="off"') + '<div class="kt-row">' + input('date', 'Ngày', 'type="date" required') + input('time', 'Giờ, bỏ trống là cả ngày', 'type="time"') + '</div><div class="kt-row"><label>Lặp lại<select name="rep">' + Object.entries(REP).map(([k, n]) => '<option value="' + k + '"' + (k === v.rep ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' + input('end', 'Đến ngày, nếu nhiều ngày', 'type="date"') + '</div>' +
-      input('place', 'Nơi', 'maxlength="200"') + input('note', 'Ghi chú', 'maxlength="2000"') + '<fieldset class="lc-colors"><legend>Màu</legend>' + swatches((i, at) => '<input type="radio" name="color" value="' + i + '" ' + at + (i === v.color ? ' checked' : '') + '>') + '</fieldset>' + '<p class="kt-error" role="alert"></p><div class="kt-chips"><button class="kt-btn">Lưu</button>' + (e ? '<button type="button" class="kt-chip" data-del="' + e.id + '">Xoá</button>' : '') + '<button type="button" class="kt-chip" data-close>Đóng</button></div></form>';
+    const v = e || {id: uid(), title: '', date: pick, end: '', time: '', till: '', rep: '', place: '', note: '', color: ((kho.data.events.at(-1)?.color ?? -1) + 1) % 20, ...fill}, input = (name, label, more) => '<label>' + label + '<input name="' + name + '" value="' + esc(v[name]) + '" ' + more + '></label>';
+    box.innerHTML = '<form data-id="' + v.id + '"><h2 id="lc-dialog-name">' + (e ? 'Sửa việc' : 'Thêm việc') + '</h2>' + input('title', 'Nội dung', 'required maxlength="200" autocomplete="off"') + '<div class="kt-row">' + input('date', 'Ngày', 'type="date" required') + input('end', 'Đến ngày, nếu nhiều ngày', 'type="date"') + '</div><div class="kt-row">' + input('time', 'Giờ, bỏ trống là cả ngày', 'type="time"') + input('till', 'Đến giờ', 'type="time"') + '</div><div class="kt-row"><label>Lặp lại<select name="rep">' + Object.entries(REP).map(([k, n]) => '<option value="' + k + '"' + (k === v.rep ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' +
+      input('place', 'Nơi', 'maxlength="200"') + '</div>' + input('note', 'Ghi chú', 'maxlength="2000"') + '<fieldset class="lc-colors"><legend>Màu</legend>' + swatches((i, at) => '<input type="radio" name="color" value="' + i + '" ' + at + (i === v.color ? ' checked' : '') + '>') + '</fieldset>' + '<p class="kt-error" role="alert"></p><div class="kt-chips"><button class="kt-btn">Lưu</button>' + (e ? '<button type="button" class="kt-chip" data-del="' + e.id + '">Xoá</button>' : '') + '<button type="button" class="kt-chip" data-close>Đóng</button></div></form>';
     lock(); box.showModal(); if (!e) box.querySelector('[name=title]').focus();
   }
-  const lock = () => { const f = box.querySelector('form').elements; f.end.disabled = !!f.rep.value; f.end.min = f.date.value; };
-  box.addEventListener('change', lock);
+  const lock = () => { const f = box.querySelector('form').elements; f.end.disabled = !!f.rep.value; f.end.min = f.date.value; f.till.disabled = !f.time.value || (!!f.end.value && !f.rep.value); };
+  box.addEventListener('change', event => {
+    const f = box.querySelector('form').elements; lock();
+    if (event.target.name === 'time' && f.time.value && f.till.value && f.till.value <= f.time.value) f.till.value = hm(mins(f.time.value) + 60);   // dời giờ bắt đầu quá giờ xong: đẩy giờ xong theo
+  });
   box.addEventListener('submit', async event => {
     event.preventDefault(); const f = event.target, x = Object.fromEntries(new FormData(f)), b = f.querySelector('.kt-btn'), error = f.querySelector('.kt-error');
     error.textContent = x.end && x.end < x.date ? 'Ngày kết thúc phải sau ngày bắt đầu.' : ''; if (error.textContent) return f.elements.end.focus();
+    if (x.till && x.till <= x.time) { error.textContent = 'Giờ xong phải sau giờ bắt đầu.'; return f.elements.till.focus(); }
     b.disabled = true; if (await send({event: {...x, id: f.dataset.id}})) { box.close(); if (x.date !== pick) go(x.date); } b.disabled = false;
   });
   let down = false;
@@ -101,9 +136,11 @@
     if (menu?.contains(b)) unmenu();
     if (d.day) go(d.day);
     else if (d.go === '0') go(today, true);
+    else if (d.mode) look(d.mode);
+    else if (d.go && mode !== 'm') go(ymd(num(pick) + d.go * span()));
     else if (d.go) { const m = shown(); show(new Date(Date.UTC(+m.slice(0, 4), +m.slice(5) - 1 + +d.go, 1)).toISOString().slice(0, 10), true); }
     else if (d.drag) { off[off.has(d.drag) ? 'delete' : 'add'](d.drag); localStorage.setItem(KEY_DRAG, [...off].filter(Boolean).join(',')); tools(); }
-    else if ('new' in d) open(null, {rep: d.new});
+    else if ('new' in d) open(null, {rep: d.new, ...(d.at && {time: d.at, till: hm(mins(d.at) + 60)})});
     else if (d.copy) { const {id, ...x} = kho.data.events.find(e => e.id === d.copy); open(null, x); }
     else if (d.shift) { const e = kho.data.events.find(x => x.id === d.id), to = n => ymd(num(n) + +d.shift); shift(e, {...e, date: to(e.date), end: e.end && to(e.end)}, to(pick)); }
     else if (d.paint) { const next = {...kho.data.events.find(e => e.id === d.id), color: +d.paint}; kho.data.events = kho.data.events.map(e => e.id === next.id ? next : e); render(); send({event: next}); }
@@ -112,8 +149,11 @@
     else if ('close' in d) box.close();
     else if (d.del) { const e = kho.data.events.find(x => x.id === d.del); if (await GDHomeShell.confirm({title: 'Xoá việc này?', message: e.title + (e.rep ? '. Xoá cả các lần lặp.' : ''), okText: 'Xoá', danger: true})) { box.close(); send({del: d.del}); } }
   });
-  root.addEventListener('dblclick', event => { if (event.target.closest('[data-day]')) open(); });
-  g.addEventListener('keydown', event => { const n = {ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7}[event.key]; if (n) { event.preventDefault(); go(ymd(num(pick) + n)); g.querySelector('[data-day="' + pick + '"]').focus({preventScroll: true}); } });
+  root.addEventListener('dblclick', event => {
+    if (event.target.closest('[data-edit]') || !event.target.closest('[data-day]')) return;
+    const at = event.target.closest('.lc-col') && spot(event.clientX, event.clientY).min; open(null, at !== null && {time: hm(at), till: hm(at + 60)});
+  });
+  root.querySelector('.lc-month').addEventListener('keydown', event => { const n = event.target.matches('[data-day]') && {ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7}[event.key]; if (n) { event.preventDefault(); go(ymd(num(pick) + n)); root.querySelector('.lc-month ' + '[data-day="' + pick + '"]').focus({preventScroll: true}); } });
   $('show').addEventListener('change', event => { const k = event.target.dataset.show; hide[event.target.checked ? 'delete' : 'add'](k); localStorage.setItem(KEY, [...hide].join(',')); render(); loadWork(); });
   kho.onchange = () => { if (today !== day()) today = day(); render(); };
   let wait; addEventListener('resize', () => { clearTimeout(wait); wait = setTimeout(grid, 150); });
@@ -121,34 +161,34 @@
   // Đổi ngày 1 việc: vẽ ngay rồi mới lưu; at = ngày vừa thả vào (việc lặp thì là lần đó, không phải ngày gốc)
   function shift(e, next, at) {
     kho.data.events = kho.data.events.map(x => x.id === e.id ? next : x); pick = at; render();
-    send({event: next}).then(ok => ok && GDHomeShell.toast(e.title + ': ' + vn(e.rep ? at : next.date) + (next.end ? ' đến ' + vn(next.end) : '') + (e.rep ? ', đã dời cả các lần lặp.' : '.')));
+    send({event: next}).then(ok => ok && GDHomeShell.toast(e.title + ': ' + vn(e.rep ? at : next.date) + (next.end ? ' đến ' + vn(next.end) : next.time ? ', ' + hours(next) : '') + (e.rep ? ', đã dời cả các lần lặp.' : '.')));
   }
 
   // Chuột phải (điện thoại: giữ tay) vào ngày hoặc việc: menu thao tác nhanh
   let menu = null;
   const PAGE = {'/': 'Mở Lịch công việc', '/ktd/gia-pha': 'Mở Cây gia phả', '/ktd/nuoi-con': 'Mở Hành trình nuôi con', '/ktd/me-bau': 'Mở Sổ nhắc mẹ bầu'};
-  function unmenu(back) { if (!menu) return; menu.remove(); menu = null; if (back) g.querySelector('[data-day="' + pick + '"]')?.focus({preventScroll: true}); }
+  function unmenu(back) { if (!menu) return; menu.remove(); menu = null; if (back) root.querySelector('.lc-month ' + '[data-day="' + pick + '"]')?.focus({preventScroll: true}); }
   root.addEventListener('contextmenu', event => {
     if (menu?.contains(event.target)) return event.preventDefault();
-    const inGrid = g.contains(event.target), own = event.target.closest('[data-edit]'), r = event.target.getBoundingClientRect();
+    const inGrid = root.querySelector('.lc-month').contains(event.target), own = event.target.closest('[data-edit]'), r = event.target.getBoundingClientRect();
     if (!inGrid && !own) return;
     event.preventDefault(); unmenu(); if (drag) stop();
     // bấm bằng phím Menu thì không có toạ độ chuột: đặt ở ô đang chọn
-    const x = event.clientX || r.left + 20, y = event.clientY || r.top + 20, c = inGrid && document.elementsFromPoint(x, y).find(n => n.matches('.lc-cell'));
-    if (c && c.dataset.day !== pick) choose(c.dataset.day);
-    const e = own && kho.data.events.find(v => v.id === own.dataset.edit), other = !own && [...g.querySelectorAll('span[data-href]')].find(s => { const b = s.getBoundingClientRect(); return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom; });
+    const x = event.clientX || r.left + 20, y = event.clientY || r.top + 20, c = inGrid && document.elementsFromPoint(x, y).find(n => n.matches('.lc-cell')), on = inGrid && mode !== 'm' ? spot(x, y) : {day: c?.dataset.day, min: null};
+    if (on.day && on.day !== pick) choose(on.day);
+    const e = own && kho.data.events.find(v => v.id === own.dataset.edit), other = !own && [...root.querySelectorAll('.lc-month span[data-href]')].find(s => { const b = s.getBoundingClientRect(); return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom; });
     const item = (attr, name, pic, cls = '') => '<button type="button" role="menuitem" ' + attr + cls + '>' + icon(pic) + name + '</button>', at = vn(pick).slice(0, 5);   // data-lucide="copy" data-lucide="repeat" data-lucide="arrow-right" data-lucide="pencil" data-lucide="external-link" data-lucide="trash-2" data-lucide="calendar-days"
     menu = document.createElement('div'); menu.className = 'lc-menu'; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', 'Thao tác nhanh');
     menu.innerHTML = '<p>' + (e ? esc(e.title) : other ? esc(other.querySelector('b')?.textContent || other.textContent) : week(pick) + ', ' + at) + '</p>' +
       (e ? item('data-edit="' + e.id + '"', 'Sửa', 'pencil') + item('data-id="' + e.id + '" data-shift="1"', 'Dời sang hôm sau', 'arrow-right') + item('data-id="' + e.id + '" data-shift="7"', 'Dời sang tuần sau', 'arrow-right') + item('data-copy="' + e.id + '"', 'Nhân đôi', 'copy') + '<div class="lc-paint" role="group" aria-label="Màu">' + swatches((i, at) => '<button type="button" role="menuitemradio" aria-checked="' + (i === e.color) + '" data-id="' + e.id + '" data-paint="' + i + '" ' + at + '></button>') + '</div>' + item('data-del="' + e.id + '"', 'Xoá', 'trash-2', ' class="is-del"') + '<hr>' : '') +
       (other ? '<a role="menuitem" href="' + other.dataset.href + '">' + icon('external-link') + PAGE[other.dataset.href.split('#')[0]] + '</a><hr>' : '') +
-      item('data-new=""', 'Thêm việc ngày ' + at, 'plus') + (e || other ? '' : item('data-new="w"', 'Thêm việc hằng tuần', 'repeat') + item('data-new="y"', 'Thêm việc hằng năm', 'repeat') + '<hr>' + item('data-go="0"', 'Về hôm nay', 'calendar-days'));
+      item('data-new=""' + (on.min === null ? '' : ' data-at="' + hm(on.min) + '"'), 'Thêm việc ' + (on.min === null ? 'ngày ' : hm(on.min) + ' ngày ') + at, 'plus') + (e || other ? '' : item('data-new="w"', 'Thêm việc hằng tuần', 'repeat') + item('data-new="y"', 'Thêm việc hằng năm', 'repeat') + '<hr>' + item('data-go="0"', 'Về hôm nay', 'calendar-days'));
     root.append(menu);
     menu.style.left = Math.max(8, Math.min(x, innerWidth - menu.offsetWidth - 8)) + 'px'; menu.style.top = Math.max(8, Math.min(y, innerHeight - menu.offsetHeight - 8)) + 'px';
     menu.querySelector('[role=menuitem]').focus({preventScroll: true});
   });
   addEventListener('pointerdown', event => { if (menu && !menu.contains(event.target)) unmenu(); }, true);
-  g.addEventListener('wheel', () => unmenu(), {passive: true}); addEventListener('resize', () => unmenu()); addEventListener('blur', () => unmenu());
+  root.querySelector('.lc-month').addEventListener('wheel', () => unmenu(), {passive: true}); addEventListener('resize', () => unmenu()); addEventListener('blur', () => unmenu());
   root.addEventListener('keydown', event => {
     if (!menu) return;
     const list = [...menu.querySelectorAll('[role^=menuitem]')], n = {ArrowDown: 1, ArrowUp: -1}[event.key];
@@ -189,5 +229,54 @@
   addEventListener('pointercancel', () => drag && stop());
   addEventListener('keydown', event => { if (event.key === 'Escape' && drag) stop(); });
   g.addEventListener('scroll', () => requestAnimationFrame(scrolled), {passive: true});
-  tools(); render(); show(today, true); loadWork();
+
+  // Kéo ở Tuần, Ngày, nấc 15 phút: ô trống = thêm việc theo giờ; mép trên, dưới = đổi giờ; giữa việc = đổi giờ và ngày; thả lên hàng Cả ngày = bỏ giờ
+  let hold = null;
+  function spot(x, y) {   // -> {day, min: phút, null = hàng Cả ngày}
+    const r = $('cols').getBoundingClientRect(), n = span(), i = Math.max(0, Math.min(n - 1, Math.floor((x - r.left) / r.width * n)));
+    return {day: ymd(first() + i), i, min: y < $('hours').getBoundingClientRect().top ? null : Math.max(0, Math.min(1440, Math.floor((y - r.top) / H * 4) * 15))};
+  }
+  // Kết quả nếu thả ở đây -> {date, time, till, i: cột, from, to}
+  function landing() {
+    const {kind, e, day, from, to, grab} = hold, p = spot(hold.x, hold.y), min = p.min ?? 0, done = (i, a, b, date) => ({i, from: a, to: b, date, time: hm(a), till: hm(b)});
+    if (kind === 'new') return done(hold.i, Math.min(from, min), Math.max(from, min) + 15, day);
+    if (kind === 'start') return done(hold.i, Math.min(min, to - 15), to, e.date);
+    if (kind === 'end') return done(hold.i, from, Math.max(min, from + 15), e.date);
+    const date = ymd(num(e.date) + num(p.day) - num(day));
+    if (e.end) return {i: p.i, date, end: ymd(num(e.end) + num(p.day) - num(day)), time: e.time, till: ''};   // việc nhiều ngày: chỉ dời ngày
+    if (p.min === null) return {i: p.i, date, time: '', till: ''};
+    const a = Math.max(0, Math.min(1440 - (to - from), min - grab)); return done(p.i, a, a + to - from, date);
+  }
+  function ghost() {
+    root.querySelector('.lc-ghost')?.remove(); root.classList.toggle('is-drag', !!hold?.on); if (!hold?.on) return;
+    const to = landing(), box = document.createElement('div'), color = hold.e ? tone(hold.e.color) : '', timed = to.from !== undefined;
+    box.className = 'lc-ghost'; box.textContent = timed ? to.time + ' – ' + to.till : vn(to.date).slice(0, 5) + ', cả ngày';
+    box.style.cssText = 'left:' + to.i / span() * 100 + '%;width:' + 100 / span() + '%;top:' + (timed ? to.from * H / 60 + 'px;height:' + (to.to - to.from) * H / 60 : 0) + 'px;' + (timed ? '' : 'bottom:0;') + 'color:' + (color ? getContrastTextColor(color, .55) + ';--dot:' + color : 'var(--on-accent)');
+    $(timed ? 'cols' : 'all').append(box);
+  }
+  function drop() { clearInterval(hold?.timer); hold = null; ghost(); }
+  $('time').addEventListener('pointerdown', event => {
+    if (event.button || event.pointerType === 'touch') return;
+    const b = event.target.closest('[data-edit]'), edge = event.target.dataset.edge, inHours = $('cols').contains(event.target), slot = b?.matches('.lc-slot');
+    const kind = b ? (edge && slot && !off.has('span') ? edge : off.has('move') ? '' : 'move') : inHours && !off.has('span') ? 'new' : ''; if (!kind) return;
+    const e = b && kho.data.events.find(v => v.id === b.dataset.edit), p = spot(event.clientX, event.clientY), s = slot && slots([e])[0], from = s ? s.from : kind === 'new' ? p.min : 0;
+    hold = {kind, e, day: p.day, i: p.i, from, to: s ? s.to : from + 60, grab: s ? p.min - s.from : 0, x: event.clientX, y: event.clientY, on: false};
+  });
+  addEventListener('pointermove', event => {
+    if (!hold || (!hold.on && Math.hypot(event.clientX - hold.x, event.clientY - hold.y) < 5)) return;
+    if (!hold.on) { hold.on = true; hold.timer = setInterval(() => { const r = $('hours').getBoundingClientRect(), up = hold.y > r.top && hold.y < r.top + 28, low = hold.y > r.bottom - 28; if (up || low) { $('hours').scrollTop += up ? -10 : 10; ghost(); } }, 30); }
+    hold.x = event.clientX; hold.y = event.clientY; ghost();
+  });
+  addEventListener('pointerup', () => {
+    if (!hold?.on) { hold = null; return; }
+    const {kind, e, day} = hold, {date, time, till, end = ''} = landing(), at = kind === 'move' ? spot(hold.x, hold.y).day : day; drop();
+    dropped = true; setTimeout(() => { dropped = false; }, 60);
+    if (kind === 'new') { choose(day); return open(null, {date, time, till}); }
+    if (date !== e.date || time !== e.time || till !== e.till) shift(e, {...e, date, time, till, end}, at);
+  });
+  addEventListener('pointercancel', drop);
+  addEventListener('keydown', event => { if (event.key === 'Escape' && hold) drop(); });
+  $('cols').addEventListener('click', event => { const c = event.target.closest('.lc-col'); if (c && !dropped && !event.target.closest('[data-edit]') && c.dataset.day !== pick) choose(c.dataset.day); });
+  $('clock').innerHTML = Array.from({length: 23}, (_, i) => '<span style="top:' + (i + 1) * H + 'px">' + (i + 1) + ':00</span>').join('');
+  tools(); look(mode); loadWork();
 })();

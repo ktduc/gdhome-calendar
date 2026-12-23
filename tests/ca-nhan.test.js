@@ -301,7 +301,7 @@ test('Nuôi con và lịch: lưu từng thay đổi, lọc dữ liệu lạ', as
   json = (await kid({mark: {kid: 'be1a', key: 'folic', s: ''}})).json; assert.deepEqual(json.marks.be1a, {});
   json = (await kid({delKid: 'be1a'})).json; assert.deepEqual([json.kids, json.marks, json.items.length], [[], {}, 1]);
   json = (await cal({event: {id: 'ev01', title: 'Về quê', date: '2026-12-30', end: '2027-01-02', rep: ''}})).json;
-  assert.deepEqual(json.events, [{id: 'ev01', title: 'Về quê', date: '2026-12-30', end: '2027-01-02', time: '', place: '', note: '', rep: '', color: 0}]);
+  assert.deepEqual(json.events, [{id: 'ev01', title: 'Về quê', date: '2026-12-30', end: '2027-01-02', time: '', till: '', place: '', note: '', rep: '', color: 0}]);
   json = (await cal({event: {id: 'ev01', title: 'Về quê ngoại', date: '2026-12-30', end: '', rep: 'y'}})).json; assert.equal(json.events.length, 1); assert.equal(json.events[0].title, 'Về quê ngoại');
   for (const bad of [{}, {event: {id: 'ev02', title: '', date: '2026-12-30'}}, {event: {id: 'ev02', title: 'x', date: '2026-02-30'}}, {event: {id: 'ev02', title: 'x', date: '2026-12-30', end: '2026-12-01'}}, {event: {id: '<b>', title: 'x', date: '2026-12-30'}}]) assert.equal((await cal(bad)).status, 400, JSON.stringify(bad));
   assert.deepEqual((await cal({del: 'ev01'})).json.events, []);
@@ -337,4 +337,11 @@ test('Lịch cá nhân: việc mới tự lấy màu kế tiếp, đổi bộ m�
   apply(doc, {event: ev('viec5', '2026-12-22', {color: 19})}); apply(doc, {event: ev('viec6', '2026-12-23')}); assert.equal(colors(doc).viec6, 0, 'hết 20 màu thì quay lại đầu');
   assert.equal(apply(doc, {palette: 'olive'}), true); assert.equal(apply(doc, {palette: 'constructor'}), false); assert.equal(doc.palette, 'olive');
   apply(doc, {fill: true}); assert.deepEqual(colors(doc), {viec2: 0, viec4: 1, viec5: 2, viec6: 3, viec3: 4, viec1: 5}); assert.deepEqual(clean(doc), doc);
+});
+
+test('Lịch cá nhân: việc theo giờ, trùng giờ thì chia cột', () => {
+  const {slots} = require('../ca-nhan/lich-tinh.js'), {clean} = require('../ca-nhan/lich-data.js'), at = list => slots(list.map(([time, till, end]) => ({time, till, end}))).map(s => [s.from, s.to, s.col, s.cols]);
+  assert.deepEqual(at([['', ''], ['09:00', '10:30'], ['10:00', ''], ['10:30', '11:00'], ['13:00', '13:15'], ['23:30', ''], ['08:00', '', '2026-12-30']]), [[540, 630, 0, 2], [600, 660, 1, 2], [630, 660, 0, 2], [780, 795, 0, 1], [1410, 1440, 0, 1]]);
+  const till = more => clean({events: [{id: 'viec1', title: 'x', date: '2026-12-30', time: '09:00', till: '10:00', ...more}]}).events[0].till;
+  assert.deepEqual([till(), till({till: '08:00'}), till({time: ''}), till({end: '2026-12-31'}), till({till: '25:00'})], ['10:00', '', '', '', '']);
 });
