@@ -11,6 +11,7 @@
 //   GIST_ID           (tuỳ chọn) ID Gist muốn dùng. Bỏ trống -> server tự tìm / tự tạo Gist tên "GD HOME - du lieu lich tien do".
 //   GOOGLE_CLIENT_ID  Bật Đăng nhập bằng Gmail. Mỗi tài khoản Gmail có dữ liệu riêng.
 //   ALLOWED_EMAILS    (tuỳ chọn) Chỉ cho các email này đăng nhập, cách nhau dấu phẩy. Bỏ trống = ai có Gmail cũng dùng được (dữ liệu riêng từng người).
+//   PRIVATE_EMAILS    (tuỳ chọn) Email được mở mục Cá nhân, cách nhau dấu phẩy. Bỏ trống = chỉ nick anh Đức.
 //   SESSION_SECRET    (tuỳ chọn) Khoá ký phiên đăng nhập. Bỏ trống -> tự sinh từ các biến trên.
 //   APP_PASSWORD      Mật khẩu chung (chỉ dùng khi KHÔNG bật đăng nhập Gmail)
 //   BACKUP_DAYS       Số bản sao lưu theo ngày giữ lại trên máy (mặc định 30)
@@ -40,7 +41,8 @@ const { handleStaff } = require('./staff');
 const { handleToolNho } = require('./tool-nho');
 const { handleCabinetPlans } = require('./cabinet-plans');
 const { handleBoards, handleBoardPublic } = require('./boards');
-const { createAccess, isRdOwner } = require('./access');
+const { createAccess, isRdOwner, isPrivateOwner } = require('./access');
+const { handlePrivate } = require('./private-pages');
 
 const PORT = process.env.PORT || 3000;
 const ROOT_DIR = __dirname;
@@ -82,7 +84,7 @@ const STATIC_MIME = {
   '.webp': 'image/webp'
 };
 const PAGES = require('./pages.js');
-const STATIC_FILES = new Set([...PAGES.PAGES.map(p => p.file), 'pages.js', 'index.html', 'style.css', 'app-core.js', 'app-calendar.js', 'app-timeline.js', 'app-io.js', 'app-ai.js', 'catalogue-pdf.js', 'scheduler.js', 'holidays-data.js', 'gdhome-icon.png', 'gdhome-logo.png', 'gdhome-logo-sq.png', 'gemini-mark.js', 'tools.html', 'shell.css', 'shell.js', 'integrations-client.js', 'ai-client.js', 'projects-client.js', 'tools-menu.css', 'tools.css', 'tools.js', 'chot-ma.html', 'material-template.js', 'material-guest.js', 'material-preferences.js', 'material-editor.js', 'material-editor-view.js', 'material-selection.js', 'material-image-ui.js', 'image-compression.js', 'material-import.js', 'material-note-suggestions.js', 'duyet.html', 'material-print.js', 'material-customer.js', 'material-release.js', 'material-task-matcher.js', 'material-deadlines.js', 'material-projects.js', 'material-ai.js', 'material-match.js', 'material-timeline.js', 'export-canvas.js', 'du-an.html', 'project-hub.css', 'project-hub-client.js', 'catalogue-import-history.js', 'library-attributes.js', 'asset-library.js', 'product-lines.js', 'library-brands.js', 'brand-manager.js', 'logo-processing.js', 'asset-library.css', 'data/paint-dulux.json', 'data/paint-jotun.json', 'data/wood-ancuong.json', 'giao-viec.html', 'giao-viec.js', 'giao-viec.css', 'timeline-todo.js', 'timeline-todo.css', 'so-sanh.html', 'so-sanh.js', 'so-sanh.css', 'thong-ke.html', 'thong-ke.js', 'du-lieu.html', 'home.js', 'home.css', 'rd-mode.js', 'khao-sat-icons.js', 'vendor/lucide-gd.js', 'vendor/html2canvas.min.js', 'thong-ke.css', 'contract-parse.js', 'mau-tra-loi.html', 'mau-tra-loi.js', 'mau-tra-loi.css', 'mau-tra-loi-data.js', 'mau-tra-loi-notes.js', 'khao-sat.html', 'khao-sat.js', 'khao-sat.css', 'khao-sat-data.js', 'khao-sat-admin.js', 've-hien-trang.html', 've-hien-trang.js', 've-hien-trang.css', 've-hien-trang-core.js', 'nhan-su.html', 'nhan-su.js', 'nhan-su.css', 'phan-quyen.js', 'bang-trang.html', 'bang-trang-core.js', 'bang-trang.js', 'bang-trang.css', 'tool-nho.html', 'tool-nho-app.js', 'tool-nho-page.js', 'tool-nho-note.js', 'tool-nho.css', 'tool-nho/bia-du-an.jpg', 'tool-nho/bia-tang.jpg', 'tool-nho/bia-phong.jpg', 'tool-nho/luu-y-logo.png', 'khoang.js', 'tu-core.js', 'tu-3d.js', 'tu-bep.html', 'tu-bep.js', 'tu-bep.css', 'tu-mod.js', 'tu-mod.html', 'ban-ve-tu.html', 'ban-ve-tu.js', 'ban-ve-tu.css', 'sketchup/gd_tu/khoi.js', 'sketchup/gd_tu/loai.json']);
+const STATIC_FILES = new Set([...PAGES.PAGES.map(p => p.file), 'pages.js', 'ca-nhan.js', 'index.html', 'style.css', 'app-core.js', 'app-calendar.js', 'app-timeline.js', 'app-io.js', 'app-ai.js', 'catalogue-pdf.js', 'scheduler.js', 'holidays-data.js', 'gdhome-icon.png', 'gdhome-logo.png', 'gdhome-logo-sq.png', 'gemini-mark.js', 'tools.html', 'shell.css', 'shell.js', 'integrations-client.js', 'ai-client.js', 'projects-client.js', 'tools-menu.css', 'tools.css', 'tools.js', 'chot-ma.html', 'material-template.js', 'material-guest.js', 'material-preferences.js', 'material-editor.js', 'material-editor-view.js', 'material-selection.js', 'material-image-ui.js', 'image-compression.js', 'material-import.js', 'material-note-suggestions.js', 'duyet.html', 'material-print.js', 'material-customer.js', 'material-release.js', 'material-task-matcher.js', 'material-deadlines.js', 'material-projects.js', 'material-ai.js', 'material-match.js', 'material-timeline.js', 'export-canvas.js', 'du-an.html', 'project-hub.css', 'project-hub-client.js', 'catalogue-import-history.js', 'library-attributes.js', 'asset-library.js', 'product-lines.js', 'library-brands.js', 'brand-manager.js', 'logo-processing.js', 'asset-library.css', 'data/paint-dulux.json', 'data/paint-jotun.json', 'data/wood-ancuong.json', 'giao-viec.html', 'giao-viec.js', 'giao-viec.css', 'timeline-todo.js', 'timeline-todo.css', 'so-sanh.html', 'so-sanh.js', 'so-sanh.css', 'thong-ke.html', 'thong-ke.js', 'du-lieu.html', 'home.js', 'home.css', 'rd-mode.js', 'khao-sat-icons.js', 'vendor/lucide-gd.js', 'vendor/html2canvas.min.js', 'thong-ke.css', 'contract-parse.js', 'mau-tra-loi.html', 'mau-tra-loi.js', 'mau-tra-loi.css', 'mau-tra-loi-data.js', 'mau-tra-loi-notes.js', 'khao-sat.html', 'khao-sat.js', 'khao-sat.css', 'khao-sat-data.js', 'khao-sat-admin.js', 've-hien-trang.html', 've-hien-trang.js', 've-hien-trang.css', 've-hien-trang-core.js', 'nhan-su.html', 'nhan-su.js', 'nhan-su.css', 'phan-quyen.js', 'bang-trang.html', 'bang-trang-core.js', 'bang-trang.js', 'bang-trang.css', 'tool-nho.html', 'tool-nho-app.js', 'tool-nho-page.js', 'tool-nho-note.js', 'tool-nho.css', 'tool-nho/bia-du-an.jpg', 'tool-nho/bia-tang.jpg', 'tool-nho/bia-phong.jpg', 'tool-nho/luu-y-logo.png', 'khoang.js', 'tu-core.js', 'tu-3d.js', 'tu-bep.html', 'tu-bep.js', 'tu-bep.css', 'tu-mod.js', 'tu-mod.html', 'ban-ve-tu.html', 'ban-ve-tu.js', 'ban-ve-tu.css', 'sketchup/gd_tu/khoi.js', 'sketchup/gd_tu/loai.json']);
 
 const ALLOWED_KEYS = [
   'startMonth', 'endMonth', 'scheduleMonth', 'scheduleMonthManualFor', 'extraWeeksTop', 'extraWeeksBottom', 'projectOwners',
@@ -579,6 +581,9 @@ function resolveDataKey(req) {
   return SHARED_KEY;
 }
 
+// Chủ mục Cá nhân: bắt buộc đăng nhập Google; chạy bằng mật khẩu chung / không đăng nhập thì không biết là ai nên đóng
+const ownsPrivate = dataKey => AUTH_MODE === 'google' && isPrivateOwner(dataKey);
+
 // -------------------------------------------------------------------------
 // HTTP HELPERS
 // -------------------------------------------------------------------------
@@ -784,7 +789,7 @@ async function handleApi(req, res, urlPath) {
   if (urlPath.startsWith('/api/board-share/')) return handleBoardPublic(req,res,urlPath,{ store,dataDir:DATA_DIR,sendJson });
   if (urlPath === '/api/survey-images') return handleSurveyImages(req,res,{ store,dataKey:resolveDataKey(req),admins:ADMIN_EMAILS,readJsonBody,sendJson });
   // Trang chủ: xem ảnh bìa không cần đăng nhập, chỉ admin được đổi
-  if (urlPath === '/api/home') { const dataKey = resolveDataKey(req); return handleHome(req,res,{ store,dataKey,admins:ADMIN_EMAILS,readJsonBody,sendJson,rd:AUTH_MODE !== 'google' || isRdOwner(dataKey) }); }
+  if (urlPath === '/api/home') { const dataKey = resolveDataKey(req); return handleHome(req,res,{ store,dataKey,admins:ADMIN_EMAILS,readJsonBody,sendJson,rd:AUTH_MODE !== 'google' || isRdOwner(dataKey),privateOwner:ownsPrivate(dataKey) }); }
 
   if (urlPath === '/api/drive-backup/callback' && req.method === 'GET') {
     let linked = false;
@@ -812,6 +817,8 @@ async function handleApi(req, res, urlPath) {
     sendJson(res, 401, { success: false, message: AUTH_MODE === 'google' ? 'Cần đăng nhập Google' : 'Cần mật khẩu', authMode: AUTH_MODE });
     return;
   }
+  // Mục Cá nhân: người khác (kể cả quản trị khác) nhận đúng câu trả lời như API không tồn tại
+  if (ownsPrivate(dataKey) && (urlPath === '/api/ca-nhan' || urlPath.startsWith('/api/ca-nhan/'))) return handlePrivate(req,res,urlPath,{ store,dataKey,readJsonBody,sendJson });
   if (urlPath === '/api/access') return access.handle(req,res,{ store,email:AUTH_MODE === 'google' ? dataKey : '',readJsonBody,sendJson,pastUsers });
   if (AUTH_MODE === 'google' && access.blockedApi(dataKey,urlPath)) return sendJson(res,403,{ success:false,message:'Tài khoản chưa được cấp quyền dùng mục này.' });
   if (urlPath === '/api/drive-backup' && req.method === 'GET') {

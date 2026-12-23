@@ -6,7 +6,7 @@ const ROOT = path.join(__dirname, '..');
 
 function usedIcons() {
   const names = new Set();
-  for (const f of fs.readdirSync(ROOT)) {
+  for (const f of [...fs.readdirSync(ROOT),...fs.readdirSync(path.join(ROOT,'ca-nhan')).map(f => 'ca-nhan/' + f)]) {
     if (!/\.(js|html)$/.test(f)) continue;
     const src = fs.readFileSync(path.join(ROOT, f), 'utf8');
     for (const m of src.matchAll(/data-lucide=\\?["']([a-z0-9-]+)\\?["']/g)) names.add(m[1]);

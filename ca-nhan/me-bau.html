@@ -1,0 +1,91 @@
+<div class="mb">
+  <nav class="mb-nav" aria-label="Sổ nhắc mẹ bầu">
+    <a href="#hom-nay"><i data-lucide="calendar-heart"></i><span>Hôm nay</span></a>
+    <a href="#lich-kham"><i data-lucide="clipboard-list"></i><span>Lịch khám</span></a>
+    <a href="#nhac"><i data-lucide="bell"></i><span>Nhắc</span></a>
+    <a href="#tranh"><i data-lucide="ban"></i><span>Tránh</span></a>
+    <a href="#cai-dat"><i data-lucide="settings"></i><span>Cài đặt</span></a>
+  </nav>
+  <div class="mb-body">
+    <div class="mb-top"><h1 id="mb-title">Sổ nhắc mẹ bầu</h1><span id="save-status" class="save-status is-inline" role="status"></span></div>
+
+    <section data-view="hom-nay" aria-label="Hôm nay">
+      <div class="mb-cols">
+        <div>
+          <div class="mb-card mb-hero"><svg id="mb-ring" viewBox="0 0 200 200" role="img"></svg><div id="mb-hero"></div></div>
+          <div class="mb-card"><h2>Việc hôm nay</h2><ul class="mb-list" id="mb-today"></ul><a class="mb-link" href="#nhac">Sửa lời nhắc</a></div>
+        </div>
+        <div>
+          <div class="mb-card" id="mb-next"></div>
+          <div class="mb-card mb-avoid"><h2>Tuyệt đối tránh</h2><ul id="mb-avoid-short"></ul><a class="mb-link" href="#tranh">Xem đầy đủ và dấu hiệu cần đi viện</a></div>
+          <div class="mb-card"><h2>Nên làm giai đoạn này</h2><ul id="mb-now"></ul></div>
+        </div>
+      </div>
+    </section>
+
+    <section data-view="lich-kham" aria-label="Lịch khám">
+      <div class="mb-cols">
+        <div>
+          <div class="mb-card"><h2>Lịch hẹn đã đặt</h2><div id="mb-appts"></div></div>
+          <form class="mb-card" id="mb-f-appt">
+            <h2>Thêm lịch hẹn</h2>
+            <label>Nội dung<input name="title" required maxlength="200" placeholder="Ví dụ: Siêu âm hình thái"></label>
+            <div class="mb-row"><label>Ngày<input name="date" type="date" required></label><label>Giờ<input name="time" type="time" value="08:00"></label></div>
+            <label>Nơi khám, ghi chú<input name="place" maxlength="300" placeholder="Bệnh viện, bác sĩ, giấy tờ mang theo"></label>
+            <button class="mb-btn">Lưu lịch hẹn</button>
+          </form>
+        </div>
+        <div class="mb-card"><h2>Các mốc khám quan trọng</h2>
+          <p class="mb-mute">Ngày tự tính theo dự sinh. Bấm “Đặt lịch” để chép mốc vào form, rồi sửa ngày giờ đúng hẹn của bác sĩ.</p>
+          <ol class="mb-miles" id="mb-miles"></ol></div>
+      </div>
+    </section>
+
+    <section data-view="nhac" aria-label="Nhắc hằng ngày">
+      <div class="mb-cols">
+        <div class="mb-card"><h2>Nhắc hằng ngày</h2>
+          <p class="mb-mute">Trang này chỉ báo khi đang mở. Muốn điện thoại tự báo mỗi ngày, bấm “Google Lịch” ở từng dòng rồi lưu.</p>
+          <ul class="mb-list" id="mb-rems"></ul></div>
+        <div>
+          <form class="mb-card" id="mb-f-rem">
+            <h2>Thêm lời nhắc</h2>
+            <label>Việc cần nhắc<input name="title" required maxlength="200" placeholder="Ví dụ: Uống viên sắt sau ăn sáng"></label>
+            <div class="mb-row"><label>Giờ<input name="time" type="time" required value="09:00"></label><label>Bắt đầu từ tuần<input name="from" type="number" min="0" max="42" value="0" inputmode="numeric"></label></div>
+            <button class="mb-btn">Thêm lời nhắc</button>
+          </form>
+          <div class="mb-card"><h2>Gợi ý thêm nhanh</h2><div class="mb-chips" id="mb-sugs"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section data-view="tranh" aria-label="Tránh và nên làm">
+      <div class="mb-card mb-danger"><h2>Đi viện ngay nếu có</h2><ul id="mb-danger"></ul><a class="mb-call" href="tel:115"><i data-lucide="phone"></i>Gọi cấp cứu 115</a></div>
+      <div class="mb-cols">
+        <div class="mb-card mb-avoid"><h2>Tuyệt đối tránh</h2><div id="mb-avoid"></div></div>
+        <div>
+          <div class="mb-card"><h2>Nên làm</h2><div id="mb-do"></div></div>
+          <form class="mb-card" id="mb-f-note">
+            <h2>Thêm điều bác sĩ dặn riêng</h2>
+            <label>Loại<select name="k"><option value="avoid">Tránh</option><option value="do">Nên làm</option></select></label>
+            <label>Nội dung<input name="t" required maxlength="300" placeholder="Ví dụ: Kiêng đồ mặn"></label>
+            <button class="mb-btn">Thêm</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <section data-view="cai-dat" aria-label="Cài đặt">
+      <form class="mb-card mb-narrow" id="mb-f-set">
+        <h2>Thông tin thai kỳ</h2>
+        <label>Tên mẹ<input name="mom" maxlength="80" autocomplete="off"></label>
+        <label>Ngày dự sinh<input name="due" type="date" aria-describedby="mb-set-error"></label>
+        <label>Hoặc ngày đầu kỳ kinh cuối<input name="lmp" type="date"><small>Chưa biết ngày dự sinh thì nhập ô này, trang tự cộng 280 ngày.</small></label>
+        <p class="mb-error" id="mb-set-error" role="alert"></p>
+        <label>Bệnh viện, bác sĩ theo dõi<input name="hosp" maxlength="200" placeholder="Tên, số điện thoại"></label>
+        <button class="mb-btn">Lưu</button>
+      </form>
+    </section>
+    <p class="mb-mute mb-foot">Thông tin tham khảo theo khuyến cáo phổ biến. Luôn làm theo bác sĩ sản khoa đang theo dõi thai kỳ.</p>
+  </div>
+  <div class="mb-banner" id="mb-banner" role="alert" hidden></div>
+</div>

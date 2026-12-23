@@ -169,6 +169,7 @@ window.GDHomeShell = (() => {
     layers: SVG('<path d="M12 2l10 5-10 5L2 7z"/><path d="M2 12l10 5 10-5"/><path d="M2 17l10 5 10-5"/>'),
     home: SVG('<path d="M3 10l9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>'),
     users: SVG('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>'),
+    heart: SVG('<path d="M12 20.5l-8.4-8.3a5.3 5.3 0 0 1 7.5-7.5l.9.9.9-.9a5.3 5.3 0 0 1 7.5 7.5z"/>'),
     wrench: SVG('<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/>'),
     gear: SVG('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9L7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>')
   };  window.addEventListener('storage', event => { if ([THEME_KEY, TONE_KEY, LIGHT_KEY].includes(event.key)) getTone(); });
@@ -594,6 +595,8 @@ window.GDHomeShell = (() => {
     };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addTodo); else addTodo();
     api('/api/home').then(data => {
+      // Mục Cá nhân: chỉ hiện với nick chủ (server quyết), ở hàng dưới menu, tách khỏi 4 nhóm công việc
+      if (data.privateOwner) document.querySelectorAll('.gd-tools-menu .gd-menu-row > a').forEach(home => home.insertAdjacentHTML('afterend','<a href="/ca-nhan"' + (location.pathname.startsWith('/ca-nhan') ? ' aria-current="page"' : '') + '><span class="gd-menu-glyph">' + TOOL_ICON.heart + '</span>Cá nhân</a>'));
       if (!data.rd) return;   // chế độ R&D chỉ cho nick anh Đức (server quyết)
       document.querySelectorAll('.shell-rd-item').forEach(item => { item.hidden = false; });
       new MutationObserver(() => document.querySelectorAll('.shell-rd-item[hidden]').forEach(item => { item.hidden = false; })).observe(document.querySelector('.shell-account') || document.body,{childList:true,subtree:true});
@@ -1040,5 +1043,5 @@ window.GDHomeShell = (() => {
   // Bảng màu dịu mắt dùng chung (= "default_soft" của Lịch, app-core.js): 2 hàng × 10
   const SOFT_COLORS = ['#C85A5A','#D06D4E','#D9884E','#C9A24D','#528C62','#478982','#4A86B0','#5B68A6','#825D9E','#B05574',
     '#9E4747','#A8643B','#B3863E','#658546','#3E756F','#3E6E91','#465E9C','#5D5499','#734C96','#526071'];
-  return { activeProjects,project,isBuilding,SOFT_COLORS,TOOL_GROUPS,TONES,getTone,setTone,setLight,escape,icon,icons,googleSignIn,loginCard,menu,dropdown,closeMenus,toast,saveStatus,dialog,ask,confirm:confirmBox,alert:alertBox,prompt:promptBox,aiNotice,lightbox,initHubJobTracker,checkHubActiveJob,hubJobBody,hubJobRetryAction,api,authHeaders:getShellAuthHeaders,takePastedFiles,clipboardFiles,initSidebarToggle,toggleSidebar,layout,renderAccount,account:renderAccount,liftLayer };
+  return { TOOL_ICON,activeProjects,project,isBuilding,SOFT_COLORS,TOOL_GROUPS,TONES,getTone,setTone,setLight,escape,icon,icons,googleSignIn,loginCard,menu,dropdown,closeMenus,toast,saveStatus,dialog,ask,confirm:confirmBox,alert:alertBox,prompt:promptBox,aiNotice,lightbox,initHubJobTracker,checkHubActiveJob,hubJobBody,hubJobRetryAction,api,authHeaders:getShellAuthHeaders,takePastedFiles,clipboardFiles,initSidebarToggle,toggleSidebar,layout,renderAccount,account:renderAccount,liftLayer };
 })();

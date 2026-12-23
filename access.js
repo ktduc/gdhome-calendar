@@ -96,5 +96,8 @@ function createAccess({envAllowed = [], envAdmins = [], now = () => Date.now()} 
 
 // Chế độ R&D (góp ý giao diện): chỉ nick quản trị mặc định (anh Đức), không mở cho quản trị khác
 const isRdOwner = email => !!email && BUILTIN_ADMINS.includes(sha(email));
+// Mục Cá nhân: mặc định chỉ nick anh Đức; PRIVATE_EMAILS (tuỳ chọn, trên Render) thay bằng danh sách khác. Quản trị khác không vào được.
+const PRIVATE_EMAILS = (process.env.PRIVATE_EMAILS || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+const isPrivateOwner = email => !!email && (PRIVATE_EMAILS.length ? PRIVATE_EMAILS.includes(email) : isRdOwner(email));
 
-module.exports = {createAccess, isRdOwner, TOOLS, KEY, TRIAL_DAYS};
+module.exports = {createAccess, isRdOwner, isPrivateOwner, TOOLS, KEY, TRIAL_DAYS};

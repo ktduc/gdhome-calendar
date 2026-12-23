@@ -7581,6 +7581,96 @@ cases['dien-thoai'] = async page => {
   }
 };
 
+cases['ca-nhan'] = async (page, context) => {
+  // Mục Cá nhân: không đăng nhập / nick khác thấy trang rỗng, không có mục trên menu; nick chủ dùng đủ Sổ nhắc, không tràn ngang, tab không đè nút Việc cần làm
+  await page.goto('/ca-nhan', {waitUntil: 'domcontentloaded'});
+  await page.getByText('Không có trang này').waitFor();
+  await page.goto('/tools', {waitUntil: 'networkidle'});
+  assert.equal(await page.locator('a[href="/ca-nhan"]').count(), 0, 'người khác không thấy mục Cá nhân');
+  process.env.PRIVATE_EMAILS = 'gd20-fixture@example.test';
+  const {child, baseURL} = await googleCatalogueFixture(context);
+  delete process.env.PRIVATE_EMAILS;
+  let own;
+  try {
+    own = await context.browser.newPage({baseURL, viewport: {width: 390, height: 844}});
+    own.setDefaultTimeout(8000);
+    const errors = []; own.on('pageerror', e => errors.push(e.message));
+    await own.route('https://accounts.google.com/**', route => route.abort());
+    await own.goto('/ca-nhan', {waitUntil: 'domcontentloaded'});
+    await own.getByText('Mục này cần đăng nhập').waitFor();
+    const {token, user} = await (await own.request.post('/api/auth/google', {data: {credential: 'gd20-test-credential'}})).json();
+    await own.addInitScript(({token, user}) => localStorage.setItem('gdhome_session', JSON.stringify({token, user})), {token, user});
+    await own.goto('/tools', {waitUntil: 'domcontentloaded'});
+    await own.locator('#home-private a[href="/ca-nhan"]').click();
+    await own.getByText('Chưa có ngày dự sinh').waitFor();
+    const saved = () => own.locator('#save-status[data-save-state=saved]').waitFor();
+    // cài đặt: ngày sai báo ngay tại ô, kỳ kinh cuối tự cộng 280 ngày
+    await own.locator('.mb-nav a[href="#cai-dat"]').click();
+    await own.getByLabel('Tên mẹ').fill('Mẫu');
+    await own.getByLabel('Ngày dự sinh', {exact: true}).fill('2099-01-01');
+    await own.getByRole('button', {name: 'Lưu', exact: true}).click();
+    await own.getByText('còn hơn 40 tuần').waitFor();
+    const start = await own.evaluate(() => { const d = new Date(); d.setDate(d.getDate() - 30 * 7 - 2); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); });
+    await own.getByLabel('Hoặc ngày đầu kỳ kinh cuối').fill(start);
+    await own.getByRole('button', {name: 'Lưu', exact: true}).click();
+    await own.getByText('Tuần 30').first().waitFor();
+    await own.getByRole('heading', {name: 'Sổ nhắc của mẹ Mẫu'}).waitFor();
+    // lời nhắc: gợi ý, thêm tay, đánh dấu xong còn sau khi tải lại
+    await own.locator('.mb-nav a[href="#nhac"]').click();
+    await own.locator('[data-suggest]').first().click(); await saved();
+    await own.locator('[data-suggest]', {hasText: 'Đếm cử động thai'}).click(); await saved();
+    const now = await own.evaluate(() => new Date().toTimeString().slice(0, 5));
+    await own.getByLabel('Việc cần nhắc').fill('Việc <b>thử</b>');
+    await own.locator('#mb-f-rem [name=time]').fill(now);
+    await own.getByRole('button', {name: 'Thêm lời nhắc'}).click();
+    await own.locator('#mb-banner').getByText('Việc <b>thử</b>').waitFor();
+    assert.equal(await own.locator('#mb-rems .mb-line').count(), 3);
+    assert.match(await own.locator('#mb-rems a').first().getAttribute('href'), /^https:\/\/calendar\.google\.com\/calendar\/render\?action=TEMPLATE.*FREQ%3DDAILY%3BUNTIL/);
+    await own.getByRole('button', {name: 'Đã xong'}).click(); await own.locator('#mb-banner').waitFor({state: 'hidden'}); await saved();
+    await own.reload({waitUntil: 'domcontentloaded'});
+    await own.locator('.mb-nav a[href="#hom-nay"]').click();
+    assert.equal(await own.locator('#mb-today input:checked').count(), 1, 'đã xong lưu trên server');
+    // lịch khám: chép mốc vào form, lưu, hiện ở Hôm nay; xoá có hỏi lại
+    await own.locator('.mb-nav a[href="#lich-kham"]').click();
+    await own.locator('#mb-miles li.is-now [data-mile]').first().click();
+    await own.locator('#mb-f-appt [name=place]').fill('Bệnh viện Mẫu');
+    await own.getByRole('button', {name: 'Lưu lịch hẹn'}).click(); await saved();
+    assert.equal(await own.locator('#mb-f-appt [name=title]').inputValue(), '');
+    await own.locator('.mb-nav a[href="#hom-nay"]').click();
+    await own.locator('#mb-next').getByText('Bệnh viện Mẫu').waitFor();
+    await own.goBack(); await own.locator('#mb-appts [data-del]').click();
+    await own.locator('dialog.gd-ask').getByRole('button', {name: 'Xoá'}).click(); await saved();
+    await own.locator('#mb-appts').getByText('Chưa có lịch hẹn nào').waitFor();
+    await own.locator('.mb-nav a[href="#tranh"]').click();
+    await own.locator('#mb-f-note [name=t]').fill('Đồ mặn'); await own.locator('#mb-f-note button').click();
+    await own.locator('#mb-avoid').getByText('Đồ mặn').waitFor(); await saved();
+    // server hỏng: báo lỗi, trả dấu tích về như cũ
+    await own.locator('.mb-nav a[href="#hom-nay"]').click();
+    await own.route('**/me-bau/data', route => route.fulfill({status: 500, json: {message: 'thử hỏng'}}));
+    await own.locator('#mb-today input:not(:checked)').first().check({force: true}).catch(() => {});
+    await own.locator('#save-status[data-save-state=error]').waitFor();
+    assert.equal(await own.locator('#mb-today input:checked').count(), 1, 'lưu hỏng thì không để dấu tích giả');
+    await own.unroute('**/me-bau/data');
+    for (const width of [360, 390, 768, 1280, 1440, 1920, 2560]) {
+      await own.setViewportSize({width, height: width < 800 ? 844 : 900});
+      for (const tab of ['hom-nay', 'lich-kham', 'nhac', 'tranh', 'cai-dat']) {
+        await own.locator('.mb-nav a[href="#' + tab + '"]').click(); await own.locator('[data-view=' + tab + ']').waitFor();
+        assert.ok(await own.evaluate(() => document.documentElement.scrollWidth <= innerWidth), tab + ' ' + width + ': không tràn ngang');
+        const small = await own.evaluate(() => [...document.querySelectorAll('.mb :is(a,button,label.mb-task,input:not([type=checkbox]),select)')].filter(e => e.checkVisibility() && e.getBoundingClientRect().height < 43.5).map(e => e.outerHTML.slice(0, 90)));
+        assert.deepEqual(small, [], tab + ' ' + width + ': nút phải cao từ 44px');
+      }
+      // cuộn hết trang thì nút Việc cần làm không che nút nào của trang
+      await own.locator('.mb-nav a[href="#nhac"]').click(); await own.locator('[data-view=nhac]').waitFor();
+      await own.evaluate(() => scrollTo(0, 1e6));
+      assert.equal(await own.evaluate(() => { const t = document.querySelector('.gd-todo-toggle')?.getBoundingClientRect(); return !!t && [...document.querySelectorAll('.mb :is(a,button,input)')].some(e => { const r = e.getBoundingClientRect(); return e.checkVisibility() && r.right > t.left && r.left < t.right && r.bottom > t.top && r.top < t.bottom; }); }), false, width + ': nút Việc cần làm che nút');
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await own?.close();
+    if (child.exitCode === null && child.signalCode === null) { const exited = new Promise(resolve => child.once('exit', resolve)); child.kill(); await exited; }
+  }
+};
+
 cases['du-an-chung'] = async page => {
   // Dự án đang chọn dùng chung: chọn ở 1 trang thì các trang khác mở đúng dự án đó; link ?project= được ưu tiên
   const open = async (url, sel) => { await page.goto(url, {waitUntil: 'domcontentloaded'}); await page.locator(sel).waitFor({state: 'attached'}); };
