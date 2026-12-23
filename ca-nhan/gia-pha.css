@@ -52,6 +52,7 @@
 .gp-table th[aria-sort=ascending] button:after{content:"▲";opacity:1;color:var(--accent)}
 .gp-table th[aria-sort=descending] button:after{content:"▼";opacity:1;color:var(--accent)}
 .gp-table td button{display:block;min-height:32px;padding:0;border:0;background:none;color:var(--ink);font:600 15px/1.35 var(--gd-font);text-align:left;cursor:pointer}
+.gp-table td button[data-seq]:before{content:attr(data-seq)}
 .gp-table small{display:block}
 .gp-table tbody:after{content:"";display:block;height:90px}
 .gp-table .gp-sub{display:none}

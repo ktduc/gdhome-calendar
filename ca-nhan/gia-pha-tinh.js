@@ -65,7 +65,9 @@
   }
   const ageText = (p, day) => { const text = ageWords(p, day); return text && p.gone ? (age(p, day) ? 'mất năm ' : 'mất lúc ') + text : text; };
   // 'Ất Hợi - 31 tuổi': tuổi con gì theo năm âm lúc sinh, kèm tuổi thật
-  const ageTag = (p, day) => { const w = when(p.birth); return [w && canChi(w.y), ageText(p, day)].filter(Boolean).join(' - '); };
+  // Lớp đang học, tính theo năm sinh: tròn 6 tuổi trong năm thì tháng 9 vào lớp 1; hè vẫn tính lớp vừa học xong
+  const grade = (p, day) => { const born = /\d{4}/.exec(p.birth || ''), n = born && !p.gone ? day.slice(0, 4) - (day.slice(5, 7) < 9 ? 1 : 0) - born[0] - 5 : 0; return n >= 1 && n <= 12 ? 'lớp ' + n : ''; };
+  const ageTag = (p, day) => { const w = when(p.birth); return [w && canChi(w.y), ageText(p, day), grade(p, day)].filter(Boolean).join(' - '); };
 
   // Số thứ tự con: đã ghi thì giữ; chưa ghi thì lấy số nhỏ nhất còn trống theo năm sinh rồi thứ tự nhập
   const father = (p, by) => { const up = p.parents.map(id => by.get(id)).filter(Boolean); return up.find(x => x.sex === 'm') || up[0]; };
@@ -155,6 +157,6 @@
   // Tuổi b so với a theo năm âm: số dương = b nhiều tuổi hơn; null = thiếu năm sinh
   const gap = (a, b) => { const x = when(a.birth), y = when(b.birth); return x && y ? x.y - y.y : null; };
 
-  const api = {lunar, canChi, solar, when, lunarText, today, age, ageText, ageTag, number, kin, gap};
+  const api = {lunar, canChi, solar, when, lunarText, today, age, ageText, ageTag, grade, number, father, kin, gap};
   if (typeof module === 'object' && module.exports) module.exports = api; else window.GDHomeGiaPha = api;
 })();

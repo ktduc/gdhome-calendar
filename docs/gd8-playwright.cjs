@@ -7897,6 +7897,9 @@ cases['gia-pha'] = async (page, context) => {
     await q.fill('chau dich'); await own.getByText('Khớp 1 / 7 người').waitFor();
     assert.equal(await own.locator('.gp-card:not(.is-off)').count(), 1);
     await card('Cháu đích tôn').click(); await box.getByLabel('Tên ở nhà, tên khác').fill('Tý'); await box.getByRole('button', {name: 'Lưu', exact: true}).click(); await box.waitFor({state: 'hidden'}); await own.locator('.gp-card', {hasText: /Tý\s*sinh 1990/}).waitFor();
+    // số con đứng trước tên; đổi 1 người về số 1 thì người kia tự lùi
+    const nameOf = name => card(name).locator('b').innerText(), rank = async (name, n) => { await card(name).click(); await box.locator('[name=rank]').fill(n); await box.getByRole('button', {name: 'Lưu', exact: true}).click(); await box.waitFor({state: 'hidden'}); };
+    assert.equal(await nameOf('Con trưởng'), '1. CON TRƯỞNG'); await rank('Con thứ', '1'); await card('2. CON TRƯỞNG').waitFor(); assert.equal(await nameOf('Con thứ'), '1. CON THỨ'); await rank('Con trưởng', '1'); await card('2. CON THỨ').waitFor(); assert.ok((await own.locator('.gp-card b').allInnerTexts()).includes('BÀ HAI'), 'chưa ghi cha mẹ thì không có số');
     // Xem riêng 1 nhà: gốc là cặp vợ chồng đã chọn (bấm vào vợ cũng ra nhà đó), vẫn ghi đúng đời; rồi về cả cây. Xem ngang: con nằm bên phải
     const count = () => own.locator('.gp-card').count(), whole = await count(); await card('Con trưởng').click(); await box.getByRole('button', {name: 'Xem riêng nhà này'}).click(); await box.waitFor({state: 'hidden'}); await own.locator('#gp-roots').getByText('Đang xem nhà CON TRƯỞNG').waitFor();
     assert.ok(await count() < whole); assert.equal(await card('Con thứ').count(), 0); assert.equal(await card('Cháu đích tôn').count(), 1); assert.equal(await own.locator('.gp-gen').first().innerText(), 'Đời 2'); await own.getByRole('button', {name: 'Về cả cây'}).click(); assert.equal(await count(), whole);

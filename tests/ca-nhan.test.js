@@ -353,3 +353,14 @@ test('Lịch cá nhân: việc theo giờ, trùng giờ thì chia cột', () => 
   const till = more => clean({events: [{id: 'viec1', title: 'x', date: '2026-12-30', time: '09:00', till: '10:00', ...more}]}).events[0].till;
   assert.deepEqual([till(), till({till: '08:00'}), till({time: ''}), till({end: '2026-12-31'}), till({till: '25:00'})], ['10:00', '', '', '', '']);
 });
+
+test('Gia phả: lớp đang học theo tuổi, đổi con thứ thì anh em tự đẩy số', () => {
+  const T = require('../ca-nhan/gia-pha-tinh.js'), {apply} = require('../ca-nhan/gia-pha-data.js'), at = (birth, day = '2026-12-23', more) => T.grade({birth, ...more}, day);
+  assert.deepEqual([at('2020'), at('5/12/2020'), at('2021'), at('2009'), at('2008'), at(''), at('2020', '2026-08-31'), at('2019', '2027-06-01'), at('2015', undefined, {gone: true})], ['lớp 1', 'lớp 1', '', 'lớp 12', '', '', '', 'lớp 2', '']);
+  assert.match(T.ageTag({birth: '2/3/2020'}, '2026-12-23'), /^Canh Tý - 6 tuổi - lớp 1$/);
+  const P = (id, rank, ...parents) => ({id, name: id, sex: 'm', parents, rank}), doc = {people: [P('bo00', 0), P('con1', 1, 'bo00'), P('con2', 0, 'bo00'), P('con3', 3, 'bo00'), P('chau', 1, 'con1')], couples: []};
+  const now = () => doc.people.filter(p => p.parents[0] === 'bo00').map(p => p.id.at(-1) + p.rank).join(' '), set = (id, rank) => apply(doc, {edit: {id, name: id, rank}});
+  set('con3', 1); assert.equal(now(), '12 23 31', 'về số 1 thì người đang số 1 lùi xuống'); set('con3', 3); assert.equal(now(), '11 22 33', 'ra sau thì người ở giữa dồn lên');
+  apply(doc, {person: {id: 'con4', name: 'con4', rank: 2}, as: 'child', of: 'bo00'}); assert.equal(now(), '11 23 34 42', 'thêm con vào giữa'); set('con4', 2); assert.equal(now(), '11 23 34 42');
+  doc.people.find(p => p.id === 'con2').rank = 1; set('con4', 1); assert.equal(new Set(now().split(' ').map(x => x[1])).size, 4, 'đang trùng số thì gỡ luôn'); assert.equal(doc.people.find(p => p.id === 'chau').rank, 1, 'nhà khác không đổi');
+});

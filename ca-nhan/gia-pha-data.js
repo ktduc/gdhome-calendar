@@ -1,5 +1,6 @@
 // Gia phả, phần chạy ở server: {people:[{id, name, alias, sex, birth, gone, death, gio, grave, place, note, rank, parents:[≤2 id]}], couples:[[id, id]]}
 // Quan hệ chỉ ghi 1 chỗ (parents của người con, couples của vợ chồng), nên không bao giờ lệch nhau
+const {number, father} = require('./gia-pha-tinh.js');
 const MAX = 1500, ID = /^[a-z0-9]{4,20}$/;
 const GIO = /^(0?[1-9]|[12]\d|30)\/(0?[1-9]|1[0-2])$/;   // ngày giỗ âm lịch: ngày/tháng
 const line = (v, max) => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '';
@@ -16,6 +17,15 @@ function clean(doc) {
   const couples = (Array.isArray(doc?.couples) ? doc.couples : []).filter(c => Array.isArray(c) && c.length === 2 && c[0] !== c[1] && c.every(id => seen.has(id)))
     .filter(c => { const key = [...c].sort().join(); return !pairs.has(key) && pairs.add(key); });
   return {people, couples};
+}
+
+// Người này thành con thứ n: anh em đang giữ số đó và các số sau tự lùi xuống; chuyển ra sau thì người ở giữa dồn lên lấp chỗ. by = số của mọi người trước khi đổi
+const numbers = doc => { const by = new Map(doc.people.map((p, i) => [p.id, {...p, i}])); number(by); return by; };
+function arrange(doc, person, by, old) {
+  const n = person.rank, up = father(person, by)?.id; if (!n || !up || n === old) return;
+  const used = new Set([n]);
+  const rest = doc.people.filter(p => p !== person && father(p, by)?.id === up).map(p => { const s = by.get(p.id).seq; return {p, s, to: s > old && s <= n ? s - 1 : s}; }).sort((a, b) => a.to - b.to || a.s - b.s);
+  for (const x of rest) { while (used.has(x.to)) x.to++; used.add(x.to); x.p.rank = x.to; }
 }
 
 // 1 thay đổi: {person, as:'first'|'child'|'spouse'|'parent', of, other} | {edit:{id,…}} | {del:id}. Trả true, hoặc câu báo lỗi
@@ -44,12 +54,15 @@ function apply(doc, op) {
       if (!of.parents.includes(person.id)) of.parents.push(person.id);
     } else return false;
     doc.people.push(person);
+    arrange(doc, person, numbers(doc), Infinity);
     return true;
   }
   if (op.edit) {
     const person = find(input.id);
     if (!person) return 'Người này vừa bị xoá ở máy khác. Tải lại trang.';
+    const by = numbers(doc), old = by.get(person.id).seq;
     Object.assign(person, details({...person, ...input}));
+    arrange(doc, person, by, old);
     // đổi mẹ / cha còn lại khi có nhiều vợ / chồng: chỉ nhận bạn đời của cha mẹ đã ghi
     const [first] = person.parents;
     if (first && typeof input.other === 'string') person.parents = [first, ...spouses(first).filter(id => id === input.other)];
