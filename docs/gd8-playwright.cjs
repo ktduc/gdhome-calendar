@@ -7725,29 +7725,44 @@ cases['gia-pha'] = async (page, context) => {
     await own.getByText('8 người, 3 đời').waitFor();
     // xem người, đi theo quan hệ, sửa, xoá
     await card('Cụ <b>').click();
-    await box.getByText('15/7 âm lịch').waitFor();
+    assert.equal(await box.getByLabel('Ngày giỗ (âm lịch)').inputValue(), '15/7', 'bấm vào người là mở luôn bảng sửa');
     await box.locator('.gp-who', {hasText: 'Con trưởng'}).click();
-    await box.getByRole('heading', {name: 'Con trưởng'}).waitFor();
     await box.getByRole('button', {name: 'Xoá Con trưởng'}).click();
     await own.locator('dialog.gd-ask').getByRole('button', {name: 'Xoá'}).click();
     await own.getByText('Xoá các con trước').first().waitFor();
-    await box.locator('.gp-who', {hasText: 'Cháu đích tôn'}).click();
-    await box.getByRole('button', {name: 'Sửa thông tin'}).click();
+    await box.locator('.gp-who', {hasText: 'Cháu đích tôn'}).click(); await box.getByRole('button', {name: 'Xoá Cháu đích tôn'}).waitFor();
     // bấm ra ngoài: chưa sửa gì thì tắt luôn; đã sửa thì lưu rồi tắt; "Không lưu" thì bỏ
     const outside = () => own.mouse.click(3, 3);
     await outside(); await box.waitFor({state: 'hidden'});
-    await card('Cháu đích tôn').click(); await box.getByRole('button', {name: 'Sửa thông tin'}).click();
+    await card('Cháu đích tôn').click();
     await box.getByLabel('Sinh').fill('1888'); await box.getByRole('button', {name: 'Không lưu'}).click(); await box.waitFor({state: 'hidden'});
-    await card('Cháu đích tôn').click(); await box.getByRole('button', {name: 'Sửa thông tin'}).click();
+    await card('Cháu đích tôn').click();
     assert.equal(await box.getByLabel('Sinh').inputValue(), '');
     await box.getByLabel('Sinh').fill('12/3/1990'); await outside(); await box.waitFor({state: 'hidden'});
     await card('sinh 1990').waitFor();
+    // ngày dương có ngày âm nhỏ bên dưới; đang sửa dở mà bấm Thêm con thì lưu trước; con thứ tự nhảy số
+    await card('Cháu đích tôn').click(); await box.getByText('Âm: 16/2 Canh Ngọ, ').waitFor(); await outside();
+    await card('Cụ <b>').click(); await box.getByLabel('Quê quán').fill('Làng Mẫu'); await box.getByRole('button', {name: 'Thêm con', exact: true}).click();
+    await box.getByRole('heading', {name: 'Thêm con của'}).waitFor(); assert.equal(await box.getByLabel('Con thứ').inputValue(), '4', 'đã có 3 con thì tự nhảy số 4');
+    await outside(); await card('Cụ <b>').click(); assert.equal(await box.getByLabel('Quê quán').inputValue(), 'Làng Mẫu'); await outside(); await box.waitFor({state: 'hidden'});
+    // xưng hô: chọn từ bảng sửa, rồi bấm người thứ hai; đổi chỗ; bấm người khác thì đổi người thứ hai
+    const pair = own.locator('#gp-pair');
+    await card('Cháu đích tôn').click(); await box.getByRole('button', {name: 'Xưng hô với…'}).click(); await pair.getByText('Bấm chọn người thứ hai').waitFor();
+    await card('Con thứ').click(); assert.match(await pair.innerText(), /Cháu đích tôn gọi Con thứ là chú \(em trai của bố\)[^]*Con thứ gọi Cháu đích tôn là cháu \(con của anh trai\)[^]*Chưa đủ năm sinh/);
+    assert.equal(await own.locator('.gp-card.is-pick').count(), 2);
+    await card('Bà Cả').click(); assert.match(await pair.innerText(), /Cháu đích tôn gọi Bà Cả là bà \(bà nội\)/);
+    await pair.getByRole('button', {name: 'Đổi chỗ'}).click(); assert.match(await pair.innerText(), /^Bà Cả gọi Cháu đích tôn là cháu/);
+    await pair.getByRole('button', {name: 'Thoát'}).click(); await pair.waitFor({state: 'hidden'});
+    // tuổi âm: hiện trên ô, nhớ lựa chọn
+    await own.getByRole('button', {name: 'Lọc', exact: true}).click(); await own.getByLabel('Tuổi âm').check();
+    assert.match(await card('Cháu đích tôn').innerText(), /sinh 1990 · \d+ tuổi/);
+    await own.getByRole('button', {name: 'Lọc', exact: true}).click();
     await card('Cháu đích tôn').click(); await box.getByRole('button', {name: 'Thêm con', exact: true}).click(); await own.keyboard.press('Escape'); await box.waitFor({state: 'hidden'});
     // form mở đủ, không phải cuộn, ở điện thoại và máy tính (cả khi đã mất và có chọn mẹ)
-    await card('Con trưởng').click(); await box.getByRole('button', {name: 'Sửa thông tin'}).click(); await box.getByLabel('Đã mất').check();
+    await card('Con trưởng').click(); await box.getByLabel('Đã mất').check();
     for (const [width, height] of [[360, 740], [390, 844], [1280, 640], [1440, 900], [2560, 1080]]) {
       await own.setViewportSize({width, height});
-      assert.ok(await box.evaluate(e => e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth + 1), width + 'x' + height + ': bảng sửa không phải cuộn');
+      assert.deepEqual(await box.evaluate(e => [Math.max(0, e.scrollHeight - e.clientHeight - 1), Math.max(0, e.scrollWidth - e.clientWidth - 1)]), [0, 0], width + 'x' + height + ': bảng sửa không phải cuộn (dọc, ngang)');
     }
     await own.setViewportSize({width: 390, height: 844}); await box.getByRole('button', {name: 'Không lưu'}).click();
     // lọc: sơ đồ làm mờ người không khớp; danh sách chỉ còn người khớp, sắp xếp được, mở được người; xoá lọc
@@ -7766,7 +7781,7 @@ cases['gia-pha'] = async (page, context) => {
     assert.deepEqual((await own.locator('.gp-table td button').allTextContents()).slice(1, 3), ['Bà Cả', 'Bà Hai'], 'xếp theo tên gọi');
     await own.reload({waitUntil: 'domcontentloaded'}); await own.locator('.gp-table').waitFor();
     assert.equal(await own.getByLabel('Sắp xếp', {exact: true}).inputValue(), 'ten', 'nhớ cách xem và sắp xếp');
-    await own.locator('.gp-table tr', {hasText: 'Con thứ'}).first().click(); await box.getByRole('heading', {name: 'Con thứ'}).waitFor(); await outside(); await box.waitFor({state: 'hidden'});
+    await own.locator('.gp-table tr', {hasText: 'Con thứ'}).first().click(); await box.getByRole('button', {name: 'Xoá Con thứ'}).waitFor(); await outside(); await box.waitFor({state: 'hidden'});
     for (const width of [360, 390, 768, 1280, 1920]) { await own.setViewportSize({width, height: 844}); assert.ok(await own.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector('.gp-view').scrollWidth <= document.querySelector('.gp-view').clientWidth + 1), width + ': danh sách không tràn ngang'); }
     await own.setViewportSize({width: 390, height: 844});
     await own.getByRole('button', {name: 'Sơ đồ'}).click();
@@ -7777,7 +7792,7 @@ cases['gia-pha'] = async (page, context) => {
     for (const width of [360, 390, 768, 1280, 1440, 1920, 2560]) {
       await own.setViewportSize({width, height: width < 800 ? 844 : 900});
       assert.ok(await own.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight + 1), width + ': trang không cuộn, chỉ sơ đồ cuộn');
-      const small = await own.evaluate(() => [...document.querySelectorAll('.kt-cats a,.gp-bar button,.gp-filter :is(button,input,select)')].filter(e => e.checkVisibility() && e.getBoundingClientRect().height < 43.5).length);
+      const small = await own.evaluate(() => [...document.querySelectorAll('.kt-cats a,.gp-bar button,.gp-filter :is(button,input:not([type=checkbox]),select,.gp-age)')].filter(e => e.checkVisibility() && e.getBoundingClientRect().height < 43.5).length);
       assert.equal(small, 0, width + ': nút đủ to để chạm');
       await own.getByRole('button', {name: 'Xem cả cây'}).click();
       const inside = await own.evaluate(() => { const v = document.querySelector('.gp-view').getBoundingClientRect(); return [...document.querySelectorAll('.gp-card')].every(e => { const r = e.getBoundingClientRect(); return r.left >= v.left - 1 && r.right <= v.right + 1; }); });

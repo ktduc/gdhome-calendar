@@ -50,7 +50,7 @@ const meBau = {
 };
 const PRIVATE = {
   'me-bau': {label: 'Sổ nhắc mẹ bầu', note: 'Tuần thai, việc hôm nay, lịch khám, điều cần tránh.', icon: '<i data-lucide="calendar-heart"></i>', ...meBau},
-  'gia-pha': {label: 'Cây gia phả', note: 'Các đời trong họ, vợ chồng, con cái, ngày giỗ.', icon: '<i data-lucide="network"></i>', ...giaPha},
+  'gia-pha': {label: 'Cây gia phả', note: 'Các đời trong họ, vợ chồng, con cái, ngày giỗ.', icon: '<i data-lucide="network"></i>', lib: ['gia-pha-tinh.js'], ...giaPha},
 };
 const PAGES = Object.entries(PRIVATE).map(([slug, {label, note, icon}]) => ({slug, label, note, icon}));
 const keyFor = (slug, dataKey) => 'ca-nhan-' + slug + '-v1-' + crypto.createHash('sha256').update(String(dataKey)).digest('hex').slice(0, 24);
@@ -65,8 +65,8 @@ async function handlePrivate(req, res, urlPath, {store, dataKey, readJsonBody, s
   if (req.method === 'GET') {
     const data = page.clean(await store.get(key));
     if (part) return sendJson(res, 200, data);
-    const [frame, html, css, js] = await Promise.all(['khung.css', slug + '.html', slug + '.css', slug + '.js'].map(read));
-    return sendJson(res, 200, {pages: PAGES, html, css: frame + css, js, data});
+    const [frame, html, css, ...js] = await Promise.all(['khung.css', slug + '.html', slug + '.css', ...(page.lib || []), slug + '.js'].map(read));
+    return sendJson(res, 200, {pages: PAGES, html, css: frame + css, js: js.join('\n'), data});
   }
   if (req.method !== 'POST' || !part) return sendJson(res, 405, {success: false, message: 'Phương thức không hỗ trợ'});
   const op = await readJsonBody(req);

@@ -49,7 +49,7 @@ test('Cá nhân: tệp tải công khai không có nội dung riêng, thư mục
     const got = await call('', url);
     assert.equal(got.status, 200, url); assert.ok(!/me-bau|mẹ bầu|dự sinh|thai|gia-pha|gia phả/i.test(got.raw), url + ' lộ nội dung riêng');
   }
-  for (const url of ['/ca-nhan/me-bau.html', '/ca-nhan/me-bau.js', '/ca-nhan/me-bau.css', '/ca-nhan/khung.css', '/ca-nhan/gia-pha.js', '/ca-nhan/gia-pha-data.js', '/ca-nhan/..%2fca-nhan/me-bau.js', '/private-pages.js']) assert.equal((await call('chu@example.com', url)).status, 404, url);
+  for (const url of ['/ca-nhan/me-bau.html', '/ca-nhan/me-bau.js', '/ca-nhan/me-bau.css', '/ca-nhan/khung.css', '/ca-nhan/gia-pha.js', '/ca-nhan/gia-pha-data.js', '/ca-nhan/gia-pha-tinh.js', '/ca-nhan/..%2fca-nhan/me-bau.js', '/private-pages.js']) assert.equal((await call('chu@example.com', url)).status, 404, url);
 });
 
 test('Cá nhân: mặc định chỉ nick anh Đức; không bật đăng nhập Google thì đóng', () => {
@@ -166,4 +166,41 @@ test('Gia phả: lọc và sắp xếp', () => {
   assert.equal(hit({kind: 'dau'}).length, 0); assert.equal(hit({kind: 'dau'}, {depth: 1, mate: 'a001'}).length, 4);
   assert.deepEqual(hit({from: '1940', to: '1980'}), ['Ánh', 'An']); assert.equal(hit({to: '19'}).length, 4, 'đang gõ dở năm thì chưa lọc'); assert.deepEqual(hit({gio: '7'}), ['Đức']);
   assert.deepEqual(hit({miss: 'mat'}), ['Bình']); assert.deepEqual(hit({miss: 'chame', life: 'mat'}), ['Bình', 'An']);
+});
+
+test('Gia phả: âm lịch Việt Nam, tuổi âm, con thứ tự đánh số', () => {
+  const T = require('../ca-nhan/gia-pha-tinh.js'), day = (...a) => { const l = T.lunar(...a); return l.d + '/' + l.m + '/' + l.y + (l.leap ? 'n' : ''); };
+  // Tết theo lịch Việt Nam (1968, 1985, 2007 khác lịch Trung Quốc) và tháng nhuận
+  for (const [d, want] of [[[29, 1, 1968], '1/1/1968'], [[21, 1, 1985], '1/1/1985'], [[17, 2, 2007], '1/1/2007'], [[17, 2, 2026], '1/1/2026'], [[25, 7, 2025], '1/6/2025n']]) assert.equal(day(...d), want);
+  assert.equal(T.lunarText('12/3/1990'), 'Âm: 16/2 Canh Ngọ'); assert.equal(T.lunarText('1990'), 'Năm Canh Ngọ'); assert.equal(T.lunarText('khoảng 1990'), 'Năm Canh Ngọ');
+  assert.equal(T.lunarText('31/2/1990'), 'Năm Canh Ngọ', 'ngày không có thật thì chỉ lấy năm'); assert.equal(T.lunarText('chưa rõ'), '');
+  const now = {y: 2026};
+  assert.equal(T.ageText({birth: '1990'}, now), '37 tuổi'); assert.equal(T.ageText({birth: '15/1/1990'}, now), '38 tuổi', 'sinh trước Tết tính năm âm cũ');
+  assert.equal(T.ageText({birth: '1905', gone: true, death: '1978'}, now), 'thọ 74'); assert.equal(T.ageText({birth: '1905', gone: true}, now), '');
+  const kid = (id, rank, birth) => ({id, name: id, sex: 'm', parents: ['bo'], rank, birth}), {by} = GP.index({people: [{id: 'bo', name: 'Bố', sex: 'm', parents: []}, kid('a', 0), kid('b', 2), kid('c', 0), kid('d', 0, '1950')], couples: []});
+  assert.deepEqual(['a', 'b', 'c', 'd'].map(id => by.get(id).seq), [3, 2, 4, 1]);
+});
+
+test('Gia phả: xưng hô miền Bắc', () => {
+  const T = require('../ca-nhan/gia-pha-tinh.js'), people = [], couples = [], add = (id, sex, parents = [], birth = '', rank = 0) => people.push({id, name: id, sex, parents, birth, rank}), wed = (a, b) => couples.push([a, b]);
+  add('cu', 'm'); add('ong', 'm', ['cu'], '1930', 1); add('ongtre', 'm', ['cu'], '1935', 2); add('ba', 'f', [], '1933'); wed('ong', 'ba');
+  add('bac', 'm', ['ong', 'ba'], '1955', 1); add('bacgai', 'f'); wed('bac', 'bacgai'); add('bo', 'm', ['ong', 'ba'], '1958', 2); add('co', 'f', ['ong', 'ba'], '1960', 3); add('chongco', 'm'); wed('co', 'chongco'); add('chu', 'm', ['ong', 'ba'], '1963', 4); add('thim', 'f'); wed('chu', 'thim');
+  add('ongngoai', 'm'); add('bacngoai', 'f', ['ongngoai'], '1950', 1); add('me', 'f', ['ongngoai'], '1960', 2); add('cau', 'm', ['ongngoai'], '1965', 3); add('mo', 'f'); wed('cau', 'mo'); add('di', 'f', ['ongngoai'], '1970', 4); add('chongdi', 'm'); wed('di', 'chongdi'); wed('bo', 'me');
+  add('chi', 'f', ['bo', 'me'], '1985', 1); add('anhre', 'm'); wed('chi', 'anhre'); add('toi', 'm', ['bo', 'me'], '1988', 2); add('em', 'm', ['bo', 'me'], '1992', 3); add('emdau', 'f'); wed('em', 'emdau');
+  add('conbac', 'm', ['bac', 'bacgai'], '1995'); add('conchu', 'f', ['chu', 'thim'], '1980'); add('chuho', 'm', ['ongtre'], '1950');
+  add('bovo', 'm'); add('vo', 'f', ['bovo'], '1990', 2); add('anhvo', 'm', ['bovo'], '1987', 1); add('chidauvo', 'f'); wed('anhvo', 'chidauvo'); wed('toi', 'vo'); add('con', 'f', ['toi', 'vo'], '2015'); add('chau', 'm', ['chi', 'anhre']); add('la', 'm');
+  add('vo2', 'f'); wed('bo', 'vo2'); add('emcha', 'f', ['bo', 'vo2'], '2000', 1);
+  const ix = GP.index({people, couples}), call = id => { const k = T.kin('toi', id, ix); return k && k.call + '|' + k.rel; };
+  for (const [id, want] of Object.entries({cu: 'cụ|cụ ông, trên 3 đời', ong: 'ông|ông nội', ba: 'bà|bà nội', ongngoai: 'ông|ông ngoại', ongtre: 'ông|em trai của ông nội', bo: 'bố|bố', me: 'mẹ|mẹ', vo2: 'mẹ (dì)|mẹ kế',
+    bac: 'bác|anh trai của bố', bacgai: 'bác|vợ của anh trai của bố', chu: 'chú|em trai của bố', thim: 'thím|vợ của em trai của bố', co: 'cô|em gái của bố', chongco: 'chú|chồng của em gái của bố', chuho: 'chú|em họ của bố',
+    bacngoai: 'bác|chị gái của mẹ', cau: 'cậu|em trai của mẹ', mo: 'mợ|vợ của em trai của mẹ', di: 'dì|em gái của mẹ', chongdi: 'chú|chồng của em gái của mẹ',
+    chi: 'chị|chị gái', anhre: 'anh|anh rể', em: 'em|em trai', emdau: 'em|em dâu', emcha: 'em|em gái cùng cha khác mẹ', conbac: 'anh|anh họ', conchu: 'em|em họ',
+    vo: 'em|vợ', bovo: 'bố|bố của vợ', anhvo: 'anh|anh trai của vợ', con: 'con|con gái', chau: 'cháu|con của chị gái'})) assert.equal(call(id), want, id);
+  assert.deepEqual([T.kin('me', 'vo2', ix).call, T.kin('vo2', 'me', ix).call], ['em', 'chị'], 'vợ cả, vợ hai');
+  assert.equal(call('la'), null, 'không liên quan thì nói không thấy');
+  const back = (a, b) => T.kin(a, b, ix).call;
+  assert.deepEqual([back('chu', 'toi'), back('ong', 'toi'), back('cu', 'toi'), back('cu', 'con'), back('vo', 'toi'), back('vo', 'chu'), back('vo', 'thim'), back('vo', 'chi'), back('con', 'cau'), back('bovo', 'toi'), back('bo', 'vo')], ['cháu', 'cháu', 'chắt', 'chút', 'anh', 'chú', 'thím', 'chị', 'ông', 'con', 'con']);
+  assert.equal(T.kin('bovo', 'bo', ix).rel.slice(0, 9), 'thông gia'); assert.equal(T.kin('bo', 'vo', ix).rel, 'con dâu'); assert.equal(T.kin('bovo', 'toi', ix).rel, 'con rể');
+  for (const a of people) for (const b of people) { const x = T.kin(a.id, b.id, ix), y = T.kin(b.id, a.id, ix); assert.equal(!x, !y, a.id + ' ' + b.id + ': có quan hệ thì phải có cả 2 chiều'); if (x) assert.ok(x.call && x.rel && !/undefined/.test(x.call + x.rel), a.id + ' ' + b.id); }
+  assert.equal(T.gap(ix.by.get('toi'), ix.by.get('chi')), 3); assert.equal(T.gap(ix.by.get('toi'), ix.by.get('la')), null);
 });
