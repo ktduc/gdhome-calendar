@@ -44,6 +44,7 @@ const { handleBoards, handleBoardPublic } = require('./boards');
 const { createAccess, isRdOwner, isPrivateOwner } = require('./access');
 const { handlePrivate, backupAll } = require('./private-pages');
 const { googleCalendar } = require('./google-calendar');
+const { telegram } = require('./telegram');
 
 const PORT = process.env.PORT || 3000;
 const ROOT_DIR = __dirname;
@@ -70,6 +71,7 @@ integrations.setSecret(SESSION_SECRET);
 const backups = driveBackup({secret:SESSION_SECRET,dataDir:DATA_DIR});
 const todos = todoSync({secret:SESSION_SECRET});
 const gcal = googleCalendar({secret:SESSION_SECRET});
+const tele = telegram({secret:SESSION_SECRET,allowed:dataKey => ownsPrivate(dataKey)});
 const SHARED_KEY = 'shared'; // dữ liệu chung (khi không bật đăng nhập) = data.json cũ
 
 // Chỉ cho phép tải các file giao diện, KHÔNG cho tải data.json / backups / server.js / .bat qua trình duyệt
@@ -497,6 +499,8 @@ function connectStore() {
       const copy = () => backupAll(ready,isPrivateOwner).catch(error => console.error('[KTD]',error.message));
       setInterval(copy,15*60000).unref();
       copy();
+      tele.start().catch(error => console.error('[KTD]',error.message));
+      setInterval(() => tele.tick(ready).catch(error => console.error('[KTD]',error.message)),60000).unref();
     }
     if (AUTH_MODE === 'google' && backups.available) {
       const tick = () => backups.tick(ready).catch(() => console.error('[DRIVE] Không chạy được lịch sao lưu.'));
@@ -808,6 +812,13 @@ async function handleApi(req, res, urlPath) {
     return res.end();
   }
 
+  if (urlPath === '/api/telegram/webhook' && req.method === 'POST') {
+    let ok = true;
+    try { ok = await tele.webhook(store,req.headers['x-telegram-bot-api-secret-token'],() => readJsonBody(req)); }
+    catch (error) { console.error('[KTD] Telegram:',error.message); }   // vẫn trả 200 để Telegram không gửi lại mãi
+    return sendJson(res,ok ? 200 : 404,{ok});
+  }
+
   if (urlPath === '/api/google-calendar/callback' && req.method === 'GET') {
     let result = 'error';
     try { result = await gcal.callback(store,new URL(req.url,'http://localhost').searchParams); }
@@ -833,7 +844,7 @@ async function handleApi(req, res, urlPath) {
     return;
   }
   // Mục KTD (cá nhân): người khác (kể cả quản trị khác) nhận đúng câu trả lời như API không tồn tại
-  if (ownsPrivate(dataKey) && (urlPath === '/api/ca-nhan' || urlPath.startsWith('/api/ca-nhan/'))) return handlePrivate(req,res,urlPath,{ store,dataKey,readJsonBody,sendJson,gcal });
+  if (ownsPrivate(dataKey) && (urlPath === '/api/ca-nhan' || urlPath.startsWith('/api/ca-nhan/'))) return handlePrivate(req,res,urlPath,{ store,dataKey,readJsonBody,sendJson,gcal,tele });
   if (urlPath === '/api/access') return access.handle(req,res,{ store,email:AUTH_MODE === 'google' ? dataKey : '',readJsonBody,sendJson,pastUsers });
   if (AUTH_MODE === 'google' && access.blockedApi(dataKey,urlPath)) return sendJson(res,403,{ success:false,message:'Tài khoản chưa được cấp quyền dùng mục này.' });
   if (urlPath === '/api/drive-backup' && req.method === 'GET') {

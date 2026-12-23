@@ -24,7 +24,7 @@ const call = async (email, url, body) => {
 };
 test.before(async () => { await initStore(); await new Promise(r => server.listen(0, '127.0.0.1', r)); base = 'http://127.0.0.1:' + server.address().port; });
 test.after(async () => { server.closeAllConnections(); await new Promise(r => server.close(r)); fs.rmSync(dir, {recursive: true, force: true}); });
-const URLS = ['/api/ca-nhan', '/api/ca-nhan/me-bau', '/api/ca-nhan/me-bau/data', '/api/ca-nhan/gia-pha', '/api/ca-nhan/gia-pha/data', '/api/ca-nhan/lich', '/api/ca-nhan/lich/data', '/api/ca-nhan/google', '/api/ca-nhan/nuoi-con', '/api/ca-nhan/nuoi-con/data'];
+const URLS = ['/api/ca-nhan', '/api/ca-nhan/me-bau', '/api/ca-nhan/me-bau/data', '/api/ca-nhan/gia-pha', '/api/ca-nhan/gia-pha/data', '/api/ca-nhan/lich', '/api/ca-nhan/lich/data', '/api/ca-nhan/google', '/api/ca-nhan/telegram', '/api/ca-nhan/nuoi-con', '/api/ca-nhan/nuoi-con/data'];
 
 test('Cá nhân: chỉ nick chủ đọc / ghi được, người khác nhận như API không tồn tại', async () => {
   const home = await call('chu@example.com', '/api/ca-nhan');

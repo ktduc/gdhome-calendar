@@ -327,5 +327,28 @@
   googleBox();
   GDHomeShell.api('/api/ca-nhan/google').then(r => { google = r; googleBox(BACK[back]); syncGoogle(); }, () => { google = {available: false}; googleBox(); });
   document.addEventListener('visibilitychange', syncGoogle); setInterval(syncGoogle, 5 * 60e3);
+
+  // Telegram: máy chủ tự nhắn mỗi sáng; ở đây chỉ liên kết, đặt giờ, gửi thử
+  let tele = {}, waiting = 0;
+  function teleBox(note = '', url = '') {
+    const chip = (act, name) => '<button type="button" class="kt-chip" data-tele="' + act + '">' + name + '</button>';
+    $('tele').innerHTML = '<p class="kt-mute">' + (tele.available === undefined ? 'Đang kiểm tra…' : !tele.available ? 'Chưa bật: máy chủ còn thiếu khoá bot.' : url ? 'Mở Telegram, bấm Start (Bắt đầu). Trang này tự cập nhật khi xong.' : tele.linked ? 'Đang nhắn cho ' + esc(tele.name || 'anh') + ': việc riêng, việc công ty, việc cần làm trong ngày, kèm ghi chú.' : 'Bot nhắn việc trong ngày kèm ghi chú cho riêng anh.') + '</p>' + (note ? '<p class="kt-error" role="alert">' + esc(note) + '</p>' : '') +
+      (tele.available ? '<div class="kt-chips">' + (url ? '<a class="kt-btn" target="_blank" rel="noopener" href="' + esc(url) + '">Mở Telegram</a>' : tele.linked ? '<label>Giờ nhắn<input type="time" data-hour value="' + esc(tele.hour) + '" required></label>' + chip('test', 'Gửi thử') + chip('unlink', 'Ngắt') : chip('connect', 'Liên kết Telegram')) + '</div>' : '');
+  }
+  const teleCall = (act, body = {}) => GDHomeShell.api('/api/ca-nhan/telegram/' + act, {method: 'POST', body});
+  async function teleWait() {   // chờ anh bấm Start: hỏi máy chủ mỗi 3 giây, tối đa 10 phút
+    if (!waiting || Date.now() > waiting) { if (waiting) { waiting = 0; teleBox('Hết giờ chờ, bấm liên kết lại.'); } return; }
+    const now = await GDHomeShell.api('/api/ca-nhan/telegram').catch(() => null);
+    if (now?.linked) { waiting = 0; tele = now; teleBox(); return GDHomeShell.toast('Đã liên kết Telegram.'); }
+    setTimeout(teleWait, 3000);
+  }
+  $('tele').addEventListener('click', async event => {
+    const b = event.target.closest('[data-tele]'), act = b?.dataset.tele; if (!act) return;
+    if (act === 'unlink' && !await GDHomeShell.confirm({title: 'Ngắt Telegram?', message: 'Bot thôi nhắn mỗi sáng. Tin đã nhắn vẫn còn trong Telegram.', okText: 'Ngắt'})) return;
+    b.disabled = true;
+    try { const r = await teleCall(act); if (r.url) { waiting = Date.now() + 10 * 60e3; teleBox('', r.url); return teleWait(); } tele = r; teleBox(); if (act === 'test') GDHomeShell.toast('Đã gửi, xem trong Telegram.'); } catch (error) { teleBox(error.message); }
+  });
+  $('tele').addEventListener('change', async event => { if (!event.target.value) return; try { tele = await teleCall('time', {hour: event.target.value}); teleBox(); GDHomeShell.toast('Mỗi sáng nhắn lúc ' + tele.hour + '.'); } catch (error) { teleBox(error.message); } });
+  teleBox(); GDHomeShell.api('/api/ca-nhan/telegram').then(r => { tele = r; teleBox(); }, () => { tele = {available: false}; teleBox(); });
   tools(); look(mode); loadWork();
 })();

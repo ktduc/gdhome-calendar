@@ -113,7 +113,7 @@ async function backupAll(store, allowed, objects) {
 }
 
 // /api/ca-nhan -> {pages, css, js, also, copies}; /api/ca-nhan/sao-luu/<ngày>: GET 1 bản sao, POST khôi phục về bản đó | /api/ca-nhan/<trang> -> {pages, html, css, js, data, also: {danh mục khác: dữ liệu, chỉ xem}}; /api/ca-nhan/<trang>/data: GET dữ liệu, POST 1 thay đổi
-async function handlePrivate(req, res, urlPath, {store, dataKey, readJsonBody, sendJson, gcal}) {
+async function handlePrivate(req, res, urlPath, {store, dataKey, readJsonBody, sendJson, gcal, tele}) {
   const [slug, part, more] = urlPath.split('/').slice(3).filter(Boolean), read = name => fs.readFile(path.join(DIR, name), 'utf8');
   if (req.method === 'GET') backupPrivate(store, dataKey).catch(error => console.error('[KTD] Chưa sao lưu được sang B2:', error.message));
   const copies = async () => (await copiesOf(store, dataKey)).map(({date, size}) => ({date, size})).reverse();
@@ -133,6 +133,14 @@ async function handlePrivate(req, res, urlPath, {store, dataKey, readJsonBody, s
     if (!part && req.method === 'GET') return sendJson(res, 200, await gcal.status(store, dataKey));
     if (req.method === 'POST' && part === 'connect') return gcal.available ? sendJson(res, 200, {url: gcal.connect(dataKey)}) : sendJson(res, 503, {success: false, message: 'Máy chủ chưa khai báo khoá Google.'});
     if (req.method === 'POST' && ['sync', 'unlink'].includes(part)) return sendJson(res, 200, await gcal[part](store, dataKey));
+  }
+  // Telegram: GET trạng thái; POST connect, time, test, unlink
+  if (slug === 'telegram' && tele && !more) {
+    if (!part && req.method === 'GET') return sendJson(res, 200, await tele.status(store, dataKey));
+    if (req.method === 'POST' && ['connect', 'time', 'test', 'unlink'].includes(part)) {
+      try { return sendJson(res, 200, await tele.act(store, dataKey, part, await readJsonBody(req))); }
+      catch (error) { if (!error.status) throw error; return sendJson(res, error.status, {success: false, message: error.message}); }
+    }
   }
   const page = Object.hasOwn(PRIVATE, slug) && PRIVATE[slug];
   if (!page || more || (part && part !== 'data')) return sendJson(res, 404, {success: false, message: 'Không có trang này.'});
