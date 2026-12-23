@@ -144,6 +144,14 @@ test('Gia phả: xếp cây không đè nhau, mỗi đời 1 hàng, đủ ngư�
   const runs = tree.lines.filter(l => !l.couple).map(l => { const [, x1, y0, bus, x2] = /M([\d.]+) ([\d.]+)V([\d.]+)H([\d.]+)/.exec(l.d).map(Number); return {from: x1 + '|' + y0, bus, a: Math.min(x1, x2), b: Math.max(x1, x2)}; });
   for (const a of runs) for (const b of runs) if (a.from < b.from && a.bus === b.bus) assert.ok(a.b < b.a || b.b < a.a, 'đường nối 2 nhà chồng nhau');
   }
+  // xem ngang: mỗi đời 1 cột, vợ đứng bên phải, vẫn không đè nhau và thấp hơn hẳn bề rộng khi xem dọc
+  for (const space of [GP.FLAT.sat, GP.FLAT.roi]) {
+    const flat = GP.layout(data, root, undefined, undefined, space); assert.equal(flat.cards.length, people.length);
+    for (const a of flat.cards) { assert.equal(a.x, flat.cols[a.depth] + (a.mate ? 150 + space.gap : 0)); assert.ok(a.y >= 0 && a.y + 76 <= flat.h && a.x + 150 <= flat.w); for (const b of flat.cards) if (a.id < b.id && a.x === b.x) assert.ok(Math.abs(a.y - b.y) >= 76 + space.gap, 'hai ô đè nhau'); }
+    const runs = flat.lines.filter(l => !l.couple).map(l => { const [, x, y, bus, to] = /M([\d.]+) ([\d.]+)H([\d.]+)V([\d.]+)H/.exec(l.d).map(Number); return {from: x + '|' + y, bus, a: Math.min(y, to), b: Math.max(y, to)}; });
+    for (const a of runs) for (const b of runs) if (a.from < b.from && a.bus === b.bus) assert.ok(a.b < b.a || b.b < a.a, 'đường nối 2 nhà chồng nhau');
+    assert.ok(flat.h < GP.layout(data, root).w / 1.5);
+  }
   const tree = GP.layout(data, root);
   // nhánh ngắn lọt vào chỗ trống cạnh nhánh dài: 3 anh em, con giữa không có con, 2 bên có 3 con -> hẹp hơn xếp nối đuôi
   const P = (id, ...parents) => ({id, name: id, sex: 'm', parents}), slim = GP.layout({people: [P('o'), P('a', 'o'), P('b', 'o'), P('c', 'o'), ...['a', 'c'].flatMap(p => [1, 2, 3].map(i => P(p + i, p)))], couples: []}, 'o'), x = id => slim.cards.find(c => c.id === id).x;
