@@ -7605,6 +7605,9 @@ cases['ca-nhan'] = async (page, context) => {
     // trang KTD: 2 danh mục, thanh danh mục đổi qua lại được
     await own.locator('.kt-tile').first().waitFor();
     assert.deepEqual(await own.locator('.kt-tile b').allTextContents(), ['Sổ nhắc mẹ bầu', 'Cây gia phả']);
+    const [saved1] = await Promise.all([own.waitForEvent('download'), own.getByRole('button', {name: 'Tải bản sao về máy'}).click()]);
+    assert.match(saved1.suggestedFilename(), /^KTD-sao-luu-\d{4}-\d{2}-\d{2}\.json$/);
+    assert.deepEqual(Object.keys(JSON.parse(await require('node:fs/promises').readFile(await saved1.path(), 'utf8')).data), ['me-bau', 'gia-pha'], 'bản sao có đủ danh mục');
     await own.locator('.kt-tile', {hasText: 'Cây gia phả'}).click();
     await own.getByText('Chưa có ai trong gia phả').waitFor();
     await own.locator('.kt-cats a', {hasText: 'Sổ nhắc mẹ bầu'}).click();

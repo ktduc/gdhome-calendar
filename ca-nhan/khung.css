@@ -20,6 +20,8 @@ html[data-theme=dark] .kt{--accent:var(--gd-tone-accent);--on-accent:#1c1d20;--c
 .kt-tile>span{grid-row:span 2;display:grid;place-items:center;width:52px;height:52px;border-radius:14px;background:var(--soft);color:var(--accent)}
 .kt-tile svg{width:26px;height:26px}
 .kt-tile b{font-size:18px}
+.kt-save{margin-top:20px}
+.kt-save svg{width:18px;height:18px}
 /* thẻ, chữ phụ, nhãn */
 .kt-card{display:block;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:16px}
 .kt-mute,.kt small{color:var(--mute);font-size:14px;line-height:1.45}
