@@ -149,7 +149,7 @@
     const depths = [...new Set(tree.cards.map(c => c.depth))];
     $('stage').innerHTML = '<svg width="' + tree.w + '" height="' + tree.h + '" aria-hidden="true">' + tree.lines.map(l => '<path d="' + l.d + '"' + (l.couple ? ' class="is-couple"' : l.alt ? ' class="is-alt"' : '') + '/>').join('') + '</svg>' +
       depths.map(d => '<div class="gp-gen" style="top:' + (PAD + d * tree.row - 28) + 'px"><span>Đời ' + (d + 1) + '</span></div>').join('') +
-      tree.cards.map(c => { const p = person(c.id); return '<button type="button" class="gp-card' + (p.sex === 'f' ? ' is-f' : '') + (p.gone ? ' is-gone' : '') + (p.id === focus ? ' is-focus' : '') + (pick?.includes(p.id) ? ' is-pick' : '') + (off && !off.has(p.id) ? ' is-off' : '') + '" data-id="' + p.id + '" style="left:' + c.x + 'px;top:' + c.y + 'px"><b>' + esc(p.name) + '</b><span>' + esc(life(p) || (p.sex === 'f' ? 'nữ' : 'nam')) + '</span>' + '<span>' + TINH.ageTag(p, today) + '</span>' + '</button>'; }).join('');
+      tree.cards.map(c => { const p = person(c.id); return '<button type="button" class="gp-card' + (p.sex === 'f' ? ' is-f' : '') + (p.gone ? ' is-gone' : '') + (p.id === focus ? ' is-focus' : '') + (pick?.includes(p.id) ? ' is-pick' : '') + (off && !off.has(p.id) ? ' is-off' : '') + '" data-id="' + p.id + '" style="left:' + c.x + 'px;top:' + c.y + 'px"><b>' + esc(p.name) + '</b><span class="gp-who">' + (p.alias ? '<i title="' + esc(p.alias) + '">' + esc(p.alias) + '</i>' : '') + '<span>' + esc(life(p) || (p.sex === 'f' ? 'nữ' : 'nam')) + '</span></span>' + (TINH.ageTag(p, today) ? '<small>' + TINH.ageTag(p, today) + '</small>' : '') + '</button>'; }).join('');
     fitNames(); setZoom(zoom);
     if (go) center(go);
   }
@@ -218,7 +218,7 @@
       (mates.length ? '<label>' + (person(known).sex === 'm' ? 'Mẹ' : 'Cha') + '<select name="other">' + mates.map(m => '<option value="' + m + '"' + (m === chosen ? ' selected' : '') + '>' + esc(person(m).name) + '</option>').join('') + '<option value=""' + (chosen ? '' : ' selected') + '>Chưa rõ</option></select></label>' : '') +
       field('Con thứ', 'rank', 'type="number" min="0" max="30" inputmode="numeric"') + date('Sinh', 'birth', 'is-birth') +
       date('Mất', 'death', 'if-gone') + field('Ngày giỗ (âm lịch)', 'gio', 'maxlength="5" placeholder="15/7"', 'if-gone gp-day', '<input type="date" tabindex="-1" aria-hidden="true"><button type="button" data-pick aria-label="Chọn từ lịch" title="Chọn ngày dương, tự đổi sang ngày âm"><i data-lucide="calendar"></i></button>') + field('Nơi an táng', 'grave', 'maxlength="200"', 'if-gone') +
-      field('Tên khác, tên huý', 'alias', 'maxlength="120"') + field('Quê quán, nơi ở', 'place', 'maxlength="200"', 'is-place') +
+      field('Tên ở nhà, tên khác', 'alias', 'maxlength="120"') + field('Quê quán, nơi ở', 'place', 'maxlength="200"', 'is-place') +
       '<label class="is-all">Ghi chú<textarea name="note" rows="2" maxlength="3000">' + esc(p.note || '') + '</textarea></label></div><p class="kt-error" role="alert"></p><div class="gp-foot"><button class="kt-btn">Lưu</button><button type="button" class="kt-btn kt-chip" data-close="bo">Không lưu</button>' + (as ? '' : '<button type="button" class="kt-del" data-remove aria-label="Xoá ' + esc(p.name) + '" title="Xoá"><i data-lucide="trash-2"></i></button>') + '</div></form>');
     box.dataset.id = as ? '' : of;
     const el = box.querySelector('form'), id = as ? uid() : of;

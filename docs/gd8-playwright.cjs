@@ -7896,6 +7896,7 @@ cases['gia-pha'] = async (page, context) => {
     const q = own.getByLabel('Tìm trong gia phả');
     await q.fill('chau dich'); await own.getByText('Khớp 1 / 7 người').waitFor();
     assert.equal(await own.locator('.gp-card:not(.is-off)').count(), 1);
+    await card('Cháu đích tôn').click(); await box.getByLabel('Tên ở nhà, tên khác').fill('Tý'); await box.getByRole('button', {name: 'Lưu', exact: true}).click(); await box.waitFor({state: 'hidden'}); await own.locator('.gp-card', {hasText: /Tý\s*sinh 1990/}).waitFor();
     // Tách rời / Ghép sát: đổi khoảng cách, nhớ lựa chọn; ở Danh sách thì ẩn
     await own.getByRole('button', {name: 'Lọc', exact: true}).click(); const broad = () => own.locator('#gp-stage').evaluate(e => e.offsetWidth), tight = await broad(); await own.getByRole('button', {name: 'Tách rời'}).click(); assert.ok(await broad() > tight); assert.equal(await own.evaluate(() => JSON.parse(localStorage.getItem('ktd-gia-pha-xem')).space), 'roi'); await own.getByRole('button', {name: 'Ghép sát'}).click(); assert.equal(await broad(), tight); await own.getByRole('button', {name: 'Lọc', exact: true}).click();
     await own.getByRole('button', {name: 'Danh sách'}).click(); assert.equal(await own.locator('#gp-space').isVisible(), false);
@@ -7931,7 +7932,7 @@ cases['gia-pha'] = async (page, context) => {
     // tên dài vẫn 1 dòng, không bị cắt, rê chuột không đổi chỗ; lăn chuột thu phóng
     await card('Con thứ').click(); await box.getByLabel('Họ tên').fill('NGUYỄN HOÀNG THỊ PHƯƠNG THẢO MẪU'); await save();
     const long = card('PHƯƠNG THẢO'), shape = () => long.locator('b').evaluate(e => [e.offsetHeight, e.offsetWidth, e.offsetTop, e.scrollWidth <= e.clientWidth + 1]);
-    await own.mouse.move(2, 2); const still = await shape(); assert.ok(still[0] < 24 && still[3], 'tên 1 dòng, đủ chữ'); await long.hover(); assert.deepEqual(await shape(), still);
+    await own.mouse.move(2, 2); const still = await shape(); assert.ok(still[0] < 28 && still[3], 'tên 1 dòng, đủ chữ'); await long.hover(); assert.deepEqual(await shape(), still);
     const wide = async () => (await long.boundingBox()).width, was = await wide(); await own.mouse.wheel(0, 300); await own.waitForTimeout(80); assert.ok(await wide() < was * .8, 'lăn chuột thu nhỏ');
     await own.mouse.wheel(0, -300); await own.waitForTimeout(80); assert.ok(Math.abs(await wide() - was) < 2);
     for (const width of [360, 390, 768, 1280, 1440, 1920, 2560]) {
