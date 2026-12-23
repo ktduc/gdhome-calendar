@@ -177,6 +177,17 @@ const GIST_INIT_BUDGET_MS = 60000;
 const MATERIAL_GAP_MS = 2000;
 const GIST_MIRROR = 'gist-mirror/';
 
+// Đếm lượt gọi GitHub theo từng giờ hạn mức: used = cả tài khoản đã dùng (GitHub báo), web = máy chủ này gọi từ lúc khởi động.
+// used lớn hơn web nhiều thì có máy / ứng dụng khác dùng chung tài khoản. Giữ 24 giờ gần nhất, xem ở /api/health
+const githubUsage = [];
+function countGithub(reset,used,limit,own) {
+  if (!(reset > 0)) return;
+  const resetAt = new Date(reset*1000).toISOString();
+  let row = githubUsage.find(r => Math.abs(Date.parse(r.resetAt)-reset*1000) < 60000);   // giờ mở lại GitHub báo có thể lệch vài giây
+  if (!row) { row = {resetAt,limit,used:0,web:0}; githubUsage.push(row); if (githubUsage.length > 24) githubUsage.shift(); }
+  row.used = Math.max(row.used,used || 0);
+  row.web += own;
+}
 async function gistRequest(url,{timeoutMs = GIST_TIMEOUT_MS,...options},deadline = Infinity) {
   // Creating a Gist is not idempotent. The next init searches by description before trying again.
   const attempts = options.method === 'POST' ? 1 : 3;
@@ -186,6 +197,7 @@ async function gistRequest(url,{timeoutMs = GIST_TIMEOUT_MS,...options},deadline
     try {
       const response = await fetch(url,{...options,signal:AbortSignal.timeout(Math.min(remaining,timeoutMs))});
       const body = await response.text();
+      if (url.startsWith('https://api.github.com/')) countGithub(...['reset','used','limit'].map(k => Number(response.headers.get('x-ratelimit-'+k))),url.endsWith('/rate_limit') ? 0 : 1);
       if (response.ok) return body;
       // Hết hạn mức API GitHub (5000 lượt/giờ): thử lại ngay cũng vô ích, báo kèm giờ mở lại
       const rateLimited = (response.status === 403 || response.status === 429) &&
@@ -233,6 +245,11 @@ class GistStore {
       body: body ? JSON.stringify(body) : undefined
     },deadline);
     return text ? JSON.parse(text) : {};
+  }
+  // Hỏi GitHub tài khoản đã dùng bao nhiêu lượt (câu hỏi này không tính lượt), để thấy cả phần không do web gọi
+  async checkUsage() {
+    const {reset,used,limit} = (await this.api('GET','/rate_limit')).resources?.core || {};
+    countGithub(reset,used,limit,0);
   }
   async init() {
     await this.local.init();
@@ -459,7 +476,7 @@ class GistStore {
   }
   info() {
     // /api/health mở công khai: ai có mã Gist là đọc được toàn bộ dữ liệu, nên không bao giờ trả mã ra ngoài
-    return { storage: 'gist', movedGist: !this.oldGist, pending: this.dirty.size, lastSyncAt: this.lastSyncAt,
+    return { storage: 'gist', movedGist: !this.oldGist, pending: this.dirty.size, lastSyncAt: this.lastSyncAt, github: githubUsage,
       lastError: this.lastError && String(this.lastError).replaceAll(this.gistId || '\0', '…'),
       ...(this.blockedUntil > Date.now() ? { githubBlockedUntil: new Date(this.blockedUntil).toISOString() } : {}) };
   }
@@ -492,6 +509,9 @@ function connectStore() {
     if (ready.mirror) {
       ready.mirror();
       setInterval(() => ready.mirror(), 10 * 60000).unref();
+      const usage = () => ready.checkUsage().catch(error => console.error('[GIST] Chưa đọc được hạn mức:',error.message));
+      setInterval(usage, 2 * 60000).unref();
+      usage();
       // Chờ 3 phút cho server phiên bản trước (Render) tắt hẳn rồi mới chuyển kho
       if (ready.oldGist) setTimeout(() => ready.moveToNewGist().catch(error => console.error('[GIST]',error.message)), 3 * 60000).unref();
     }

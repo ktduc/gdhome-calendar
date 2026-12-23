@@ -167,3 +167,13 @@ test('Đẩy từ Dự án sang Chốt mã lúc Chốt mã đang lưu: giữ đ�
   assert.equal(sheets.length,2);
   assert.equal(sheets[0].note,'sửa ở Chốt mã');
 });
+
+test('Đếm lượt gọi GitHub: tách phần web gọi và phần cả tài khoản đã dùng', async () => {
+  const {GistStore} = require('../server'), gist = new GistStore('token','gist-id',{}), nativeFetch = globalThis.fetch, reset = Math.floor(Date.now()/1000)+1800; let used = 4000;
+  const headers = (extra = 0) => ({'x-ratelimit-reset':String(reset+extra),'x-ratelimit-used':String(++used),'x-ratelimit-limit':'5000'});
+  globalThis.fetch = async url => url.endsWith('/rate_limit') ? Response.json({resources:{core:{reset,used:4500,limit:5000}}},{headers:headers()}) : Response.json({},{headers:headers(1)});
+  try {
+    await gist.api('GET','/gists/x'); await gist.api('GET','/gists/x'); await gist.checkUsage();
+    const row = gist.info().github.at(-1); assert.deepEqual([row.used,row.web,row.limit],[4500,2,5000]);
+  } finally { globalThis.fetch = nativeFetch; }
+});
