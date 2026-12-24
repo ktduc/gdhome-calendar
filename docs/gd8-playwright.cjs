@@ -7859,7 +7859,11 @@ cases['nuoi-con'] = async (page, context) => {
       await own.keyboard.press('m'); await now.waitFor(); assert.deepEqual(await all(), at);
       await own.getByLabel('Nhảy đến ngày', {exact: true}).last().fill('2030-05-20'); await own.locator('.lc-cell[data-day="2030-05-20"][aria-pressed=true]').waitFor(); assert.match(await own.locator('#lc-title').textContent(), /5.*2030/); await own.getByRole('button', {name: 'Hôm nay'}).click(); await now.waitFor();
       const cg = own.locator('.lc-ev.is-cg').first(), tint = () => cg.evaluate(e => getComputedStyle(e).backgroundColor), was = await tint(); await side.getByRole('button', {name: 'Đổi màu: Lễ Công giáo'}).click(); await own.getByRole('menuitemradio', {name: 'Màu 6', exact: true}).click(); await saved(); assert.notEqual(await tint(), was);
-      await now.click(); assert.equal(await box.locator('.lc-lock').evaluate(e => e.inert), false); const h2 = await spot(box.locator('h2')), ok = await spot(box.getByRole('button', {name: 'Lưu'})); await box.getByLabel('Lặp lại').selectOption(''); assert.equal(await box.locator('.lc-lock').evaluate(e => e.inert), true, 'việc một lần thì ô khoá mờ đi'); assert.deepEqual([await spot(box.locator('h2')), await spot(box.getByRole('button', {name: 'Lưu'}))], [h2, ok]);
+      { const pop = own.getByRole('menu'), big = own.locator('.lc-ev.is-cg.is-big').first(), back = () => big.evaluate(e => getComputedStyle(e).backgroundColor); assert.equal(await pop.getByLabel('Mã màu HEX').isVisible(), false); await pop.getByRole('menuitem', {name: 'Thêm màu'}).click(); assert.equal(await pop.locator('.lc-paint button:visible').count(), 40, 'mở rộng gấp đôi số màu');
+        await pop.getByLabel('Mã màu HEX').fill('3366cc'); await own.keyboard.press('Enter'); await saved(); assert.equal(await back(), 'rgb(51, 102, 204)'); await pop.getByRole('button', {name: 'HSL'}).click(); assert.deepEqual(await pop.locator('[data-n]').evaluateAll(l => l.map(e => +e.value)), [220, 60, 50]);
+        await pop.locator('[data-n="0"]').press('ArrowRight'); await saved(); assert.notEqual(await back(), 'rgb(51, 102, 204)'); const mine = await back(); await pop.getByRole('menuitemradio', {name: 'Biểu tượng star'}).click(); await saved(); await big.locator('.lucide-star').waitFor(); await side.locator('[data-src=cg] .lucide-star').waitFor();
+        await own.keyboard.press('Escape'); await pop.waitFor({state: 'detached'}); await own.getByLabel('Bộ màu').selectOption('flat'); await saved(); assert.equal(await back(), mine, 'đổi bộ màu việc riêng thì màu loại lịch giữ nguyên'); await own.getByLabel('Bộ màu').selectOption('default'); await saved(); }
+      await now.click(); assert.equal(await box.locator('.lc-lock').evaluate(e => e.inert), false); const h2 = await spot(box.locator('h2')), ok = await spot(box.getByRole('button', {name: 'Lưu'})); await box.getByLabel('Lặp lại').selectOption(''); assert.equal(await box.getByLabel('Khoá, không cho').isEnabled(), true, 'việc một lần cũng khoá được'); await box.getByLabel('Ghi chú', {exact: true}).fill('dòng 1\ndòng 2'); await box.getByRole('button', {name: 'Xoá hết ghi chú'}).click(); assert.equal(await box.getByLabel('Ghi chú', {exact: true}).inputValue(), ''); assert.deepEqual([await spot(box.locator('h2')), await spot(box.getByRole('button', {name: 'Lưu'}))], [h2, ok]);
       await box.getByLabel('Lặp lại').selectOption('w'); await box.getByLabel('Khoá, không cho').check(); await box.getByRole('button', {name: 'Lưu'}).click(); await own.locator('.is-now .lc-ev.is-lock', {hasText: 'Đi bơi'}).waitFor(); await saved();
       const [ev, cell] = await own.evaluate(() => { const e = document.querySelector('.is-now .lc-ev.is-lock').getBoundingClientRect(), c = document.querySelector('.lc-cell.is-today, .is-now .lc-cell').getBoundingClientRect(); return [e.width, c.width]; }); assert.ok(ev / cell > .65 && ev / cell < .8, 'rộng 3/4 ô: ' + ev / cell);
       await now.click(); assert.ok(await box.getByLabel('Nội dung').isDisabled()); await box.getByRole('button', {name: 'Đóng'}).click();
@@ -7884,6 +7888,14 @@ cases['nuoi-con'] = async (page, context) => {
     await own.getByRole('button', {name: 'Kéo thả việc'}).click(); await own.getByRole('button', {name: 'Kéo nhiều ngày'}).click();
     await drag(await mid(), await low(D(0))); if (await box.isVisible()) await box.getByRole('button', {name: 'Đóng'}).click(); await drag(await low(D(1)), await low(D(3))); assert.equal(await box.isVisible(), false); assert.deepEqual(await saw(), [[later(D(2)), later(D(5))]], 'tắt thì không kéo được');
     await own.getByRole('button', {name: 'Kéo thả việc'}).click(); await own.getByRole('button', {name: 'Kéo nhiều ngày'}).click(); await cell(0).click();
+    // Kéo công việc: mặc định tắt; bật thì kéo được việc công ty, lưu vào lịch chung, hoàn tác được; việc vừa bị sửa ở nơi khác thì không ghi đè
+    { const S = {version: 5, t: {id: 'cv', calendarId: 'c', title: 'Việc nhà mẫu', skipSundays: false, startDate: later(D(1)), endDate: later(D(2))}}, posts = [], sched = r => { if (r.request().method() === 'POST') { const b = r.request().postDataJSON(); posts.push(b); S.t = b.tasks.find(t => t.id === 'cv'); S.version++; return r.fulfill({json: {success: true, version: S.version}}); } return r.fulfill({json: {version: S.version, data: {projectOwners: [{id: 'o', name: 'Nhà mẫu'}], calendars: [{id: 'c', ownerId: 'o', name: 'Hồ sơ', color: '#2e7d32'}], tasks: [S.t]}}}); };
+      await own.setViewportSize({width: 1440, height: 1500}); await own.route('**/api/schedule', sched); await own.reload({waitUntil: 'networkidle'}); const job = own.locator('.lc-ev.is-work', {hasText: 'Việc nhà mẫu'}), at = async () => { const r = await job.first().boundingBox(); return [r.x + 40, r.y + 8]; }, now = () => [S.t.startDate, S.t.endDate];
+      await job.waitFor(); assert.equal(await own.locator('.lc-job b').first().textContent(), 'Nhà mẫu'); await drag(await at(), await low(D(3))); if (await box.isVisible()) await box.getByRole('button', {name: 'Đóng'}).click(); assert.equal(posts.length, 0, 'chưa bật thì không dời được');
+      await own.getByRole('button', {name: 'Kéo công việc'}).click(); await drag(await at(), await low(D(3))); await saved(); await own.waitForTimeout(150); assert.deepEqual([now(), posts[0]._baseVersion, Object.keys(posts[0]).sort()], [[later(D(3)), later(D(4))], 5, ['_baseVersion', 'tasks']]);
+      await own.getByRole('button', {name: 'Hoàn tác', exact: true}).click(); await saved(); await own.waitForTimeout(150); assert.deepEqual(now(), [later(D(1)), later(D(2))]); await own.getByRole('button', {name: 'Làm lại', exact: true}).click(); await saved(); await own.waitForTimeout(150); assert.deepEqual(now(), [later(D(3)), later(D(4))]);
+      S.t = {...S.t, startDate: later(D(2))}; const n = posts.length; await drag(await at(), await low(D(5))); await own.getByText('vừa được sửa ở nơi khác').first().waitFor(); assert.equal(posts.length, n);
+      await own.getByRole('button', {name: 'Kéo công việc'}).click(); await own.unroute('**/api/schedule', sched); await own.setViewportSize({width: 1440, height: 900}); await own.reload({waitUntil: 'networkidle'}); await cell(0).click(); }
     // chuột phải: ngày -> thêm việc; việc -> dời, nhân đôi, xoá; Esc thì tắt
     const menu = own.getByRole('menu'), right = async at => { await own.mouse.click(...at, {button: 'right'}); await menu.waitFor(); };
     await right(await low(D(8))); await own.keyboard.press('Escape'); await menu.waitFor({state: 'detached'});
@@ -7908,7 +7920,7 @@ cases['nuoi-con'] = async (page, context) => {
     await drag(await at(D(2), 13.5), await at(D(2), 16), () => own.keyboard.press('Escape')); assert.deepEqual(await got(), [later(D(2)), '12:15', '15:00'], 'Esc thì thôi'); if (await box.isVisible()) await box.getByRole('button', {name: 'Đóng'}).click();
     const all = await own.locator('#lc-all').boundingBox(); await drag(await at(D(2), 13.5), [(await at(D(3), 1))[0], all.y + 10]); assert.deepEqual(await got(), [later(D(3)), '', ''], 'thả lên Cả ngày');
     const flat = await own.locator('.lc-all .lc-ev', {hasText: 'Họp mẫu'}).boundingBox(); await drag([flat.x + 40, flat.y + 10], await at(D(3), 8.1)); assert.deepEqual(await got(), [later(D(3)), '08:00', '09:00'], 'kéo từ Cả ngày xuống giờ');
-    await right(await at(D(3), 8.5)); await menu.getByRole('menuitem', {name: 'Sửa'}).click(); assert.equal(await box.getByLabel('Nội dung').inputValue(), 'Họp mẫu'); await box.getByRole('button', {name: 'Đóng'}).click();
+    await right(await at(D(3), 8.5)); await menu.getByRole('menuitem', {name: 'Sửa', exact: true}).click(); assert.equal(await box.getByLabel('Nội dung').inputValue(), 'Họp mẫu'); await box.getByRole('button', {name: 'Đóng'}).click();
     await right(await at(D(3), 11.1)); await menu.getByRole('menuitem', {name: 'Thêm việc 11:00'}).click(); assert.equal(await box.getByLabel('Đến giờ').inputValue(), '12:00'); await box.getByRole('button', {name: 'Đóng'}).click();
     await own.getByRole('button', {name: 'Ngày', exact: true}).click(); assert.equal(await own.locator('.lc-col').count(), 1); await slot.waitFor(); await own.getByRole('button', {name: 'Ngày sau'}).click(); assert.equal(await slot.count(), 0); await own.getByRole('button', {name: 'Ngày trước'}).click(); await slot.waitFor();
     await own.reload({waitUntil: 'domcontentloaded'}); await own.locator('.lc-col .lc-now').waitFor(); assert.equal(await own.locator('.lc-col').count(), 1, 'nhớ kiểu xem');
@@ -7917,7 +7929,7 @@ cases['nuoi-con'] = async (page, context) => {
     await own.locator('.lc-head').first().focus(); for (const [key, name] of [['w', 'Tuần'], ['d', 'Ngày'], ['m', 'Tháng'], ['w', 'Tuần']]) { await own.keyboard.press(key); await own.locator('.lc-mode [aria-pressed=true]', {hasText: name}).waitFor(); }
     await own.keyboard.press('Control+m'); await own.locator('.lc-bar [data-new]').click(); await box.getByLabel('Nội dung').pressSequentially('md'); assert.equal(await box.getByLabel('Nội dung').inputValue(), 'md'); await box.getByRole('button', {name: 'Đóng'}).click(); assert.equal(await own.locator('.lc-mode [aria-pressed=true]').textContent(), 'Tuần');
     await own.getByRole('button', {name: 'Tháng', exact: true}).click(); await own.getByRole('button', {name: 'Hôm nay'}).click(); await own.locator('.lc-cell.is-today[aria-pressed=true]').waitFor();
-    await own.setViewportSize({width: 1440, height: 900}); await own.locator('.lc-side [data-edit]').click(); await box.getByRole('button', {name: 'Xoá'}).click(); await own.locator('dialog.gd-ask').getByRole('button', {name: 'Xoá'}).click(); await own.locator('.lc-side [data-edit]').waitFor({state: 'detached'});
+    await own.setViewportSize({width: 1440, height: 900}); await own.locator('.lc-side [data-edit]').click(); await box.getByRole('button', {name: 'Xoá', exact: true}).click(); await own.locator('dialog.gd-ask').getByRole('button', {name: 'Xoá'}).click(); await own.locator('.lc-side [data-edit]').waitFor({state: 'detached'});
     // Kéo từ bảng Việc cần làm vào ô ngày, thả lại thì dời, vào cột giờ thì có giờ; việc vẫn ở trong bảng
     await own.waitForLoadState('networkidle'); const headers = {Authorization: 'Bearer ' + token}, cal = async () => { await saved(); return (await (await own.request.get('/api/ca-nhan/lich/data', {headers})).json()).events.filter(e => e.title === 'Gọi thợ mẫu').map(e => [e.date, e.time, e.till]); };
     await own.locator('#gd-todo-toggle').click(); await own.locator('.gd-todo-add textarea').fill('Gọi thợ mẫu'); await own.keyboard.press('Enter'); const todo = own.locator('#gd-todo-list li[data-id^=td_]', {hasText: 'Gọi thợ mẫu'}); await todo.waitFor();
@@ -8014,7 +8026,7 @@ cases['gia-pha'] = async (page, context) => {
     await seg('ngày').fill(''); await box.getByText('Chưa có ngày.').waitFor(); await seg('tháng').fill(''); await seg('năm').fill('1950'); await box.getByText('Năm Canh Dần').waitFor(); await box.getByText('Chưa có ngày tháng.').waitFor();
     await box.getByRole('button', {name: 'Lưu', exact: true}).click(); await box.waitFor({state: 'hidden'}); await card('1950 – 2026').click(); assert.deepEqual([await seg('ngày').inputValue(), await seg('năm').inputValue(), await seg('ngày', 'Mất').inputValue()], ['', '1950', '27'], 'chỉ có năm vẫn lưu');
     await box.getByLabel('Đã mất').uncheck(); await seg('ngày').click(); await own.keyboard.type('12/3/1990'); await outside(); await box.waitFor({state: 'hidden'});
-    await card('sinh 1990').waitFor();
+    await card('12/03/1990 · Lộ Bàng Thổ').waitFor();
     // ngày dương có ngày âm nhỏ bên dưới; đang sửa dở mà bấm Thêm con thì lưu trước; con thứ tự nhảy số
     await card('Cháu đích tôn').click(); await box.getByText('Âm: 16/2 Canh Ngọ, ').waitFor(); await outside();
     await card('Cụ <b>').click(); await box.getByLabel('Quê quán').fill('Làng Mẫu'); await box.getByRole('button', {name: 'Thêm con', exact: true}).click();
@@ -8029,7 +8041,7 @@ cases['gia-pha'] = async (page, context) => {
     await pair.getByRole('button', {name: 'Đổi chỗ'}).click(); assert.match(await pair.innerText(), /^Cháu đích tôn là cháu nội của Bà Cả/i);
     await pair.getByRole('button', {name: 'Thoát'}).click(); await pair.waitFor({state: 'hidden'});
     // tuổi luôn hiện trên ô
-    assert.match(await card('Cháu đích tôn').innerText(), /sinh 1990\s+Canh Ngọ - \d+ tuổi/); await own.getByText('chưa cộng tuổi mụ').waitFor();
+    assert.match(await card('Cháu đích tôn').innerText(), /12\/03\/1990 · Lộ Bàng Thổ\s+Canh Ngọ - \d+ tuổi/); await own.getByText('chưa cộng tuổi mụ').waitFor();
     await card('Cháu đích tôn').click(); await box.getByRole('button', {name: 'Thêm con', exact: true}).click(); await own.keyboard.press('Escape'); await box.waitFor({state: 'hidden'});
     // form mở đủ, không phải cuộn, ở điện thoại và máy tính (cả khi đã mất và có chọn mẹ)
     await card('Con trưởng').click(); await box.getByLabel('Đã mất').check();
@@ -8048,7 +8060,7 @@ cases['gia-pha'] = async (page, context) => {
     const q = own.getByLabel('Tìm trong gia phả');
     await q.fill('chau dich'); await own.getByText('Khớp 1 / 7 người').waitFor();
     assert.equal(await own.locator('.gp-card:not(.is-off)').count(), 1);
-    await card('Cháu đích tôn').click(); await box.getByLabel('Tên ở nhà, tên khác').fill('Tý'); await box.getByRole('button', {name: 'Lưu', exact: true}).click(); await box.waitFor({state: 'hidden'}); await own.locator('.gp-card', {hasText: /Tý\s*sinh 1990/}).waitFor();
+    await card('Cháu đích tôn').click(); await box.getByLabel('Tên ở nhà, tên khác').fill('Tý'); await box.getByRole('button', {name: 'Lưu', exact: true}).click(); await box.waitFor({state: 'hidden'}); await own.locator('.gp-card', {hasText: /Tý\s*12\/03\/1990/}).waitFor();
     // số con đứng trước tên; đổi 1 người về số 1 thì người kia tự lùi
     const nameOf = name => card(name).locator('b').innerText(), rank = async (name, n) => { await card(name).click(); await box.locator('[name=rank]').fill(n); await box.getByRole('button', {name: 'Lưu', exact: true}).click(); await box.waitFor({state: 'hidden'}); };
     assert.equal(await nameOf('Con trưởng'), '1. CON TRƯỞNG'); await rank('Con thứ', '1'); await card('2. CON TRƯỞNG').waitFor(); assert.equal(await nameOf('Con thứ'), '1. CON THỨ'); await rank('Con trưởng', '1'); await card('2. CON THỨ').waitFor(); assert.ok((await own.locator('.gp-card b').allInnerTexts()).includes('BÀ HAI'), 'chưa ghi cha mẹ thì không có số');
@@ -8084,7 +8096,7 @@ cases['gia-pha'] = async (page, context) => {
     for (const width of [360, 390, 768, 1280, 1920]) { await own.setViewportSize({width, height: 844}); assert.ok(await own.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector('.gp-view').scrollWidth <= document.querySelector('.gp-view').clientWidth + 1), width + ': danh sách không tràn ngang'); }
     await own.setViewportSize({width: 390, height: 844});
     await own.getByRole('button', {name: 'Sơ đồ'}).click();
-    await card('sinh 1990').click();
+    await card('12/03/1990').click();
     await box.getByRole('button', {name: 'Xoá Cháu đích tôn'}).click();
     await own.locator('dialog.gd-ask').getByRole('button', {name: 'Xoá'}).click();
     await card('Cháu đích tôn').waitFor({state: 'detached'}); await box.waitFor({state: 'hidden'});

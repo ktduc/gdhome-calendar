@@ -76,7 +76,7 @@ body.hub-body {
   font-size: 11.5px;
   padding: 4px 6px;
   border-radius: 4px;
-  background: #ffffff;
+  background: var(--gd-surface);
   border: 1px solid var(--hub-border);
   white-space: nowrap;
   overflow: hidden;
@@ -109,7 +109,7 @@ body.hub-body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: #ffffff;
+  background: var(--gd-surface);
   padding: 12px 18px;
   border-radius: var(--hub-radius);
   border: 1px solid var(--hub-border);
@@ -142,7 +142,7 @@ body.hub-body {
 
 /* Overview Card & Stats Grid */
 .hub-overview-card {
-  background: #ffffff;
+  background: var(--gd-surface);
   border: 1px solid var(--hub-border);
   border-radius: var(--hub-radius);
   padding: 20px 24px;
@@ -273,7 +273,7 @@ body.hub-body {
 
 /* Panels */
 .panel {
-  background: #ffffff;
+  background: var(--gd-surface);
   border: 1px solid var(--hub-border);
   border-radius: var(--hub-radius);
   padding: 20px;
@@ -287,7 +287,7 @@ body.hub-body {
   border-radius: 8px;
   padding: 36px 20px;
   text-align: center;
-  background: #fdfdfd;
+  background: var(--gd-surface);
   cursor: pointer;
   transition: border-color 0.2s, background-color 0.2s;
   margin-bottom: 24px;
@@ -337,7 +337,7 @@ body.hub-body {
 }
 
 .data-table tr:hover td {
-  background: #fbfcfe;
+  background: var(--gd-surface);
 }
 
 .empty-cell {
@@ -382,7 +382,7 @@ body.hub-body {
 
 .btn-primary { background: var(--hub-primary); color: #fff; }
 .btn-primary:hover { background: var(--hub-primary-hover); }
-.btn-outline { background: #fff; border-color: var(--hub-border); color: var(--hub-text); }
+.btn-outline { background: var(--gd-surface); border-color: var(--hub-border); color: var(--hub-text); }
 .btn-outline:hover { background: var(--gd-bg-muted); }
 .btn-success { background: #16a34a; color: #fff; }
 .btn-success:hover { background: #15803d; }
@@ -566,7 +566,7 @@ body.hub-body {
 
 /* B1: Gallery 3D theo phòng & gắn vào chốt mã */
 .renders-gallery-section {
-  background: #ffffff;
+  background: var(--gd-surface);
   border: 1px solid var(--hub-border);
   border-radius: var(--hub-radius);
   padding: 18px;
@@ -597,7 +597,7 @@ body.hub-body {
   gap: 12px;
 }
 .render-card {
-  background: #ffffff;
+  background: var(--gd-surface);
   border: 1px solid var(--gd-line);
   border-radius: 6px;
   overflow: hidden;

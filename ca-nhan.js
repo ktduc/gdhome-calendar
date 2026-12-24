@@ -27,10 +27,17 @@
       const next = await GDHomeShell.api(url).catch(() => null);
       if (next && !waiting) { saved = next; kho.data = structuredClone(next); kho.onchange(); }
     };
+    // Việc lưu ở nơi khác (không nằm trong dữ liệu trang): fn lưu xong thì trả về hàm làm ngược lại, hỏng thì tự báo và trả null
+    kho.run = async fn => {
+      waiting++; status('saving'); paint(); const next = await fn(); waiting--; status(next ? 'saved' : 'error', next ? '' : 'Thay đổi vừa rồi chưa lưu.');
+      if (!waiting) { kho.data = structuredClone(saved); kho.onchange(); } paint(); return next;
+    };
+    kho.did = async fn => { const back = await kho.run(fn); if (back) { undo.push(back); if (undo.length > 100) undo.shift(); redo.length = 0; paint(); } return !!back; };
     // Hoàn tác / làm lại: gửi ngược phần đã đổi. Không được (đã sửa ở máy khác) thì bỏ bước đó và lấy bản mới
     async function step(from, to, done) {
       if (waiting || !from.length) return;
       const last = from.pop();
+      if (typeof last === 'function') { const next = await kho.run(last); if (next) { to.push(next); GDHomeShell.toast(done); } return paint(); }
       if (await kho.send({patch: last.map(c => ({...c, was: c.to, to: c.was}))}, patch => to.push(patch))) GDHomeShell.toast(done); else { paint(); kho.refresh(); }
     }
     const back = () => step(undo, redo, 'Đã hoàn tác.'), again = () => step(redo, undo, 'Đã làm lại.');

@@ -7,6 +7,8 @@
   const lunarOf = day => { const [y, m, d] = day.split('-').map(Number); return GP.lunar(d, m, y); };
   // Ngày âm d/m có rơi vào ngày này không; tháng thiếu không có 30 thì tính 29. Tháng nhuận bỏ qua
   const lunarHit = (d, m, now, next) => !now.leap && now.m === m && (now.d === d || (d === 30 && now.d === 29 && next().d === 1));
+  // Tên viết tắt trên ô lịch: 'Nguyễn Văn Mẫu' -> 'NV MẪU'; cột bên và lúc rê chuột vẫn đủ họ tên
+  const brief = name => { const w = name.normalize('NFC').trim().split(/\s+/), last = w.pop(); return (w.map(x => x[0]).join('') + ' ' + last).trim().toUpperCase(); };
   function falls(e, day, now, next) {
     if (!e.rep) return day >= e.date && day <= (e.end || e.date);
     if (day < e.date) return false;
@@ -54,18 +56,19 @@
     }
     for (const a of src.mebau?.appts || []) care.push({day: a.date, time: a.time, title: a.title, place: a.place, href: 'me-bau#lich-kham'});
     // giỗ đúng ngày dương hôm mất, trong ngoặc là ngày mất âm lịch; chưa ghi đủ ngày mất thì vẫn nhắc theo ngày giỗ âm lịch
-    const gio = (src.giapha?.people || []).filter(p => p.gone || p.gio).map(p => { const died = GP.solar(p.death), l = died && lunarOf(died); return {p, died, at: l ? [l.d, l.m] : String(p.gio || '').split('/').map(Number)}; }).filter(x => x.at[0] && x.at[1]);
+    const gio = (src.giapha?.people || []).filter(p => p.gone || p.gio).map(p => { const died = GP.solar(p.death), l = died && lunarOf(died); return {p, died, year: l ? 0 : GP.when(p.death)?.y || 0, at: l ? [l.d, l.m] : String(p.gio || '').split('/').map(Number)}; }).filter(x => x.at[0] && x.at[1]);
     // sinh nhật: người còn sống có đủ ngày tháng năm sinh; bé đã có ở Hành trình nuôi con thì không ghi 2 lần
     const births = (src.giapha?.people || []).filter(p => !p.gone).map(p => ({p, at: GP.solar(p.birth)})).filter(x => x.at && !kids.some(k => k.birth === x.at));
     const hidden = new Set((src.work?.calendars || []).filter(c => c.visible === false).map(c => c.id)), cals = new Map((src.work?.calendars || []).map(c => [c.id, c]));
-    const tasks = (src.work?.tasks || []).filter(t => t.startDate && !hidden.has(t.calendarId)).map(t => ({title: t.title || 'Việc', note: t.note || '', cal: cals.get(t.calendarId)?.name || '', color: t.color || cals.get(t.calendarId)?.color || '', start: t.startDate, end: t.endDate || t.startDate}));
+    const owners = new Map((src.work?.projectOwners || []).map(o => [o.id, o.name]));
+    const tasks = (src.work?.tasks || []).filter(t => t.startDate && !hidden.has(t.calendarId)).map(t => ({id: t.id, job: owners.get(cals.get(t.calendarId)?.ownerId) || cals.get(t.calendarId)?.name || '', title: t.title || 'Việc', note: t.note || '', cal: cals.get(t.calendarId)?.name || '', color: t.color || cals.get(t.calendarId)?.color || '', start: t.startDate, end: t.endDate || t.startDate}));
     const out = [];
     for (let n = num(from); n <= num(to); n++) {
       const day = ymd(n), lunar = lunarOf(day), next = () => lunarOf(ymd(n + 1)), items = src.church ? (church(+day.slice(0, 4)).get(day) || []).map(x => ({kind: 'cg', title: x.name, big: x.big, time: '', place: '', note: x.big ? 'Lễ trọng' : ''})) : [];
       for (const e of src.lich?.events || []) if (falls(e, day, lunar, next)) items.push({kind: 'own', id: e.id, title: e.title, color: e.color, rep: e.rep, lock: !!e.lock, till: e.till, time: e.date === day || e.rep ? e.time : '', place: e.place, note: e.note, date: e.date, end: e.end, done: e.rep ? !!e.done?.includes(day) : !!e.done?.length, first: !e.end || day === e.date || day === from});
       for (const c of care) if (c.birth ? day > c.birth && falls({rep: 'y', date: c.birth}, day) : c.day === day) items.push({kind: 'care', title: c.title, cake: !!c.birth, time: c.time || '', place: c.place || '', note: c.note || '', href: c.href});
-      for (const {p, died, at} of gio) if (died ? day > died && falls({rep: 'y', date: died}, day) : lunarHit(at[0], at[1], lunar, next)) items.push({kind: 'gio', title: 'Giỗ ' + p.name + ' (' + (died ? 'mất ' : '') + at.join('/') + ' âm)', short: 'Giỗ ' + p.name + ' (' + at.join('/') + ' âm)', time: '', place: '', note: '', href: 'gia-pha'});
-      for (const {p, at} of births) if (day > at && falls({rep: 'y', date: at}, day)) items.push({kind: 'sn', cake: true, title: 'Sinh nhật ' + p.name, short: 'SN ' + p.name.split(' ').at(-1), time: '', place: '', note: 'tròn ' + (day.slice(0, 4) - at.slice(0, 4)) + ' tuổi', href: 'gia-pha'});
+      for (const {p, died, year, at} of gio) if (died ? day > died && falls({rep: 'y', date: died}, day) : lunarHit(at[0], at[1], lunar, next)) items.push({kind: 'gio', title: 'Giỗ ' + p.name + ' (' + (died ? 'mất ' : '') + at.join('/') + ' âm)', short: 'Giỗ ' + brief(p.name) + ' (' + at.join('/') + ' âm)', ...((years => years > 0 ? {years, note: 'đã mất ' + years + ' năm'} : {note: ''})(died ? day.slice(0, 4) - died.slice(0, 4) : year && lunar.y - year)), time: '', place: '', href: 'gia-pha'});
+      for (const {p, at} of births) if (day > at && falls({rep: 'y', date: at}, day)) items.push({kind: 'sn', cake: true, title: 'Sinh nhật ' + p.name, short: 'Sinh nhật ' + brief(p.name), time: '', place: '', note: 'tròn ' + (day.slice(0, 4) - at.slice(0, 4)) + ' tuổi', href: 'gia-pha'});
       items.sort((a, b) => (a.time || '00') < (b.time || '00') ? -1 : (a.time || '00') > (b.time || '00') ? 1 : 0);
       out.push({day, lunar, holiday: src.holiday?.(day)?.name || '', items, work: tasks.filter(t => t.start <= day && t.end >= day)});
     }
@@ -73,8 +76,8 @@
   }
   // Xếp 1 tuần thành các thanh: việc nhiều ngày là 1 thanh liền, mỗi thanh 1 hàng (lane) không đè nhau; việc riêng xếp trên việc công ty
   // -> [{x, work, from, to (0 = thứ Hai), begin, done: thanh có chứa ngày đầu / ngày cuối, lane}]
-  // rows(x): việc này cao mấy hàng (ngày giỗ ghi đủ họ tên nên có thể cần 2, 3 hàng)
-  function bars(week, rows = () => 1) {
+  // rows(x, b): việc này cao mấy hàng (chữ dài thì có thể cần 2, 3 hàng). jobRows: việc công ty của cùng công trình trong các ngày liền nhau gom 1 cụm (b.job = {name, from, to, lane, rows}), cụm cao ít nhất chừng này hàng để đủ chỗ ghi tên công trình
+  function bars(week, rows = () => 1, jobRows = 1) {
     const out = [], lanes = [];
     for (const work of [false, true]) {
       const last = new Map();
@@ -85,8 +88,18 @@
     }
     for (const b of out) {
       b.begin = !b.x.end || week[b.from].day === (b.work ? b.x.start : b.x.date); b.done = !b.x.end || week[b.to].day === b.x.end;
-      b.rows = rows(b.x); b.lane = 0; const busy = n => lanes[n]?.some(o => o.from <= b.to && o.to >= b.from), full = () => Array.from({length: b.rows}, (_, i) => busy(b.lane + i)).some(Boolean); while (full()) b.lane++;
-      for (let i = 0; i < b.rows; i++) (lanes[b.lane + i] ||= []).push(b);
+    }
+    const place = (b, lanes) => { const full = () => Array.from({length: b.rows}, (_, i) => lanes[b.lane + i]?.some(o => o.from <= b.to && o.to >= b.from)).some(Boolean); b.lane = 0; while (full()) b.lane++; for (let i = 0; i < b.rows; i++) (lanes[b.lane + i] ||= []).push(b); };
+    for (const b of out) if (!b.work) { b.rows = rows(b.x, b); place(b, lanes); }
+    const jobs = [];
+    for (const b of out.filter(b => b.work).sort((a, b) => a.from - b.from)) {
+      let job = jobs.find(j => j.name === b.x.job && j.to >= b.from); if (!job) jobs.push(job = {name: b.x.job, from: b.from, to: b.to, bars: []});
+      job.to = Math.max(job.to, b.to); job.bars.push(b); b.job = job;
+    }
+    for (const job of jobs) {
+      const inner = []; for (const b of job.bars) { b.rows = 1; place(b, inner); }
+      if (job.bars.length === 1) job.bars[0].rows = jobRows;
+      job.rows = Math.max(inner.length, jobRows); place(job, lanes); for (const b of job.bars) b.lane += job.lane;
     }
     return out;
   }
@@ -103,6 +116,21 @@
     }
     close(); return out;
   }
-  const api = {collect, church, weekNo, bars, falls, slots, mins};
+  // Đổi mã màu #rrggbb <-> [màu 0-360, đậm %, sáng %] theo HSB hoặc HSL; tint = pha trắng
+  const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), hex = list => '#' + list.map(v => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, '0')).join('');
+  function toHex(mode, [h, s, x]) {
+    s /= 100; x /= 100;
+    if (mode === 'hsl') { const f = n => { const k = (n + h / 30) % 12; return x - s * Math.min(x, 1 - x) * Math.max(-1, Math.min(k - 3, 9 - k, 1)); }; return hex([f(0), f(8), f(4)]); }
+    const f = n => { const k = (n + h / 60) % 6; return x - x * s * Math.max(0, Math.min(k, 4 - k, 1)); }; return hex([f(5), f(3), f(1)]);
+  }
+  function fromHex(mode, text) {
+    const [r, g, b] = rgb(text), max = Math.max(r, g, b), d = max - Math.min(r, g, b), l = max - d / 2, h = !d ? 0 : max === r ? (g - b) / d + 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4, s = !d ? 0 : mode === 'hsl' ? d / (1 - Math.abs(2 * l - 1)) : d / max;
+    return [h * 60 % 360, s * 100, (mode === 'hsl' ? l : max) * 100].map(Math.round);
+  }
+  const tint = (text, part) => hex(rgb(text).map(v => v + (1 - v) * part));
+  // Biểu tượng chọn được cho từng loại lịch
+  const ICONS = 'baby stethoscope syringe heart-pulse pill flame flower flower-2 leaf cake gift party-popper sparkles briefcase hammer hard-hat building-2 house church cross star heart bell calendar-days users tree-pine book-open moon sun music plane car'.split(' ');
+  // docs/build-lucide.cjs đọc dòng này: data-lucide="baby" data-lucide="stethoscope" data-lucide="syringe" data-lucide="heart-pulse" data-lucide="pill" data-lucide="flame" data-lucide="flower" data-lucide="flower-2" data-lucide="leaf" data-lucide="cake" data-lucide="gift" data-lucide="party-popper" data-lucide="sparkles" data-lucide="briefcase" data-lucide="hammer" data-lucide="hard-hat" data-lucide="building-2" data-lucide="house" data-lucide="church" data-lucide="cross" data-lucide="star" data-lucide="heart" data-lucide="bell" data-lucide="calendar-days" data-lucide="users" data-lucide="tree-pine" data-lucide="book-open" data-lucide="moon" data-lucide="sun" data-lucide="music" data-lucide="plane" data-lucide="car"
+  const api = {collect, church, weekNo, bars, falls, slots, mins, toHex, fromHex, tint, ICONS};
   if (node) module.exports = api; else window.GDHomeLich = api;
 })();

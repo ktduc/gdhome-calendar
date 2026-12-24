@@ -35,7 +35,7 @@
   min-width: 18px;
   padding: 2px 6px;
   border-radius: 999px;
-  background: #fff;
+  background: var(--gd-surface);
   color: var(--todo-accent-dark);
   font-size: 11px;
   text-align: center;
@@ -166,7 +166,7 @@
 .gd-todo-list li.starred:not(.done) { background: rgba(77, 97, 136, .17); }
 .gd-todo-list li.starred:not(.done)[draggable="true"]:hover { background: rgba(77, 97, 136, .24); }
 .gd-todo-assign-row { flex-basis: 100%; padding: 4px 0 2px 38px; }
-.gd-todo-assign-row select { width: 100%; padding: 5px; border: 1px solid rgba(125, 110, 93, .45); border-radius: 8px; font: inherit; font-size: 12px; background: #fff; }
+.gd-todo-assign-row select { width: 100%; padding: 5px; border: 1px solid rgba(125, 110, 93, .45); border-radius: 8px; font: inherit; font-size: 12px; background: var(--gd-surface); }
 .gd-todo-list li.gd-todo-insert-before { box-shadow: inset 0 3px 0 var(--todo-accent); }
 .gd-todo-list li.gd-todo-insert-after { box-shadow: inset 0 -3px 0 var(--todo-accent); }
 .gd-todo-empty { justify-content: center; color: var(--todo-muted); padding: 18px 6px !important; }
@@ -179,13 +179,13 @@
 .gd-todo-ms { font-size: 12px; color: var(--todo-text); }
 .gd-todo-ms-row { display: flex; align-items: center; gap: 10px; }
 .gd-todo-ms-row span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
-.gd-todo-ms-lists select { width: 100%; margin-top: 6px; padding: 5px; border: 1px solid rgba(125, 110, 93, .35); border-radius: 8px; font: inherit; background: #fff; }
+.gd-todo-ms-lists select { width: 100%; margin-top: 6px; padding: 5px; border: 1px solid rgba(125, 110, 93, .35); border-radius: 8px; font: inherit; background: var(--gd-surface); }
 .gd-todo-ms-btn {
   width: 100%; padding: 8px 10px;
   border: 1px solid rgba(125, 110, 93, .35); border-radius: 10px; background: rgba(255, 255, 255, .6);
   font: 600 12px Roboto, system-ui, sans-serif; color: var(--todo-accent-dark); cursor: pointer;
 }
-.gd-todo-ms-btn:hover { background: #fff; border-color: var(--todo-accent); }
+.gd-todo-ms-btn:hover { background: var(--gd-surface); border-color: var(--todo-accent); }
 .gd-todo-muted { color: #9a9084; }
 .gd-todo-err { color: #b91c1c; font-size: 11px; }
 
@@ -225,4 +225,4 @@
   background: rgba(255, 255, 255, .6); color: var(--todo-accent-dark);
   font: 600 12px Roboto, system-ui, sans-serif; cursor: pointer;
 }
-.gd-todo-hide:hover { background: #fff; border-color: var(--todo-accent); }
+.gd-todo-hide:hover { background: var(--gd-surface); border-color: var(--todo-accent); }

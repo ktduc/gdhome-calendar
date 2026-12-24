@@ -1,5 +1,5 @@
 /* Khung chung các trang trong mục KTD: màu theo tông chung của web, thanh danh mục, thẻ, nút, form. Chỉ gửi cho nick chủ */
-.kt{--accent:var(--gd-primary);--on-accent:#fff;--card:#fff;--ink:var(--gd-ink);--mute:var(--gd-muted);--line:var(--gd-section-border);
+.kt{--accent:var(--gd-primary);--on-accent:#fff;--card:var(--gd-surface);--ink:var(--gd-ink);--mute:var(--gd-muted);--line:var(--gd-section-border);
   --h:34px;   /* chiều cao chung của nút và ô nhập; điện thoại, màn cảm ứng: 44px */
   --soft:color-mix(in srgb,var(--accent) 11%,var(--card));--red:#b3261e;--red-bg:#fdecea;--kt-care:#1f7a53;--kt-gio:#9a6200;--kt-sn:#1f6395;color:var(--ink);font:16px/1.55 var(--gd-font)}
 html[data-theme=dark] .kt{--accent:var(--gd-tone-accent);--on-accent:#1c1d20;--card:#26272b;--ink:#ececef;--mute:#b4b4bd;--line:#3a3b41;--red:#ff9a92;--red-bg:#3a2224;--kt-care:#6fcf9f;--kt-gio:#e6b04d;--kt-sn:#8cc0ea}
@@ -73,6 +73,11 @@ a.kt-ev:hover b{text-decoration:underline}
 .shell-sidebar .is-shut{display:none!important}
 .kt-tool h3{margin:8px 0 2px;font-size:13.5px}.kt-tool h3:first-child{margin-top:0}
 .kt-tool .kt-mute{font-size:13px}
+/* menu trái trên máy tính: các ô sát nhau để thấy hết tính năng, đỡ phải lăn */
+@media(min-width:861px){
+  #private-side .sb-collapsible{margin-bottom:5px}#private-side .sb-head{padding:5px 8px 5px 10px;line-height:18px}#private-side .sb-body{gap:2px;padding:0 8px 5px}
+  #private-side .sb-nav{gap:1px}#private-side .sb-nav>a{min-height:31px;padding:2px 10px}#private-side .kt-tool{--h:29px}#private-side h3{margin:5px 0 0}#private-side .kt-tool .kt-seg button{min-height:28px}
+}
 .kt .kt-switch,.kt-tool .kt-switch{display:flex;align-items:center;gap:8px;width:100%;min-height:var(--h);padding:0 2px;border:0;border-radius:7px;background:none;color:var(--ink);font:500 13.5px var(--gd-font);text-align:left;cursor:pointer}
 .kt-switch>svg{flex:none;width:17px;height:17px;color:var(--mute)}.kt-switch>span{flex:1}
 .kt-switch:after{content:"";flex:none;margin-left:auto;width:30px;height:18px;border-radius:9px;background:radial-gradient(circle at 9px 9px,var(--card) 6.5px,transparent 7px) color-mix(in srgb,var(--ink) 38%,var(--card));transition:background .15s}

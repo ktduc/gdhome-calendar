@@ -2,7 +2,7 @@
 :root {
   --wb-bg: #f6f5f2;
   --wb-dot: #d4d2cc;
-  --wb-card: rgba(255, 255, 255, 0.96);
+  --wb-card: var(--gd-surface);
   --wb-border: rgba(15, 23, 42, 0.1);
   --wb-shadow: 0 4px 18px rgba(15, 23, 42, 0.1), 0 1px 3px rgba(15, 23, 42, 0.06);
   --wb-text: var(--gd-ink);

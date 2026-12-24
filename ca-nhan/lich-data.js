@@ -1,19 +1,25 @@
-// Dữ liệu Lịch cá nhân (chạy ở server): {palette, tones: {nguồn: số màu}, events: [{id, title, date, end, time, till, place, note, rep, color, done, lock}]}; tones = màu anh tự chọn cho lịch khám, giỗ, sinh nhật, công việc, lễ; lock = việc lặp đang khoá, không sửa không xoá được, chỉ tick xong; done = các ngày đã tick xong (việc lặp tick từng lần), chưa tick thì không có; till = giờ xong, chỉ có ở việc trong ngày; color = số thứ tự màu trong bộ (0-19), đổi bộ màu thì mọi việc đổi theo; rep: '' | w tuần | m tháng | y năm dương | l năm âm lịch
-const {COLOR_PALETTES} = require('../palettes.js');
+// Dữ liệu Lịch cá nhân (chạy ở server): {palette, tones: {nguồn: mã màu #rrggbb}, icons: {nguồn: tên biểu tượng}, events: [{id, title, date, end, time, till, place, note, rep, color, done, lock}]}; tones, icons = màu và biểu tượng anh tự chọn cho lịch khám, giỗ, sinh nhật, công việc, lễ, không đổi theo bộ màu; lock = việc đang khoá, không sửa không xoá được, chỉ tick xong; done = các ngày đã tick xong (việc lặp tick từng lần), chưa tick thì không có; till = giờ xong, chỉ có ở việc trong ngày; color = số thứ tự màu trong bộ (0-19), đổi bộ màu thì mọi việc đổi theo; rep: '' | w tuần | m tháng | y năm dương | l năm âm lịch
+const {COLOR_PALETTES} = require('../palettes.js'), {ICONS} = require('./lich-tinh.js');
 const DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, TIME = /^([01]\d|2[0-3]):[0-5]\d$/, ID = /^[a-z0-9]{4,20}$/, MAX = 3000;
 const text = (v, max) => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '';
+const lines = (v, max) => typeof v === 'string' ? v.replace(/\r\n?/g, '\n').replace(/[^\S\n]+/g, ' ').trim().slice(0, max) : '';   // ghi chú giữ xuống dòng
 const real = v => DATE.test(v) && new Date(v + 'T00:00:00Z').toISOString().slice(0, 10) === v;
-const row = (e, next) => { const done = [...new Set(Array.isArray(e.done) ? e.done.filter(real) : [])].sort().slice(-400), rep = ['w', 'm', 'y', 'l'].includes(e.rep) ? e.rep : '', end = !rep && real(e.end) && e.end > e.date ? e.end : '', time = TIME.test(e.time) ? e.time : ''; return {id: e.id, title: text(e.title, 200), date: e.date, end, time, till: time && !end && TIME.test(e.till) && e.till > time ? e.till : '', place: text(e.place, 200), note: text(e.note, 2000), rep, color: /^1?\d$/.test(e.color) ? +e.color : next % 20, ...(done.length && {done: rep ? done : [e.date]}), ...(rep && e.lock === true && {lock: true})}; };   // chưa có màu: lấy màu kế tiếp
-const TONES = ['care', 'gio', 'sn', 'work', 'cg'], isTone = i => Number.isInteger(i) && i >= 0 && i < 20, LOCKED = 'Việc này đang khoá, mở khoá trước khi sửa.';
+const row = (e, next) => { const done = [...new Set(Array.isArray(e.done) ? e.done.filter(real) : [])].sort().slice(-400), rep = ['w', 'm', 'y', 'l'].includes(e.rep) ? e.rep : '', end = !rep && real(e.end) && e.end > e.date ? e.end : '', time = TIME.test(e.time) ? e.time : ''; return {id: e.id, title: text(e.title, 200), date: e.date, end, time, till: time && !end && TIME.test(e.till) && e.till > time ? e.till : '', place: text(e.place, 200), note: lines(e.note, 2000), rep, color: /^1?\d$/.test(e.color) ? +e.color : next % 20, ...(done.length && {done: rep ? done : [e.date]}), ...(e.lock === true && {lock: true})}; };   // chưa có màu: lấy màu kế tiếp
+const TONES = ['care', 'gio', 'sn', 'work', 'cg'], isTone = c => /^#[0-9a-f]{6}$/i.test(c), isIcon = name => ICONS.includes(name), LOCKED = 'Việc này đang khoá, mở khoá trước khi sửa.';
 const ok = e => e && ID.test(e.id) && real(e.date) && text(e.title, 200);
 module.exports = {
-  clean: doc => ({palette: Object.hasOwn(COLOR_PALETTES, doc?.palette ?? '') ? doc.palette : 'default', tones: Object.fromEntries(TONES.filter(k => isTone(doc?.tones?.[k])).map(k => [k, doc.tones[k]])), events: (Array.isArray(doc?.events) ? doc.events : []).filter(ok).map(row).slice(0, MAX)}),
+  clean(doc) {
+    const palette = Object.hasOwn(COLOR_PALETTES, doc?.palette ?? '') ? doc.palette : 'default', pick = (from, ok) => Object.fromEntries(TONES.map(k => [k, from?.[k]]).filter(([, v]) => ok(v)));
+    const tones = Object.fromEntries(Object.entries(doc?.tones || {}).map(([k, v]) => [k, COLOR_PALETTES[palette][v] || v]));   // bản cũ lưu số thứ tự trong bộ màu: đổi ra mã màu đang thấy
+    return {palette, tones: pick(tones, isTone), icons: pick(doc?.icons, isIcon), events: (Array.isArray(doc?.events) ? doc.events : []).filter(ok).map(row).slice(0, MAX)};
+  },
   apply(doc, op) {
     if (op.del) { if (doc.events.some(e => e.id === op.del && e.lock)) return LOCKED; doc.events = doc.events.filter(e => e.id !== op.del); return true; }
     if (Object.hasOwn(op, 'palette')) { if (!Object.hasOwn(COLOR_PALETTES, String(op.palette))) return false; doc.palette = String(op.palette); return true; }
     if (op.fill) { doc.events.sort((a, b) => a.date + a.time < b.date + b.time ? -1 : 1).forEach((e, i) => { if (!e.lock) e.color = i % 20; }); return true; }   // tô lại theo thứ tự ngày
-    if (op.tone) { const {k, i} = op.tone; if (!TONES.includes(k) || !(i === null || isTone(i))) return false; if (i === null) delete doc.tones[k]; else doc.tones[k] = i; return true; }   // null = về màu gốc
-    if (op.lock) { const e = doc.events.find(x => x.id === op.lock.id); if (!e?.rep) return false; if (op.lock.on) e.lock = true; else delete e.lock; return true; }
+    if (op.tone) { const {k, c} = op.tone; if (!TONES.includes(k) || !(c === null || isTone(c))) return false; if (c === null) delete doc.tones[k]; else doc.tones[k] = c; return true; }   // null = về màu gốc
+    if (op.icon) { const {k, name} = op.icon; if (!TONES.includes(k) || !isIcon(name)) return false; doc.icons[k] = name; return true; }
+    if (op.lock) { const e = doc.events.find(x => x.id === op.lock.id); if (!e) return false; if (op.lock.on) e.lock = true; else delete e.lock; return true; }
     if (op.tick) {
       const {id, day, on} = op.tick, i = doc.events.findIndex(e => e.id === id), e = doc.events[i]; if (!e || !real(day)) return false;
       const rest = e.rep ? (e.done || []).filter(d => d !== day) : []; doc.events[i] = row({...e, done: on ? [...rest, day] : rest}, e.color); return true;

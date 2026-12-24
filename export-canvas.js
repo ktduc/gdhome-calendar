@@ -11,7 +11,7 @@ function loadScriptOnce(src) {
 // html2canvas(...) gọi lần đầu sẽ tự tải /vendor/html2canvas.min.js. Ảnh xuất ra luôn theo màu ban ngày, kể cả khi đang xem chế độ đêm
 function dayLook(doc) {
   doc.getElementById('gd-dark-sheet')?.remove();
-  doc.documentElement.classList.remove('gd-look'); doc.documentElement.dataset.theme = 'light';
+  doc.documentElement.classList.remove('gd-look'); doc.documentElement.dataset.theme = 'light'; doc.documentElement.style.setProperty('--gd-surface', '#fff');
 }
 if (typeof window !== 'undefined' && !window.html2canvas) {
   let real = null;

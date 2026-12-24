@@ -44,7 +44,7 @@ test('Google Lịch: đổi qua lại không lệch ngày giờ, kiểu lặp', 
     const {id, color, ...want} = e; assert.deepEqual(fromGoogle(toGoogle(e, GROUPS, '2026-12-24')), Object.fromEntries(['title', 'place', 'note', 'date', 'end', 'time', 'till', 'rep'].map(k => [k, want[k]])));
   }
   assert.deepEqual(['RRULE:FREQ=WEEKLY;WKST=MO;BYDAY=MO', 'RRULE:FREQ=WEEKLY;BYDAY=MO,WE', 'RRULE:FREQ=WEEKLY;INTERVAL=2', 'RRULE:FREQ=MONTHLY;BYMONTHDAY=28', 'RRULE:FREQ=MONTHLY;BYDAY=4MO', 'RRULE:FREQ=YEARLY', 'RRULE:FREQ=DAILY', 'RRULE:FREQ=WEEKLY;COUNT=3'].map(r => repOf([r], '2026-12-28')), ['w', '', '', 'm', '', 'y', '', '']);
-  const over = fromGoogle({summary: 'Tiệc', description: 'a<br>b', start: {dateTime: '2026-12-24T15:00:00Z'}, end: {dateTime: '2026-12-24T17:00:00Z'}}); assert.deepEqual([over.date, over.time, over.till, over.end, over.note], ['2026-12-24', '22:00', '23:59', '', 'a b'], 'giờ Việt Nam; xong lúc 0 giờ vẫn là 1 ngày');
+  const over = fromGoogle({summary: 'Tiệc', description: 'a<br>b', start: {dateTime: '2026-12-24T15:00:00Z'}, end: {dateTime: '2026-12-24T17:00:00Z'}}); assert.deepEqual([over.date, over.time, over.till, over.end, over.note], ['2026-12-24', '22:00', '23:59', '', 'a\nb'], 'giờ Việt Nam; xong lúc 0 giờ vẫn là 1 ngày');
   const am = toGoogle(ev('a1a1', '2026-12-24', {rep: 'l'}), [GROUPS[3]], '2026-12-24').recurrence; assert.equal(am.length, 1); assert.match(am[0], /^RDATE;VALUE=DATE:2027\d{4}(,20\d{6}){8,9}$/);
 });
 

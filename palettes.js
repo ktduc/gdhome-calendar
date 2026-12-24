@@ -47,6 +47,37 @@ const COLOR_PALETTES = {
     // Hàng 2: cùng tông, sáng & dịu hơn
     '#9BA7A7', '#81776C', '#6A655F', '#756F67', '#817468',
     '#806F61', '#9C9386', '#7D8381', '#C3B6A3', '#899597'
+  ],
+  // Các bộ nhiều màu nổi tiếng, giữ đúng mã gốc
+  flat: [
+    '#1ABC9C', '#2ECC71', '#3498DB', '#9B59B6', '#34495E',
+    '#F1C40F', '#E67E22', '#E74C3C', '#95A5A6', '#16A085',
+    '#27AE60', '#2980B9', '#8E44AD', '#2C3E50', '#F39C12',
+    '#D35400', '#C0392B', '#7F8C8D', '#BDC3C7', '#ECF0F1'
+  ],
+  tableau: [
+    '#4E79A7', '#F28E2B', '#59A14F', '#B6992D', '#499894',
+    '#E15759', '#79706E', '#D37295', '#B07AA1', '#9D7660',
+    '#A0CBE8', '#FFBE7D', '#8CD17D', '#F1CE63', '#86BCB6',
+    '#FF9D9A', '#BAB0AC', '#FABFD2', '#D4A6C8', '#D7B5A6'
+  ],
+  material: [
+    '#F44336', '#E91E63', '#9C27B0', '#673AB7', '#3F51B5',
+    '#2196F3', '#03A9F4', '#00BCD4', '#009688', '#4CAF50',
+    '#8BC34A', '#CDDC39', '#FFEB3B', '#FFC107', '#FF9800',
+    '#FF5722', '#795548', '#9E9E9E', '#607D8B', '#212121'
+  ],
+  tailwind: [
+    '#EF4444', '#F97316', '#F59E0B', '#EAB308', '#84CC16',
+    '#22C55E', '#10B981', '#14B8A6', '#06B6D4', '#0EA5E9',
+    '#3B82F6', '#6366F1', '#8B5CF6', '#A855F7', '#D946EF',
+    '#EC4899', '#F43F5E', '#64748B', '#71717A', '#78716C'
+  ],
+  brewer: [
+    '#1F78B4', '#33A02C', '#E31A1C', '#FF7F00', '#6A3D9A',
+    '#B15928', '#A6CEE3', '#B2DF8A', '#FB9A99', '#FDBF6F',
+    '#CAB2D6', '#FFFF99', '#1B9E77', '#D95F02', '#7570B3',
+    '#E7298A', '#66A61E', '#E6AB02', '#A6761D', '#666666'
   ]
 };
 const PALETTE_NAMES = {
@@ -55,7 +86,12 @@ const PALETTE_NAMES = {
   olive: 'Olive / Rêu Đất',
   mauve: 'Mauve / Khói Tím',
   rust: 'Gạch nung / Gỉ sắt',
-  eagle: 'Lông vũ / Nâu Đá'
+  eagle: 'Lông vũ / Nâu Đá',
+  flat: 'Flat UI',
+  tableau: 'Tableau 20',
+  material: 'Google Material',
+  tailwind: 'Tailwind',
+  brewer: 'ColorBrewer'
 };
 
 // Tự động tính màu chữ (Đen đậm hoặc Trắng) dựa trên độ sáng của màu nền Palette để luôn đọc rõ 100%

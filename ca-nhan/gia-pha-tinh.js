@@ -34,6 +34,9 @@
     return {d: day - start + 1, m: month, y: year, leap};
   }
   const canChi = y => ['Giáp', 'Ất', 'Bính', 'Đinh', 'Mậu', 'Kỷ', 'Canh', 'Tân', 'Nhâm', 'Quý'][(y + 6) % 10] + ' ' + ['Tý', 'Sửu', 'Dần', 'Mão', 'Thìn', 'Tỵ', 'Ngọ', 'Mùi', 'Thân', 'Dậu', 'Tuất', 'Hợi'][(y + 8) % 12];
+  // Mệnh (nạp âm) theo năm âm lúc sinh: cứ 2 năm 1 mệnh, vòng 60 năm bắt đầu từ Giáp Tý
+  const MENH = 'Hải Trung Kim,Lư Trung Hỏa,Đại Lâm Mộc,Lộ Bàng Thổ,Kiếm Phong Kim,Sơn Đầu Hỏa,Giản Hạ Thủy,Thành Đầu Thổ,Bạch Lạp Kim,Dương Liễu Mộc,Tuyền Trung Thủy,Ốc Thượng Thổ,Tích Lịch Hỏa,Tùng Bách Mộc,Trường Lưu Thủy,Sa Trung Kim,Sơn Hạ Hỏa,Bình Địa Mộc,Bích Thượng Thổ,Kim Bạch Kim,Phú Đăng Hỏa,Thiên Hà Thủy,Đại Trạch Thổ,Thoa Xuyến Kim,Tang Đố Mộc,Đại Khê Thủy,Sa Trung Thổ,Thiên Thượng Hỏa,Thạch Lựu Mộc,Đại Hải Thủy'.split(',');
+  const menh = text => { const w = when(text); return w ? MENH[Math.floor((w.y - 4) % 60 / 2)] : ''; };
   // 'yyyy-mm-dd' dương lịch nếu gõ đủ ngày tháng năm, không thì ''
   function solar(text) {
     const s = String(text || ''), iso = /(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s), vn = /(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})/.exec(s), part = iso ? [iso[3], iso[2], iso[1]] : vn?.slice(1);
@@ -157,6 +160,6 @@
   // Tuổi b so với a theo năm âm: số dương = b nhiều tuổi hơn; null = thiếu năm sinh
   const gap = (a, b) => { const x = when(a.birth), y = when(b.birth); return x && y ? x.y - y.y : null; };
 
-  const api = {lunar, canChi, solar, when, lunarText, today, age, ageText, ageTag, grade, number, father, kin, gap};
+  const api = {lunar, canChi, solar, when, lunarText, today, age, ageText, ageTag, menh, grade, number, father, kin, gap};
   if (typeof module === 'object' && module.exports) module.exports = api; else window.GDHomeGiaPha = api;
 })();

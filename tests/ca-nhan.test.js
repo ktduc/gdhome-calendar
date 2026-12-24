@@ -361,13 +361,21 @@ test('Lịch: gộp việc riêng, giỗ, khám tiêm, lịch công việc; lặ
   assert.deepEqual(wk.map(b => [b.x.title, b.from, b.to, b.begin, b.done, b.lane]), [['Dài', 0, 1, false, true, 0], ['Lặp', 0, 0, true, true, 1], ['Lẻ', 1, 1, true, true, 1], ['HSKT', 0, 1, false, true, 2]]);
   const two = bars(collect({lich: {events: [ev('Lẻ', '2026-12-28', '')]}, giapha: {people: [{name: 'Mẫu', gio: '20/11'}]}}, '2026-12-28', '2027-01-03'), x => x.kind === 'gio' ? 2 : 1).map(b => [b.x.kind, b.lane, b.rows]);
   assert.deepEqual(two, [['own', 0, 1], ['gio', 1, 2]], 'thanh cao 2 hàng không đè việc khác');
+  // việc công ty gom theo công trình: cùng công trình, liền ngày thì 1 cụm; việc đứng 1 mình cao 2 hàng cho đủ tên công trình
+  const T = (title, calendarId, startDate, endDate) => ({title, calendarId, startDate, endDate}), jobs = bars(collect({work: {projectOwners: [{id: 'o1', name: 'Nhà A'}, {id: 'o2', name: 'Nhà B'}], calendars: [{id: 'c1', ownerId: 'o1', name: 'Hồ sơ'}, {id: 'c2', ownerId: 'o2', name: 'Hồ sơ'}],
+    tasks: [T('a1', 'c1', '2026-12-28', '2026-12-29'), T('b1', 'c2', '2026-12-28', '2026-12-28'), T('a2', 'c1', '2026-12-29', '2026-12-31'), T('b2', 'c2', '2027-01-02', '2027-01-02')]}}, '2026-12-28', '2027-01-03'), () => 1, 2);
+  assert.deepEqual(jobs.map(b => [b.x.title, b.lane, b.rows, b.job.name, b.job.lane, b.job.rows, b.job.from, b.job.to]).sort(), [['a1', 0, 1, 'Nhà A', 0, 2, 0, 3], ['a2', 1, 1, 'Nhà A', 0, 2, 0, 3], ['b1', 2, 2, 'Nhà B', 2, 2, 0, 0], ['b2', 0, 2, 'Nhà B', 0, 2, 5, 5]]);
+  const {toHex, fromHex, tint} = require('../ca-nhan/lich-tinh.js'); assert.deepEqual([fromHex('hsb', '#cc0000'), fromHex('hsl', '#cc0000'), toHex('hsb', [210, 50, 80]), toHex('hsl', [120, 100, 25]), tint('#000000', .5)], [[0, 100, 80], [0, 100, 40], '#6699cc', '#008000', '#808080']);
+  const {menh} = require('../ca-nhan/gia-pha-tinh.js'); assert.deepEqual(['1984', '12/3/1990', '1994', '20/1/1996', '1924', ''].map(menh), ['Hải Trung Kim', 'Lộ Bàng Thổ', 'Sơn Đầu Hỏa', 'Sơn Đầu Hỏa', 'Hải Trung Kim', ''], 'trước Tết tính năm âm cũ');
   // sinh nhật: có đủ ngày tháng năm, còn sống, không trùng bé ở Hành trình nuôi con
   const born = [{name: 'A', birth: '30/12/1990'}, {name: 'B', birth: '1990'}, {name: 'C', birth: '30/12/1950', gone: true}, {name: 'D', birth: '30/12/2024'}, {name: 'E', birth: '2026-12-30'}];
   assert.deepEqual(collect({giapha: {people: born}, nuoicon: {kids: [{id: 'k', name: 'D', birth: '2024-12-30', due: ''}], items: [], marks: {}}}, '2026-12-28', '2027-01-03').flatMap(x => x.items.filter(i => i.title.startsWith('Sinh nhật')).map(i => [x.day, i.kind, i.title, i.note])), [['2026-12-30', 'care', 'Sinh nhật D', ''], ['2026-12-30', 'sn', 'Sinh nhật A', 'tròn 36 tuổi']]);
   const died = (death, from, to, gio = '19/11') => collect({giapha: {people: [{name: 'Họ B', gone: true, death, gio}]}}, from, to).flatMap(x => x.items.map(i => [x.day, i.title, i.short]));
-  assert.deepEqual(died('28/12/2026', '2026-12-01', '2028-01-10'), [['2027-12-28', 'Giỗ Họ B (mất 20/11 âm)', 'Giỗ Họ B (20/11 âm)']], 'giỗ đúng ngày dương hôm mất, từ năm sau');
-  assert.deepEqual(died('28/12/2026', '2027-12-28', '2027-12-28', ''), [['2027-12-28', 'Giỗ Họ B (mất 20/11 âm)', 'Giỗ Họ B (20/11 âm)']], 'chưa ghi ngày giỗ âm vẫn nhắc');
-  assert.deepEqual(died('1978', '2026-12-20', '2026-12-31'), [['2026-12-27', 'Giỗ Họ B (19/11 âm)', 'Giỗ Họ B (19/11 âm)']], 'chỉ có năm mất: nhắc theo ngày giỗ âm lịch');
+  assert.deepEqual(died('28/12/2026', '2026-12-01', '2028-01-10'), [['2027-12-28', 'Giỗ Họ B (mất 20/11 âm)', 'Giỗ H B (20/11 âm)']], 'giỗ đúng ngày dương hôm mất, từ năm sau');
+  assert.deepEqual(died('28/12/2026', '2027-12-28', '2027-12-28', ''), [['2027-12-28', 'Giỗ Họ B (mất 20/11 âm)', 'Giỗ H B (20/11 âm)']], 'chưa ghi ngày giỗ âm vẫn nhắc');
+  assert.deepEqual([['28/12/2021', '2026-12-28'], ['1978', '2026-12-27']].map(([death, day]) => { const [x] = collect({giapha: {people: [{name: 'B', gone: true, death, gio: '19/11'}]}}, day, day)[0].items; return [x.years, x.note]; }), [[5, 'đã mất 5 năm'], [48, 'đã mất 48 năm']]);
+  assert.deepEqual(died('1978', '2026-12-20', '2026-12-31'), [['2026-12-27', 'Giỗ Họ B (19/11 âm)', 'Giỗ H B (19/11 âm)']], 'chỉ có năm mất: nhắc theo ngày giỗ âm lịch');
+  assert.deepEqual(collect({giapha: {people: [{name: 'Nguyễn Văn Mẫu', gone: true, death: '28/12/2020', gio: ''}, {name: 'Lê Thị Mẫu', birth: '28/12/1990'}]}}, '2026-12-28', '2026-12-28')[0].items.map(x => x.short), ['Giỗ NV MẪU (15/11 âm)', 'Sinh nhật LT MẪU'], 'ô lịch viết tắt họ và đệm');
   assert.deepEqual(collect({giapha: {people: [{name: 'B', gio: '30/11'}]}}, '2026-12-28', '2027-01-31').filter(x => x.items.length).length, 1);
 });
 
@@ -390,14 +398,16 @@ test('Lịch cá nhân: việc mới tự lấy màu kế tiếp, đổi bộ m�
 });
 
 test('Lịch cá nhân: khoá việc lặp lại, đổi màu từng loại lịch', () => {
-  const {clean, apply} = require('../ca-nhan/lich-data.js'), ev = (id, more) => ({id, title: id, date: '2026-12-28', ...more}), doc = clean({events: [ev('nam01', {rep: 'y', lock: true}), ev('le001', {lock: true})]}), got = id => doc.events.find(e => e.id === id);
-  assert.deepEqual([got('nam01').lock, got('le001').lock], [true, undefined], 'chỉ việc lặp lại mới khoá được');
+  const {clean, apply} = require('../ca-nhan/lich-data.js'), {COLOR_PALETTES} = require('../palettes.js'), ev = (id, more) => ({id, title: id, date: '2026-12-28', ...more}), doc = clean({events: [ev('nam01', {rep: 'y', lock: true}), ev('le001', {lock: true}), ev('le002')], palette: 'olive', tones: {gio: 3, sn: '#1ABC9C', cg: 99, x: 1}, icons: {gio: 'heart', sn: 'khong-co'}}), got = id => doc.events.find(e => e.id === id);
+  assert.deepEqual([got('nam01').lock, got('le001').lock, got('le002').lock], [true, true, undefined], 'việc thường cũng khoá được');
+  assert.deepEqual([doc.tones, doc.icons], [{gio: COLOR_PALETTES.olive[3], sn: '#1ABC9C'}, {gio: 'heart'}], 'bản cũ lưu số màu: đổi ra mã màu đang thấy'); apply(doc, {palette: 'flat'}); assert.equal(doc.tones.gio, COLOR_PALETTES.olive[3], 'đổi bộ màu việc riêng không đổi màu loại lịch');
   for (const op of [{event: ev('nam01', {rep: 'y', title: 'Khác'})}, {del: 'nam01'}]) assert.equal(typeof apply(doc, op), 'string');
   assert.equal(got('nam01').title, 'nam01'); assert.equal(apply(doc, {tick: {id: 'nam01', day: '2026-12-28', on: true}}), true, 'đang khoá vẫn tích xong được');
   assert.equal(apply(doc, {lock: {id: 'nam01', on: false}}), true); assert.equal(apply(doc, {event: ev('nam01', {rep: 'y', title: 'Khác'})}), true); assert.equal(got('nam01').title, 'Khác');
-  assert.notEqual(apply(doc, {lock: {id: 'le001', on: true}}), true);
-  assert.equal(apply(doc, {tone: {k: 'gio', i: 7}}), true); assert.equal(doc.tones.gio, 7); assert.notEqual(apply(doc, {tone: {k: '__proto__', i: 1}}), true); assert.notEqual(apply(doc, {tone: {k: 'gio', i: 99}}), true);
-  assert.equal(apply(doc, {tone: {k: 'gio', i: null}}), true); assert.equal('gio' in doc.tones, false); assert.deepEqual(clean(doc), doc);
+  assert.equal(apply(doc, {lock: {id: 'le002', on: true}}), true); assert.equal(typeof apply(doc, {del: 'le002'}), 'string'); apply(doc, {lock: {id: 'le002', on: false}}); apply(doc, {event: ev('le002', {note: ' a \r\n  b\tc '})}); assert.equal(got('le002').note, 'a \n b c', 'ghi chú giữ xuống dòng');
+  assert.equal(apply(doc, {icon: {k: 'sn', name: 'gift'}}), true); assert.equal(doc.icons.sn, 'gift'); assert.notEqual(apply(doc, {icon: {k: 'sn', name: 'constructor'}}), true); assert.notEqual(apply(doc, {icon: {k: 'x', name: 'gift'}}), true);
+  assert.equal(apply(doc, {tone: {k: 'gio', c: '#aabbcc'}}), true); assert.equal(doc.tones.gio, '#aabbcc'); assert.notEqual(apply(doc, {tone: {k: '__proto__', c: '#aabbcc'}}), true); assert.notEqual(apply(doc, {tone: {k: 'gio', c: 'red;x'}}), true);
+  assert.equal(apply(doc, {tone: {k: 'gio', c: null}}), true); assert.equal('gio' in doc.tones, false); assert.deepEqual(clean(doc), doc);
 });
 
 test('Lịch cá nhân: việc theo giờ, trùng giờ thì chia cột', () => {

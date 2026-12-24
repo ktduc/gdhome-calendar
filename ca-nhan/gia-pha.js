@@ -154,7 +154,7 @@
   filter.elements.gio.innerHTML = '<option value="">Tất cả</option>' + Array.from({length: 12}, (x, i) => '<option value="' + (i + 1) + '">Tháng ' + (i + 1) + '</option>').join('');
   const person = id => ix.by.get(id);
   const ages = p => TINH.ageText(p, today), withAge = p => [life(p), TINH.ageTag(p, today)].filter(Boolean).join(' · ');
-  const life = p => { const a = yearOf(p.birth) || p.birth, b = yearOf(p.death) || p.death; return p.gone ? (a || b ? (a || '?') + ' – ' + (b || '?') : 'đã mất') : a ? 'sinh ' + a : ''; };
+  const life = p => { const a = yearOf(p.birth) || p.birth, b = yearOf(p.death) || p.death; return p.gone ? (a || b ? (a || '?') + ' – ' + (b || '?') : 'đã mất') : a ? [TINH.solar(p.birth).split('-').reverse().join('/') || 'sinh ' + a, TINH.menh(p.birth)].filter(Boolean).join(' · ') : ''; };
 
   // go: người cần đưa ra giữa khung (vừa thêm, vừa chọn)
   // Mục không dùng ở cách xem này thì làm mờ, không ẩn: các nút khác đứng nguyên chỗ
@@ -199,7 +199,7 @@
     const depths = [...new Set(tree.cards.map(c => c.depth))];
     $('stage').innerHTML = '<svg width="' + tree.w + '" height="' + tree.h + '" aria-hidden="true">' + tree.lines.map(l => '<path d="' + l.d + '"' + (l.couple ? ' class="is-couple"' : l.alt ? ' class="is-alt"' : '') + '/>').join('') + '</svg>' +
       depths.map(d => '<div class="gp-gen' + (flat ? ' is-flat" style="left:' + tree.cols[d - base] : '" style="top:' + (PAD + (d - base) * tree.row - 28)) + 'px"><span>Đời ' + (d + 1) + '</span></div>').join('') +
-      tree.cards.map(c => { const p = person(c.id); return '<button type="button" class="gp-card' + (p.sex === 'f' ? ' is-f' : '') + (p.gone ? ' is-gone' : '') + (p.id === focus ? ' is-focus' : '') + (pick?.includes(p.id) ? ' is-pick' : '') + (off && !off.has(p.id) ? ' is-off' : '') + '" data-id="' + p.id + '" style="left:' + c.x + 'px;top:' + c.y + 'px"><b>' + (p.seq ? p.seq + '. ' : '') + esc(p.name) + '</b><span class="gp-who">' + (p.alias ? '<i title="' + esc(p.alias) + '">' + esc(p.alias) + '</i>' : '') + '<span>' + esc(life(p) || (p.sex === 'f' ? 'nữ' : 'nam')) + '</span></span>' + (TINH.ageTag(p, today) ? '<small>' + TINH.ageTag(p, today) + '</small>' : '') + '</button>'; }).join('');
+      tree.cards.map(c => { const p = person(c.id); return '<button type="button" class="gp-card' + (p.sex === 'f' ? ' is-f' : '') + (p.gone ? ' is-gone' : '') + (p.id === focus ? ' is-focus' : '') + (pick?.includes(p.id) ? ' is-pick' : '') + (off && !off.has(p.id) ? ' is-off' : '') + '" data-id="' + p.id + '" style="left:' + c.x + 'px;top:' + c.y + 'px"><b>' + (p.seq ? p.seq + '. ' : '') + esc(p.name) + '</b><span class="gp-who' + (p.gone ? '' : ' is-live') + '">' + (p.alias ? '<i title="' + esc(p.alias) + '">' + esc(p.alias) + '</i>' : '') + '<span>' + esc(life(p) || (p.sex === 'f' ? 'nữ' : 'nam')) + '</span></span>' + (TINH.ageTag(p, today) ? '<small>' + TINH.ageTag(p, today) + '</small>' : '') + '</button>'; }).join('');
     fitNames(); setZoom(zoom); if (branch) GDHomeShell.icons();
     if (go) center(go);
   }
@@ -247,6 +247,8 @@
   function fitNames() {
     pen.font = '700 ' + NAME + 'px "Roboto Condensed","Arial Narrow",sans-serif';
     for (const b of $('stage').querySelectorAll('.gp-card b')) b.style.fontSize = Math.max(7, Math.min(NAME, NAME * ROOM / pen.measureText(b.textContent).width)) + 'px';
+    pen.font = '400 13px "Roboto Condensed","Arial Narrow",sans-serif';   // ngày sinh và mệnh nằm gọn 1 dòng
+    for (const s of $('stage').querySelectorAll('.gp-who.is-live>span')) s.style.fontSize = Math.min(13, 13 * ROOM / pen.measureText(s.textContent).width) + 'px';
   }
   document.fonts.load('700 15px "Roboto Condensed"', 'AĂỄ').then(fitNames, () => {});
   function setZoom(next) {

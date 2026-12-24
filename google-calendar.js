@@ -17,7 +17,8 @@ const differs = (a, b, keys = KEYS) => keys.some(k => (a[k] || '') !== (b[k] || 
 const plus = (day, n) => new Date(Date.parse(day + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 const vn = time => new Date(time).toLocaleString('sv-SE', {timeZone: TZ});   // 2026-12-24 09:30:00
 const hash = text => crypto.createHash('sha256').update(text).digest('hex');
-const text = v => String(v || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+const plain = v => String(v || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'), text = v => plain(v).replace(/\s+/g, ' ').trim();
+const lines = v => plain(String(v || '').replace(/\r\n?|<br\s*\/?>|<\/(?:p|div|li)>/gi, '\n')).replace(/[^\S\n]+/g, ' ').trim();   // ghi chú giữ xuống dòng, giống lich-data.js
 
 // ---- Đổi qua lại giữa việc trên web và sự kiện Google
 function rule(rep, date) {
@@ -41,7 +42,7 @@ function repOf(lines, date) {
   return ['w', 'm', 'y'].find(rep => { const want = sort(rule(rep, date)).join(';'); return want === own.join(';') || want === plain; }) || '';
 }
 function fromGoogle(r) {
-  const out = {title: text(r.summary).slice(0, 200) || '(không tên)', place: text(r.location).slice(0, 200), note: text(r.description).slice(0, 2000), date: '', end: '', time: '', till: '', rep: ''};
+  const out = {title: text(r.summary).slice(0, 200) || '(không tên)', place: text(r.location).slice(0, 200), note: lines(r.description).slice(0, 2000), date: '', end: '', time: '', till: '', rep: ''};
   if (r.start.date) { out.date = r.start.date; const last = plus(r.end.date, -1); if (last > out.date) out.end = last; }
   else {
     const a = vn(r.start.dateTime), b = vn(r.end.dateTime); let day = b.slice(0, 10), till = b.slice(11, 16);
