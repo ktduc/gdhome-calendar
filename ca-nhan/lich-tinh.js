@@ -38,7 +38,7 @@
       const day = ymd(n), lunar = lunarOf(day), next = () => lunarOf(ymd(n + 1)), items = [];
       for (const e of src.lich?.events || []) if (falls(e, day, lunar, next)) items.push({kind: 'own', id: e.id, title: e.title, color: e.color, till: e.till, time: e.date === day || e.rep ? e.time : '', place: e.place, note: e.note, date: e.date, end: e.end, done: e.rep ? !!e.done?.includes(day) : !!e.done?.length, first: !e.end || day === e.date || day === from});
       for (const c of care) if (c.birth ? day > c.birth && falls({rep: 'y', date: c.birth}, day) : c.day === day) items.push({kind: 'care', title: c.title, cake: !!c.birth, time: c.time || '', place: c.place || '', note: c.note || '', href: c.href});
-      for (const {p, died, at} of gio) if (died ? day > died && falls({rep: 'y', date: died}, day) : lunarHit(at[0], at[1], lunar, next)) items.push({kind: 'gio', title: 'Giỗ ' + p.name + ' (' + (died ? 'mất ' : '') + at.join('/') + ' âm)', short: 'Giỗ ' + p.name.split(' ').at(-1) + ' (' + at.join('/') + ' âm)', time: '', place: '', note: '', href: 'gia-pha'});
+      for (const {p, died, at} of gio) if (died ? day > died && falls({rep: 'y', date: died}, day) : lunarHit(at[0], at[1], lunar, next)) items.push({kind: 'gio', title: 'Giỗ ' + p.name + ' (' + (died ? 'mất ' : '') + at.join('/') + ' âm)', short: 'Giỗ ' + p.name + ' (' + at.join('/') + ' âm)', time: '', place: '', note: '', href: 'gia-pha'});
       for (const {p, at} of births) if (day > at && falls({rep: 'y', date: at}, day)) items.push({kind: 'sn', cake: true, title: 'Sinh nhật ' + p.name, short: 'SN ' + p.name.split(' ').at(-1), time: '', place: '', note: 'tròn ' + (day.slice(0, 4) - at.slice(0, 4)) + ' tuổi', href: 'gia-pha'});
       items.sort((a, b) => (a.time || '00') < (b.time || '00') ? -1 : (a.time || '00') > (b.time || '00') ? 1 : 0);
       out.push({day, lunar, holiday: src.holiday?.(day)?.name || '', items, work: tasks.filter(t => t.start <= day && t.end >= day)});
@@ -47,7 +47,8 @@
   }
   // Xếp 1 tuần thành các thanh: việc nhiều ngày là 1 thanh liền, mỗi thanh 1 hàng (lane) không đè nhau; việc riêng xếp trên việc công ty
   // -> [{x, work, from, to (0 = thứ Hai), begin, done: thanh có chứa ngày đầu / ngày cuối, lane}]
-  function bars(week) {
+  // rows(x): việc này cao mấy hàng (ngày giỗ ghi đủ họ tên nên có thể cần 2, 3 hàng)
+  function bars(week, rows = () => 1) {
     const out = [], lanes = [];
     for (const work of [false, true]) {
       const last = new Map();
@@ -58,8 +59,8 @@
     }
     for (const b of out) {
       b.begin = !b.x.end || week[b.from].day === (b.work ? b.x.start : b.x.date); b.done = !b.x.end || week[b.to].day === b.x.end;
-      b.lane = 0; while (lanes[b.lane]?.some(o => o.from <= b.to && o.to >= b.from)) b.lane++;
-      (lanes[b.lane] ||= []).push(b);
+      b.rows = rows(b.x); b.lane = 0; const busy = n => lanes[n]?.some(o => o.from <= b.to && o.to >= b.from), full = () => Array.from({length: b.rows}, (_, i) => busy(b.lane + i)).some(Boolean); while (full()) b.lane++;
+      for (let i = 0; i < b.rows; i++) (lanes[b.lane + i] ||= []).push(b);
     }
     return out;
   }

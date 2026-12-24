@@ -333,13 +333,15 @@ test('Lịch: gộp việc riêng, giỗ, khám tiêm, lịch công việc; lặ
   // thanh trong tuần: việc nhiều ngày liền 1 thanh, không đè nhau, việc riêng nằm trên việc công ty
   const wk = bars(collect({lich: {events: [ev('Dài', '2026-12-26', '', {end: '2026-12-29'}), ev('Lẻ', '2026-12-29', ''), ev('Lặp', '2026-12-28', 'w')]}, work: src.work}, '2026-12-28', '2027-01-03'));
   assert.deepEqual(wk.map(b => [b.x.title, b.from, b.to, b.begin, b.done, b.lane]), [['Dài', 0, 1, false, true, 0], ['Lặp', 0, 0, true, true, 1], ['Lẻ', 1, 1, true, true, 1], ['HSKT', 0, 1, false, true, 2]]);
+  const two = bars(collect({lich: {events: [ev('Lẻ', '2026-12-28', '')]}, giapha: {people: [{name: 'Mẫu', gio: '20/11'}]}}, '2026-12-28', '2027-01-03'), x => x.kind === 'gio' ? 2 : 1).map(b => [b.x.kind, b.lane, b.rows]);
+  assert.deepEqual(two, [['own', 0, 1], ['gio', 1, 2]], 'thanh cao 2 hàng không đè việc khác');
   // sinh nhật: có đủ ngày tháng năm, còn sống, không trùng bé ở Hành trình nuôi con
   const born = [{name: 'A', birth: '30/12/1990'}, {name: 'B', birth: '1990'}, {name: 'C', birth: '30/12/1950', gone: true}, {name: 'D', birth: '30/12/2024'}, {name: 'E', birth: '2026-12-30'}];
   assert.deepEqual(collect({giapha: {people: born}, nuoicon: {kids: [{id: 'k', name: 'D', birth: '2024-12-30', due: ''}], items: [], marks: {}}}, '2026-12-28', '2027-01-03').flatMap(x => x.items.filter(i => i.title.startsWith('Sinh nhật')).map(i => [x.day, i.kind, i.title, i.note])), [['2026-12-30', 'care', 'Sinh nhật D', ''], ['2026-12-30', 'sn', 'Sinh nhật A', 'tròn 36 tuổi']]);
   const died = (death, from, to, gio = '19/11') => collect({giapha: {people: [{name: 'Họ B', gone: true, death, gio}]}}, from, to).flatMap(x => x.items.map(i => [x.day, i.title, i.short]));
-  assert.deepEqual(died('28/12/2026', '2026-12-01', '2028-01-10'), [['2027-12-28', 'Giỗ Họ B (mất 20/11 âm)', 'Giỗ B (20/11 âm)']], 'giỗ đúng ngày dương hôm mất, từ năm sau');
-  assert.deepEqual(died('28/12/2026', '2027-12-28', '2027-12-28', ''), [['2027-12-28', 'Giỗ Họ B (mất 20/11 âm)', 'Giỗ B (20/11 âm)']], 'chưa ghi ngày giỗ âm vẫn nhắc');
-  assert.deepEqual(died('1978', '2026-12-20', '2026-12-31'), [['2026-12-27', 'Giỗ Họ B (19/11 âm)', 'Giỗ B (19/11 âm)']], 'chỉ có năm mất: nhắc theo ngày giỗ âm lịch');
+  assert.deepEqual(died('28/12/2026', '2026-12-01', '2028-01-10'), [['2027-12-28', 'Giỗ Họ B (mất 20/11 âm)', 'Giỗ Họ B (20/11 âm)']], 'giỗ đúng ngày dương hôm mất, từ năm sau');
+  assert.deepEqual(died('28/12/2026', '2027-12-28', '2027-12-28', ''), [['2027-12-28', 'Giỗ Họ B (mất 20/11 âm)', 'Giỗ Họ B (20/11 âm)']], 'chưa ghi ngày giỗ âm vẫn nhắc');
+  assert.deepEqual(died('1978', '2026-12-20', '2026-12-31'), [['2026-12-27', 'Giỗ Họ B (19/11 âm)', 'Giỗ Họ B (19/11 âm)']], 'chỉ có năm mất: nhắc theo ngày giỗ âm lịch');
   assert.deepEqual(collect({giapha: {people: [{name: 'B', gio: '30/11'}]}}, '2026-12-28', '2027-01-31').filter(x => x.items.length).length, 1);
 });
 

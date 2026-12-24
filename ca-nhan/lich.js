@@ -16,24 +16,25 @@
   const once = d => d.items.filter(x => x.first !== false).map(x => x.end ? {...x, title: x.title + ', đến ' + vn(x.end).slice(0, 5)} : x);   // việc nhiều ngày chỉ kể ngày đầu
   // Ô tick xong: trong thanh việc là <i>, ở cột bên và menu là nút; việc lặp thì tick riêng từng lần
   const tick = (x, day, tag = 'i') => '<' + tag + ' data-tick="' + day + '" data-id="' + x.id + '"' + (tag === 'i' ? '' : ' type="button" role="checkbox" aria-checked="' + x.done + '" aria-label="Đã xong: ' + esc(x.title) + '"') + ' title="' + (x.done ? 'Bỏ đánh dấu xong' : 'Đánh dấu xong') + '"></' + tag + '>';
-  const lay = list => bars(list).map(b => { const day = list[b.from].day, n = b.to - b.from + 1; return {...b, day, past: Math.max(0, Math.min(n, num(today) - num(day))) / n}; });   // past = phần thanh nằm ở ngày đã qua
+  const tall = cell => x => x.kind === 'gio' && cell > 60 ? Math.min(3, Math.ceil(x.short.length * 6.4 / (cell - 16))) : 1;   // ngày giỗ ghi đủ họ tên: ô hẹp thì xuống dòng
+  const lay = (list, cell) => bars(list, tall(cell)).map(b => { const day = list[b.from].day, n = b.to - b.from + 1; return {...b, day, past: Math.max(0, Math.min(n, num(today) - num(day))) / n}; });   // past = phần thanh nằm ở ngày đã qua
   function row(x) {
     const inner = (x.time ? '<b>' + hours(x) + '</b> ' : '') + '<b>' + esc(x.title) + '</b>' + (x.place || x.note ? '<small>' + esc([x.place, x.note].filter(Boolean).join('. ')) + '</small>' : '');
     const past = pick < today ? ' is-past' : '';
     return '<li' + (x.kind === 'own' ? ' class="is-own' + (x.done ? ' is-done' : '') + '">' + tick(x, pick, 'button') + '<button type="button" class="lc-row' + past + '"' + dot(tone(x.color)) + ' data-edit="' + x.id + '">' + inner + '</button>' : '><a class="lc-row is-' + x.kind + past + '" href="/ktd/' + x.href + '">' + inner + '</a>') + '</li>';
   }
   function barHtml(b) {
-    const x = b.x, own = x.kind === 'own', name = (x.time ? x.time + ' ' : '') + x.title, rep = own && kho.data.events.find(e => e.id === x.id)?.rep, at = ' style="grid-area:' + (b.lane + 1) + '/' + (b.from + 1) + '/auto/' + (b.to + 2) + (own ? ';--dot:' + tone(x.color) + ';color:' + getContrastTextColor(tone(x.color), .55) : b.work && dot(x.color) ? ';--dot:' + x.color : '') + (b.past ? ';--past:' + b.past * 100 + '%' : '') + '"', cls = 'lc-ev' + (b.past ? ' is-past' : '') + (x.done ? ' is-done' : '') + ' is-' + (b.work ? 'work' : x.kind) + (b.begin ? '' : ' is-cont') + (b.done ? '' : ' is-more');
-    return own ? '<button type="button" tabindex="-1" class="' + cls + '"' + at + ' data-edit="' + x.id + '" title="' + esc(name) + '">' + (b.begin && !rep ? '<i data-edge="start"></i>' : '') + tick(x, b.day) + esc(name) + (b.done && !rep ? '<i data-edge="end"></i>' : '') + '</button>' : '<span class="' + cls + '"' + at + ' data-href="' + (b.work ? '/' : '/ktd/' + x.href) + '">' + (x.short ? '<b>' + esc(name) + '</b><b>' + esc(x.short) + '</b>' : esc(name)) + '</span>';
+    const x = b.x, own = x.kind === 'own', name = (x.time ? x.time + ' ' : '') + x.title, rep = own && kho.data.events.find(e => e.id === x.id)?.rep, at = ' style="grid-area:' + (b.lane + 1) + '/' + (b.from + 1) + '/auto/' + (b.to + 2) + (b.rows > 1 ? ';line-height:16px;padding-top:2px;grid-row-end:span ' + b.rows : '') + (own ? ';--dot:' + tone(x.color) + ';color:' + getContrastTextColor(tone(x.color), .55) : b.work && dot(x.color) ? ';--dot:' + x.color : '') + (b.past ? ';--past:' + b.past * 100 + '%' : '') + '"', cls = 'lc-ev' + (b.past ? ' is-past' : '') + (x.done ? ' is-done' : '') + ' is-' + (b.work ? 'work' : x.kind) + (b.begin ? '' : ' is-cont') + (b.done ? '' : ' is-more');
+    return own ? '<button type="button" tabindex="-1" class="' + cls + '"' + at + ' data-edit="' + x.id + '" title="' + esc(name) + '">' + (b.begin && !rep ? '<i data-edge="start"></i>' : '') + tick(x, b.day) + esc(name) + (b.done && !rep ? '<i data-edge="end"></i>' : '') + '</button>' : '<span class="' + cls + '"' + at + ' data-href="' + (b.work ? '/' : '/ktd/' + x.href) + '">' + (x.kind === 'gio' ? esc(x.short).replace(' âm)', '&nbsp;âm)') : x.short ? '<b>' + esc(name) + '</b><b>' + esc(x.short) + '</b>' : esc(name)) + '</span>';
   }
-  function weekHtml(list, room) {
-    const now = list.some(d => d.day === today), all = lay(list), lanes = all.reduce((n, b) => Math.max(n, b.lane + 1), 0), limit = now || lanes <= room ? lanes : room - 1, more = [0, 0, 0, 0, 0, 0, 0];   // tuần này hiện đủ việc
-    for (const b of all) if (b.lane >= limit) for (let i = b.from; i <= b.to; i++) more[i]++;
+  function weekHtml(list, room, cell) {
+    const now = list.some(d => d.day === today), all = lay(list, cell), lanes = all.reduce((n, b) => Math.max(n, b.lane + b.rows), 0), limit = now || lanes <= room ? lanes : room - 1, more = [0, 0, 0, 0, 0, 0, 0];   // tuần này hiện đủ việc
+    for (const b of all) if (b.lane + b.rows > limit) for (let i = b.from; i <= b.to; i++) more[i]++;
     const cells = list.map(d => {
       const first = d.day.slice(8) === '01', cake = d.items.some(x => x.cake), label = week(d.day) + ' ' + vn(d.day) + ', âm lịch ' + lunar(d.lunar) + (d.holiday ? ', ' + d.holiday : '') + (cake ? ', có sinh nhật' : '') + (d.items.length ? ', ' + d.items.length + ' việc riêng' : '') + (d.work.length ? ', ' + d.work.length + ' việc công ty' : '');
       return '<button type="button" class="lc-cell' + (+d.day.slice(5, 7) % 2 ? '' : ' is-alt') + (first ? ' is-one' : '') + (d.day === today ? ' is-today' : '') + (d.holiday || week(d.day) === 'Chủ nhật' ? ' is-red' : '') + '" data-day="' + d.day + '" aria-pressed="' + (d.day === pick) + '" aria-label="' + esc(label) + '"><span class="lc-num"><b>' + +d.day.slice(8) + (first ? '/' + +d.day.slice(5, 7) : '') + '</b><small' + (d.lunar.d === 1 ? ' class="is-first"' : '') + '>' + (d.lunar.d === 1 || first ? lunar(d.lunar) : d.lunar.d) + '</small>' + (cake ? '<i data-lucide="cake"></i>' : '') + (d.holiday ? '<em>' + esc(d.holiday) + '</em>' : '') + '</span>' + (first ? '<svg class="lc-big" viewBox="0 0 200 168" aria-hidden="true"><text x="100" y="60" textLength="196" lengthAdjust="spacingAndGlyphs">THÁNG</text><text class="is-no" x="100" y="166">' + +d.day.slice(5, 7) + '</text></svg>' : '') + '</button>';
     }).join('');
-    const line = all.filter(b => b.lane < limit).map(barHtml).join('') + more.map((n, i) => n ? '<span class="lc-more" style="grid-area:' + (limit + 1) + '/' + (i + 1) + '">+' + n + ' việc nữa</span>' : '').join('');
+    const line = all.filter(b => b.lane + b.rows <= limit).map(barHtml).join('') + more.map((n, i) => n ? '<span class="lc-more" style="grid-area:' + (limit + 1) + '/' + (i + 1) + '">+' + n + ' việc nữa</span>' : '').join('');
     return '<div class="lc-w' + (now ? ' is-now' : '') + '" data-week="' + num(list[0].day) + '"><span class="lc-wk" title="Tuần ' + weekNo(list[0].day) + ' trong năm">' + weekNo(list[0].day) + '</span><div class="lc-days">' + cells + '</div><div class="lc-bars">' + line + '</div></div>';
   }
   const rowAt = y => [...g.children].find(r => r.offsetTop + r.offsetHeight > y) || g.lastElementChild, rowOf = n => g.querySelector('[data-week="' + monday(n) + '"]');
@@ -43,7 +44,7 @@
     const phone = matchMedia('(max-width:860px)').matches, top = g.firstElementChild && rowAt(g.scrollTop), keep = top && {n: +top.dataset.week, shift: g.scrollTop - top.offsetTop};
     const height = phone ? 66 : Math.max(112, Math.floor(g.clientHeight / 5)), room = Math.max(1, Math.floor((height - (phone ? 40 : 34)) / (phone ? 8 : 22))), list = days(ymd(from), ymd(from + weeks * 7 - 1));
     g.style.setProperty('--row', height + 'px');
-    g.innerHTML = Array.from({length: weeks}, (_, i) => weekHtml(list.slice(i * 7, i * 7 + 7), room)).join('');
+    g.innerHTML = Array.from({length: weeks}, (_, i) => weekHtml(list.slice(i * 7, i * 7 + 7), room, phone ? 0 : (g.clientWidth - 40) / 7)).join('');
     const row = keep && rowOf(keep.n); if (row) g.scrollTop = row.offsetTop + keep.shift;
     if (drag?.on) paint();
   }
@@ -72,7 +73,7 @@
     $('title').textContent = n > 1 ? short(ymd(at)) + ' – ' + short(end) + '/' + end.slice(0, 4) : vn(pick);
     $('wk').textContent = 'Tuần ' + weekNo(ymd(at));
     $('heads').innerHTML = list.map(d => '<button type="button" class="lc-head' + (d.day === today ? ' is-today' : '') + (d.holiday || week(d.day) === 'Chủ nhật' ? ' is-red' : '') + '" data-day="' + d.day + '" aria-pressed="' + (d.day === pick) + '" aria-label="' + esc(week(d.day) + ' ' + vn(d.day) + ', âm lịch ' + lunar(d.lunar) + (d.holiday ? ', ' + d.holiday : '')) + '"><span>' + ['CN', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'][(num(d.day) + 4) % 7] + '</span><b>' + +d.day.slice(8) + '</b><small>' + lunar(d.lunar) + '</small>' + (d.items.some(x => x.cake) ? '<i data-lucide="cake"></i>' : '') + (d.holiday ? '<em>' + esc(d.holiday) + '</em>' : '') + '</button>').join('');
-    $('all').innerHTML = '<div class="lc-bars">' + lay(list.map(d => ({...d, items: d.items.filter(x => !x.time || x.end)}))).map(barHtml).join('') + '</div>';
+    $('all').innerHTML = '<div class="lc-bars">' + lay(list.map(d => ({...d, items: d.items.filter(x => !x.time || x.end)})), $('all').clientWidth / n).map(barHtml).join('') + '</div>';
     $('cols').innerHTML = list.map(d => '<div class="lc-col' + (d.day === today ? ' is-today' : '') + (week(d.day) === 'Chủ nhật' ? ' is-sun' : '') + '" data-day="' + d.day + '">' + slots(d.items).map(s => slotHtml(s, d.day)).join('') + (d.day === today ? '<div class="lc-now" style="top:' + nowMin() * H / 60 + 'px"></div>' : '') + '</div>').join('');
   }
   function slotHtml({x, from, to, col, cols}, day) {
