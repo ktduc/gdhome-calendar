@@ -1,7 +1,9 @@
 /* Khung chung các trang trong mục KTD: màu theo tông chung của web, thanh danh mục, thẻ, nút, form. Chỉ gửi cho nick chủ */
 .kt{--accent:var(--gd-primary);--on-accent:#fff;--card:#fff;--ink:var(--gd-ink);--mute:var(--gd-muted);--line:var(--gd-section-border);
+  --h:34px;   /* chiều cao chung của nút và ô nhập; điện thoại, màn cảm ứng: 44px */
   --soft:color-mix(in srgb,var(--accent) 11%,var(--card));--red:#b3261e;--red-bg:#fdecea;--kt-care:#1f7a53;--kt-gio:#9a6200;--kt-sn:#1f6395;color:var(--ink);font:16px/1.55 var(--gd-font)}
 html[data-theme=dark] .kt{--accent:var(--gd-tone-accent);--on-accent:#1c1d20;--card:#26272b;--ink:#ececef;--mute:#b4b4bd;--line:#3a3b41;--red:#ff9a92;--red-bg:#3a2224;--kt-care:#6fcf9f;--kt-gio:#e6b04d;--kt-sn:#8cc0ea}
+@media(max-width:860px),(pointer:coarse){.kt{--h:44px}}
 .gd-app-main.kt{padding-bottom:110px;background:var(--gd-page-bg)}
 .kt *{box-sizing:border-box;min-width:0}
 .kt [hidden]{display:none!important}
@@ -21,10 +23,10 @@ html[data-theme=dark] .kt{--accent:var(--gd-tone-accent);--on-accent:#1c1d20;--c
 .kt-tile>span{grid-row:span 2;display:grid;place-items:center;width:52px;height:52px;border-radius:14px;background:var(--soft);color:var(--accent)}
 .kt-tile svg{width:26px;height:26px}
 .kt-tile b{font-size:18px}
-.kt-save{margin-top:20px}
+.kt-save{margin-top:20px}.shell-sidebar .kt-save{margin-top:0}.shell-sidebar .kt-copies{margin-top:0}
 .kt-save svg{width:18px;height:18px}
 .kt-copies{margin-top:12px}
-.kt-copies summary{display:flex;align-items:center;min-height:44px;color:var(--mute);font-size:15px;cursor:pointer}
+.kt-copies summary{display:flex;align-items:center;min-height:var(--h);color:var(--mute);font-size:14px;cursor:pointer}
 .kt-copies label{display:block;max-width:360px}
 .kt-copies .kt-chips{margin-top:12px}
 /* danh sách việc theo ngày: dùng ở Tổng quan và Lịch */
@@ -42,30 +44,52 @@ a.kt-ev:hover b{text-decoration:underline}
 .kt-card{display:block;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
 .kt-mute,.kt small{color:var(--mute);font-size:14px;line-height:1.45}
 .kt-pill{display:inline-block;padding:2px 10px;border-radius:99px;background:var(--soft);color:var(--accent);font-size:13px;font-weight:700;white-space:nowrap}
-.kt-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.kt-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+@media(min-width:861px){.gd-app-main.kt:has(.kt-top){padding-top:0}.kt-top{position:sticky;top:0;z-index:5;min-height:50px;margin-bottom:14px;border-bottom:1px solid var(--line);background:var(--gd-page-bg)}}
 .kt-top .save-status{flex:none}
 /* nút */
-.kt-btn,.kt-chip{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 18px;border:0;border-radius:12px;background:var(--accent);color:var(--on-accent);font:600 15px/1.3 var(--gd-font);cursor:pointer;text-decoration:none;transition:filter .15s}
+.kt-btn,.kt-chip{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:var(--h);padding:5px 14px;border:0;border-radius:9px;background:var(--accent);color:var(--on-accent);font:600 14px/1.3 var(--gd-font);cursor:pointer;text-decoration:none;transition:filter .15s}
 .kt :is(.kt-btn,.kt-chip):hover{filter:brightness(1.12)}
 .kt-btn:disabled{opacity:.55;cursor:default}
-.kt-chip{padding:8px 14px;background:var(--soft);color:var(--accent);font-size:14px;white-space:nowrap}
+.kt-chip{padding:5px 12px;background:var(--soft);color:var(--accent);font-size:13.5px;white-space:nowrap}
+.kt :is(.kt-btn,.kt-chip) svg{flex:none;width:17px;height:17px}
 .kt-chips{display:flex;flex-wrap:wrap;gap:8px}
 .kt-chips .kt-chip{white-space:normal;text-align:left}
-.kt-del{display:grid;place-items:center;flex:none;width:44px;height:44px;border:0;border-radius:12px;background:none;color:var(--mute);cursor:pointer}
+.kt-del{display:grid;place-items:center;flex:none;width:var(--h);height:var(--h);border:0;border-radius:9px;background:none;color:var(--mute);cursor:pointer}
 .kt-del:hover{background:var(--red-bg);color:var(--red)}
 .kt-del svg{width:18px;height:18px}
-.kt-link{display:inline-flex;align-items:center;min-height:44px;color:var(--accent);font-weight:600;font-size:15px}
+.kt-link{display:inline-flex;align-items:center;min-height:var(--h);color:var(--accent);font-weight:600;font-size:14px}
 .kt :is(a,button,input,select,textarea):focus-visible{outline:3px solid var(--accent);outline-offset:2px;box-shadow:none}
+/* nhóm chọn 1 trong vài kiểu */
+.kt-seg{display:inline-flex;gap:2px;padding:2px;border-radius:9px;background:var(--soft)}
+.kt-seg button{min-height:calc(var(--h) - 4px);padding:0 12px;border:0;border-radius:7px;background:none;color:var(--accent);font:600 13.5px var(--gd-font);cursor:pointer;white-space:nowrap}
+.kt-seg button:hover{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.kt-seg button[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+/* ô thao tác của trang: ở menu trái (máy tính), nằm trong trang (điện thoại) */
+.kt-tool,.kt.kt-tool{font-size:14px;line-height:1.45}
+.shell-sidebar .kt-tool{background:var(--card)}
+.shell-sidebar .is-shut{display:none!important}
+.kt-tool h3{margin:8px 0 2px;font-size:13.5px}.kt-tool h3:first-child{margin-top:0}
+.kt-tool .kt-mute{font-size:13px}
+.kt .kt-switch,.kt-tool .kt-switch{display:flex;align-items:center;gap:8px;width:100%;min-height:var(--h);padding:0 2px;border:0;border-radius:7px;background:none;color:var(--ink);font:500 13.5px var(--gd-font);text-align:left;cursor:pointer}
+.kt-switch>svg{flex:none;width:17px;height:17px;color:var(--mute)}.kt-switch>span{flex:1}
+.kt-switch:after{content:"";flex:none;margin-left:auto;width:30px;height:18px;border-radius:9px;background:radial-gradient(circle at 9px 9px,var(--card) 6.5px,transparent 7px) color-mix(in srgb,var(--ink) 38%,var(--card));transition:background .15s}
+.kt-switch[aria-pressed=true]:after{background:radial-gradient(circle at 21px 9px,var(--on-accent) 6.5px,transparent 7px) var(--accent)}
 /* form */
 .kt label:not(.kt-inline){display:block;margin-bottom:12px;font-size:14px;font-weight:600}
 .kt label small{display:block;font-weight:400;margin-top:4px}
-.kt :is(input,select,textarea):not([type=checkbox],[type=radio]){display:block;width:100%;min-height:46px;margin-top:4px;padding:8px 12px;border:1px solid color-mix(in srgb,var(--ink) 45%,var(--card));border-radius:10px;background:var(--card);color:var(--ink);font:400 16px var(--gd-font)}
+.kt :is(input,select,textarea):not([type=checkbox],[type=radio]){display:block;width:100%;min-height:calc(var(--h) + 2px);margin-top:4px;padding:5px 11px;border:1px solid color-mix(in srgb,var(--ink) 45%,var(--card));border-radius:9px;background:var(--card);color:var(--ink);font:400 15px var(--gd-font)}
 .kt-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .kt-error{color:var(--red);font-weight:600;font-size:14px;margin-bottom:12px!important}
 .kt-error:empty{display:none}
 @media(prefers-reduced-motion:reduce){.kt *{animation:none!important;transition:none!important}}
 @media(max-width:860px){
   .app-header #btn-toggle-sidebar{display:none}   /* chỗ giữ của nút thanh bên: mục này không có, nhường cho tên trang */
+  .app-header:has(#kt-undo){flex-wrap:nowrap!important}.app-header:has(#kt-undo) .header-left{flex:1 1 0!important}.app-header:has(#kt-undo) :is(.header-center,.header-right>.shell-toolbar){order:0;flex-wrap:nowrap}
+  .app-header .hdr-undo-group{gap:0}.app-header .hdr-undo-group .hdr-icon-sq{border:0;background:none;box-shadow:none}
+  .kt-seg button{min-height:var(--h)}
+  .kt-tool>summary{display:none}.kt-tool.is-titled{margin-top:12px}.kt-tool.is-titled>summary{display:flex;align-items:center;min-height:var(--h);font-size:17px;font-weight:700;list-style:none}
+  .kt :is(input,select,textarea){font-size:16px!important}   /* nhỏ hơn 16px thì iPhone tự phóng to trang */
   .kt h1{font-size:20px}.kt-top{margin-bottom:12px}.kt-card{padding:16px}
   .gd-app-main.kt{padding:14px 14px 120px}
   /* thanh bên thành các dòng tab dính dưới đầu trang: dòng danh mục, dòng màn */
@@ -79,6 +103,7 @@ a.kt-ev:hover b{text-decoration:underline}
   #private-side .sb-nav>a.is-on{background:none;border-color:currentColor;color:var(--gd-primary);font-weight:700}
   html[data-theme=dark] #private-side .sb-nav>a.is-on{color:var(--gd-tone-accent)}
 }
+@media(max-width:430px){.app-header:has(#kt-undo) .app-logo span{display:none}}
 /* vòng tiến độ: tuần thai, tuổi của bé */
 .kt-hero{display:grid;grid-template-columns:180px minmax(0,1fr);gap:24px;align-items:center;padding:20px}
 .kt-hero svg{width:100%;display:block}

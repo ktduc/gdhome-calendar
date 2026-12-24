@@ -7,13 +7,16 @@
   // Dữ liệu của trang: gửi lần lượt từng thay đổi; hỏng thì trả màn hình về bản server đang giữ. Trang gắn onchange để vẽ lại
   function pageStore(url, first, also) {
     let saved = first, waiting = 0, queue = Promise.resolve();
+    const undo = [], redo = [], [undoBtn, redoBtn] = ['kt-undo', 'kt-redo'].map(id => document.getElementById(id));
+    const paint = () => { undoBtn.disabled = !undo.length || !!waiting; redoBtn.disabled = !redo.length || !!waiting; };
     const status = (state, detail) => GDHomeShell.saveStatus(document.getElementById('save-status'), state, detail);
     const kho = {
       data: structuredClone(first), also, onchange() {},
-      send(op) {
-        waiting++; status('saving');
-        return queue = queue.then(() => GDHomeShell.api(url, {method: 'POST', body: op})).then(next => { saved = next; return true; }, error => { GDHomeShell.toast('Chưa lưu được: ' + error.message); return false; }).then(ok => {
-          if (!--waiting) { kho.data = structuredClone(saved); kho.onchange(); status(ok ? 'saved' : 'error', ok ? '' : 'Thay đổi vừa rồi chưa lưu, làm lại giúp em.'); }
+      // keep: nhận phần vừa đổi để hoàn tác được về sau
+      send(op, keep = patch => { undo.push(patch); if (undo.length > 100) undo.shift(); redo.length = 0; }) {
+        waiting++; status('saving'); paint();
+        return queue = queue.then(() => GDHomeShell.api(url, {method: 'POST', body: op})).then(({patch, ...next}) => { saved = next; if (patch?.length) keep(patch); return true; }, error => { GDHomeShell.toast('Chưa lưu được: ' + error.message); return false; }).then(ok => {
+          if (!--waiting) { paint(); kho.data = structuredClone(saved); kho.onchange(); status(ok ? 'saved' : 'error', ok ? '' : 'Thay đổi vừa rồi chưa lưu, làm lại giúp em.'); }
           return ok;
         });
       },
@@ -24,6 +27,18 @@
       const next = await GDHomeShell.api(url).catch(() => null);
       if (next && !waiting) { saved = next; kho.data = structuredClone(next); kho.onchange(); }
     };
+    // Hoàn tác / làm lại: gửi ngược phần đã đổi. Không được (đã sửa ở máy khác) thì bỏ bước đó và lấy bản mới
+    async function step(from, to, done) {
+      if (waiting || !from.length) return;
+      const last = from.pop();
+      if (await kho.send({patch: last.map(c => ({...c, was: c.to, to: c.was}))}, patch => to.push(patch))) GDHomeShell.toast(done); else { paint(); kho.refresh(); }
+    }
+    const back = () => step(undo, redo, 'Đã hoàn tác.'), again = () => step(redo, undo, 'Đã làm lại.');
+    undoBtn.onclick = back; redoBtn.onclick = again; undoBtn.parentElement.hidden = false; paint();
+    addEventListener('keydown', event => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || !['KeyZ', 'KeyY'].includes(event.code) || document.querySelector('dialog[open]') || event.target.closest?.('input:not([type=checkbox],[type=radio]),textarea,[contenteditable]')) return;
+      event.preventDefault(); (event.code === 'KeyY' || event.shiftKey ? again : back)();
+    });
     document.addEventListener('visibilitychange', kho.refresh);
     setTimeout(status, 0, 'saved');
     return kho;
@@ -68,11 +83,23 @@
       (top ? group(top.label, views(top) + pages.filter(p => p.in === top.slug).map(p => link('/ktd/' + p.slug, p.label, p.icon, p === now)).join(''), top === now ? '' : ' data-parent') : '') + (now?.in ? group(now.label, views(now)) : '');
     const strip = side.querySelector('a.is-on'); strip.parentElement.scrollLeft = strip.offsetLeft - 60;
   }
+  // Ô thao tác của trang ([data-side] trong .html): máy tính nằm ở menu trái, điện thoại nằm nguyên trong trang.
+  // data-side="mã màn" = tầng con ngay dưới màn đó, chỉ hiện khi đang mở màn đó; data-side="" = một ô riêng bên dưới
+  const phone = matchMedia('(max-width:860px)'), KEY = 'ktd-menu';
+  let tools = [], shut = {}; try { shut = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+  function place() {
+    for (const {el, home, under} of tools) if (phone.matches) home.after(el); else if (under) side.querySelector('a[href="#' + under + '"]').after(el); else side.append(el);
+    for (const d of side.querySelectorAll('details.sb-collapsible')) { d.dataset.first ??= d.open; const s = shut[d.firstElementChild.textContent]; d.open = phone.matches || (s === undefined ? d.dataset.first === 'true' : !s); }
+    if (phone.matches) for (const {el} of tools) if (el.matches('details')) { el.dataset.first ??= el.open; el.open = true; }
+  }
+  side.addEventListener('toggle', event => { const d = event.target; if (phone.matches || !d.matches('.sb-collapsible')) return; shut[d.firstElementChild.textContent] = !d.open; localStorage.setItem(KEY, JSON.stringify(shut)); }, true);
+  phone.addEventListener('change', () => { place(); route(); });
   // Màn theo #mã trên địa chỉ: hiện đúng phần data-view, tô mục trên thanh bên
   function route() {
     const views = [...main.querySelectorAll('[data-view]')]; if (!views.length) return;
     const want = location.hash.slice(1), view = (views.find(v => v.dataset.view === want) || views[0]).dataset.view;
     for (const v of views) v.hidden = v.dataset.view !== view;
+    for (const {el, under} of tools) if (under) el.classList.toggle('is-shut', !phone.matches && under !== view);
     side.querySelectorAll('a[href^="#"]').forEach(a => { const on = a.getAttribute('href') === '#' + view; a.classList.toggle('is-on', on); if (on) { a.setAttribute('aria-current', 'page'); if (a.parentElement.scrollWidth > a.parentElement.clientWidth) a.parentElement.scrollLeft = a.offsetLeft - 60; } else a.removeAttribute('aria-current'); });
     main.scrollTo(0, 0); scrollTo(0, 0);
   }
@@ -84,11 +111,12 @@
       document.head.append(Object.assign(document.createElement('style'), {textContent: page.css}));
       main.className = 'gd-app-main kt'; sidebar(page.pages);
       main.innerHTML = slug ? page.html : '<div class="kt-home"><h1>Tổng quan</h1><p class="kt-mute">Chỉ nick của anh mở được mục này.</p><div id="kt-soon"></div><div class="kt-tiles">' +
-        page.pages.map(p => '<a class="kt-tile" href="/ktd/' + p.slug + '"><span>' + p.icon + '</span><b>' + esc(p.label) + '</b><small>' + esc(p.note) + '</small></a>').join('') + '</div><button type="button" class="kt-btn kt-chip kt-save"><i data-lucide="download"></i>Tải bản sao về máy</button>' + copyList(page.copies) + '</div>';
+        page.pages.map(p => '<a class="kt-tile" href="/ktd/' + p.slug + '"><span>' + p.icon + '</span><b>' + esc(p.label) + '</b><small>' + esc(p.note) + '</small></a>').join('') + '</div><details class="sb-collapsible kt kt-tool" data-side open><summary class="sb-head">Sao lưu</summary><div class="sb-body"><button type="button" class="kt-chip kt-save"><i data-lucide="download"></i>Tải bản sao về máy</button>' + copyList(page.copies) + '</div></details></div>';
+      tools = [...main.querySelectorAll('[data-side]')].map(el => { const home = document.createComment(''); el.before(home); return {el, home, under: el.dataset.side}; }); place();
       if (slug) {
         window.GDHomePrivate = pageStore('/api/ca-nhan/' + slug + '/data', page.data, page.also);
         run(page.js); route();
-      } else { window.GDHomePrivate = {also: page.also}; run(page.js); main.querySelector('.kt-save').onclick = event => download(page.pages, event.currentTarget); main.addEventListener('click', copyClick); }
+      } else { window.GDHomePrivate = {also: page.also}; run(page.js); const [{el}] = tools; el.querySelector('.kt-save').onclick = event => download(page.pages, event.currentTarget); el.addEventListener('click', copyClick); }
       GDHomeShell.icons();
     } catch (error) {
       if (error.status === 401) say('Mục này cần đăng nhập. <a href="/tools">Đăng nhập ở Trang chủ</a>');

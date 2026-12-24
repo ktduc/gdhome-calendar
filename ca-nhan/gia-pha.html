@@ -1,7 +1,7 @@
 <div class="gp">
   <div class="gp-bar">
     <h1>Cây gia phả</h1><span class="kt-mute" id="gp-count"></span><span class="kt-mute gp-note">Tuổi thật, chưa cộng tuổi mụ</span>
-    <div class="kt-chips" id="gp-roots" role="group" aria-label="Chọn dòng họ"></div>
+    <details class="sb-collapsible kt kt-tool gp-houses" data-side open><summary class="sb-head">Dòng họ</summary><div class="sb-body kt-chips" id="gp-roots" role="group" aria-label="Chọn dòng họ"></div></details>
     <span id="save-status" class="save-status is-inline" role="status"></span>
     <div class="gp-zoom" role="group" aria-label="Phóng to, thu nhỏ">
       <button type="button" class="kt-del" data-zoom="-1" aria-label="Thu nhỏ" title="Thu nhỏ (lăn chuột trên sơ đồ)"><i data-lucide="zoom-out"></i></button>
@@ -9,14 +9,14 @@
       <button type="button" class="kt-chip" data-zoom="0" aria-label="Xem cả cây" title="Xem cả cây"><i data-lucide="maximize"></i><span>Cả cây</span></button>
     </div>
   </div>
-  <form class="gp-filter" id="gp-filter" aria-label="Lọc và sắp xếp">
-    <div class="gp-mode" role="group" aria-label="Cách xem"><button type="button" data-mode="cay">Sơ đồ</button><button type="button" data-mode="ds">Danh sách</button><button type="button" data-mode="li">Lì xì</button></div>
+  <details class="sb-collapsible kt kt-tool" data-side open><summary class="sb-head">Xem và lọc</summary><form class="gp-filter" id="gp-filter" aria-label="Lọc và sắp xếp">
+    <div class="kt-seg" role="group" aria-label="Cách xem"><button type="button" data-mode="cay">Sơ đồ</button><button type="button" data-mode="ds">Danh sách</button><button type="button" data-mode="li">Lì xì</button></div>
     <input class="gp-q" name="q" type="search" placeholder="Tìm tên, quê, ghi chú" aria-label="Tìm trong gia phả" autocomplete="off">
     <select class="gp-sort" name="sort" aria-label="Sắp xếp" title="Danh sách: thứ tự các dòng. Sơ đồ: thứ tự anh em trong một nhà"></select>
-    <div class="gp-mode gp-extra" id="gp-space" role="group" aria-label="Khoảng cách các ô"><button type="button" data-space="roi" title="Giãn cách rộng, dễ nhìn từng nhà">Tách rời</button><button type="button" data-space="sat" title="Các ô sát nhau, đỡ phải kéo">Ghép sát</button></div>
-    <button type="button" class="kt-chip gp-extra" id="gp-flat" aria-pressed="false" title="Các đời đi từ trái sang phải, anh em xếp từ trên xuống">Xem ngang</button>
+    <div class="kt-seg gp-extra" id="gp-space" role="group" aria-label="Khoảng cách các ô"><button type="button" data-space="roi" title="Giãn cách rộng, dễ nhìn từng nhà">Tách rời</button><button type="button" data-space="sat" title="Các ô sát nhau, đỡ phải kéo">Ghép sát</button></div>
+    <button type="button" class="kt-switch gp-extra" id="gp-flat" aria-pressed="false" title="Các đời đi từ trái sang phải, anh em xếp từ trên xuống">Xem ngang</button>
     <button type="button" class="kt-chip" id="gp-more" aria-expanded="false" aria-controls="gp-adv"></button>
-    <button type="button" class="kt-chip gp-extra" id="gp-pick" aria-pressed="false">Xưng hô 2 người</button>
+    <button type="button" class="kt-switch gp-extra" id="gp-pick" aria-pressed="false">Xưng hô 2 người</button>
     <button type="button" class="kt-link gp-clear" id="gp-clear" hidden>Xoá lọc</button>
     <div class="gp-adv" id="gp-adv">
       <label>Đời<select name="gen"></select></label>
@@ -28,7 +28,7 @@
       <label>Giỗ tháng (âm)<select name="gio"></select></label>
       <label>Còn thiếu<select name="miss"><option value="">Không lọc</option><option value="sinh">Năm sinh</option><option value="chame">Cha hoặc mẹ</option><option value="mat">Năm mất</option><option value="gio">Ngày giỗ</option><option value="mo">Nơi an táng</option></select></label>
     </div>
-  </form>
+  </form></details>
   <div class="gp-pair" id="gp-pair" role="status" hidden></div>
   <div class="gp-view" id="gp-view" tabindex="0" role="region" aria-label="Sơ đồ gia phả"><div class="gp-stage" id="gp-stage"></div></div>
   <dialog class="shell-dialog gp-dialog" id="gp-dialog" aria-labelledby="gp-name"></dialog>

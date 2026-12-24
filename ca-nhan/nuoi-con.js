@@ -88,13 +88,14 @@
 
   let down = false;
   box.addEventListener('pointerdown', event => { down = event.target === box; });
-  root.addEventListener('click', async event => {
+  document.addEventListener('click', async event => {   // giai đoạn, cách tính tiền nằm ở menu trái, ngoài khung trang
+    if (!event.target.closest('.nc,.nc-steps,.nc-tools')) return;
     if (event.target === box) { if (down) box.close(); return; }
     const goodsLink = event.target.closest('[data-goods]'); if (goodsLink) { opened = new Set([goodsLink.dataset.goods]); render(); return; }
     const b = event.target.closest('button'), d = b?.dataset; if (!b) return;
     if (d.step) { pick = +d.step; render(); $('steps').querySelector('[data-step="' + pick + '"]').focus({preventScroll: true}); }
     else if (d.kid) { kidId = d.kid; pick = -1; opened = null; render(); step(); }
-    else if (d.need) { need = need.includes(d.need) ? need.filter(x => x !== d.need) : [...need, d.need]; render(); root.querySelector('[data-need=' + d.need + ']').focus(); }
+    else if (d.need) { need = need.includes(d.need) ? need.filter(x => x !== d.need) : [...need, d.need]; render(); $('need').querySelector('[data-need=' + d.need + ']').focus(); }
     else if ('skip' in d) { const key = b.closest('.nc-item').dataset.key; mark(key, {s: marks()[key]?.s === 'bo' ? '' : 'bo'}); }
     else if (d.new) openItem(d.new);
     else if (d.edit) { const x = data.items.find(i => i.id === d.edit); openItem(x.stage, x); }

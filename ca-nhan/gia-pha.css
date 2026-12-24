@@ -1,27 +1,31 @@
 /* Cây gia phả: khung sơ đồ cuộn được 2 chiều, thanh trên có dòng họ và phóng to thu nhỏ */
 .gd-app-main.kt:has(.gp){padding:0;overflow:hidden}
 .gp{display:flex;flex-direction:column;height:100%;min-height:420px}
-.gp-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:10px 16px}
-.gp-bar h1{font-size:22px!important}
+.gp-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;min-height:50px;padding:7px 16px}
 .gp-bar .save-status{margin-left:auto}
 .gp-note{padding-left:14px;border-left:1px solid var(--line);font-size:13.5px}
 @media(max-width:1700px){.gp-bar:has([data-whole]) .gp-note{display:none}}   /* xem riêng 1 nhà: nhường chỗ cho tên nhà */
 .gp-zoom{display:flex;gap:4px}
 .gp-zoom svg{width:20px;height:20px}
-#gp-roots:empty,#gp-flat[hidden]{display:none!important}
+#gp-roots:empty,.gp-houses:has(#gp-roots:empty),.gp-houses:has(#gp-roots[hidden]),#gp-flat[hidden]{display:none!important}
 #gp-roots{align-items:center}#gp-roots svg{width:18px;height:18px}
 #gp-roots .kt-chip[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
 /* dòng lọc, sắp xếp: bấm "Lọc" thì mở thêm hàng điều kiện */
 .gp-filter{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:0 16px 10px}
-.kt .gp-filter :is(input,select){margin:0;font-size:15px;min-height:44px;border-color:var(--line)}
+.kt .gp-filter :is(input,select){margin:0;font-size:14px;border-color:var(--line)}
+/* ở menu trái: mỗi thứ 1 hàng, đủ bề rộng */
+.kt .gp>.kt-tool{flex:none}
+.shell-sidebar .gp-filter{flex-direction:column;align-items:stretch;gap:6px;padding:2px 8px 9px}
+.shell-sidebar .gp-filter .kt-seg button{flex:1;padding:0 4px}
+.shell-sidebar .kt.kt-tool .gp-filter :is(.gp-q,.gp-sort){width:100%}
+.shell-sidebar .gp-filter .gp-adv{grid-template-columns:1fr 1fr;gap:6px 8px}
+.shell-sidebar #gp-more:after{content:"›";margin-left:auto;font-size:18px;line-height:1;transition:transform .15s}.shell-sidebar #gp-more[aria-expanded=true]:after{transform:rotate(90deg)}
+.shell-sidebar .gp-filter .gp-adv{order:1}.shell-sidebar .gp-clear{order:2}
+.shell-sidebar #gp-roots{flex-direction:row;font-size:13.5px}
 .kt .gp-filter .gp-q{width:240px}
 .kt .gp-filter .gp-sort{width:200px}
-@media(max-width:1340px) and (min-width:861px){.kt .gp-filter .gp-q{width:128px}.kt .gp-filter .gp-sort{width:176px}}
-.gp-mode[hidden]{display:none!important}
+.kt-seg[hidden]{display:none!important}
 .gp-fields input[name=name]{text-transform:uppercase}
-.gp-mode{display:flex;gap:2px;padding:2px;border-radius:12px;background:var(--soft)}
-.gp-mode button{min-height:44px;padding:0 14px;border:0;border-radius:10px;background:none;color:var(--accent);font:600 14px var(--gd-font);cursor:pointer;white-space:nowrap}
-.gp-mode button[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
 .gp-clear{border:0;padding:0 6px;background:none;cursor:pointer;text-decoration:underline}
 .gp-adv{display:none;width:100%;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px 12px}
 .gp-filter.is-open .gp-adv{display:grid}
@@ -29,7 +33,6 @@
 .kt .gp-adv :is(input,select){margin-top:2px}
 .gp-card.is-off{opacity:.25}
 .gp-stage .gp-card.is-pick{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent);background:var(--soft)}
-:is(#gp-pick,#gp-flat)[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
 .gp-pair{display:flex;align-items:center;justify-content:space-between;gap:8px 20px;padding:10px 16px;border-top:1px solid var(--line);background:var(--soft)}
 .gp-pair p{line-height:1.5}
 .gp-pair strong{color:var(--accent);font-size:18px}
@@ -41,13 +44,13 @@
 .gp-table th{position:sticky;top:0;z-index:1;padding:0 12px;background:var(--gd-sidebar-background);text-align:left;font-size:13px;white-space:nowrap}
 .gp-table td{padding:4px 12px;border-bottom:1px solid var(--line);vertical-align:middle;overflow-wrap:anywhere}
 .gp-table :is(th,td):first-child{padding-left:16px;width:56px;white-space:nowrap}
-.gp-table tbody tr{cursor:pointer;height:48px}
+.gp-table tbody tr{cursor:pointer;height:calc(var(--h) + 6px)}
 /* nam xanh, nữ hồng như trên sơ đồ */
 .gp-table tbody tr{--sex:#2b5c8a;background:color-mix(in srgb,var(--sex) 9%,var(--card))}
 .gp-table tbody tr.is-f{--sex:#a8456a}
 .gp-table tbody td:first-child{box-shadow:inset 4px 0 color-mix(in srgb,var(--sex) 70%,var(--card))}
 .gp-table tbody tr:is(:hover,.is-focus){background:color-mix(in srgb,var(--sex) 22%,var(--card))}
-.kt .gp-table th button{display:flex;align-items:center;gap:6px;width:100%;min-height:44px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.kt .gp-table th button{display:flex;align-items:center;gap:6px;width:100%;min-height:var(--h);padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .gp-table th button:after{content:"↕";opacity:.45}
 .gp-table th[aria-sort=ascending] button:after{content:"▲";opacity:1;color:var(--accent)}
 .gp-table th[aria-sort=descending] button:after{content:"▼";opacity:1;color:var(--accent)}
@@ -70,8 +73,8 @@
 .gp-notes button:hover{filter:brightness(1.12)}.gp-notes button[aria-pressed=true]{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--note)}
 .gp-notes:has([aria-pressed=true]) [aria-pressed=false]{opacity:.45}
 .gp-table .gp-part th{padding-top:22px;color:var(--accent);font-size:17px;border-bottom:0}
-.kt .gp-give input[data-money]{width:212px;min-height:44px;margin:0;text-align:right}
-.kt .gp-give label{display:grid;place-items:center;width:44px;height:44px;margin:0;cursor:pointer}.gp-give [type=checkbox]{width:22px;height:22px;margin:0;accent-color:var(--accent);cursor:pointer}
+.kt .gp-give input[data-money]{width:212px;margin:0;text-align:right}
+.kt .gp-give label{display:grid;place-items:center;width:var(--h);height:var(--h);margin:0;cursor:pointer}.gp-give [type=checkbox]{width:22px;height:22px;margin:0;accent-color:var(--accent);cursor:pointer}
 .gp-lixi td.gp-give{cursor:auto}.gp-lixi{max-width:1100px}.gp-lixi tbody:not(:last-child):after{display:none}.gp-lixi thead th{height:40px}
 #gp-adv.is-shut,#gp-filter :is(#gp-more,#gp-pick,.gp-sort)[hidden],#gp-roots[hidden]{display:none!important}
 .gp-view{flex:1;overflow:auto;position:relative;background:var(--card);border-top:1px solid var(--line);cursor:grab;overscroll-behavior:contain;touch-action:pan-x pan-y}
@@ -123,7 +126,7 @@ html[data-theme=dark] .gp-gen span{color:var(--ink)}
 .gp-fields .is-all{grid-column:1/-1}
 .gp-fields:not(:has([name=gone]:checked)) .if-gone{display:none}
 .gp-dialog fieldset{border:0;margin:0;padding:0;display:flex;align-items:flex-end;gap:0 16px}
-.kt .gp-dialog .kt-inline{display:flex;align-items:center;gap:8px;min-height:44px;font-weight:500;cursor:pointer}
+.kt .gp-dialog .kt-inline{display:flex;align-items:center;gap:8px;min-height:var(--h);font-weight:500;cursor:pointer}
 .gp-dialog :is([type=radio],[type=checkbox]){width:20px;height:20px;margin:0;accent-color:var(--accent)}
 .gp-dialog textarea{resize:vertical}
 .gp-day{position:relative}
@@ -131,14 +134,14 @@ html[data-theme=dark] .gp-gen span{color:var(--ink)}
 .gp-date small{display:block;margin-top:4px;font-size:13px;line-height:1.3;font-weight:400}
 .gp-date small:empty{display:none}
 .gp-date em{color:var(--kt-gio);font-style:normal;font-weight:600}
-.gp-segs{position:relative;display:flex;align-items:center;height:46px;margin-top:4px;padding:0 0 0 8px;border:1px solid color-mix(in srgb,var(--ink) 45%,var(--card));border-radius:10px;background:var(--card);color:var(--mute);font:400 16px var(--gd-font)}
+.gp-segs{position:relative;display:flex;align-items:center;height:calc(var(--h) + 2px);margin-top:4px;padding:0 0 0 8px;border:1px solid color-mix(in srgb,var(--ink) 45%,var(--card));border-radius:10px;background:var(--card);color:var(--mute);font:400 16px var(--gd-font)}
 .gp-segs:focus-within{outline:3px solid var(--accent);outline-offset:2px}
 .kt .gp-segs input:not([type=date]){width:27px;min-height:30px;margin:0;padding:0;border:0;border-radius:4px;background:none;text-align:center}
 .kt .gp-segs input[maxlength="4"]{width:42px}
 .kt .gp-segs input:not([type=date]):focus{outline:0;background:var(--soft)}
 .kt .gp-day>input:not([type=date]){padding-right:46px}
 .kt :is(.gp-day,.gp-segs) input[type=date]{position:absolute;right:0;bottom:0;width:36px;min-height:0;height:1px;margin:0;padding:0;border:0;opacity:0;pointer-events:none}
-:is(.gp-day,.gp-segs) button{display:grid;place-items:center;width:36px;height:44px;margin-left:auto;padding:0;border:0;border-radius:9px;background:none;color:var(--ink);cursor:pointer}
+:is(.gp-day,.gp-segs) button{display:grid;place-items:center;width:34px;height:var(--h);margin-left:auto;padding:0;border:0;border-radius:9px;background:none;color:var(--ink);cursor:pointer}
 .gp-day button{position:absolute;right:1px;top:26px}
 :is(.gp-day,.gp-segs) button:hover{background:var(--soft)}
 :is(.gp-day,.gp-segs) svg{width:18px;height:18px}
@@ -166,7 +169,7 @@ html[data-theme=dark] .gp-gen span{color:var(--ink)}
   .gp-acts,.gp-near{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-12px}
   .gp-acts>*,.gp-near>*{flex:none}
   .gp-clear{order:3}
-  .gp-mode button{padding:0 9px}
+  .gp-filter .kt-seg button{padding:0 9px}.gp-houses{order:1;width:100%}
   .gp-table :is(th,td):nth-child(n+3),.gp-table small:not(.gp-sub){display:none}
   .gp-table .gp-sub{display:block}
   .gp-dialog>*{padding:14px 16px}

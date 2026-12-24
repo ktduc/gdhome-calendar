@@ -317,6 +317,21 @@ test('Nuôi con và lịch: lưu từng thay đổi, lọc dữ liệu lạ', as
 
 test('Lịch: số tuần trong năm', () => assert.deepEqual(['2026-01-01', '2026-12-27', '2026-12-28', '2027-01-03', '2027-01-04', '2024-12-30'].map(weekNo), [1, 52, 53, 53, 1, 1]));
 
+test('KTD: hoàn tác, làm lại chỉ đụng phần vừa đổi', () => {
+  const {diff, patch, PRIVATE} = require('../private-pages.js'), flip = list => JSON.parse(JSON.stringify(list.map(c => ({...c, was: c.to, to: c.was})))), copy = x => structuredClone(x);
+  const ev = (id, title) => ({id, title, date: '2027-01-02'}), run = (slug, doc, op) => { const next = copy(doc); assert.equal(PRIVATE[slug].apply(next, op), true); return PRIVATE[slug].clean(next); };
+  const a = PRIVATE.lich.clean({events: [ev('aaaa', 'A'), ev('bbbb', 'B'), ev('cccc', 'C')]}), b = run('lich', a, {del: 'bbbb'}), d = diff(a, b), c = copy(b);
+  assert.equal(patch(c, flip(d)), true); assert.deepEqual(PRIVATE.lich.clean(c), a, 'xoá rồi hoàn tác: về đúng chỗ cũ'); assert.equal(patch(c, d), true); assert.deepEqual(PRIVATE.lich.clean(c), b, 'làm lại');
+  // máy khác thêm việc trong lúc đó: vẫn hoàn tác được, việc kia còn nguyên; máy khác sửa đúng việc đó thì không
+  const other = run('lich', b, {event: ev('dddd', 'D')}); assert.equal(patch(other, flip(d)), true); assert.deepEqual(other.events.map(e => e.id), ['aaaa', 'bbbb', 'cccc', 'dddd']);
+  const edited = run('lich', a, {event: ev('aaaa', 'A2')}), later = run('lich', edited, {event: ev('aaaa', 'A3')}), keep = copy(later); assert.match(patch(later, flip(diff(a, edited))), /máy khác/); assert.deepEqual(later, keep);
+  // gia phả: thêm vợ cho người đã có con, hoàn tác trả lại cả cha mẹ, cặp vợ chồng, thứ tự
+  let g = run('gia-pha', PRIVATE['gia-pha'].clean(null), {person: {id: 'cuuu', name: 'Mẫu', sex: 'm'}, as: 'first'}); g = run('gia-pha', g, {person: {id: 'conn', name: 'Con', sex: 'm'}, as: 'child', of: 'cuuu'});
+  const wed = run('gia-pha', g, {person: {id: 'vooo', name: 'Vợ', sex: 'f'}, as: 'spouse', of: 'cuuu'}), undo = copy(wed); assert.equal(patch(undo, flip(diff(g, wed))), true); assert.deepEqual(PRIVATE['gia-pha'].clean(undo), g);
+  const n = PRIVATE['nuoi-con'].clean(null), m = run('nuoi-con', n, {mark: {kid: 'be1a', key: 'bcg', s: 'xong', d: '2027-01-01'}}), n2 = copy(m); assert.equal(patch(n2, flip(diff(n, m))), true); assert.deepEqual(PRIVATE['nuoi-con'].clean(n2), n);
+  for (const bad of [null, [], [null], [{k: '__proto__', to: 1}], [{k: 'palette', id: 'x'}], 'x']) assert.equal(patch(copy(a), bad), false);
+});
+
 // đối chiếu lịch phụng vụ Việt Nam (Hà Nội) 2027, 2028 trên gcatholic.org
 test('Lịch: lễ Công giáo đúng ngày, dời đúng luật', () => {
   const {church} = require('../ca-nhan/lich-tinh.js'), list = (year, big) => [...church(year)].filter(([, x]) => x.some(e => e.big === big)).map(([day]) => day.slice(5)).sort().join(' ');

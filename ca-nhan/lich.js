@@ -146,7 +146,8 @@
   });
   let down = false;
   box.addEventListener('pointerdown', event => { down = event.target === box; });
-  root.addEventListener('click', async event => {
+  document.addEventListener('click', async event => {   // ô thao tác nằm ở menu trái, ngoài khung lịch
+    if (!event.target.closest('.lc,.kt-tool')) return;
     if (event.target === box) { if (down) box.close(); return; }
     const b = event.target.closest('button'), d = b?.dataset; if (!b) return;
     if (dropped) return;
@@ -222,7 +223,7 @@
   });
 
   // Kéo chuột: qua ô trống = thêm việc nhiều ngày; mép việc = đổi ngày đầu, cuối; giữa việc = dời sang ngày khác. Chỉ việc riêng kéo được
-  const tools = () => { for (const k of ['span', 'move']) { root.querySelector('[data-drag=' + k + ']').setAttribute('aria-pressed', !off.has(k)); root.classList.toggle('can-' + k, !off.has(k)); } };
+  const tools = () => { for (const k of ['span', 'move']) { document.querySelector('[data-drag=' + k + ']').setAttribute('aria-pressed', !off.has(k)); root.classList.toggle('can-' + k, !off.has(k)); } };
   const range = () => {
     const {kind, e, start, at} = drag, move = num(at) - num(start), end = e && (e.end || e.date);
     return kind === 'new' ? [start, at].sort() : kind === 'start' ? [at < end ? at : end, end] : kind === 'end' ? [e.date, at > e.date ? at : e.date] : e.rep ? [at, at] : [ymd(num(e.date) + move), ymd(num(end) + move)];

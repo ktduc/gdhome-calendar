@@ -62,6 +62,31 @@ const PRIVATE = {
     views: [['hom-nay', 'Hôm nay', '<i data-lucide="calendar-heart"></i>'], ['lich-kham', 'Lịch khám', '<i data-lucide="clipboard-list"></i>'], ['nhac', 'Nhắc', '<i data-lucide="bell"></i>'], ['tranh', 'Tránh', '<i data-lucide="ban"></i>'], ['cai-dat', 'Cài đặt', '<i data-lucide="settings"></i>']], ...meBau},
   'gia-pha': {label: 'Cây gia phả', note: 'Các đời trong họ, vợ chồng, con cái, ngày giỗ.', icon: '<i data-lucide="network"></i>', lib: ['gia-pha-tinh.js'], ...giaPha},
 };
+// Hoàn tác, làm lại: mỗi lần lưu trả kèm phần vừa đổi [{k, id?, was, to}] (từng dòng có id thì so từng dòng; order = thứ tự dòng).
+// Trang gửi ngược lại {patch} để quay về; chỗ nào đã bị sửa ở máy khác thì không đụng vào
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), rows = v => Array.isArray(v) && v.every(x => x?.id);
+function diff(a, b) {
+  const out = [];
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    if (same(a[k], b[k])) continue;
+    if (!rows(a[k]) || !rows(b[k])) { out.push({k, was: a[k], to: b[k]}); continue; }
+    const was = new Map(a[k].map(x => [x.id, x])), to = new Map(b[k].map(x => [x.id, x]));
+    for (const id of new Set([...was.keys(), ...to.keys()])) if (!same(was.get(id), to.get(id))) out.push({k, id, was: was.get(id), to: to.get(id)});
+    if (!same([...was.keys()], [...to.keys()])) out.push({k, order: true, was: [...was.keys()], to: [...to.keys()]});
+  }
+  return out;
+}
+function patch(doc, list) {
+  const at = c => (doc[c.k] || []).findIndex(x => x.id === c.id);
+  if (!Array.isArray(list) || !list.length || !list.every(c => c && /^[a-z]{1,20}$/i.test(c.k) && (c.id || c.order ? rows(doc[c.k]) : true) && (!c.order || Array.isArray(c.to)))) return false;
+  if (!list.every(c => c.order || same(c.id ? doc[c.k][at(c)] : doc[c.k], c.was))) return 'Chỗ này đã được sửa ở máy khác, không hoàn tác được nữa.';
+  for (const c of list) {
+    if (c.order) { const n = id => (c.to.indexOf(id) + 1) || Infinity; doc[c.k] = doc[c.k].map(x => [n(x.id), x]).sort((a, b) => a[0] === b[0] ? 0 : a[0] - b[0]).map(x => x[1]); }
+    else if (!c.id) { if (c.to === undefined) delete doc[c.k]; else doc[c.k] = c.to; }
+    else { const i = at(c); if (c.to === undefined) doc[c.k].splice(i, 1); else if (i < 0) doc[c.k].push(c.to); else doc[c.k][i] = c.to; }
+  }
+  return true;
+}
 const PAGES = Object.entries(PRIVATE).map(([slug, {label, note, icon, in: top = '', views = []}]) => ({slug, label, note, icon, in: top, views}));
 const owner = dataKey => crypto.createHash('sha256').update(String(dataKey)).digest('hex').slice(0, 24);
 const keyFor = (slug, dataKey) => 'ca-nhan-' + slug + '-v1-' + owner(dataKey);
@@ -112,7 +137,7 @@ async function backupAll(store, allowed, objects) {
   for (const dataKey of Object.keys(await store.get(COPIES) || {}).filter(allowed)) await backupPrivate(store, dataKey, objects).catch(error => console.error('[KTD] Chưa sao lưu được sang B2:', error.message));
 }
 
-// /api/ca-nhan -> {pages, css, js, also, copies}; /api/ca-nhan/sao-luu/<ngày>: GET 1 bản sao, POST khôi phục về bản đó | /api/ca-nhan/<trang> -> {pages, html, css, js, data, also: {danh mục khác: dữ liệu, chỉ xem}}; /api/ca-nhan/<trang>/data: GET dữ liệu, POST 1 thay đổi
+// /api/ca-nhan -> {pages, css, js, also, copies}; /api/ca-nhan/sao-luu/<ngày>: GET 1 bản sao, POST khôi phục về bản đó | /api/ca-nhan/<trang> -> {pages, html, css, js, data, also: {danh mục khác: dữ liệu, chỉ xem}}; /api/ca-nhan/<trang>/data: GET dữ liệu, POST 1 thay đổi -> dữ liệu mới kèm patch
 async function handlePrivate(req, res, urlPath, {store, dataKey, readJsonBody, sendJson, gcal, tele}) {
   const [slug, part, more] = urlPath.split('/').slice(3).filter(Boolean), read = name => fs.readFile(path.join(DIR, name), 'utf8');
   if (req.method === 'GET') backupPrivate(store, dataKey).catch(error => console.error('[KTD] Chưa sao lưu được sang B2:', error.message));
@@ -154,14 +179,14 @@ async function handlePrivate(req, res, urlPath, {store, dataKey, readJsonBody, s
   if (req.method !== 'POST' || !part) return sendJson(res, 405, {success: false, message: 'Phương thức không hỗ trợ'});
   const op = await readJsonBody(req);
   return withScheduleWrite(key, async () => {
-    const doc = page.clean(await store.get(key));
-    const result = op && typeof op === 'object' && page.apply(doc, op);
-    if (result !== true) return sendJson(res, 400, {success: false, message: result || 'Thông tin chưa đúng hoặc đã đủ số lượng.'});
+    const doc = page.clean(await store.get(key)), before = structuredClone(doc);
+    const result = op && typeof op === 'object' && (op.patch ? patch(doc, op.patch) : page.apply(doc, op));
+    if (result !== true) return sendJson(res, op?.patch && result ? 409 : 400, {success: false, message: result || 'Thông tin chưa đúng hoặc đã đủ số lượng.'});
     const next = page.clean(doc);
     await store.put(key, next);
     if (slug === 'lich') gcal?.soon(store, dataKey);
-    return sendJson(res, 200, next);
+    return sendJson(res, 200, {...next, patch: diff(before, next)});
   });
 }
 
-module.exports = {handlePrivate, keyFor, PRIVATE, backupPrivate, backupAll, restorePrivate};
+module.exports = {diff, patch, handlePrivate, keyFor, PRIVATE, backupPrivate, backupAll, restorePrivate};
