@@ -29,7 +29,7 @@
   ];
   const VIEWS = [['all', 'Tất cả'], ['active', 'Đang làm'], ['bday', 'Sinh nhật tháng này'], ['left', 'Đã nghỉ']];
   const PEOPLE_KEYS = ['designer3d', 'designerHskt', 'supervisor', 'contractor'];
-  let doc = {items: [], options: {}, updatedAt: 0}, projects = [], view = 'all', group = '', query = '', saveTimer = 0, pop = null;
+  let doc = {items: [], options: {}, updatedAt: 0}, projects = [], view = 'all', group = '', query = '', saveTimer = 0, pop = null, history = null, last = '';
   try { ({view = 'all', group = ''} = JSON.parse(localStorage.getItem('gdhome-nhan-su')) || {}); } catch { /* bộ nhớ trình duyệt bị chặn: dùng mặc định */ }
   const keepPrefs = () => { try { localStorage.setItem('gdhome-nhan-su', JSON.stringify({view, group})); } catch { /* bỏ qua */ } };
 
@@ -110,7 +110,20 @@
   }
 
   // ---------- lưu ----------
+  // hoàn tác: nhớ danh sách + lựa chọn trước và sau mỗi thao tác; gom các lần save() trong cùng 1 cú bấm thành 1 bước
+  const snap = () => JSON.stringify([doc.items, doc.options]);
+  function note() {
+    const now = snap();
+    if (now !== last) history.push({was: last, to: now});
+    last = now;
+  }
+  function undoStep({was, to}, back) {
+    closePop();
+    [doc.items, doc.options] = JSON.parse(last = back ? was : to);
+    render(); save();
+  }
   function save() {
+    queueMicrotask(note);
     clearTimeout(saveTimer);
     Shell.saveStatus(byId('save-status'), 'saving');
     saveTimer = setTimeout(post, 600);
@@ -253,6 +266,7 @@
   async function load() {
     try {
       doc = await Shell.api('/api/staff');
+      last = snap(); history.clear();
       render();
     } catch (error) {
       byId('ns-wrap').innerHTML = `<p class="tk-empty">${error.status === 401 ? 'Cần đăng nhập. Mở <a href="/tools">Trang chủ công cụ</a> để đăng nhập Gmail rồi quay lại.' : esc(error.message)}</p>`;
@@ -261,6 +275,6 @@
     try { projects = (await Shell.api('/api/project-hub/overview')).projects || []; render(); } catch { /* không có dữ liệu dự án: bỏ cột đếm */ }
   }
 
-  document.addEventListener('DOMContentLoaded', () => { Shell.layout?.(); wire(); load(); });
+  document.addEventListener('DOMContentLoaded', () => { Shell.layout?.(); history = Shell.undoBar(document.querySelector('.shell-toolbar'), undoStep); wire(); load(); });
   window.GDHomeNhanSu = {tenure, daysToBirthday};
 })();

@@ -2938,6 +2938,14 @@ cases['nhan-su'] = async page => {
   assert.equal(saved.birthday,'2000-02-27','Sinh nhật lưu');
   assert.match(await row.locator('.ns-calc').first().innerText(),/năm|tháng/,'Thâm niên tự tính');
   if (process.env.GD8_SHOTS) await page.screenshot({path:path.join(process.env.GD8_SHOTS,'nhan-su.png')});
+  // hoàn tác / làm lại: tạo lựa chọn mới là 1 bước; xoá người rồi hoàn tác; server nhận đúng bản
+  { const undo = page.getByRole('button',{name:'Hoàn tác',exact:true}), redo = page.getByRole('button',{name:'Làm lại',exact:true}), skills = row.locator('[data-pick=skills]'), ready = () => page.locator('#save-status[data-save-state=saved]').waitFor();
+    const n = await page.locator('#ns-wrap tbody tr').count();
+    await undo.click(); assert.equal(await skills.innerText(),'3D','Bỏ cả thẻ vừa tạo'); await page.keyboard.press('Control+y'); assert.match(await skills.innerText(),/Render AI/); await ready();
+    await row.locator('.tk-name').hover(); await row.locator('[data-del]').click(); await page.locator('dialog.gd-ask[open]').getByRole('button',{name:'Xoá'}).click(); await page.waitForFunction(k => document.querySelectorAll('#ns-wrap tbody tr[data-id]').length === k,n - 1); await ready();
+    await page.keyboard.press('Control+z'); assert.equal(await row.locator('[data-f=name]').inputValue(),'Vũ Đình Khiêm'); assert.equal(await redo.isEnabled(),true); await ready();
+    assert.equal((await page.evaluate(() => GDHomeShell.api('/api/staff'))).items.at(-1).skills,'3D, Render AI','Server có lại người vừa xoá');
+    await row.locator('[data-f=note]').fill('ghi'); await page.keyboard.press('Control+z'); assert.equal(await row.locator('[data-f=name]').inputValue(),'Vũ Đình Khiêm','Đang gõ thì chỉ hoàn tác chữ'); await row.locator('[data-f=note]').fill(''); }
   // Thống kê: TAG nằm trong lựa chọn cột Người làm 3D
   await page.goto('/thong-ke',{waitUntil:'domcontentloaded'});
   await page.locator('tr[data-row=p1]').waitFor();
@@ -2945,6 +2953,33 @@ cases['nhan-su'] = async page => {
   await page.locator('tr[data-row=p1] [data-f=designer3d]').click();
   await page.locator('.tk-pop [data-pick="GD - KHIÊM"]').waitFor();
   await page.keyboard.press('Escape');
+};
+
+cases['giao-viec'] = async page => {
+  // Hoàn tác / làm lại: thêm, sửa, xoá nhà thầu và phiếu; nơi khác vừa sửa thì báo, không ghi đè
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto('/giao-viec',{waitUntil:'domcontentloaded'});
+  await page.locator('#work-project-select option[value=p1]').waitFor({state:'attached'});
+  const undo = page.getByRole('button',{name:'Hoàn tác',exact:true}), redo = page.getByRole('button',{name:'Làm lại',exact:true});
+  const names = () => page.evaluate(async () => (await GDHomeShell.api('/api/work/overview')).contractors.map(c => c.name)), yes = () => page.locator('dialog.gd-ask[open] [data-ask=ok]').click();
+  const on = b => b.and(page.locator(':enabled')).waitFor(), before = await names();
+  assert.equal(await undo.isDisabled(),true);
+  const save = async name => { await page.locator('#contractor-name').fill(name); await page.locator('#form-contractor [type=submit]').click(); await page.locator('#dialog-contractor').waitFor({state:'hidden'}); };
+  await page.locator('#btn-add-contractor').click(); await save('Đội mẫu 1');
+  await page.locator('[data-tab=contractors]').click();
+  const card = text => page.locator('.contractor-card',{hasText:text});
+  await card('Đội mẫu 1').locator('[data-action=edit-contractor]').click(); await save('Đội mẫu 2');
+  await card('Đội mẫu 2').locator('[data-action=del-contractor]').click(); await yes(); await card('Đội mẫu').waitFor({state:'detached'});
+  await undo.click(); await card('Đội mẫu 2').waitFor(); await on(undo); await page.keyboard.press('Control+z'); await card('Đội mẫu 1').waitFor(); await on(undo);
+  await page.keyboard.press('Control+z'); await card('Đội mẫu').waitFor({state:'detached'}); await on(redo); assert.equal(await undo.isDisabled(),true); assert.deepEqual(await names(),before);
+  await redo.click(); await card('Đội mẫu 1').waitFor(); await on(undo); assert.deepEqual(await names(),['Đội mẫu 1',...before]);
+  // máy khác sửa đúng đội đó
+  await page.evaluate(async () => { const c = (await GDHomeShell.api('/api/work/overview')).contractors[0]; await GDHomeShell.api('/api/work/contractors',{method:'POST',body:{...c,name:'Đội mẫu 9'}}); });
+  await undo.click(); await card('Đội mẫu 9').waitFor(); await page.getByText('Chưa hoàn tác được').waitFor(); assert.equal((await names())[0],'Đội mẫu 9');
+  await page.locator('[data-tab=assignments]').click(); await page.locator('#btn-add-assignment').click(); await page.locator('#assign-quantity').fill('12 bộ mẫu'); await page.locator('#assign-category').fill('Sơn bả'); await page.locator('#assign-project').selectOption('p1'); await page.locator('#assign-contractor').selectOption({index:1});
+  await page.locator('#form-assignment [type=submit]').click(); const row = page.locator('#tbody-assignments tr',{hasText:'12 bộ mẫu'}); await row.waitFor();
+  await row.locator('[data-action=del-assign]').click(); await yes(); await row.waitFor({state:'detached'}); await undo.click(); await row.waitFor();
+  if (process.env.GD8_SHOTS) for (const width of [1440,390]) { await page.setViewportSize({width,height:900}); await page.waitForTimeout(300); await page.screenshot({path:path.join(process.env.GD8_SHOTS,'giao-viec-' + width + '.png')}); }
 };
 
 cases['rd-lift'] = async page => {

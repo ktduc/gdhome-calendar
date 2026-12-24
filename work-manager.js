@@ -40,6 +40,40 @@ const DEFAULT_CATEGORIES = [
 
 const DEFAULT_STATUSES = ['Nháp', 'Đã gửi', 'Đang làm', 'Nghiệm thu', 'Xong'];
 
+function fillContractor(record, patch) {
+  record.name = (patch.name || '').trim();
+  record.categories = Array.isArray(patch.categories)
+    ? patch.categories
+    : (patch.categories ? [patch.categories] : (patch.category ? [patch.category] : []));
+  record.contactPerson = (patch.contactPerson || '').trim();
+  record.phone = (patch.phone || '').trim();
+  record.zalo = (patch.zalo || '').trim();
+  record.email = (patch.email || '').trim();
+  record.area = (patch.area || '').trim();
+  record.rating = Number(patch.rating) || 5;
+  record.notes = (patch.notes || '').trim();
+  record.portfolioFile = patch.portfolioFile || null;
+}
+
+function fillAssignment(record, patch) {
+  record.projectId = patch.projectId || '';
+  record.projectName = (patch.projectName || '').trim();
+  record.taskId = patch.taskId || '';
+  record.taskTitle = (patch.taskTitle || '').trim();
+  record.contractorId = patch.contractorId || '';
+  record.contractorName = (patch.contractorName || '').trim();
+  record.category = (patch.category || '').trim();
+  record.scope = (patch.scope || '').trim();
+  record.quantity = (patch.quantity || '').trim();
+  record.startDate = patch.startDate || '';
+  record.endDate = patch.endDate || '';
+  record.status = patch.status || 'Nháp';
+  record.notes = (patch.notes || '').trim();
+  if (patch.pdfFile) record.pdfFile = patch.pdfFile;
+  if (patch.pdfDocumentId) record.pdfDocumentId = patch.pdfDocumentId;
+  if (Array.isArray(patch.documents)) record.documents = patch.documents;
+}
+
 class WorkManager {
   constructor(store, dataKey) {
     this.store = store;
@@ -108,18 +142,7 @@ class WorkManager {
       raw.contractors.unshift(record);
     }
 
-    record.name = (patch.name || '').trim();
-    record.categories = Array.isArray(patch.categories)
-      ? patch.categories
-      : (patch.categories ? [patch.categories] : (patch.category ? [patch.category] : []));
-    record.contactPerson = (patch.contactPerson || '').trim();
-    record.phone = (patch.phone || '').trim();
-    record.zalo = (patch.zalo || '').trim();
-    record.email = (patch.email || '').trim();
-    record.area = (patch.area || '').trim();
-    record.rating = Number(patch.rating) || 5;
-    record.notes = (patch.notes || '').trim();
-    record.portfolioFile = patch.portfolioFile || null;
+    fillContractor(record, patch);
     record.updatedAt = new Date().toISOString();
 
     await this.saveRaw(raw);
@@ -133,6 +156,23 @@ class WorkManager {
     raw.contractors.splice(idx, 1);
     await this.saveRaw(raw);
     return true;
+  }
+
+  // Hoàn tác / làm lại: đưa 1 bản ghi về đúng bản cũ (record = null: bỏ bản ghi).
+  // seen = updatedAt của bản người dùng đang thấy (null: không có); khác bản đang lưu tức là nơi khác vừa sửa -> trả null
+  async restore(kind, { id, seen, record, at }) {
+    const raw = await this.getRaw(), list = raw[kind];
+    const idx = list.findIndex(x => x.id === id);
+    if ((idx < 0 ? null : list[idx].updatedAt || '') !== (seen ?? null)) return null;
+    if (idx >= 0) list.splice(idx, 1);
+    if (record) {
+      const old = { id };
+      (kind === 'contractors' ? fillContractor : fillAssignment)(old, record);
+      for (const key of ['createdAt', 'updatedAt']) old[key] = String(record[key] || '').slice(0, 40);
+      list.splice(idx >= 0 ? idx : Math.max(0, Number(at) || 0), 0, old);
+    }
+    await this.saveRaw(raw);
+    return { [kind]: kind === 'contractors' ? await this.listContractors() : await this.listAssignments() };
   }
 
   async listAssignments({ projectId = '', contractorId = '', status = '', search = '' } = {}) {
@@ -196,22 +236,7 @@ class WorkManager {
       raw.assignments.unshift(record);
     }
 
-    record.projectId = patch.projectId || '';
-    record.projectName = (patch.projectName || '').trim();
-    record.taskId = patch.taskId || '';
-    record.taskTitle = (patch.taskTitle || '').trim();
-    record.contractorId = patch.contractorId || '';
-    record.contractorName = (patch.contractorName || '').trim();
-    record.category = (patch.category || '').trim();
-    record.scope = (patch.scope || '').trim();
-    record.quantity = (patch.quantity || '').trim();
-    record.startDate = patch.startDate || '';
-    record.endDate = patch.endDate || '';
-    record.status = patch.status || 'Nháp';
-    record.notes = (patch.notes || '').trim();
-    if (patch.pdfFile) record.pdfFile = patch.pdfFile;
-    if (patch.pdfDocumentId) record.pdfDocumentId = patch.pdfDocumentId;
-    if (Array.isArray(patch.documents)) record.documents = patch.documents;
+    fillAssignment(record, patch);
     record.updatedAt = new Date().toISOString();
 
     await this.saveRaw(raw);
@@ -299,7 +324,7 @@ async function handleWorkApi(req, res, urlPath, { sendJson, readJsonBody, dataKe
   if ((urlPath === '/api/work/contractors/delete' && req.method === 'POST') ||
       (urlPath.startsWith('/api/work/contractors/') && req.method === 'DELETE')) {
     let id = query.id;
-    if (!id && urlPath.startsWith('/api/work/contractors/')) {
+    if (!id && req.method === 'DELETE') {
       id = urlPath.slice('/api/work/contractors/'.length);
     }
     if (!id && req.method === 'POST') {
@@ -329,7 +354,7 @@ async function handleWorkApi(req, res, urlPath, { sendJson, readJsonBody, dataKe
   if ((urlPath === '/api/work/assignments/delete' && req.method === 'POST') ||
       (urlPath.startsWith('/api/work/assignments/') && req.method === 'DELETE')) {
     let id = query.id;
-    if (!id && urlPath.startsWith('/api/work/assignments/')) {
+    if (!id && req.method === 'DELETE') {
       id = urlPath.slice('/api/work/assignments/'.length);
     }
     if (!id && req.method === 'POST') {
@@ -339,6 +364,18 @@ async function handleWorkApi(req, res, urlPath, { sendJson, readJsonBody, dataKe
     if (!id) return sendJson(res, 400, { success: false, message: 'Thiếu ID phiếu giao việc' });
     const ok = await manager.deleteAssignment(id);
     return sendJson(res, 200, { success: ok });
+  }
+
+  // 8. Hoàn tác / làm lại 1 thao tác: POST /api/work/restore
+  if (urlPath === '/api/work/restore' && req.method === 'POST') {
+    const body = await readJsonBody(req);
+    const { kind, id, record } = body || {};
+    if (!['contractors', 'assignments'].includes(kind) || typeof id !== 'string' || !id || (record && (typeof record !== 'object' || record.id !== id))) {
+      return sendJson(res, 400, { success: false, message: 'Dữ liệu không hợp lệ' });
+    }
+    const result = await manager.restore(kind, body);
+    if (!result) return sendJson(res, 409, { success: false, message: 'mục này vừa được sửa ở máy khác.' });
+    return sendJson(res, 200, { success: true, ...result });
   }
 
   sendJson(res, 404, { success: false, message: 'Work API endpoint not found' });

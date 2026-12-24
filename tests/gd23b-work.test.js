@@ -243,6 +243,8 @@ test('GĐ23B.2: Server API /api/work/overview, /api/work/contractors, /api/work/
       body: JSON.stringify({ id: contractorId })
     });
     assert.equal(resDelC.status, 200);
+    const left = await (await fetch(`${baseUrl}/api/work/overview`)).json();
+    assert.deepEqual([left.contractors, left.assignments], [[], []], 'server xoá thật, không chỉ trả 200');
   } finally {
     await new Promise(resolve => server.close(resolve));
     await fs.promises.rm(dir, { recursive: true, force: true });
@@ -392,4 +394,20 @@ test('GĐ23B.2: Playwright tạo nhà thầu, tạo phiếu, chọn 3 trang PDF 
     await new Promise(resolve => server.close(resolve));
     await fs.promises.rm(dir, { recursive: true, force: true });
   }
+});
+
+test('Giao việc: hoàn tác trả đúng bản cũ, đúng chỗ; nơi khác vừa sửa thì không ghi đè', async () => {
+  const m = new WorkManager(createMockStore(), 'u');
+  const [a, b] = [await m.saveAssignment({taskTitle: 'A', documents: ['x']}), await m.saveAssignment({taskTitle: 'B'})];
+  await m.deleteAssignment(a.id);
+  const back = await m.restore('assignments', {id: a.id, seen: null, record: a, at: 1});
+  assert.deepEqual(back.assignments, [b, a], 'về đúng chỗ, đủ trường, giữ ngày tạo');
+  assert.equal(await m.restore('assignments', {id: a.id, seen: null, record: a}), null, 'đã có rồi thì không chép đè');
+  await new Promise(r => setTimeout(r, 5));
+  const a2 = await m.saveAssignment({...a, taskTitle: 'A2'});
+  assert.equal(await m.restore('assignments', {id: a.id, seen: a.updatedAt, record: null}), null, 'nơi khác vừa sửa');
+  assert.deepEqual((await m.restore('assignments', {id: a.id, seen: a2.updatedAt, record: a})).assignments, [b, a]);
+  const c = await m.saveContractor({name: 'Đội mẫu', categories: ['Sơn bả']});
+  assert.deepEqual((await m.restore('contractors', {id: c.id, seen: c.updatedAt, record: null})).contractors, []);
+  assert.deepEqual((await m.restore('contractors', {id: c.id, seen: null, record: c})).contractors, [c]);
 });

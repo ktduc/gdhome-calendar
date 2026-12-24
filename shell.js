@@ -274,6 +274,39 @@ window.GDHomeShell = (() => {
     element.dataset.saveState = state;
   }
 
+  // Nút Hoàn tác / Làm lại + phím tắt cho 1 trang. step(entry, back) làm ngược (back) hoặc làm lại 1 bước, trả false / lỗi thì bỏ bước đó.
+  // Chỉ nhớ trong lúc mở trang, tối đa 100 bước.
+  function undoBar(toolbar,step) {
+    const undo = [], redo = [];
+    let busy = false;
+    const button = (label,name,key) => '<button type="button" class="btn btn-outline hdr-icon-sq" title="' + label + ' (' + key + ')" aria-label="' + label + '" disabled>' + icon(name) + '</button>';
+    toolbar.insertAdjacentHTML('afterbegin','<div class="hdr-undo-group" role="group" aria-label="Hoàn tác, làm lại">' + button('Hoàn tác','undo-2','Ctrl+Z') + button('Làm lại','redo-2','Ctrl+Y') + '</div>');
+    const [undoBtn,redoBtn] = toolbar.firstElementChild.children;
+    const paint = () => { undoBtn.disabled = busy || !undo.length; redoBtn.disabled = busy || !redo.length; };
+    async function move(from,to,back) {
+      if (busy || !from.length) return;
+      const entry = from.pop();
+      busy = true; paint();
+      try { if (await step(entry,back) !== false) { to.push(entry); toast(back ? 'Đã hoàn tác.' : 'Đã làm lại.'); } }
+      catch (error) { toast((back ? 'Chưa hoàn tác được: ' : 'Chưa làm lại được: ') + error.message); }
+      busy = false; paint();
+    }
+    undoBtn.onclick = () => move(undo,redo,true);
+    redoBtn.onclick = () => move(redo,undo,false);
+    addEventListener('keydown',event => {
+      const box = event.target;
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || !['KeyZ','KeyY'].includes(event.code) || document.querySelector('dialog[open]')) return;
+      // ô chữ đang gõ dở thì để trình duyệt tự hoàn tác chữ; ô chưa sửa gì thì hoàn tác thao tác của trang
+      if (box.matches?.('input:not([type=checkbox],[type=radio]),textarea') && box.value !== box.defaultValue) return;
+      event.preventDefault();
+      if (event.code === 'KeyY' || event.shiftKey) redoBtn.click(); else undoBtn.click();
+    });
+    return {
+      push(entry) { undo.push(entry); if (undo.length > 100) undo.shift(); redo.length = 0; paint(); },
+      clear() { undo.length = redo.length = 0; paint(); }
+    };
+  }
+
   function dialog(element,markup) {
     element.classList.add('shell-dialog');
     element.innerHTML = '<form method="dialog"><button class="close-dialog" aria-label="Đóng">×</button></form>' + markup;
@@ -1074,5 +1107,5 @@ window.GDHomeShell = (() => {
   // Bảng màu dịu mắt dùng chung (= "default_soft" của Lịch, app-core.js): 2 hàng × 10
   const SOFT_COLORS = ['#C85A5A','#D06D4E','#D9884E','#C9A24D','#528C62','#478982','#4A86B0','#5B68A6','#825D9E','#B05574',
     '#9E4747','#A8643B','#B3863E','#658546','#3E756F','#3E6E91','#465E9C','#5D5499','#734C96','#526071'];
-  return { TOOL_ICON,activeProjects,project,isBuilding,SOFT_COLORS,TOOL_GROUPS,TONES,getTone,setTone,setLight,escape,icon,icons,googleSignIn,loginCard,menu,dropdown,closeMenus,toast,saveStatus,dialog,ask,confirm:confirmBox,alert:alertBox,prompt:promptBox,aiNotice,lightbox,initHubJobTracker,checkHubActiveJob,hubJobBody,hubJobRetryAction,api,authHeaders:getShellAuthHeaders,takePastedFiles,clipboardFiles,initSidebarToggle,toggleSidebar,layout,renderAccount,account:renderAccount,liftLayer };
+  return { TOOL_ICON,activeProjects,project,isBuilding,SOFT_COLORS,TOOL_GROUPS,TONES,getTone,setTone,setLight,escape,icon,icons,googleSignIn,loginCard,menu,dropdown,closeMenus,toast,saveStatus,undoBar,dialog,ask,confirm:confirmBox,alert:alertBox,prompt:promptBox,aiNotice,lightbox,initHubJobTracker,checkHubActiveJob,hubJobBody,hubJobRetryAction,api,authHeaders:getShellAuthHeaders,takePastedFiles,clipboardFiles,initSidebarToggle,toggleSidebar,layout,renderAccount,account:renderAccount,liftLayer };
 })();

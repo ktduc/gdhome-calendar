@@ -23,7 +23,7 @@
 
   const byId = id => document.getElementById(id);
   const escape = str => GDHomeShell?.escape ? GDHomeShell.escape(str) : String(str ?? '');
-  const toast = msg => GDHomeShell?.toast ? GDHomeShell.toast(msg, byId('work-toast')) : GDHomeShell.alert(msg);
+  const toast = msg => GDHomeShell?.toast ? GDHomeShell.toast(msg) : GDHomeShell.alert(msg);
 
   function getHeaders() {
     return GDHomeShell?.authHeaders ? GDHomeShell.authHeaders() : { 'Content-Type': 'application/json' };
@@ -51,6 +51,22 @@
       .replace(/Đ/g, 'D')
       .toLowerCase()
       .trim();
+  }
+
+  // Hoàn tác: mỗi bước nhớ bản ghi trước (was) và sau (to) khi lưu / xoá; null = chưa có hoặc đã xoá
+  let history = null;
+  function keep(kind, was, to, at = 0) { history.push({ kind, id: (was || to).id, was: was || null, to, at }); }
+  async function undoStep({ kind, id, was, to, at }, back) {
+    const [now, next] = back ? [to, was] : [was, to];
+    try {
+      const data = await GDHomeShell.api('/api/work/restore', { method: 'POST', body: { kind, id, seen: now ? now.updatedAt || '' : null, record: next, at } });
+      state[kind] = data[kind];
+      renderAssignments();
+      renderContractors();
+    } catch (error) {
+      if (error.status === 409) await loadData();
+      throw error;
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -357,6 +373,7 @@
 
       // Cập nhật local
       const idx = state.contractors.findIndex(c => c.id === result.contractor.id);
+      keep('contractors', state.contractors[idx], result.contractor);
       if (idx >= 0) state.contractors[idx] = result.contractor;
       else state.contractors.unshift(result.contractor);
 
@@ -380,13 +397,15 @@
         headers: getHeaders(),
         body: JSON.stringify({ id })
       });
-      if (!res.ok) throw new Error('Không xoá được nhà thầu');
+      if (!res.ok || !(await res.json()).success) throw new Error('Không xoá được nhà thầu, có thể đã bị xoá ở máy khác. Tải lại trang để xem bản mới.');
+      keep('contractors', c, null, state.contractors.indexOf(c));
       state.contractors = state.contractors.filter(item => item.id !== id);
       renderContractors();
       GDHomeShell?.saveStatus(byId('save-status'), 'saved');
       toast(`Đã xoá nhà thầu ${c.name}`);
     } catch (err) {
       GDHomeShell.alert(err.message);
+      GDHomeShell?.saveStatus(byId('save-status'), 'error');
     }
   }
 
@@ -501,6 +520,7 @@
       byId('dialog-assignment').close();
 
       const idx = state.assignments.findIndex(a => a.id === result.assignment.id);
+      keep('assignments', state.assignments[idx], result.assignment);
       if (idx >= 0) state.assignments[idx] = result.assignment;
       else state.assignments.unshift(result.assignment);
 
@@ -524,13 +544,15 @@
         headers: getHeaders(),
         body: JSON.stringify({ id })
       });
-      if (!res.ok) throw new Error('Không xoá được phiếu giao việc');
+      if (!res.ok || !(await res.json()).success) throw new Error('Không xoá được phiếu giao việc, có thể đã bị xoá ở máy khác. Tải lại trang để xem bản mới.');
+      keep('assignments', a, null, state.assignments.indexOf(a));
       state.assignments = state.assignments.filter(item => item.id !== id);
       renderAssignments();
       GDHomeShell?.saveStatus(byId('save-status'), 'saved');
       toast('Đã xoá phiếu giao việc.');
     } catch (err) {
       GDHomeShell.alert(err.message);
+      GDHomeShell?.saveStatus(byId('save-status'), 'error');
     }
   }
 
@@ -1054,6 +1076,7 @@
     if (window.GDHomeShell?.layout) {
       GDHomeShell.layout();
     }
+    history = GDHomeShell.undoBar(byId('work-toolbar'), undoStep);
     initEvents();
     window.lucide?.createIcons();
     loadData();
