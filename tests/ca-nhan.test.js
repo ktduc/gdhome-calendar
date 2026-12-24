@@ -343,6 +343,14 @@ test('Lịch cá nhân: việc mới tự lấy màu kế tiếp, đổi bộ m�
   assert.equal(doc.palette, 'default'); assert.deepEqual(colors(doc), {viec1: 0, viec2: 1, viec3: 7}, 'việc cũ chưa có màu thì tự tô');
   apply(doc, {event: ev('viec4', '2026-12-21')}); apply(doc, {event: ev('viec1', '2026-12-30', {title: 'Đổi tên'})}); assert.deepEqual(colors(doc), {viec1: 0, viec2: 1, viec3: 7, viec4: 8});
   apply(doc, {event: ev('viec5', '2026-12-22', {color: 19})}); apply(doc, {event: ev('viec6', '2026-12-23')}); assert.equal(colors(doc).viec6, 0, 'hết 20 màu thì quay lại đầu');
+  // tick xong: việc lặp tick từng lần, việc thường tick cả việc; sửa, dời không mất dấu
+  const got = id => doc.events.find(e => e.id === id), shows = day => collect({lich: doc}, day, day)[0].items.map(x => x.id + (x.done ? '+' : ''));
+  apply(doc, {event: ev('lap01', '2027-03-01', {rep: 'w'})}); apply(doc, {event: ev('le001', '2027-03-01')});
+  for (const id of ['lap01', 'le001']) assert.equal(apply(doc, {tick: {id, day: '2027-03-01', on: true}}), true);
+  assert.deepEqual(shows('2027-03-01').sort(), ['lap01+', 'le001+']); assert.deepEqual(shows('2027-03-08'), ['lap01']);
+  apply(doc, {event: ev('le001', '2027-03-02')}); assert.deepEqual(shows('2027-03-02'), ['le001+'], 'dời ngày vẫn còn dấu'); assert.deepEqual(clean(doc).events, doc.events);
+  apply(doc, {tick: {id: 'le001', day: '2027-03-02', on: false}}); assert.equal('done' in got('le001'), false);
+  assert.equal(apply(doc, {tick: {id: 'khong', day: '2027-03-01', on: true}}), false); assert.equal(apply(doc, {tick: {id: 'lap01', day: 'x', on: true}}), false); apply(doc, {del: 'lap01'}); apply(doc, {del: 'le001'});
   assert.equal(apply(doc, {palette: 'olive'}), true); assert.equal(apply(doc, {palette: 'constructor'}), false); assert.equal(doc.palette, 'olive');
   apply(doc, {fill: true}); assert.deepEqual(colors(doc), {viec2: 0, viec4: 1, viec5: 2, viec6: 3, viec3: 4, viec1: 5}); assert.deepEqual(clean(doc), doc);
 });

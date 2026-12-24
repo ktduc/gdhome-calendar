@@ -44,7 +44,7 @@
 .lc-ev.is-own:hover{filter:brightness(1.12)}
 .can-move .lc-ev.is-own{cursor:grab}
 .lc-ev [data-edge]{display:none;position:absolute;top:0;bottom:0;right:0;width:9px;cursor:ew-resize}
-.lc-ev [data-edge=start]{right:auto;left:0}
+.lc-ev [data-edge=start]{right:auto;left:0;width:6px}
 .can-span .lc-ev [data-edge]{display:block}
 .lc.is-drag,.lc.is-drag *{cursor:grabbing!important}
 .lc.is-drag .lc-ev{opacity:.6}
@@ -79,13 +79,25 @@ html:not([data-theme=dark]) .lc-ev:is(.is-care,.is-gio,.is-sn){color:#fff}
 .lc-slot :is(b,small){flex:none;max-width:100%;overflow:hidden;text-overflow:ellipsis}.lc-ev.lc-slot.is-low b{flex:0 1 auto}
 .lc-ev.lc-slot.is-low{flex-direction:row;gap:5px;padding-top:1px;white-space:nowrap}
 .lc-slot [data-edge]{top:auto;bottom:0;left:0;right:0;width:auto;height:7px;cursor:ns-resize}
-.lc-slot [data-edge=start]{top:0;bottom:auto}
+.lc-slot [data-edge=start]{top:0;bottom:auto;right:0;width:auto}
 .lc-ghost{position:absolute;z-index:3;padding:2px 7px;border-radius:5px;background:var(--dot,var(--accent));box-shadow:0 4px 12px rgb(0 0 0/.3);font:600 13px/16px var(--gd-font);pointer-events:none}
 /* Chủ nhật: gạch chéo to, rất nhạt, nằm trên nền và dưới chữ */
 .lc-cell:nth-child(7n),.lc-col.is-sun{position:relative;isolation:isolate}
 .lc-cell:nth-child(7n):before,.lc-col.is-sun:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:repeating-linear-gradient(135deg,transparent 0 10px,color-mix(in srgb,var(--ink) 5%,transparent) 10px 16px)}
 .lc-now{position:absolute;z-index:2;left:0;right:0;border-top:2px solid var(--red);pointer-events:none}
 .lc-now:before{content:"";position:absolute;left:-5px;top:-6px;width:10px;height:10px;border-radius:50%;background:var(--red)}
+/* tick xong thì mờ; phần việc nằm ở ngày đã qua có gạch chéo mờ (--past = bề rộng phần đã qua) */
+.lc-ev.is-past{background-image:repeating-linear-gradient(135deg,transparent 0 5px,color-mix(in srgb,var(--card) 22%,transparent) 5px 9px);background-size:var(--past,100%) 100%;background-repeat:no-repeat}
+.lc-ev.is-work.is-past,.lc-row.is-past{background-image:repeating-linear-gradient(135deg,transparent 0 5px,color-mix(in srgb,var(--ink) 8%,transparent) 5px 9px)}
+.lc-ev.is-done,.lc-list .is-done .lc-row,.kt-ev.is-done{opacity:.42}
+.lc [data-tick]:not([role^=menuitem]):after{content:"";display:block;box-sizing:border-box;width:13px;height:13px;border:1.5px solid currentColor;border-radius:4px}
+.lc-ev [data-tick]{position:relative;z-index:1;display:inline-block;margin-right:5px;vertical-align:-2px;cursor:pointer}
+.lc-ev [data-tick]:before{content:"";position:absolute;inset:-4px}
+.lc-ev.is-done [data-tick]:after{background:linear-gradient(currentColor,currentColor);clip-path:polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,20% 52%,42% 76%,82% 28%,72% 19%,41% 57%,29% 42%,20% 52%)}
+.lc-list .is-own{display:grid;grid-template-columns:44px minmax(0,1fr)}
+.lc-list [data-tick]{display:grid;place-items:center;width:44px;min-height:44px;padding:0;border:0;background:none;color:var(--mute);cursor:pointer}
+.lc .lc-list [data-tick]:after{width:22px;height:22px;border-width:2px;border-radius:6px}
+.lc .lc-list .is-done [data-tick]:after{border:0;background:var(--accent);clip-path:polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,20% 52%,42% 76%,82% 28%,72% 19%,41% 57%,29% 42%,20% 52%)}
 /* màu việc riêng: chọn bộ, 20 ô màu trong bảng sửa và menu */
 .lc-google .kt-chips{margin-top:8px;align-items:center}
 .kt .lc-google label{display:flex;align-items:center;gap:8px;margin:0;font-size:14px}.kt .lc-google input{width:142px;margin:0}
@@ -149,6 +161,6 @@ button.lc-row,a.lc-row{cursor:pointer}:is(button,a).lc-row:hover{background:var(
   .lc-grid :is(.lc-ev,.lc-ev.is-work,.lc-ev.is-own){height:6px;padding:0;border:0;font-size:0;pointer-events:none}.lc-grid .lc-ev.is-work{background:var(--dot,var(--mute))}
   .lc-mode{order:2}.lc-line{grid-template-columns:38px minmax(0,1fr)}.lc-all>span{padding-right:4px;font-size:11px;line-height:1.15}.lc-hours{flex:none;height:58vh}.lc-all{max-height:120px}
   .is-week .lc-head{flex-direction:column;gap:0;padding:4px 0;font-size:12px}.is-week .lc-head :is(small,em,svg){display:none}.is-week .lc-ev{padding:1px 2px;font:700 11px/13px 'Roboto Condensed',var(--gd-font)}.is-week .lc-all .lc-ev{margin:0 1px;line-height:18px}.is-week .lc-slot small{display:none}
-  .lc-more{display:none}
+  .lc-more,.lc-grid .lc-ev [data-tick],.is-week .lc-ev [data-tick]{display:none}
   .lc-side{padding:14px 14px 0;border-left:0}
 }

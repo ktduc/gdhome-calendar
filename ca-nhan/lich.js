@@ -14,16 +14,20 @@
   const lunar = l => l.d + '/' + l.m + (l.leap ? ' nhuận' : '');
 
   const once = d => d.items.filter(x => x.first !== false).map(x => x.end ? {...x, title: x.title + ', đến ' + vn(x.end).slice(0, 5)} : x);   // việc nhiều ngày chỉ kể ngày đầu
+  // Ô tick xong: trong thanh việc là <i>, ở cột bên và menu là nút; việc lặp thì tick riêng từng lần
+  const tick = (x, day, tag = 'i') => '<' + tag + ' data-tick="' + day + '" data-id="' + x.id + '"' + (tag === 'i' ? '' : ' type="button" role="checkbox" aria-checked="' + x.done + '" aria-label="Đã xong: ' + esc(x.title) + '"') + ' title="' + (x.done ? 'Bỏ đánh dấu xong' : 'Đánh dấu xong') + '"></' + tag + '>';
+  const lay = list => bars(list).map(b => { const day = list[b.from].day, n = b.to - b.from + 1; return {...b, day, past: Math.max(0, Math.min(n, num(today) - num(day))) / n}; });   // past = phần thanh nằm ở ngày đã qua
   function row(x) {
     const inner = (x.time ? '<b>' + hours(x) + '</b> ' : '') + '<b>' + esc(x.title) + '</b>' + (x.place || x.note ? '<small>' + esc([x.place, x.note].filter(Boolean).join('. ')) + '</small>' : '');
-    return '<li>' + (x.kind === 'own' ? '<button type="button" class="lc-row"' + dot(tone(x.color)) + ' data-edit="' + x.id + '">' + inner + '</button>' : '<a class="lc-row is-' + x.kind + '" href="/ktd/' + x.href + '">' + inner + '</a>') + '</li>';
+    const past = pick < today ? ' is-past' : '';
+    return '<li' + (x.kind === 'own' ? ' class="is-own' + (x.done ? ' is-done' : '') + '">' + tick(x, pick, 'button') + '<button type="button" class="lc-row' + past + '"' + dot(tone(x.color)) + ' data-edit="' + x.id + '">' + inner + '</button>' : '><a class="lc-row is-' + x.kind + past + '" href="/ktd/' + x.href + '">' + inner + '</a>') + '</li>';
   }
   function barHtml(b) {
-    const x = b.x, own = x.kind === 'own', name = (x.time ? x.time + ' ' : '') + x.title, rep = own && kho.data.events.find(e => e.id === x.id)?.rep, at = ' style="grid-area:' + (b.lane + 1) + '/' + (b.from + 1) + '/auto/' + (b.to + 2) + (own ? ';--dot:' + tone(x.color) + ';color:' + getContrastTextColor(tone(x.color), .55) : b.work && dot(x.color) ? ';--dot:' + x.color : '') + '"', cls = 'lc-ev is-' + (b.work ? 'work' : x.kind) + (b.begin ? '' : ' is-cont') + (b.done ? '' : ' is-more');
-    return own ? '<button type="button" tabindex="-1" class="' + cls + '"' + at + ' data-edit="' + x.id + '" title="' + esc(name) + '">' + (b.begin && !rep ? '<i data-edge="start"></i>' : '') + esc(name) + (b.done && !rep ? '<i data-edge="end"></i>' : '') + '</button>' : '<span class="' + cls + '"' + at + ' data-href="' + (b.work ? '/' : '/ktd/' + x.href) + '">' + (x.short ? '<b>' + esc(name) + '</b><b>' + esc(x.short) + '</b>' : esc(name)) + '</span>';
+    const x = b.x, own = x.kind === 'own', name = (x.time ? x.time + ' ' : '') + x.title, rep = own && kho.data.events.find(e => e.id === x.id)?.rep, at = ' style="grid-area:' + (b.lane + 1) + '/' + (b.from + 1) + '/auto/' + (b.to + 2) + (own ? ';--dot:' + tone(x.color) + ';color:' + getContrastTextColor(tone(x.color), .55) : b.work && dot(x.color) ? ';--dot:' + x.color : '') + (b.past ? ';--past:' + b.past * 100 + '%' : '') + '"', cls = 'lc-ev' + (b.past ? ' is-past' : '') + (x.done ? ' is-done' : '') + ' is-' + (b.work ? 'work' : x.kind) + (b.begin ? '' : ' is-cont') + (b.done ? '' : ' is-more');
+    return own ? '<button type="button" tabindex="-1" class="' + cls + '"' + at + ' data-edit="' + x.id + '" title="' + esc(name) + '">' + (b.begin && !rep ? '<i data-edge="start"></i>' : '') + tick(x, b.day) + esc(name) + (b.done && !rep ? '<i data-edge="end"></i>' : '') + '</button>' : '<span class="' + cls + '"' + at + ' data-href="' + (b.work ? '/' : '/ktd/' + x.href) + '">' + (x.short ? '<b>' + esc(name) + '</b><b>' + esc(x.short) + '</b>' : esc(name)) + '</span>';
   }
   function weekHtml(list, room) {
-    const now = list.some(d => d.day === today), all = bars(list), lanes = all.reduce((n, b) => Math.max(n, b.lane + 1), 0), limit = now || lanes <= room ? lanes : room - 1, more = [0, 0, 0, 0, 0, 0, 0];   // tuần này hiện đủ việc
+    const now = list.some(d => d.day === today), all = lay(list), lanes = all.reduce((n, b) => Math.max(n, b.lane + 1), 0), limit = now || lanes <= room ? lanes : room - 1, more = [0, 0, 0, 0, 0, 0, 0];   // tuần này hiện đủ việc
     for (const b of all) if (b.lane >= limit) for (let i = b.from; i <= b.to; i++) more[i]++;
     const cells = list.map(d => {
       const first = d.day.slice(8) === '01', cake = d.items.some(x => x.cake), label = week(d.day) + ' ' + vn(d.day) + ', âm lịch ' + lunar(d.lunar) + (d.holiday ? ', ' + d.holiday : '') + (cake ? ', có sinh nhật' : '') + (d.items.length ? ', ' + d.items.length + ' việc riêng' : '') + (d.work.length ? ', ' + d.work.length + ' việc công ty' : '');
@@ -67,13 +71,13 @@
     $('time').style.setProperty('--n', n); $('time').classList.toggle('is-week', n > 1);
     $('title').textContent = n > 1 ? short(ymd(at)) + ' – ' + short(end) + '/' + end.slice(0, 4) : vn(pick);
     $('heads').innerHTML = list.map(d => '<button type="button" class="lc-head' + (d.day === today ? ' is-today' : '') + (d.holiday || week(d.day) === 'Chủ nhật' ? ' is-red' : '') + '" data-day="' + d.day + '" aria-pressed="' + (d.day === pick) + '" aria-label="' + esc(week(d.day) + ' ' + vn(d.day) + ', âm lịch ' + lunar(d.lunar) + (d.holiday ? ', ' + d.holiday : '')) + '"><span>' + ['CN', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'][(num(d.day) + 4) % 7] + '</span><b>' + +d.day.slice(8) + '</b><small>' + lunar(d.lunar) + '</small>' + (d.items.some(x => x.cake) ? '<i data-lucide="cake"></i>' : '') + (d.holiday ? '<em>' + esc(d.holiday) + '</em>' : '') + '</button>').join('');
-    $('all').innerHTML = '<div class="lc-bars">' + bars(list.map(d => ({...d, items: d.items.filter(x => !x.time || x.end)}))).map(barHtml).join('') + '</div>';
-    $('cols').innerHTML = list.map(d => '<div class="lc-col' + (d.day === today ? ' is-today' : '') + (week(d.day) === 'Chủ nhật' ? ' is-sun' : '') + '" data-day="' + d.day + '">' + slots(d.items).map(slotHtml).join('') + (d.day === today ? '<div class="lc-now" style="top:' + nowMin() * H / 60 + 'px"></div>' : '') + '</div>').join('');
+    $('all').innerHTML = '<div class="lc-bars">' + lay(list.map(d => ({...d, items: d.items.filter(x => !x.time || x.end)}))).map(barHtml).join('') + '</div>';
+    $('cols').innerHTML = list.map(d => '<div class="lc-col' + (d.day === today ? ' is-today' : '') + (week(d.day) === 'Chủ nhật' ? ' is-sun' : '') + '" data-day="' + d.day + '">' + slots(d.items).map(s => slotHtml(s, d.day)).join('') + (d.day === today ? '<div class="lc-now" style="top:' + nowMin() * H / 60 + 'px"></div>' : '') + '</div>').join('');
   }
-  function slotHtml({x, from, to, col, cols}) {
+  function slotHtml({x, from, to, col, cols}, day) {
     const own = x.kind === 'own', tall = (to - from) * H / 60, low = tall < 38, time = '<small>' + (low ? x.time : hours(x)) + '</small>', name = esc(x.title);
-    const at = ' style="top:' + from * H / 60 + 'px;height:' + Math.max(20, tall) + 'px;left:' + col / cols * 100 + '%;width:calc(' + 100 / cols + '% - 3px)' + (own ? ';--dot:' + tone(x.color) + ';color:' + getContrastTextColor(tone(x.color), .55) : '') + '" title="' + esc(hours(x) + ' ' + x.title + (x.place ? ', ' + x.place : '')) + '"', cls = 'lc-ev lc-slot is-' + x.kind + (low ? ' is-low' : '');
-    const inner = '<b>' + name + '</b>' + time;
+    const at = ' style="top:' + from * H / 60 + 'px;height:' + Math.max(20, tall) + 'px;left:' + col / cols * 100 + '%;width:calc(' + 100 / cols + '% - 3px)' + (own ? ';--dot:' + tone(x.color) + ';color:' + getContrastTextColor(tone(x.color), .55) : '') + '" title="' + esc(hours(x) + ' ' + x.title + (x.place ? ', ' + x.place : '')) + '"', cls = 'lc-ev lc-slot is-' + x.kind + (low ? ' is-low' : '') + (day < today ? ' is-past' : '') + (x.done ? ' is-done' : '');
+    const inner = '<b>' + (own ? tick(x, day) : '') + name + '</b>' + time;
     return own ? '<button type="button" tabindex="-1" class="' + cls + '"' + at + ' data-edit="' + x.id + '"><i data-edge="start"></i>' + inner + '<i data-edge="end"></i></button>' : '<span class="' + cls + '"' + at + ' data-href="/ktd/' + x.href + '">' + inner + '</span>';
   }
   setInterval(() => { const line = root.querySelector('.lc-now'); if (line) line.style.top = nowMin() * H / 60 + 'px'; }, 60e3);
@@ -90,8 +94,8 @@
     const [d] = days(pick, pick), wait = num(pick) - num(today);
     $('day').innerHTML = '<div class="lc-date">' + week(pick) + ', ' + vn(pick) + '</div><p class="kt-mute">Âm lịch ' + lunar(d.lunar) + ' năm ' + canChi(d.lunar.y) + (wait ? ', ' + (wait > 0 ? 'còn ' + wait + ' ngày' : Math.abs(wait) + ' ngày trước') : ', hôm nay') + (d.holiday ? '. ' + esc(d.holiday) : '') + '</p>' +
       '<ul class="lc-list">' + (d.items.map(row).join('') || '<li><p class="kt-mute lc-row" style="--dot:transparent">Chưa có việc riêng.</p></li>') + '</ul><button type="button" class="kt-chip" data-new>' + icon('plus') + 'Thêm vào ngày này</button>' +
-      (hide.has('work') ? '' : '<h3>Lịch công việc' + (d.work.length ? ' (' + d.work.length + ')' : '') + ', chỉ xem</h3>' + (workError ? '<p class="kt-mute">Chưa lấy được lịch công việc: ' + esc(workError) + '</p>' : '<ul class="lc-list">' + (d.work.map(t => '<li><div class="lc-row"' + dot(t.color) + '>' + esc(t.title) + '<small>' + esc([t.cal, t.start === t.end ? '' : vn(t.start).slice(0, 5) + ' đến ' + vn(t.end).slice(0, 5)].filter(Boolean).join(', ')) + '</small></div></li>').join('') || '<li><p class="kt-mute lc-row" style="--dot:transparent">' + (work ? 'Không có việc công ty.' : 'Đang tải…') + '</p></li>') + '</ul>'));
-    $('soon').innerHTML = days(ymd(num(today) + 1), ymd(num(today) + 30)).map(x => ({...x, items: once(x)})).filter(x => x.items.length).slice(0, 12).map(x => '<li><time>' + vn(x.day).slice(0, 5) + '<small>còn ' + (num(x.day) - num(today)) + ' ngày</small></time><div>' + x.items.map(i => '<div class="kt-ev is-' + i.kind + '"' + (i.kind === 'own' ? dot(tone(i.color)) : '') + '><span>' + (i.time ? i.time + ' ' : '') + esc(i.title) + '</span></div>').join('') + '</div></li>').join('') || '<li class="kt-mute" style="display:block">Chưa có gì.</li>';
+      (hide.has('work') ? '' : '<h3>Lịch công việc' + (d.work.length ? ' (' + d.work.length + ')' : '') + ', chỉ xem</h3>' + (workError ? '<p class="kt-mute">Chưa lấy được lịch công việc: ' + esc(workError) + '</p>' : '<ul class="lc-list">' + (d.work.map(t => '<li><div class="lc-row' + (pick < today ? ' is-past' : '') + '"' + dot(t.color) + '>' + esc(t.title) + '<small>' + esc([t.cal, t.start === t.end ? '' : vn(t.start).slice(0, 5) + ' đến ' + vn(t.end).slice(0, 5)].filter(Boolean).join(', ')) + '</small></div></li>').join('') || '<li><p class="kt-mute lc-row" style="--dot:transparent">' + (work ? 'Không có việc công ty.' : 'Đang tải…') + '</p></li>') + '</ul>'));
+    $('soon').innerHTML = days(ymd(num(today) + 1), ymd(num(today) + 30)).map(x => ({...x, items: once(x)})).filter(x => x.items.length).slice(0, 12).map(x => '<li><time>' + vn(x.day).slice(0, 5) + '<small>còn ' + (num(x.day) - num(today)) + ' ngày</small></time><div>' + x.items.map(i => '<div class="kt-ev is-' + i.kind + (i.done ? ' is-done' : '') + '"' + (i.kind === 'own' ? dot(tone(i.color)) : '') + '><span>' + (i.time ? i.time + ' ' : '') + esc(i.title) + '</span></div>').join('') + '</div></li>').join('') || '<li class="kt-mute" style="display:block">Chưa có gì.</li>';
   }
   function render() {
     $('palette').value = kho.data.palette; $('strip').innerHTML = COLOR_PALETTES[kho.data.palette].map(c => '<i style="background:' + c + '"></i>').join('');
@@ -134,7 +138,8 @@
     if (event.target === box) { if (down) box.close(); return; }
     const b = event.target.closest('button'), d = b?.dataset; if (!b) return;
     if (dropped) return;
-    if (menu?.contains(b)) unmenu();
+    const mark = event.target.closest('[data-tick]'), inMenu = menu?.contains(b); if (inMenu) unmenu();
+    if (mark) return check(mark.dataset.id, mark.dataset.tick, b === mark && !inMenu);
     if (d.day) go(d.day);
     else if (d.go === '0') go(today, true);
     else if (d.mode) look(d.mode);
@@ -159,6 +164,13 @@
   kho.onchange = () => { if (today !== day()) today = day(); render(); };
   let wait; addEventListener('resize', () => { clearTimeout(wait); wait = setTimeout(grid, 150); });
 
+  // Đánh dấu xong / bỏ dấu 1 việc: vẽ ngay rồi mới lưu
+  function check(id, day, focus) {
+    const e = kho.data.events.find(x => x.id === id), had = e.done || [], on = e.rep ? !had.includes(day) : !had.length;
+    e.done = on ? [...had, day] : e.rep ? had.filter(d => d !== day) : []; render(); send({tick: {id, day, on}});
+    if (focus) $('day').querySelector('[data-tick][data-id="' + id + '"]')?.focus({preventScroll: true});
+  }
+
   // Đổi ngày 1 việc: vẽ ngay rồi mới lưu; at = ngày vừa thả vào (việc lặp thì là lần đó, không phải ngày gốc)
   function shift(e, next, at) {
     kho.data.events = kho.data.events.map(x => x.id === e.id ? next : x); pick = at; render();
@@ -178,10 +190,10 @@
     const x = event.clientX || r.left + 20, y = event.clientY || r.top + 20, c = inGrid && document.elementsFromPoint(x, y).find(n => n.matches('.lc-cell')), on = inGrid && mode !== 'm' ? spot(x, y) : {day: c?.dataset.day, min: null};
     if (on.day && on.day !== pick) choose(on.day);
     const e = own && kho.data.events.find(v => v.id === own.dataset.edit), other = !own && [...root.querySelectorAll('.lc-month span[data-href]')].find(s => { const b = s.getBoundingClientRect(); return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom; });
-    const item = (attr, name, pic, cls = '') => '<button type="button" role="menuitem" ' + attr + cls + '>' + icon(pic) + name + '</button>', at = vn(pick).slice(0, 5);   // data-lucide="copy" data-lucide="repeat" data-lucide="arrow-right" data-lucide="pencil" data-lucide="external-link" data-lucide="trash-2" data-lucide="calendar-days"
+    const item = (attr, name, pic, cls = '') => '<button type="button" role="menuitem" ' + attr + cls + '>' + icon(pic) + name + '</button>', at = vn(pick).slice(0, 5);   // data-lucide="check" data-lucide="copy" data-lucide="repeat" data-lucide="arrow-right" data-lucide="pencil" data-lucide="external-link" data-lucide="trash-2" data-lucide="calendar-days"
     menu = document.createElement('div'); menu.className = 'lc-menu'; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', 'Thao tác nhanh');
     menu.innerHTML = '<p>' + (e ? esc(e.title) : other ? esc(other.querySelector('b')?.textContent || other.textContent) : week(pick) + ', ' + at) + '</p>' +
-      (e ? item('data-edit="' + e.id + '"', 'Sửa', 'pencil') + item('data-id="' + e.id + '" data-shift="1"', 'Dời sang hôm sau', 'arrow-right') + item('data-id="' + e.id + '" data-shift="7"', 'Dời sang tuần sau', 'arrow-right') + item('data-copy="' + e.id + '"', 'Nhân đôi', 'copy') + '<div class="lc-paint" role="group" aria-label="Màu">' + swatches((i, at) => '<button type="button" role="menuitemradio" aria-checked="' + (i === e.color) + '" data-id="' + e.id + '" data-paint="' + i + '" ' + at + '></button>') + '</div>' + item('data-del="' + e.id + '"', 'Xoá', 'trash-2', ' class="is-del"') + '<hr>' : '') +
+      (e ? item('data-id="' + e.id + '" data-tick="' + pick + '"', (e.rep ? e.done?.includes(pick) : e.done?.length) ? 'Bỏ đánh dấu xong' : 'Đánh dấu xong', 'check') + item('data-edit="' + e.id + '"', 'Sửa', 'pencil') + item('data-id="' + e.id + '" data-shift="1"', 'Dời sang hôm sau', 'arrow-right') + item('data-id="' + e.id + '" data-shift="7"', 'Dời sang tuần sau', 'arrow-right') + item('data-copy="' + e.id + '"', 'Nhân đôi', 'copy') + '<div class="lc-paint" role="group" aria-label="Màu">' + swatches((i, at) => '<button type="button" role="menuitemradio" aria-checked="' + (i === e.color) + '" data-id="' + e.id + '" data-paint="' + i + '" ' + at + '></button>') + '</div>' + item('data-del="' + e.id + '"', 'Xoá', 'trash-2', ' class="is-del"') + '<hr>' : '') +
       (other ? '<a role="menuitem" href="' + other.dataset.href + '">' + icon('external-link') + PAGE[other.dataset.href.split('#')[0]] + '</a><hr>' : '') +
       item('data-new=""' + (on.min === null ? '' : ' data-at="' + hm(on.min) + '"'), 'Thêm việc ' + (on.min === null ? 'ngày ' : hm(on.min) + ' ngày ') + at, 'plus') + (e || other ? '' : item('data-new="w"', 'Thêm việc hằng tuần', 'repeat') + item('data-new="y"', 'Thêm việc hằng năm', 'repeat') + '<hr>' + item('data-go="0"', 'Về hôm nay', 'calendar-days'));
     root.append(menu);
@@ -207,7 +219,7 @@
   function track() { const c = document.elementsFromPoint(drag.x, drag.y).find(n => n.matches('.lc-cell')); if (c && c.dataset.day !== drag.at) { drag.at = c.dataset.day; paint(); } }
   function stop() { clearInterval(drag?.timer); drag = null; paint(); }
   g.addEventListener('pointerdown', event => {
-    if (event.button || event.pointerType === 'touch') return;   // điện thoại: vuốt là cuộn, đổi ngày trong bảng sửa
+    if (event.button || event.pointerType === 'touch' || event.target.closest('[data-tick]')) return;   // điện thoại: vuốt là cuộn, đổi ngày trong bảng sửa
     const b = event.target.closest('[data-edit]'), edge = event.target.dataset.edge, c = document.elementsFromPoint(event.clientX, event.clientY).find(n => n.matches('.lc-cell'));
     const kind = !c ? '' : !b ? (off.has('span') ? '' : 'new') : edge && !off.has('span') ? edge : off.has('move') ? '' : 'move';
     if (kind) drag = {kind, e: b && kho.data.events.find(e => e.id === b.dataset.edit), start: c.dataset.day, at: c.dataset.day, x: event.clientX, y: event.clientY, on: false};
@@ -257,7 +269,7 @@
   }
   function drop() { clearInterval(hold?.timer); hold = null; ghost(); }
   $('time').addEventListener('pointerdown', event => {
-    if (event.button || event.pointerType === 'touch') return;
+    if (event.button || event.pointerType === 'touch' || event.target.closest('[data-tick]')) return;
     const b = event.target.closest('[data-edit]'), edge = event.target.dataset.edge, inHours = $('cols').contains(event.target), slot = b?.matches('.lc-slot');
     const kind = b ? (edge && slot && !off.has('span') ? edge : off.has('move') ? '' : 'move') : inHours && !off.has('span') ? 'new' : ''; if (!kind) return;
     const e = b && kho.data.events.find(v => v.id === b.dataset.edit), p = spot(event.clientX, event.clientY), s = slot && slots([e])[0], from = s ? s.from : kind === 'new' ? p.min : 0;

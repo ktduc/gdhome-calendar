@@ -17,7 +17,7 @@ const dm = d => d.slice(8, 10) + '/' + d.slice(5, 7), plus = (day, n) => new Dat
 function digest(src, todos, day, today = day) {
   const [d] = collect({...src, holiday: getVnHolidayInfo}, day, day), week = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'][new Date(day + 'T00:00:00Z').getUTCDay()];
   const note = text => cut(text, 500) ? '\n    <i>' + esc(cut(text, 500)) + '</i>' : '', part = (name, rows) => rows.length ? '\n\n<b>' + name + ' (' + rows.length + ')</b>\n' + rows.join('\n') : '';
-  const own = d.items.map(x => '• ' + (x.time ? '<b>' + x.time + (x.till ? '–' + x.till : '') + '</b> ' : '') + esc(x.title) + (x.end ? ', đến ' + dm(x.end) : '') + (x.place ? ' (' + esc(x.place) + ')' : '') + note(x.note));
+  const own = d.items.filter(x => !x.done).map(x => '• ' + (x.time ? '<b>' + x.time + (x.till ? '–' + x.till : '') + '</b> ' : '') + esc(x.title) + (x.end ? ', đến ' + dm(x.end) : '') + (x.place ? ' (' + esc(x.place) + ')' : '') + note(x.note));
   const work = d.work.map(t => '• ' + esc(t.title) + (t.cal ? ' (' + esc(t.cal) + ')' : '') + (t.end > day ? ', đến ' + dm(t.end) : t.end !== t.start ? ', <b>ngày cuối</b>' : '') + note(t.note));
   const onDay = new Set(d.items.map(x => x.id)), open = (todos || []).filter(t => !t.done && !t.deleted && !onDay.has(String(t.id).replace(/[^a-z0-9]/g, '').slice(0, 18))).sort((a, b) => !!b.star - !!a.star || (a.order || 0) - (b.order || 0));   // việc đã kéo vào lịch hôm đó thì không kể 2 lần
   const todo = open.map(t => (t.star ? '★ ' : '• ') + esc(cut(t.title, 255)) + (t.due ? t.due < today ? ', <b>quá hạn ' + dm(t.due) + '</b>' : ', hạn ' + dm(t.due) : ''));
