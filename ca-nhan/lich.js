@@ -90,6 +90,12 @@
     render(); if (month) return show(pick, true);
     $('hours').scrollTop = Math.min(420, ...[...root.querySelectorAll('.lc-slot')].map(s => s.offsetTop / H * 60)) * H / 60 - 14;
   }
+  // Phím tắt M, W, D; tính theo vị trí phím nên bộ gõ tiếng Việt không ảnh hưởng. Đang gõ chữ hoặc đang mở bảng thì thôi
+  addEventListener('keydown', event => {
+    const to = {KeyM: 'm', KeyW: 'w', KeyD: 'd'}[event.code];
+    if (!to || to === mode || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || event.repeat || drag || hold || document.querySelector('dialog[open]') || event.target.closest?.('input:not([type=checkbox]),textarea,select,[contenteditable]')) return;
+    unmenu(); look(to);
+  });
   function side() {
     const [d] = days(pick, pick), wait = num(pick) - num(today);
     $('day').innerHTML = '<div class="lc-date">' + week(pick) + ', ' + vn(pick) + '</div><p class="kt-mute">Âm lịch ' + lunar(d.lunar) + ' năm ' + canChi(d.lunar.y) + (wait ? ', ' + (wait > 0 ? 'còn ' + wait + ' ngày' : Math.abs(wait) + ' ngày trước') : ', hôm nay') + (d.holiday ? '. ' + esc(d.holiday) : '') + '</p>' +

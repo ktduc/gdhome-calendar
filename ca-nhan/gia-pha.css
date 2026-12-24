@@ -19,7 +19,7 @@
 @media(max-width:1340px) and (min-width:861px){.kt .gp-filter .gp-q{width:128px}.kt .gp-filter .gp-sort{width:176px}}
 .gp-mode[hidden]{display:none!important}
 .gp-fields input[name=name]{text-transform:uppercase}
-.gp-mode{display:flex;padding:2px;border-radius:12px;background:var(--soft)}
+.gp-mode{display:flex;gap:2px;padding:2px;border-radius:12px;background:var(--soft)}
 .gp-mode button{min-height:44px;padding:0 14px;border:0;border-radius:10px;background:none;color:var(--accent);font:600 14px var(--gd-font);cursor:pointer;white-space:nowrap}
 .gp-mode button[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
 .gp-clear{border:0;padding:0 6px;background:none;cursor:pointer;text-decoration:underline}
@@ -63,7 +63,14 @@
 .gp-table .gp-home th{position:static;padding:14px 16px 6px;background:none;font-size:14.5px;white-space:normal;border-bottom:1px solid var(--line)}
 .gp-home span{margin-left:8px;color:var(--mute);font-weight:400}
 #gp-stage .gp-sum{width:100%;font-size:16px}
-.kt .gp-give input[data-money]{width:96px;min-height:44px;margin:0;text-align:right}
+/* nút mệnh giá: màu theo tờ tiền thật nên không theo tông màu trang */
+.gp-notes{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;width:212px;margin:4px 0}
+.gp-table .gp-notes button{min-height:34px;border-radius:6px;background:var(--note);color:#fff;font:700 13.5px var(--gd-font);text-align:center}
+.gp-notes [data-note="50"]{--note:#b03a6e}.gp-notes [data-note="100"]{--note:#2f7a4a}.gp-notes [data-note="200"]{--note:#a94f2b}.gp-notes [data-note="500"]{--note:#1c6c9c}
+.gp-notes button:hover{filter:brightness(1.12)}.gp-notes button[aria-pressed=true]{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--note)}
+.gp-notes:has([aria-pressed=true]) [aria-pressed=false]{opacity:.45}
+.gp-table .gp-part th{padding-top:22px;color:var(--accent);font-size:17px;border-bottom:0}
+.kt .gp-give input[data-money]{width:212px;min-height:44px;margin:0;text-align:right}
 .kt .gp-give label{display:grid;place-items:center;width:44px;height:44px;margin:0;cursor:pointer}.gp-give [type=checkbox]{width:22px;height:22px;margin:0;accent-color:var(--accent);cursor:pointer}
 .gp-lixi td.gp-give{cursor:auto}.gp-lixi{max-width:1100px}.gp-lixi tbody:not(:last-child):after{display:none}.gp-lixi thead th{height:40px}
 #gp-adv.is-shut,#gp-filter :is(#gp-more,#gp-pick,.gp-sort)[hidden],#gp-roots[hidden]{display:none!important}
@@ -153,7 +160,7 @@ html[data-theme=dark] .gp-gen span{color:var(--ink)}
   .gp-adv{order:2}
   .kt .gp-filter .gp-extra{display:none;order:1}
   .gp-filter.is-open .gp-extra{display:flex}
-  .gp-table.gp-lixi :is(th,td):nth-child(n+5){display:table-cell;width:1%;padding:4px}.gp-lixi td:nth-child(2){padding:4px}.kt .gp-give input[data-money]{width:72px}
+  .gp-table.gp-lixi :is(th,td):nth-child(n+5){display:table-cell;width:1%;padding:4px}.gp-lixi td:nth-child(2){padding:4px}.gp-notes{width:164px}.gp-table .gp-notes button{min-height:44px;font-size:13px}.kt .gp-give input[data-money]{width:164px}
   .kt .gp-li{padding:10px 12px}.kt .gp-li label{width:100%}.kt .gp-li select{flex:1;width:0}
   .gp-pair{flex-direction:column;align-items:stretch;padding:8px 12px}
   .gp-acts,.gp-near{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-12px}
