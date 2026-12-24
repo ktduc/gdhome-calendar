@@ -1099,6 +1099,12 @@ if (require.main === module) {
   server.listen(PORT,'0.0.0.0',() => {
     console.log('GD HOME Tools đang nghe tại cổng',PORT);
     connectStore();
+    // Render gói miễn phí cho web ngủ sau 15 phút không ai gọi vào. Lịch 5 phút của GitHub (keep-awake.yml) giờ chỉ chạy vài lần/ngày,
+    // nên web tự gọi địa chỉ công khai của mình; GitHub chỉ còn là dự phòng khi web đã lỡ ngủ. 1 web thức cả tháng = 744/750 giờ miễn phí.
+    const home=process.env.RENDER_EXTERNAL_URL;
+    if(home) setInterval(() => fetch(new URL('/api/health',home),{signal:AbortSignal.timeout(30000)})
+      .then(res => { if(!res.ok) console.error('[GIU THUC] HTTP',res.status); return res.arrayBuffer(); })
+      .catch(error => console.error('[GIU THUC]',error.message)),5*60000).unref();
   });
 }
 
