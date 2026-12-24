@@ -37,7 +37,7 @@ html[data-theme=dark] .kt{--accent:var(--gd-tone-accent);--on-accent:#1c1d20;--c
 .kt-ev:before{content:"";flex:none;width:9px;height:9px;border-radius:50%;background:var(--dot,var(--accent))}
 a.kt-ev:hover b{text-decoration:underline}
 .kt-ev b{font-weight:600}
-.kt-ev.is-care{--dot:var(--kt-care)}.kt-ev.is-gio{--dot:var(--kt-gio)}.kt-ev.is-sn{--dot:var(--kt-sn)}
+.kt-ev.is-care{--dot:var(--kt-care)}.kt-ev.is-gio{--dot:var(--kt-gio)}.kt-ev.is-sn{--dot:var(--kt-sn)}.kt-ev.is-cg{--dot:var(--red)}
 /* thẻ, chữ phụ, nhãn */
 .kt-card{display:block;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
 .kt-mute,.kt small{color:var(--mute);font-size:14px;line-height:1.45}

@@ -16,8 +16,34 @@
     if (e.rep === 'y') return day.slice(5, 7) === e.date.slice(5, 7) && at === Math.min(d, lastDay(day));
     const l = lunarOf(e.date); return lunarHit(l.d, l.m, now, next);
   }
-  // src = {lich, mebau, nuoicon, giapha, work, holiday(ngày)}; thiếu nguồn nào thì bỏ qua nguồn đó
-  // -> [{day, lunar, holiday, items: [{kind: own | care | gio | sn, id, title, time, place, note}], work: [{title, cal, color, start, end}]}]
+  // Lễ Công giáo theo lịch phụng vụ dùng ở Việt Nam -> Map(ngày -> [{name, big: lễ trọng hoặc Tam nhật Thánh}])
+  const FEASTS = {'01-01': '!Đức Maria, Mẹ Thiên Chúa', '02-02': '*Dâng Chúa Giêsu trong đền thánh', '02-22': 'Lập tông tòa thánh Phêrô', '04-25': 'Thánh Máccô', '05-03': 'Thánh Philípphê và Giacôbê', '05-14': 'Thánh Mátthia', '05-31': 'Đức Mẹ thăm viếng bà Êlisabét', '06-24': '!Sinh nhật thánh Gioan Tẩy Giả', '06-29': '!Thánh Phêrô và Phaolô', '01-25': 'Thánh Phaolô trở lại', '07-03': 'Thánh Tôma', '07-22': 'Thánh Maria Mađalêna', '07-25': 'Thánh Giacôbê', '08-06': '*Chúa Hiển Dung', '08-10': 'Thánh Lôrensô', '08-15': '!Đức Mẹ Hồn Xác Lên Trời', '08-24': 'Thánh Batôlômêô', '09-08': 'Sinh nhật Đức Mẹ', '09-14': '*Suy tôn Thánh Giá', '09-21': 'Thánh Mátthêu', '09-29': 'Các Tổng lãnh Thiên thần', '10-01': 'Thánh Têrêsa Hài Đồng Giêsu', '10-18': 'Thánh Luca', '10-28': 'Thánh Simon và Giuđa', '11-01': '!Các Thánh Nam Nữ', '11-02': '*Cầu cho các tín hữu đã qua đời', '11-09': '*Cung hiến đền thờ Latêranô', '11-30': 'Thánh Anrê', '12-03': 'Thánh Phanxicô Xaviê', '12-25': '!Chúa Giáng Sinh', '12-26': 'Thánh Têphanô', '12-27': 'Thánh Gioan Tông đồ', '12-28': 'Các Thánh Anh Hài'};
+  const churchYears = new Map();
+  function church(year) {
+    if (churchYears.has(year)) return churchYears.get(year);
+    // Phục Sinh theo lịch Gregory (công thức Meeus/Jones/Butcher)
+    const a = year % 19, b = Math.floor(year / 100), c = year % 100, h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30, l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - c % 4) % 7, k = h + l - 7 * Math.floor((a + 11 * h + 22 * l) / 451) + 114;
+    const at = md => num(year + '-' + md), sun = n => (n + 4) % 7 === 0, after = n => { while (!sun(n)) n++; return n; }, easter = num(year + '-' + String(Math.floor(k / 31)).padStart(2, '0') + '-' + String(k % 31 + 1).padStart(2, '0')), out = new Map();
+    const put = (n, name, big = false) => { const day = ymd(n); out.set(day, [...(out.get(day) || []), {name, big}]); };
+    const epiphany = after(at('01-02')), advent = after(at('11-27')), joseph = at('03-19'), angel = at('03-25'), mary = at('12-08'), john = at('06-24');
+    put(epiphany, 'Chúa Hiển Linh', true); put(epiphany > at('01-06') ? epiphany + 1 : epiphany + 7, 'Chúa Giêsu chịu phép rửa');
+    // Thăng Thiên: giáo phận Hà Nội giữ Thứ Năm, TP HCM dời sang Chúa nhật (thành 42)
+    for (const [n, name, big] of [[-46, 'Thứ Tư Lễ Tro'], [-7, 'Chúa nhật Lễ Lá', 1], [-3, 'Thứ Năm Tuần Thánh', 1], [-2, 'Thứ Sáu Tuần Thánh', 1], [-1, 'Thứ Bảy Tuần Thánh', 1], [0, 'Chúa Phục Sinh', 1], [7, 'Lòng Chúa Thương Xót'], [39, 'Chúa Thăng Thiên', 1], [49, 'Chúa Thánh Thần Hiện Xuống', 1], [56, 'Chúa Ba Ngôi', 1], [63, 'Mình Máu Thánh Chúa', 1], [68, 'Thánh Tâm Chúa Giêsu', 1]]) put(easter + n, name, !!big);
+    // Lễ trọng trùng Chúa nhật Mùa Chay, Mùa Vọng thì dời sang thứ Hai; trùng Tuần Thánh thì thánh Giuse lên thứ Bảy trước Lễ Lá, Truyền Tin xuống sau tuần Bát nhật
+    put(joseph >= easter - 7 && joseph <= easter ? easter - 8 : sun(joseph) ? joseph + 1 : joseph, 'Thánh Giuse', true);
+    put(angel >= easter - 7 && angel <= easter + 7 ? easter + 8 : sun(angel) ? angel + 1 : angel, 'Truyền Tin', true);
+    put(sun(mary) ? mary + 1 : mary, 'Đức Mẹ Vô Nhiễm Nguyên Tội', true);
+    put(after(at('10-01')), 'Đức Mẹ Mân Côi', true); put(advent - 14, 'Các Thánh Tử Đạo Việt Nam', true); put(advent - 7, 'Chúa Kitô Vua', true); put(advent, 'Chúa nhật I Mùa Vọng');
+    put(sun(at('12-25')) ? at('12-30') : after(at('12-26')), 'Thánh Gia Thất');
+    // Lễ kính các thánh nhường Chúa nhật, Lễ Tro, Tuần Thánh và tuần Bát nhật Phục Sinh; * = vẫn giữ khi trùng Chúa nhật
+    for (const [md, text] of Object.entries(FEASTS)) {
+      const big = text[0] === '!', keep = big || text[0] === '*', n = md === '06-24' && john === easter + 68 ? john - 1 : at(md);
+      if (keep || !sun(n) && n !== easter - 46 && !(n >= easter - 7 && n <= easter + 7) && !out.get(ymd(n))?.some(x => x.big)) put(n, text.replace(/^[!*]/, ''), big);
+    }
+    churchYears.set(year, out); return out;
+  }
+  // src = {lich, mebau, nuoicon, giapha, work, holiday(ngày), church: có lấy lễ Công giáo}; thiếu nguồn nào thì bỏ qua nguồn đó
+  // -> [{day, lunar, holiday, items: [{kind: own | care | gio | sn | cg, id, title, time, place, note}], work: [{title, cal, color, start, end}]}]
   function collect(src, from, to) {
     const due = src.mebau?.due || '', kids = src.nuoicon ? (src.nuoicon.kids.length ? src.nuoicon.kids : due ? [{id: 'be1a', name: '', birth: '', due: ''}] : []) : [], care = [];
     for (const kid of kids) {
@@ -35,7 +61,7 @@
     const tasks = (src.work?.tasks || []).filter(t => t.startDate && !hidden.has(t.calendarId)).map(t => ({title: t.title || 'Việc', note: t.note || '', cal: cals.get(t.calendarId)?.name || '', color: t.color || cals.get(t.calendarId)?.color || '', start: t.startDate, end: t.endDate || t.startDate}));
     const out = [];
     for (let n = num(from); n <= num(to); n++) {
-      const day = ymd(n), lunar = lunarOf(day), next = () => lunarOf(ymd(n + 1)), items = [];
+      const day = ymd(n), lunar = lunarOf(day), next = () => lunarOf(ymd(n + 1)), items = src.church ? (church(+day.slice(0, 4)).get(day) || []).map(x => ({kind: 'cg', title: x.name, big: x.big, time: '', place: '', note: x.big ? 'Lễ trọng' : ''})) : [];
       for (const e of src.lich?.events || []) if (falls(e, day, lunar, next)) items.push({kind: 'own', id: e.id, title: e.title, color: e.color, till: e.till, time: e.date === day || e.rep ? e.time : '', place: e.place, note: e.note, date: e.date, end: e.end, done: e.rep ? !!e.done?.includes(day) : !!e.done?.length, first: !e.end || day === e.date || day === from});
       for (const c of care) if (c.birth ? day > c.birth && falls({rep: 'y', date: c.birth}, day) : c.day === day) items.push({kind: 'care', title: c.title, cake: !!c.birth, time: c.time || '', place: c.place || '', note: c.note || '', href: c.href});
       for (const {p, died, at} of gio) if (died ? day > died && falls({rep: 'y', date: died}, day) : lunarHit(at[0], at[1], lunar, next)) items.push({kind: 'gio', title: 'Giỗ ' + p.name + ' (' + (died ? 'mất ' : '') + at.join('/') + ' âm)', short: 'Giỗ ' + p.name + ' (' + at.join('/') + ' âm)', time: '', place: '', note: '', href: 'gia-pha'});
@@ -77,6 +103,6 @@
     }
     close(); return out;
   }
-  const api = {collect, weekNo, bars, falls, slots, mins};
+  const api = {collect, church, weekNo, bars, falls, slots, mins};
   if (node) module.exports = api; else window.GDHomeLich = api;
 })();

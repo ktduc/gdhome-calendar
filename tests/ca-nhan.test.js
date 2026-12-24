@@ -317,6 +317,17 @@ test('Nuôi con và lịch: lưu từng thay đổi, lọc dữ liệu lạ', as
 
 test('Lịch: số tuần trong năm', () => assert.deepEqual(['2026-01-01', '2026-12-27', '2026-12-28', '2027-01-03', '2027-01-04', '2024-12-30'].map(weekNo), [1, 52, 53, 53, 1, 1]));
 
+// đối chiếu lịch phụng vụ Việt Nam (Hà Nội) 2027, 2028 trên gcatholic.org
+test('Lịch: lễ Công giáo đúng ngày, dời đúng luật', () => {
+  const {church} = require('../ca-nhan/lich-tinh.js'), list = (year, big) => [...church(year)].filter(([, x]) => x.some(e => e.big === big)).map(([day]) => day.slice(5)).sort().join(' ');
+  assert.equal(list(2027, true), '01-01 01-03 03-19 03-21 03-25 03-26 03-27 03-28 04-05 05-06 05-16 05-23 05-30 06-04 06-24 06-29 08-15 10-03 11-01 11-14 11-21 12-08 12-25');
+  assert.equal(list(2028, true), '01-01 01-02 03-20 03-25 04-09 04-13 04-14 04-15 04-16 05-25 06-04 06-11 06-18 06-23 06-24 06-29 08-15 10-01 11-01 11-19 11-26 12-08 12-25');
+  assert.equal(list(2027, false), '01-10 01-25 02-02 02-10 02-22 04-04 05-03 05-14 05-31 07-03 07-22 08-06 08-10 08-24 09-08 09-14 09-21 09-29 10-01 10-18 10-28 11-02 11-09 11-28 11-30 12-03 12-26 12-27 12-28');
+  assert.equal(church(2022).get('2022-06-23')[0].name, 'Sinh nhật thánh Gioan Tẩy Giả'); assert.equal(church(2024).get('2024-12-09')[0].name, 'Đức Mẹ Vô Nhiễm Nguyên Tội'); assert.equal(church(2008).get('2008-03-15')[0].name, 'Thánh Giuse');
+  for (const [year, day] of [[2000, '04-23'], [2025, '04-20'], [2026, '04-05'], [2038, '04-25']]) assert.equal(church(year).get(year + '-' + day).find(x => x.big).name, 'Chúa Phục Sinh');
+  assert.deepEqual(collect({church: true}, '2026-12-25', '2026-12-25')[0].items.map(x => [x.kind, x.title, x.big]), [['cg', 'Chúa Giáng Sinh', true]]); assert.deepEqual(collect({}, '2026-12-25', '2026-12-25')[0].items, []);
+});
+
 test('Lịch: gộp việc riêng, giỗ, khám tiêm, lịch công việc; lặp đúng ngày', () => {
   const ev = (id, date, rep, more) => ({id, title: id, date, end: '', time: '', place: '', note: '', rep, ...more});
   const on = (event, from, to) => collect({lich: {events: [event]}}, from, to).filter(d => d.items.length).map(d => d.day);
