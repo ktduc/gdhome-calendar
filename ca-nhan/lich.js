@@ -25,10 +25,12 @@
   const pen = document.createElement('canvas').getContext('2d'), widths = new Map(), LEAST = .74, FONT = '600 12.5px "Roboto Condensed","Arial Narrow",sans-serif', wide = text => { if (!widths.has(text)) { pen.font = FONT; widths.set(text, pen.measureText(text).width + 2); } return widths.get(text); };
   document.fonts.load(FONT, 'AĂỄ').then(() => { widths.clear(); render(); }, () => {});
   const tall = cell => (x, b) => {
-    const full = (x.time && x.kind === 'own' ? x.time + ' ' : '') + x.title; b.text = x.short || full; b.k = 1; if (cell <= 60) return 1;
-    const own = x.kind === 'own', slim = !own && x.kind !== 'care' || x.rep, signs = (own ? 18 : 17) + (own && x.rep ? 17 : 0) + (x.lock ? 17 : 0), has = cell * (b.to - b.from + (slim ? .75 : 1)) - 18, need = () => wide(b.text) + signs;
-    if (need() * LEAST <= has) { b.k = Math.min(1, has / need()); return 1; }
-    b.k = .86; return Math.min(4, Math.max(2, Math.ceil(need() * .86 * 1.15 / has)));
+    const full = (x.time && x.kind === 'own' ? x.time + ' ' : '') + x.title, list = x.short || [full], brief = list.at(-1); b.text = brief; b.k = 1; if (cell <= 60) return 1;
+    const own = x.kind === 'own', slim = !own && x.kind !== 'care' || x.rep, signs = (own ? 18 : 17) + (own && x.rep ? 17 : 0) + (x.lock ? 17 : 0), has = cell * (b.to - b.from + (slim ? .75 : 1)) - 18, need = t => wide(t) + signs, one = t => need(t) * LEAST <= has, rows = t => Math.min(4, Math.max(2, Math.ceil(need(t) * .86 * 1.15 / has)));
+    // ưu tiên đủ họ tên: 1 dòng, rồi 2, 3 dòng (giỗ luôn cố giữ 1 dòng); không đủ chỗ mới viết tắt
+    const roomy = list.find(t => t !== brief && one(t)); b.text = roomy || (x.kind !== 'gio' && list.length > 1 && rows(list.at(-2)) <= 3 ? list.at(-2) : brief);
+    if (one(b.text)) { b.k = Math.min(1, has / need(b.text)); return 1; }
+    b.k = .86; return rows(b.text);
   };
   const lay = (list, cell) => bars(list, tall(cell), cell > 60 ? 2 : 1).map(b => { const day = list[b.from].day, n = b.to - b.from + 1; return {...b, day, past: Math.max(0, Math.min(n, num(today) - num(day))) / n}; });   // past = phần thanh nằm ở ngày đã qua
   function row(x) {
@@ -38,7 +40,7 @@
   }
   function barHtml(b) {
     const x = b.x, own = x.kind === 'own', name = b.work && x.job ? x.job + ': ' + x.title : (x.time ? x.time + ' ' : '') + x.title, rep = own && x.rep, c = own ? tone(x.color) : b.work ? hue('work') || x.color : hue(x.kind), at = ' style="grid-area:' + (b.lane + 1) + '/' + (b.from + 1) + '/auto/' + (b.to + 2) + (b.rows > 1 ? ';grid-row-end:span ' + b.rows : '') + (dot(c) ? ';--dot:' + c + (b.work || (x.kind === 'cg' && !x.big) ? '' : ';color:' + inkOn(c)) : '') + (b.past ? ';--past:' + b.past * 100 + '%' : '') + (b.k < 1 ? ';--k:' + b.k.toFixed(3) : '') + '"', cls = 'lc-ev' + (b.rows > 1 ? ' is-tall' : '') + (b.work && b.job.from === b.from ? ' is-lead' : '') + (b.past ? ' is-past' : '') + (x.done ? ' is-done' : '') + ' is-' + (b.work ? 'work' : x.kind) + (x.big ? ' is-big' : '') + (x.kind === 'cg' && c ? ' is-hue' : '') + (rep ? ' is-fix' : '') + (x.lock ? ' is-lock' : '') + (b.begin ? '' : ' is-cont') + (b.done ? '' : ' is-more');
-    return own ? '<button type="button" tabindex="-1" class="' + cls + '"' + at + ' data-edit="' + x.id + '" title="' + esc(name) + '">' + (b.begin && !rep ? '<i data-edge="start"></i>' : '') + '<span class="lc-fit">' + tick(x, b.day) + mark(x) + esc(b.text) + '</span>' + (b.done && !rep ? '<i data-edge="end"></i>' : '') + '</button>' : '<span class="' + cls + '"' + at + ' title="' + esc(name) + '"' + (x.kind === 'cg' ? '' : ' data-href="' + (b.work ? '/" data-task="' + esc(x.id) : '/ktd/' + x.href) + '"') + '>' + (b.work ? esc(x.title) : '<span class="lc-fit">' + mark(x) + esc(b.text).replace(' âm)', '&nbsp;âm)') + '</span>') + '</span>' +
+    return own ? '<button type="button" tabindex="-1" class="' + cls + '"' + at + ' data-edit="' + x.id + '" title="' + esc(name) + '">' + (b.begin && !rep ? '<i data-edge="start"></i>' : '') + '<span class="lc-fit">' + tick(x, b.day) + mark(x) + esc(b.text) + '</span>' + (b.done && !rep ? '<i data-edge="end"></i>' : '') + '</button>' : '<span class="' + cls + '"' + at + ' title="' + esc(name) + '"' + (x.kind === 'cg' ? '' : ' data-href="' + (b.work ? '/" data-task="' + esc(x.id) : '/ktd/' + x.href) + '"') + '>' + (b.work ? (b.begin ? '<i data-edge="start"></i>' : '') + esc(x.title) + (b.done ? '<i data-edge="end"></i>' : '') : '<span class="lc-fit">' + mark(x) + esc(b.text).replace(' âm)', '&nbsp;âm)') + '</span>') + '</span>' +
       (x.years ? '<span class="lc-years" style="grid-area:' + (b.lane + 1) + '/' + (b.from + 1) + '/span ' + b.rows + '/auto">' + x.years + ' năm</span>' : '');
   }
   // Cụm việc công ty cùng công trình: nền nhạt chung, tên công trình quay dọc ở mép trái. limit = số hàng đang hiện của tuần
@@ -161,8 +163,9 @@
       GDHomeShell.toast('Chưa dời được: ' + error.message); render(); return null;
     }
   }
-  async function shiftTask(e, date) {
-    const t = work.tasks.find(t => String(t.id) === e.id), end = lasts(t, date); choose(date);
+  async function shiftTask(e, date, end = lasts(e.task, date)) {
+    if (date === e.date && end === e.end) return;
+    choose(date);
     if (await kho.did(() => moveTask(e.id, [date, end], [e.date, e.end]))) GDHomeShell.toast(e.title + ': ' + vn(date) + (end > date ? ' đến ' + vn(end) : '') + ', đã lưu vào Lịch công việc.');
   }
   // Việc công ty đang cầm: chỉ khi bật Kéo công việc
@@ -312,7 +315,7 @@
     else if (event.key === 'Escape' || event.key === 'Tab' && !menu.matches('.is-hue')) { event.preventDefault(); unmenu(true); }
   });
 
-  // Kéo chuột: qua ô trống = thêm việc nhiều ngày; mép việc = đổi ngày đầu, cuối; giữa việc = dời sang ngày khác. Việc công ty chỉ dời ngày, khi bật Kéo công việc
+  // Kéo chuột: qua ô trống = thêm việc nhiều ngày; mép việc = đổi ngày đầu, cuối; giữa việc = dời sang ngày khác. Việc công ty cũng vậy, khi bật Kéo công việc
   const tools = () => { for (const k of ['span', 'move', 'work']) { document.querySelector('[data-drag=' + k + ']').setAttribute('aria-pressed', can(k)); root.classList.toggle('can-' + k, can(k)); } };
   const range = () => {
     const {kind, e, start, at} = drag, move = num(at) - num(start), end = e && (e.end || e.date);
@@ -324,7 +327,7 @@
   g.addEventListener('pointerdown', event => {
     if (event.button || event.pointerType === 'touch' || event.target.closest('[data-tick]')) return;   // điện thoại: vuốt là cuộn, đổi ngày trong bảng sửa
     const b = event.target.closest('[data-edit]'), edge = event.target.dataset.edge, c = document.elementsFromPoint(event.clientX, event.clientY).find(n => n.matches('.lc-cell'));
-    const job = task(event.target); if (job && c) { drag = {kind: 'move', e: job, start: c.dataset.day, at: c.dataset.day, x: event.clientX, y: event.clientY, on: false}; return; }
+    const job = task(event.target); if (job && c) { drag = {kind: event.target.dataset.edge || 'move', e: job, start: c.dataset.day, at: c.dataset.day, x: event.clientX, y: event.clientY, on: false}; return; }
     const kind = !c ? '' : !b ? (off.has('span') ? '' : 'new') : edge && !off.has('span') ? edge : off.has('move') ? '' : 'move';
     if (b && kho.data.events.find(e => e.id === b.dataset.edit)?.lock) return;   // việc đang khoá: không kéo được
     if (kind) drag = {kind, e: b && kho.data.events.find(e => e.id === b.dataset.edit), start: c.dataset.day, at: c.dataset.day, x: event.clientX, y: event.clientY, on: false};
@@ -341,7 +344,7 @@
     if (kind === 'new' && a === b) return;   // rê trong 1 ô: coi như bấm chọn ngày
     dropped = true; setTimeout(() => { dropped = false; }, 60);   // bỏ cú bấm đi kèm lúc thả
     if (kind === 'new') { go(a); return open(null, {end: b}); }
-    if (e.task) return a !== e.date && shiftTask(e, a);
+    if (e.task) return kind === 'move' ? a !== e.date && shiftTask(e, a) : shiftTask(e, a, b);
     const next = {...e, date: e.rep ? ymd(num(e.date) + num(at) - num(start)) : a, end: !e.rep && b > a ? b : ''};
     if (next.date !== e.date || next.end !== e.end) shift(e, next, a);
   });
@@ -361,6 +364,9 @@
     if (kind === 'new') return done(hold.i, Math.min(from, min), Math.max(from, min) + 15, day);
     if (kind === 'start') return done(hold.i, Math.min(min, to - 15), to, e.date);
     if (kind === 'end') return done(hold.i, from, Math.max(min, from + 15), e.date);
+    const last = e.end || e.date;   // mép thanh ở hàng Cả ngày: đổi ngày đầu, ngày cuối
+    if (kind === 'first') return {i: p.i, date: p.day < last ? p.day : last, end: p.day < last ? last : e.task ? last : '', time: e.time, till: '', edge: 'từ '};
+    if (kind === 'last') { const end = p.day > e.date ? p.day : e.date; return {i: p.i, date: e.date, end: end > e.date || e.task ? end : '', time: e.time, till: '', edge: 'đến '}; }
     const date = ymd(num(e.date) + num(p.day) - num(day));
     if (e.task) return {i: p.i, date, time: '', till: ''};
     if (e.end) return {i: p.i, date, end: ymd(num(e.end) + num(p.day) - num(day)), time: e.time, till: ''};   // việc nhiều ngày: chỉ dời ngày
@@ -370,7 +376,7 @@
   function ghost() {
     root.querySelector('.lc-ghost')?.remove(); root.classList.toggle('is-drag', !!hold?.on); if (!hold?.on) return;
     const to = landing(), box = document.createElement('div'), color = hold.e?.task ? hue('work') || hold.e.color || '' : hold.e ? tone(hold.e.color) : '', timed = to.from !== undefined;
-    box.className = 'lc-ghost'; box.textContent = timed ? to.time + ' – ' + to.till : vn(to.date).slice(0, 5) + ', cả ngày';
+    box.className = 'lc-ghost'; box.textContent = timed ? to.time + ' – ' + to.till : (to.edge || '') + vn(to.edge === 'đến ' && to.end || to.date).slice(0, 5) + (to.edge ? '' : ', cả ngày');
     box.style.cssText = 'left:' + to.i / span() * 100 + '%;width:' + 100 / span() + '%;top:' + (timed ? to.from * H / 60 + 'px;height:' + (to.to - to.from) * H / 60 : 0) + 'px;' + (timed ? '' : 'bottom:0;') + 'color:' + (color ? inkOn(color) + ';--dot:' + color : 'var(--on-accent)');
     $(timed ? 'cols' : 'all').append(box);
   }
@@ -378,7 +384,7 @@
   $('time').addEventListener('pointerdown', event => {
     if (event.button || event.pointerType === 'touch' || event.target.closest('[data-tick]')) return;
     const b = event.target.closest('[data-edit]'), edge = event.target.dataset.edge, inHours = $('cols').contains(event.target), slot = b?.matches('.lc-slot'), job = task(event.target);
-    const kind = job ? 'move' : b ? (edge && slot && !off.has('span') ? edge : off.has('move') ? '' : 'move') : inHours && !off.has('span') ? 'new' : ''; if (!kind) return;
+    const side = {start: 'first', end: 'last'}[edge], kind = job ? side || 'move' : b ? (edge && !off.has('span') ? (slot ? edge : side) : off.has('move') ? '' : 'move') : inHours && !off.has('span') ? 'new' : ''; if (!kind) return;
     const e = job || b && kho.data.events.find(v => v.id === b.dataset.edit); if (e?.lock) return;
     const p = spot(event.clientX, event.clientY), s = slot && slots([e])[0], from = s ? s.from : kind === 'new' ? p.min : 0;
     hold = {kind, e, day: p.day, i: p.i, from, to: s ? s.to : from + 60, grab: s ? p.min - s.from : 0, x: event.clientX, y: event.clientY, on: false};
@@ -393,8 +399,8 @@
     const {kind, e, day} = hold, {date, time, till, end = ''} = landing(), at = kind === 'move' ? spot(hold.x, hold.y).day : day; drop();
     dropped = true; setTimeout(() => { dropped = false; }, 60);
     if (kind === 'new') { choose(day); return open(null, {date, time, till}); }
-    if (e.task) return date !== e.date && shiftTask(e, date);
-    if (date !== e.date || time !== e.time || till !== e.till) shift(e, {...e, date, time, till, end}, at);
+    if (e.task) return kind === 'move' ? date !== e.date && shiftTask(e, date) : shiftTask(e, date, end);
+    if (date !== e.date || end !== (e.end || '') || time !== e.time || till !== e.till) shift(e, {...e, date, time, till, end}, at);
   });
   addEventListener('pointercancel', drop);
   addEventListener('keydown', event => { if (event.key === 'Escape' && hold) drop(); });

@@ -69,7 +69,7 @@ a.kt-ev:hover b{text-decoration:underline}
 .kt-seg button[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
 /* ô thao tác của trang: ở menu trái (máy tính), nằm trong trang (điện thoại) */
 .kt-tool,.kt.kt-tool{font-size:14px;line-height:1.45}
-.shell-sidebar .kt-tool{background:var(--card)}
+.shell-sidebar .kt-tool{background:var(--gd-menu-bg)}
 .shell-sidebar .is-shut{display:none!important}
 .kt-tool h3{margin:8px 0 2px;font-size:13.5px}.kt-tool h3:first-child{margin-top:0}
 .kt-tool .kt-mute{font-size:13px}
