@@ -64,7 +64,7 @@ window.GDHomeShell = (() => {
   // Không đảo màu: đọc mọi quy tắc CSS của trang rồi sinh bản đã chỉnh (#gd-dark-sheet); màu nhấn nền và ảnh giữ nguyên.
   const THEME_KEY = 'gdhome_theme', TONE_KEY = 'gdhome_tone', LIGHT_KEY = 'gdhome_light';
   const hexRgb = h => { h = h.slice(1); if (h.length < 6) h = [...h].map(c => c + c).join(''); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)).concat(h.length === 8 ? parseInt(h.slice(6, 8), 16) / 255 : 1); };
-  function darkColor(css, role, level = 0) {
+  function darkColor(css, role, level = 0, base = false) {
     const rgba = css[0] === '#' ? hexRgb(css) : css === 'white' ? [255, 255, 255, 1] : css === 'black' ? [0, 0, 0, 1] : css.match(/[\d.]+%?/g).map((v, i) => i === 3 && v.endsWith('%') ? parseFloat(v) / 100 : parseFloat(v));
     const [r, g, b] = rgba.map((v, i) => i < 3 ? v / 255 : v), a = rgba[3] ?? 1;
     const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
@@ -76,9 +76,10 @@ window.GDHomeShell = (() => {
       if ((role === 'bg' || role === 'line') && l > 0.62) L = l * (1 - 0.16 * k); else return css;
     } else {             // tối: kéo càng về 0 nền càng sâu
       const t = level / 50;
-      if (role === 'bg' && l > 0.62) { L = 0.08 + 0.09 * t + (1 - l) * 0.45; s *= 0.55; }
-      else if (role === 'line' && l > 0.62) { L = 0.2 + 0.08 * t + (1 - l) * 0.35; s *= 0.5; }
-      else if (role === 'text' && l < 0.5) { L = 0.9 - l * 0.5; s *= 0.7; }
+      // nền trang, thanh bên (base) sâu nhất; thẻ, ô nhập, bảng nổi lên 1 bậc, xám than như mục KTD; màu nhạt chỉ còn ánh nhẹ
+      if (role === 'bg' && l > 0.62) { L = (base ? 0.08 + 0.09 * t : 0.158 + 0.06 * t) + (1 - l) * 0.45; if (base) s *= 0.55; else if (d < 0.03) { h = 230; s = 0.06; } else s = Math.min(s * 0.55, d * 2.2); }
+      else if (role === 'line' && l > 0.62) { L = 0.24 + 0.06 * t + (1 - l) * 0.35; s = d < 0.12 ? 0.05 : s * 0.5; if (d < 0.12) h = 230; }
+      else if (role === 'text' && l < 0.62) { L = 0.94 - l * 0.42; s *= 0.8; }
       else return css;
     }
     const out = 'hsl(' + h.toFixed(0) + ' ' + (s * 100).toFixed(0) + '% ' + (L * 100).toFixed(1) + '%';
@@ -86,31 +87,56 @@ window.GDHomeShell = (() => {
   }
   const COLOR_RE = /#[0-9a-f]{3,8}\b|rgba?\([^)]*\)|\b(?:white|black)\b/gi;
   // Biến màu của từng trang (--hub-text, --tk-bg…) cũng xét theo tên, để chữ/nền dùng var() không bị tối trên tối
-  const ROLE = prop => /^(background|--[\w-]*(bg|background|surface|ios-glass))/.test(prop) ? 'bg'
-    : /^(color|fill|stroke|caret-color|-webkit-text-fill-color|--[\w-]*(ink|-text|-fg)[\w-]*)$/.test(prop) ? 'text' : /(border|outline|column-rule|^--[\w-]*(line|border))/.test(prop) ? 'line' : '';
+  const ROLE = prop => /^(background|--[\w-]*(bg|background|surface|ios-glass|-fill))/.test(prop) ? 'bg'
+    : /^(color|fill|stroke|caret-color|-webkit-text-fill-color|--[\w-]*(ink|-text|-fg|muted)[\w-]*)$/.test(prop) ? 'text' : /(border|outline|column-rule|box-shadow|^--[\w-]*(line|border))/.test(prop) ? 'line' : '';
+  // Chế độ đêm, màu ghi bằng biến chung: màu nhấn làm chữ / viền / nút thì dùng bản sáng của tone; biến chữ dùng làm nền (nút nâu, hàng đậm)
+  // và biến nền dùng làm chữ (chữ trắng trên hàng đậm) giữ màu ban ngày. Biến có bản đêm ghi sẵn ở shell.css (html[data-theme=dark]) thì không tính lại
+  const DAY = {ink: '#1e293b', 'ink-strong': '#0f172a', 'text-2': '#334155', muted: '#475569', 'muted-2': '#56637a', faint: '#94a3b8', 'warm-text': '#5a4e41', 'warm-muted': '#6b6155', 'bg-soft': '#f8fafc', 'bg-muted': '#f1f5f9', 'warm-soft': '#ece7df', 'section-border': '#e2e8f0', line: '#cbd5e1', danger: '#d93025', 'danger-hover': '#b31412', success: '#188038', 'success-hover': '#137333'};
+  const VAR_RE = /var\((--[\w-]+)(?:,[^()]*(?:\([^()]*\))?[^()]*)?\)/g, BASE = /^--gd-(page-bg|sidebar-background|overlay-bg|dialog-bg|ios-glass)$/;
+  const accents = new Set(['--gd-primary', '--gd-primary-hover']), night = new Set();
+  function darkVars(value, role) {
+    return value.replace(VAR_RE, (all, name) => {
+      if (accents.has(name)) return /hover/.test(name) && role === 'bg' ? 'color-mix(in srgb,var(--gd-tone-accent) 86%,#fff)' : 'var(--gd-tone-accent)';
+      const key = name.slice(5), day = name.startsWith('--gd-') && DAY[key]; if (!day) return all;
+      return role === (/^(bg|warm-soft|section|line)/.test(key) ? 'text' : 'bg') ? day : all;
+    });
+  }
   // Chỉ đọc quy tắc 1 lần, mỗi lần kéo thanh trượt chỉ tính lại màu
   let colorRules = null;
   function collectRules(rules, out, media) {
     for (const rule of rules) {
       if (rule.cssRules && rule.media) { if (!/print/.test(rule.media.mediaText)) collectRules(rule.cssRules, out, rule.media.mediaText); continue; }
       if (rule.cssRules && !rule.selectorText) { collectRules(rule.cssRules, out, media); continue; }
-      if (!rule.style || !rule.selectorText || /data-theme|gd-look|cs-sheet|@page/.test(rule.selectorText)) continue;
+      const own = /^html\[data-theme="dark"\]\s*(.*)$/.exec(rule.selectorText || ''); if (own) for (const prop of rule.style) if (prop.startsWith('--')) night.add(own[1] + prop);
+      if (rule.style && /^(:root|body|\.[\w-]*body|\.[\w-]*page)$/.test(rule.selectorText)) for (const prop of rule.style) if (prop.startsWith('--') && /^\s*var\(--gd-primary(-hover)?\)\s*$/.test(rule.style.getPropertyValue(prop))) accents.add(prop);
+      if (!rule.style || !rule.selectorText || /data-theme|gd-look|\.cs-|#cs-sheet|@page/.test(rule.selectorText)) continue;   // .cs-* là tờ giấy Bảng so sánh, giữ màu in
       const decls = [];
-      for (const prop of rule.style) {
+      // background / border viết gọn có var() thì trình duyệt không tách được từng phần: lấy cả cụm
+      const props = new Set([...rule.style].map(p => rule.style.getPropertyValue(p) ? p : /^background/.test(p) ? 'background' : /^outline/.test(p) ? 'outline' : ['border', p.replace(/^(border-\w+)-.*/, '$1'), 'border-color'].find(q => rule.style.getPropertyValue(q)) || p));
+      for (const prop of props) {
         const role = ROLE(prop), value = role && rule.style.getPropertyValue(prop);
-        if (!value || !COLOR_RE.test(value)) continue;
+        if (!value || !(COLOR_RE.test(value) || value.includes('var(--'))) continue;
         COLOR_RE.lastIndex = 0;
         decls.push([prop, role, value, rule.style.getPropertyPriority(prop) ? ' !important' : '']);
       }
-      if (decls.length) out.push({media, decls, sel: rule.selectorText.split(/,(?![^(]*\))/).map(x => { x = x.trim(); return /^(html|:root)\b/.test(x) ? x.replace(/^(html|:root)/, 'html.gd-look') : 'html.gd-look ' + x; }).join(',')});
+      if (decls.length) out.push({media, decls, raw: rule.selectorText, sel: rule.selectorText.split(/,(?![^(]*\))/).map(x => { x = x.trim(); return /^(html|:root)\b/.test(x) ? x.replace(/^(html|:root)/, '$1:where(.gd-look)') : ':where(html.gd-look) ' + x; }).join(',')});
     }
   }
   function buildLookSheet(level) {
     if (!colorRules) { colorRules = []; for (const sheet of document.styleSheets) { try { collectRules(sheet.cssRules, colorRules); } catch { /* CSS khác tên miền (Google Fonts) */ } } }
     const css = [];
-    for (const {media, decls, sel} of colorRules) {
-      let decl = '';
-      for (const [prop, role, value, imp] of decls) { const next = value.replace(COLOR_RE, c => darkColor(c.toLowerCase(), role, level)); if (next !== value) decl += prop + ':' + next + imp + ';'; }
+    for (const {media, decls, sel, raw} of colorRules) {
+      let decl = '', onAccent = '';
+      const dark = level < 50, tint = v => v.replace(COLOR_RE, c => darkColor(c.toLowerCase(), 'bg', level));
+      // nền đậm giữ nguyên ban đêm (nút cam, nhãn màu) thì chữ trên nó cũng giữ nguyên
+      const fill = dark && decls.some(([prop, role, value]) => role === 'bg' && !prop.startsWith('--') && /^(#|rgb\()/.test(value) && tint(value) === value);
+      for (const [prop, role, value, imp] of decls) {
+        if (dark && (night.has(prop) && /^(:root|html)/.test(raw) || night.has(raw + prop))) continue;
+        const next = fill && role === 'text' ? value : value.replace(COLOR_RE, c => darkColor(c.toLowerCase(), role, level, BASE.test(prop))), done = dark && !(role === 'bg' && sel.includes('.sb-nav')) ? darkVars(next, role) : next;
+        decl += prop + ':' + done + imp + ';';   // ghi cả màu không đổi để giữ đúng thứ tự đè của CSS gốc
+        if (role === 'bg' && done !== next && done.includes('--gd-tone-accent') && !prop.startsWith('--')) onAccent = 'color:#1c1d20' + imp + ';';
+      }
+      decl += onAccent;   // nền là màu nhấn (đã sáng lên) thì chữ trên nút tối lại, đè cả màu chữ trắng cùng quy tắc
       if (decl) css.push(media ? '@media ' + media + '{' + sel + '{' + decl + '}}' : sel + '{' + decl + '}');
     }
     let el = document.getElementById('gd-dark-sheet');
@@ -142,6 +168,11 @@ window.GDHomeShell = (() => {
   const getTone = () => applyLook(readLook());
   const applyTheme = theme => setLight(theme === 'dark' ? 0 : 100);   // giữ cho mã cũ gọi bật/tắt tối
   getTone();
+  // In / lưu PDF luôn theo màu ban ngày, in xong trả lại chế độ đang xem
+  if (typeof addEventListener === 'function') {
+    addEventListener('beforeprint', () => { document.documentElement.classList.remove('gd-look'); document.documentElement.dataset.theme = 'light'; });
+    addEventListener('afterprint', () => applyLook());
+  }
   const toneMenu = () => '<details class="hdr-dropdown shell-tone" data-popup><summary class="icon-btn shell-tone-btn" title="Tone màu toàn web" aria-label="Tone màu toàn web"><span class="shell-tone-dot"></span></summary>' +
     '<div class="hdr-dropdown-menu shell-tone-menu"><div class="shell-tone-title">Tone màu (mọi trang)</div><div class="shell-tone-grid">' +
     TONES.map(t => '<button type="button" class="shell-tone-pick" data-tone-pick="' + t + '" title="' + TONE_INFO[t][0] + '"><span class="shell-tone-swatch" style="background:' + TONE_INFO[t][1] + '"></span><span>' + TONE_INFO[t][0] + '</span></button>').join('') +

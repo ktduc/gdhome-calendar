@@ -43,7 +43,7 @@ input,select,textarea{border:1px solid #c7ced9;border-radius:4px;padding:5px;max
 .image-open{display:block;width:100%;padding:0;border:0;border-radius:0;background:#fff}
 .image-open img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:contain}
 .image-plus{color:#67778b;font-size:12px;line-height:1}
-.image-empty-hint{display:flex;align-items:center;justify-content:center;text-align:center;font-size:10.5px;line-height:1.3;color:#8c9ba5;pointer-events:none;user-select:none;padding:6px 2px;min-height:48px}
+.image-empty-hint{display:flex;align-items:center;justify-content:center;text-align:center;font-size:10.5px;line-height:1.3;color:var(--gd-muted-2);pointer-events:none;user-select:none;padding:6px 2px;min-height:48px}
 .image-cell:not(:hover):not(:focus-within) .image-detail,
 .image-cell:not(:hover):not(:focus-within) .image-pick:not(.chosen){opacity:0}
 .image-cell:is(:hover,:focus-within) .image-detail,

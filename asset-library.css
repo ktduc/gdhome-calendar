@@ -121,7 +121,7 @@
 .asset-cat-list label:hover{background:#eef2f7}
 .asset-cat-list label[aria-current=true]{background:var(--gd-primary-soft);color:var(--gd-primary-hover);font-weight:600}
 .asset-cat-list input{margin:0}
-.asset-cat-list small{color:var(--gd-muted-2)}
+.asset-cat-list small{color:var(--gd-muted)}
 .asset-library-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}
 .asset-library-head strong{font-size:15px;margin-right:auto}
 .asset-library-head input{width:180px}

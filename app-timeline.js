@@ -1104,7 +1104,7 @@ function renderDemucSidebar() {
   const relevantTasks = AppState.tasks.filter(t => visibleCalIds.has(t.calendarId));
 
   if (relevantTasks.length === 0) {
-    container.innerHTML = `<div style="font-size:11px; color:#94a3b8; padding:4px;">Chưa có hạng mục nào trong lịch đang bật.</div>`;
+    container.innerHTML = `<div style="font-size:11px; color:var(--gd-muted-2); padding:4px;">Chưa có hạng mục nào trong lịch đang bật.</div>`;
     return;
   }
 

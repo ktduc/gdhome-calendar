@@ -458,7 +458,7 @@
     const listEl = byId('sidebar-docs-list');
     if (!listEl) return;
     if (!docs.length) {
-      listEl.innerHTML = '<div style="font-size: 11px; color: #94a3b8;">Chưa có tài liệu</div>';
+      listEl.innerHTML = '<div style="font-size: 11px; color: var(--gd-muted-2);">Chưa có tài liệu</div>';
       return;
     }
     const listDocs = docs.filter(d => !isImageOrRenderDoc(d));
@@ -606,7 +606,7 @@
     const dialog = byId('preview-dialog');
     byId('preview-title').textContent = name;
     const body = byId('preview-body');
-    body.innerHTML = '<p style="padding: 20px; text-align: center; color: #64748b;">Đang mở tệp...</p>';
+    body.innerHTML = '<p style="padding: 20px; text-align: center; color: var(--gd-muted-2);">Đang mở tệp...</p>';
     dialog.showModal();
 
     try {
@@ -619,7 +619,7 @@
         body.innerHTML = `<div style="padding: 20px; text-align: center;"><p>Tệp bảng tính / báo giá.</p><button type="button" class="btn btn-primary" onclick="window.downloadAsset('${assetKey}', '${escape(name)}')"><i data-lucide="download"></i> Tải xuống ${escape(name)}</button></div>`;
       }
     } catch (err) {
-      body.innerHTML = `<p style="padding: 20px; text-align: center; color: #b91c1c;">Lỗi: ${escape(err.message)}</p>`;
+      body.innerHTML = `<p style="padding: 20px; text-align: center; color: var(--gd-danger);">Lỗi: ${escape(err.message)}</p>`;
     }
   };
 
@@ -1163,7 +1163,7 @@
         <td>${sevLabels[f.severity] || f.severity}</td>
         <td><strong>${escape(f.room || 'Cả nhà')}</strong></td>
         <td>${escape(f.title)}</td>
-        <td style="font-size: 13px; color: #334155;">${escape(f.detail)}</td>
+        <td style="font-size: 13px; color: var(--gd-text-2);">${escape(f.detail)}</td>
         <td style="text-align: center;">Trang ${f.pageNumber || 1}</td>
         <td>
           <select class="form-select form-select-sm" onchange="window.updateFindingStatus('${f.id}', this.value)">
@@ -1265,7 +1265,7 @@
     }
 
     list.innerHTML = `
-      <div style="margin-bottom: 10px; font-weight: 600; color: #1e3a8a;">Giai đoạn: ${escape(proposal.calendar?.name)}</div>
+      <div style="margin-bottom: 10px; font-weight: 600; color: var(--gd-ink);">Giai đoạn: ${escape(proposal.calendar?.name)}</div>
       <table class="data-table" style="font-size: 13px;">
         <thead>
           <tr>
@@ -1364,9 +1364,9 @@
             <input type="checkbox" name="apply_${escape(f.key)}" data-field-key="${escape(f.key)}" data-proposed-val="${escape(f.proposed || '')}" ${checkedAttr} ${disabledAttr}>
           </td>
           <td><strong>${escape(f.label)}</strong></td>
-          <td>${f.current ? escape(f.current) : '<span style="color:#94a3b8">(Trống)</span>'}</td>
-          <td>${hasProposed ? `<strong style="color:${isDiff ? '#15803d' : '#475569'}">→ ${escape(f.proposed)}</strong>` : '<span style="color:#94a3b8">—</span>'}</td>
-          <td><small style="color:#64748b">${escape(f.source || '—')}</small></td>
+          <td>${f.current ? escape(f.current) : '<span style="color:var(--gd-muted-2)">(Trống)</span>'}</td>
+          <td>${hasProposed ? `<strong style="color:${isDiff ? 'var(--gd-success)' : 'var(--gd-muted)'}">→ ${escape(f.proposed)}</strong>` : '<span style="color:var(--gd-muted-2)">—</span>'}</td>
+          <td><small style="color:var(--gd-muted-2)">${escape(f.source || '—')}</small></td>
         </tr>
       `;
     }).join('');

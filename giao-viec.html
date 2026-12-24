@@ -104,7 +104,7 @@
               </tr>
             </thead>
             <tbody id="tbody-assignments">
-              <tr><td colspan="10" style="text-align: center; color: #64748b; padding: 24px;">Đang tải danh sách phiếu giao việc...</td></tr>
+              <tr><td colspan="10" style="text-align: center; color: var(--gd-muted-2); padding: 24px;">Đang tải danh sách phiếu giao việc...</td></tr>
             </tbody>
           </table>
         </div>
@@ -261,7 +261,7 @@
           <textarea id="assign-notes" name="notes" class="form-control" rows="2" placeholder="Yêu cầu kỹ thuật, nghiệm thu từng đợt..."></textarea>
         </div>
         <div class="dialog-actions" style="display: flex; justify-content: space-between; align-items: center; margin-top: 14px;">
-          <button type="button" class="btn btn-outline btn-sm" id="btn-attach-pdf-from-assign" style="color: var(--gd-primary);">
+          <button type="button" class="btn btn-outline btn-sm" id="btn-attach-pdf-from-assign" style="color: var(--gd-tone-accent);">
             <i data-lucide="file-plus"></i> Ghép hồ sơ PDF
           </button>
           <div style="display: flex; gap: 8px;">
@@ -306,20 +306,20 @@
         </div>
 
         <div id="pdf-thumbnails-container" class="pdf-thumb-grid">
-          <div style="grid-column: 1/-1; text-align: center; color: #64748b; padding: 24px;">
+          <div style="grid-column: 1/-1; text-align: center; color: var(--gd-muted-2); padding: 24px;">
             Vui lòng chọn tài liệu PDF để hiển thị danh sách trang.
           </div>
         </div>
 
-        <div style="margin-top: 14px; padding: 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;">
+        <div style="margin-top: 14px; padding: 12px; background: var(--gd-bg-soft); border: 1px solid var(--gd-section-border); border-radius: 8px;">
           <label style="display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer;">
             <input type="checkbox" id="pdf-opt-cover" checked>
             <span>Thêm trang bìa tự sinh (Tên dự án, Hạng mục, Nhà thầu, Ngày lập, Logo GD HOME)</span>
           </label>
         </div>
 
-        <div style="margin-top: 12px; font-size: 13px; color: #475569;">
-          Tên file PDF: <strong id="pdf-output-filename" style="color: #0f172a;">GDHOME - Giao việc.pdf</strong>
+        <div style="margin-top: 12px; font-size: 13px; color: var(--gd-muted);">
+          Tên file PDF: <strong id="pdf-output-filename" style="color: var(--gd-ink-strong);">GDHOME - Giao việc.pdf</strong>
         </div>
       </div>
 

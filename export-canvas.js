@@ -8,9 +8,15 @@ function loadScriptOnce(src) {
     document.head.append(s);
   });
 }
-// html2canvas(...) gọi lần đầu sẽ tự tải /vendor/html2canvas.min.js (bản thật ghi đè hàm tạm này)
+// html2canvas(...) gọi lần đầu sẽ tự tải /vendor/html2canvas.min.js. Ảnh xuất ra luôn theo màu ban ngày, kể cả khi đang xem chế độ đêm
+function dayLook(doc) {
+  doc.getElementById('gd-dark-sheet')?.remove();
+  doc.documentElement.classList.remove('gd-look'); doc.documentElement.dataset.theme = 'light';
+}
 if (typeof window !== 'undefined' && !window.html2canvas) {
-  window.html2canvas = (...args) => loadScriptOnce('/vendor/html2canvas.min.js').then(() => window.html2canvas(...args));
+  let real = null;
+  const shot = (el, opts = {}) => real(el, {...opts, onclone: (doc, node) => { dayLook(doc); return opts.onclone?.(doc, node); }});
+  window.html2canvas = (...args) => loadScriptOnce('/vendor/html2canvas.min.js').then(() => { real ||= window.html2canvas; window.html2canvas = shot; return shot(...args); });
 }
 
 // opts.alpha / opts.lineWidth: trang cần sọc rõ hơn (nền xám, ảnh chụp ×2) truyền vào; mặc định giữ như Chốt mã

@@ -90,10 +90,9 @@ html:not([data-theme=dark]) .lc-ev:is(.is-care,.is-gio,.is-sn){color:#fff}
 .lc-cell:nth-child(7n):before,.lc-col.is-sun:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:repeating-linear-gradient(135deg,transparent 0 10px,color-mix(in srgb,var(--ink) 5%,transparent) 10px 16px)}
 .lc-now{position:absolute;z-index:2;left:0;right:0;border-top:2px solid var(--red);pointer-events:none}
 .lc-now:before{content:"";position:absolute;left:-5px;top:-6px;width:10px;height:10px;border-radius:50%;background:var(--red)}
-/* ô mùng 1: tên tháng cỡ lớn, rất mờ, nằm dưới việc */
-.lc-cell.is-one{position:relative;isolation:isolate}
-.lc-big{position:absolute;inset:5%;z-index:-1;width:90%;height:90%;fill:var(--ink);opacity:.08;pointer-events:none}
-.lc-big text{font:900 66px var(--gd-font);text-anchor:middle}.lc-big .is-no{font-size:138px}
+/* ô mùng 1: tên tháng cỡ lớn, mờ, phủ lên trên các thanh việc nên lúc nào cũng thấy */
+.lc-big{--cell:calc((100% - var(--wk))/7);position:absolute;z-index:2;top:4%;left:calc(var(--wk) + var(--cell)*var(--i) + var(--cell)*.04);width:calc(var(--cell)*.92);height:92%;max-height:calc(var(--row)*.92);fill:var(--ink);stroke:var(--ink);opacity:.13;pointer-events:none}
+.lc-big text{font-family:var(--gd-font);font-weight:900;text-anchor:middle;stroke-width:2;stroke-linejoin:round}.lc-big .is-no{font-size:150px;stroke-width:9}
 /* tick xong thì mờ; phần việc nằm ở ngày đã qua có gạch chéo mờ (--past = bề rộng phần đã qua) */
 .lc-ev.is-past{background-image:repeating-linear-gradient(135deg,transparent 0 5px,color-mix(in srgb,var(--card) 22%,transparent) 5px 9px);background-size:var(--past,100%) 100%;background-repeat:no-repeat}
 .lc-ev.is-work.is-past,.lc-row.is-past{background-image:repeating-linear-gradient(135deg,transparent 0 5px,color-mix(in srgb,var(--ink) 8%,transparent) 5px 9px)}

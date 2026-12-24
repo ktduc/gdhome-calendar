@@ -199,7 +199,7 @@
     }
 
     if (!list.length) {
-      tbody.innerHTML = '<tr><td colspan="10" style="text-align: center; color: #64748b; padding: 32px;">Không tìm thấy phiếu giao việc nào phù hợp.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="10" style="text-align: center; color: var(--gd-muted-2); padding: 32px;">Không tìm thấy phiếu giao việc nào phù hợp.</td></tr>';
       return;
     }
 
@@ -222,13 +222,13 @@
         : '<button type="button" class="btn btn-outline btn-sm" data-action="build-pdf" data-id="' + escape(a.id) + '">+ Ghép PDF</button>';
 
       return '<tr data-assignment-id="' + escape(a.id) + '">' +
-        '<td style="text-align: center; color: #64748b;">' + (idx + 1) + '</td>' +
+        '<td style="text-align: center; color: var(--gd-muted-2);">' + (idx + 1) + '</td>' +
         '<td><strong>' + escape(a.projectName || 'Chưa chọn dự án') + '</strong></td>' +
         '<td><span class="contractor-category-badge">' + escape(a.category || 'Chung') + '</span></td>' +
-        '<td>' + (a.taskTitle ? '<i data-lucide="calendar-days"></i> ' + escape(a.taskTitle) : '<em style="color:#94a3b8">Chưa gắn Lịch</em>') + '</td>' +
+        '<td>' + (a.taskTitle ? '<i data-lucide="calendar-days"></i> ' + escape(a.taskTitle) : '<em style="color:var(--gd-muted-2)">Chưa gắn Lịch</em>') + '</td>' +
         '<td><strong><i data-lucide="hard-hat"></i> ' + escape(a.contractorName || 'Chưa chỉ định') + '</strong></td>' +
         '<td>' + escape(a.quantity || a.scope || '-') + '</td>' +
-        '<td style="font-size: 12px; color: #475569;">' + escape(dateRange) + '</td>' +
+        '<td style="font-size: 12px; color: var(--gd-muted);">' + escape(dateRange) + '</td>' +
         '<td>' + statusBadge + '</td>' +
         '<td>' + pdfLink + '</td>' +
         '<td style="text-align: center;">' +
@@ -263,7 +263,7 @@
     byId('count-contractors').textContent = list.length;
 
     if (!list.length) {
-      grid.innerHTML = '<div style="grid-column: 1/-1; text-align: center; color: #64748b; padding: 40px;">' +
+      grid.innerHTML = '<div style="grid-column: 1/-1; text-align: center; color: var(--gd-muted-2); padding: 40px;">' +
         'Chưa có nhà thầu nào. Bấm <strong>+ Nhà thầu</strong> để thêm mới.</div>';
       return;
     }
@@ -276,18 +276,18 @@
         '<div class="contractor-card-head">' +
           '<div>' +
             '<h4>' + escape(c.name) + '</h4>' +
-            (c.contactPerson ? '<div style="font-size: 13px; color: #475569;"><i data-lucide="user"></i> ' + escape(c.contactPerson) + '</div>' : '') +
+            (c.contactPerson ? '<div style="font-size: 13px; color: var(--gd-muted);"><i data-lucide="user"></i> ' + escape(c.contactPerson) + '</div>' : '') +
           '</div>' +
           '<div style="color: #f59e0b; font-size: 14px;" title="' + (c.rating || 5) + '/5 sao">' + stars + '</div>' +
         '</div>' +
         '<div style="display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0;">' + cats + '</div>' +
-        '<div style="font-size: 13px; color: #334155; display: flex; flex-direction: column; gap: 2px;">' +
+        '<div style="font-size: 13px; color: var(--gd-text-2); display: flex; flex-direction: column; gap: 2px;">' +
           (c.phone ? '<div><i data-lucide="phone"></i> SĐT: <strong>' + escape(c.phone) + '</strong>' + (c.zalo ? ' (Zalo: ' + escape(c.zalo) + ')' : '') + '</div>' : '') +
           (c.email ? '<div><i data-lucide="mail"></i> ' + escape(c.email) + '</div>' : '') +
           (c.area ? '<div><i data-lucide="map-pin"></i> ' + escape(c.area) + '</div>' : '') +
         '</div>' +
-        (c.notes ? '<p style="margin: 4px 0 0; font-size: 12.5px; color: #64748b; font-style: italic;">' + escape(c.notes) + '</p>' : '') +
-        '<div style="display: flex; justify-content: flex-end; gap: 6px; margin-top: auto; padding-top: 8px; border-top: 1px solid #f1f5f9;">' +
+        (c.notes ? '<p style="margin: 4px 0 0; font-size: 12.5px; color: var(--gd-muted-2); font-style: italic;">' + escape(c.notes) + '</p>' : '') +
+        '<div style="display: flex; justify-content: flex-end; gap: 6px; margin-top: auto; padding-top: 8px; border-top: 1px solid var(--gd-bg-muted);">' +
           '<button type="button" class="btn btn-outline btn-sm" data-action="new-assign-contractor" data-id="' + escape(c.id) + '">+ Giao việc</button>' +
           '<button type="button" class="btn btn-outline btn-sm" data-action="edit-contractor" data-id="' + escape(c.id) + '"><i data-lucide="pencil"></i> Sửa</button>' +
           '<button type="button" class="btn btn-outline btn-sm" data-action="del-contractor" data-id="' + escape(c.id) + '" style="color:red"><i data-lucide="trash-2"></i></button>' +
@@ -574,11 +574,11 @@
   async function loadProjectDocumentsForPdf(projectId) {
     const docSelect = byId('pdf-document-select');
     const container = byId('pdf-thumbnails-container');
-    container.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:24px;color:#64748b">Đang tìm tài liệu PDF của dự án...</div>';
+    container.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:24px;color:var(--gd-muted-2)">Đang tìm tài liệu PDF của dự án...</div>';
 
     if (!projectId) {
       docSelect.innerHTML = '<option value="">-- Chọn dự án trước --</option>';
-      container.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:24px;color:#64748b">Vui lòng chọn dự án.</div>';
+      container.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:24px;color:var(--gd-muted-2)">Vui lòng chọn dự án.</div>';
       return;
     }
 
@@ -591,7 +591,7 @@
 
       if (!docs.length) {
         docSelect.innerHTML = '<option value="">(Dự án chưa có file PDF nào)</option>';
-        container.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:24px;color:#64748b">Dự án này chưa có tài liệu PDF trong Quản lý dự án. Vui lòng tải bản vẽ vào Quản lý dự án trước.</div>';
+        container.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:24px;color:var(--gd-muted-2)">Dự án này chưa có tài liệu PDF trong Quản lý dự án. Vui lòng tải bản vẽ vào Quản lý dự án trước.</div>';
         return;
       }
 
@@ -614,7 +614,7 @@
 
   async function loadPdfPagesThumbnails(projectId, assetKeyOrId) {
     const container = byId('pdf-thumbnails-container');
-    container.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:24px;color:#64748b"><span class="ai-spinner"></span> Đang nạp từng trang PDF và tạo thumbnail...</div>';
+    container.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:24px;color:var(--gd-muted-2)"><span class="ai-spinner"></span> Đang nạp từng trang PDF và tạo thumbnail...</div>';
 
     try {
       const res = await fetch('/api/project-hub/assets/' + encodeURIComponent(assetKeyOrId), { headers: getHeaders() });

@@ -80,7 +80,7 @@ tr:hover .tk-links { display: flex; }
 .tk-tags:hover { background: rgba(90, 78, 65, .05); }
 .tk-tags:focus-visible { outline: 2px solid #c9b89f; outline-offset: -2px; }
 .tk-tag { display: inline-block; max-width: 100%; padding: 1px 7px; border-radius: 4px; font-size: 12px; font-weight: 500; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tk-auto { color: #9a8f82; font-style: italic; font-size: 12.5px; }
+.tk-auto { color: var(--gd-warm-muted); font-style: italic; font-size: 12.5px; }
 .c-gray { background: #e9e5df; color: #4b4540; } .c-brown { background: #eedfd3; color: #6b4a33; } .c-orange { background: #fbe2c8; color: #8a4b0f; }
 .c-yellow { background: #f8efc0; color: #745b07; } .c-green { background: #d9ecd9; color: #2d5d33; } .c-blue { background: #d6e6f7; color: #1f4f85; }
 .c-purple { background: #e6dcf3; color: #5b3a8c; } .c-pink { background: #f6dce8; color: #8a2f5a; } .c-red { background: #f8d8d4; color: #932f24; }
@@ -135,8 +135,8 @@ tr:hover .tk-links { display: flex; }
 
 /* Kanban */
 .tk-board { display: flex; gap: 12px; align-items: flex-start; padding: 12px; min-height: 300px; }
-.tk-lane { flex: 0 0 280px; display: grid; gap: 8px; padding: 10px; border-radius: 12px; background: var(--gd-overlay-bg); border-top: 4px solid var(--lane, #8a8378); background: color-mix(in srgb, var(--lane, #8a8378) 9%, #f7f4ef); }
-.tk-lane h3 { color: var(--lane, #5a4e41) !important; }
+.tk-lane { flex: 0 0 280px; display: grid; gap: 8px; padding: 10px; border-radius: 12px; background: var(--gd-overlay-bg); border-top: 4px solid var(--lane, #8a8378); background: color-mix(in srgb, var(--lane, #8a8378) 9%, var(--gd-overlay-bg)); }
+.tk-lane h3 { color: color-mix(in srgb, var(--lane, var(--gd-warm-text)) 45%, var(--gd-ink)) !important; }
 .tk-board-bar { display: flex; align-items: center; gap: 10px; padding: 10px 12px 0; }
 .tk-card-f { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 6px; min-height: 24px; }
 .tk-card-f > small { font-size: 11px; color: var(--gd-warm-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap !important; }

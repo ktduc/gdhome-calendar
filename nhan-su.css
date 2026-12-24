@@ -13,3 +13,4 @@
 .ns-table tr.ns-group th { position: sticky; left: 0; padding: 10px 8px 4px; background: var(--gd-overlay-bg); text-align: left; font-weight: 600; }
 .ns-hint { margin: 8px 2px 0; font-size: 12px; }
 @media (max-width: 640px) { .tk-body > main.tk-main { padding: 8px; } }
+#ns-views [aria-selected=true] .tk-muted { color: inherit; }

@@ -3093,6 +3093,59 @@ cases['giao-dien'] = async page => {
   await page.evaluate(() => GDHomeShell.setLight(100));
 };
 
+// Chữ nào khó đọc trên trang đang mở: so màu chữ với nền thật phía sau (gộp cả nền trong suốt), bỏ chữ nằm trên ảnh và nút đang khoá
+const hardToRead = page => page.evaluate(() => {
+  const cx = Object.assign(document.createElement('canvas'), {width: 1, height: 1}).getContext('2d', {willReadFrequently: true}), seen = new Map();
+  const rgba = css => { if (!seen.has(css)) { cx.clearRect(0, 0, 1, 1); cx.fillStyle = css; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; seen.set(css, [d[0], d[1], d[2], d[3] / 255]); } return seen.get(css); };
+  const over = (a, b) => [0, 1, 2].map(i => a[i] * a[3] + b[i] * (1 - a[3])).concat(1), lum = c => { const [r, g, b] = c.map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+  const bad = new Map(), walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) {
+    const e = walk.currentNode.parentElement, text = walk.currentNode.data.trim();
+    if (!text || !/[\p{L}\d]/u.test(text) || e.closest('svg,script,style,option,[disabled],[aria-disabled=true],.lc-big,.tk-sec-tag,.tn-big,.tn-info,.cs-sheet,.msp-summary-label,.msp-task-outside-label') || !e.checkVisibility({opacityProperty: true, visibilityProperty: true})) continue;
+    const r = e.getBoundingClientRect(), st = getComputedStyle(e); if (rgba(st.color)[3] < .1) continue; if (r.width < 2 || r.height < 2 || parseFloat(st.fontSize) < 2) continue;
+    const layers = []; let n = e, photo = false;
+    for (; n; n = n.parentElement) { const c = getComputedStyle(n); if (c.backgroundImage !== 'none') { photo = true; break; } const b = rgba(c.backgroundColor); if (b[3]) layers.push(b); if (b[3] > .99) break; }
+    if (photo) continue;
+    let bg = n ? [0, 0, 0, 1] : [255, 255, 255, 1]; for (const b of layers.reverse()) bg = over(b, bg);
+    const fg = over(rgba(st.color), bg), [x, y] = [lum(fg), lum(bg)].sort((p, q) => q - p), ratio = (x + .05) / (y + .05), big = parseFloat(st.fontSize) >= 24 || (parseFloat(st.fontSize) >= 18.6 && +st.fontWeight >= 700);
+    if (ratio < (big ? 3 : 4.5)) { const key = (e.id ? '#' + e.id : e.tagName.toLowerCase() + [...e.classList].map(c => '.' + c).join('')) + ' < ' + (e.parentElement?.className || e.parentElement?.tagName || '').toString().split(' ')[0]; if (!bad.has(key)) bad.set(key, ratio.toFixed(1) + ' ' + key + ' "' + text.slice(0, 24) + '" ' + fg.slice(0, 3).map(Math.round) + ' / ' + bg.slice(0, 3).map(Math.round)); }
+  }
+  return [...bad.values()].sort();
+});
+const LOOK_PAGES = ['/tools', '/thong-ke', '/mau-tra-loi', '/', '/chot-ma', '/du-an', '/giao-viec', '/so-sanh', '/du-lieu', '/ve-hien-trang', '/bang-trang', '/nhan-su', '/tool-nho', '/ban-ve-tu'];
+
+cases['mau-toi'] = async (first, {browser}) => {
+  // Mọi trang nội bộ, chế độ đêm và ban ngày: chữ phải đọc được trên nền thật của nó (cùng bộ màu với mục KTD)
+  const shots = process.env.GD8_SHOTS, bad = [];
+  await first.goto('/tools'); const baseURL = new URL(first.url()).origin;
+  // [tên màn, đường dẫn, thao tác mở]
+  const menu = p => p.locator('.gd-tools-menu summary').click(), click = sel => p => p.locator(sel).first().click();
+  const views = [...LOOK_PAGES.map(url => [url, url]), ['menu', '/tools', menu], ['tone', '/tools', click('.shell-tone summary')], ['viec-can-lam', '/', click('#gd-todo-toggle')], ['tao-viec', '/', p => p.getByRole('button', {name: 'Tạo việc'}).first().click()],
+    ['bang-chot-ma', '/chot-ma', async p => { const b = p.getByRole('button', {name: 'Bảng mẫu GĐ8', exact: true}); if (await b.isVisible()) await b.click(); await p.locator('[data-row="g1-r1"]').waitFor(); }], ['nha-thau', '/giao-viec', click('#btn-add-contractor')], ['phieu', '/giao-viec', click('#btn-add-assignment')],
+    ['bang-so-sanh', '/so-sanh', click('#cmp-add-board')], ['them-mau', '/mau-tra-loi', click('#mt-new')], ['bao-gia', '/du-an', click('.tab-button:nth-of-type(2)')], ['kanban', '/thong-ke', p => p.getByText('Kanban').click()],
+    ['ve-mau', '/ve-hien-trang', click('[data-home=sample]')], ['tu-bep', '/ban-ve-tu', async p => { await p.locator('#bv-project').selectOption({index: 1}); await p.locator('[data-add=bep]').click(); await p.waitForTimeout(700); }], ['timeline', '/', p => p.evaluate(() => document.getElementById('btn-view-msproject').click())]];
+  const only = process.env.LOOK_ONLY && new RegExp(process.env.LOOK_ONLY);
+  for (const light of [0, 100]) for (const [name, url, act] of views) {
+    if (only && !only.test(name)) continue;
+    const page = await browser.newPage({baseURL, viewport: {width: 1440, height: 900}}); page.setDefaultTimeout(8000);   // trang mới tinh, không dính bảng đang mở của màn trước
+    await page.goto(url, {waitUntil: 'domcontentloaded'});
+    await page.waitForFunction(() => window.GDHomeShell?.setLight); await page.evaluate(light => GDHomeShell.setLight(light), light); await page.waitForTimeout(500); if (act) await act(page).catch(e => bad.push(name + ' không mở được: ' + e.message.slice(0, 90))); await page.waitForTimeout(400);
+    if (shots) await page.screenshot({path: path.join(shots, (light ? 'sang-' : 'toi-') + name.replace(/\//g, '_') + '.png')});
+    for (const line of await hardToRead(page)) bad.push((light ? 'sáng ' : 'tối ') + name + ' ' + line);
+    await page.context().close();
+  }
+  if (!only || only.test('xuat')) {   // đang xem ban đêm: ảnh xuất ra và bản in vẫn theo màu ban ngày
+    const page = await browser.newPage({baseURL}); await page.goto('/chot-ma', {waitUntil: 'load'}); await page.evaluate(() => GDHomeShell.setLight(0)); await page.waitForTimeout(400);
+    const lum = await page.evaluate(async () => { const c = await html2canvas(document.querySelector('.panel'), {backgroundColor: '#ffffff', scale: .3}), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let t = 0; for (let i = 0; i < d.length; i += 4) t += d[i] + d[i + 1] + d[i + 2]; return t / (d.length / 4) / 765; });
+    if (lum < .85) bad.push('ảnh xuất ban đêm bị tối: ' + lum);
+    const ink = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--gd-ink').trim());
+    await page.evaluate(() => dispatchEvent(new Event('beforeprint'))); if (await ink() !== '#1e293b') bad.push('bản in vẫn màu đêm');
+    await page.evaluate(() => dispatchEvent(new Event('afterprint'))); if (await ink() !== '#ececef') bad.push('in xong không về chế độ đêm');
+    await page.context().close();
+  }
+  assert.deepEqual(bad, []);
+};
+
 cases['phan-quyen'] = async page => {
   // Bảng Phân quyền (admin): người đã đăng nhập tự hiện, chọn nhân viên từ danh sách Nhân viên, trạng thái dùng thử, lưu chỉ dòng đã sửa
   const now = Date.now(), DAY = 864e5, TOOLS = ['/thong-ke','/mau-tra-loi','/','/chot-ma','/du-an','/giao-viec','/so-sanh','/du-lieu','/ve-hien-trang','/nhan-su'];
@@ -7414,6 +7467,14 @@ async function main() {
           {id:'md-a3',calendarId:'c1',title:'Trát',startDate:'2026-11-06',endDate:'2026-11-07',predecessors:[]},
           {id:'md-b1',calendarId:'cB',title:'Ép cọc',startDate:'2026-11-02',endDate:'2026-11-04',predecessors:[]});
       }
+      if (key === 'mau-toi') {
+        caseSchedule.projectOwners.push({id:'pB',name:'Nhà phố B'});
+        caseSchedule.calendars.push({id:'cB',ownerId:'pB',name:'Phần thô',visible:true,color:'#06c'});
+        const day = n => { const d = new Date(); d.setDate(d.getDate()+n); return d.toISOString().slice(0,10); };
+        caseSchedule.startMonth = caseSchedule.endMonth = day(0).slice(0,7);
+        caseSchedule.projectOwners[0].profile = {address:'Căn 1, Tòa Mẫu',area:'100',designPrice:'250000',stage:'Thi công',payments:[{label:'Đợt 1',milestone:'Ký hợp đồng',amount:'5000000',paidAt:''}]};
+        caseSchedule.tasks.push({id:'mt-1',calendarId:'c1',title:'3D - CĂN HỘ MẪU',startDate:day(-1),endDate:day(1),assignee:'GD-NHẬT'},{id:'mt-2',calendarId:'c1',title:'GỬI HỒ SƠ',startDate:day(-5),endDate:day(-3)},{id:'mt-3',calendarId:'cB',title:'Ép cọc',startDate:day(0),endDate:day(4),note:'Ghi chú mẫu'});
+      }
       if (key === 'lich-active') {
         caseSchedule.projectOwners[0].profile = {stage:'Thi công'};
         caseSchedule.projectOwners.push({id:'la-p2',name:'Nhà đã xong',profile:{stage:'Hoàn thành'}});
@@ -7749,7 +7810,7 @@ cases['nuoi-con'] = async (page, context) => {
     // lăn chuột tự do qua các tháng, hai chiều; Hôm nay quay lại; tuần này hiện đủ việc
     const title = () => own.locator('#lc-title').textContent(), home = await title(), cell = n => own.locator('.lc-cell[data-day="' + later(n) + '"]');
     for (const dy of [900, -900]) { await own.locator('#lc-grid').hover(); const seen = new Set(); for (let i = 0; i < 18; i++) { await own.mouse.wheel(0, dy); await own.waitForTimeout(40); seen.add(await title()); } assert.ok(seen.size >= 5, 'lăn qua nhiều tháng: ' + [...seen]);
-      assert.ok(await own.locator('.lc-w').count() <= 44); assert.equal(await own.locator('.lc-wk').count(), await own.locator('.lc-w').count(), 'mỗi tuần có số tuần'); assert.ok(await own.evaluate(() => [...document.querySelectorAll('.lc-cell')].every(c => (c.dataset.day.slice(8) === '01') === !!c.querySelector('.lc-big') && (!c.querySelector('.is-no') || +c.querySelector('.is-no').textContent === +c.dataset.day.slice(5, 7)))), 'chỉ ô mùng 1 có tên tháng chìm'); assert.ok(await own.evaluate(() => { const n = [...document.querySelectorAll('.lc-w')].map(w => +w.dataset.week); return n.every((x, i) => !i || x - n[i - 1] === 7); }), 'tuần nối liền'); await own.getByRole('button', {name: 'Hôm nay'}).click(); await own.waitForTimeout(60); assert.equal(await title(), home); }
+      assert.ok(await own.locator('.lc-w').count() <= 44); assert.equal(await own.locator('.lc-wk').count(), await own.locator('.lc-w').count(), 'mỗi tuần có số tuần'); assert.ok(await own.evaluate(() => [...document.querySelectorAll('.lc-w')].every(w => { const c = w.querySelector('.lc-cell[data-day$="-01"]'), big = w.querySelector('.lc-big'); return !c === !big && (!c || +big.querySelector('.is-no').textContent === +c.dataset.day.slice(5, 7)); })), 'chỉ ô mùng 1 có tên tháng chìm'); assert.ok(await own.evaluate(() => { const n = [...document.querySelectorAll('.lc-w')].map(w => +w.dataset.week); return n.every((x, i) => !i || x - n[i - 1] === 7); }), 'tuần nối liền'); await own.getByRole('button', {name: 'Hôm nay'}).click(); await own.waitForTimeout(60); assert.equal(await title(), home); }
     await own.getByRole('button', {name: 'Tháng sau'}).click(); await own.waitForTimeout(60); assert.notEqual(await title(), home); await own.getByRole('button', {name: 'Tháng trước'}).click(); await own.waitForTimeout(60); assert.equal(await title(), home); await own.getByRole('button', {name: 'Hôm nay'}).click();
     // kéo qua ô trống: thêm việc nhiều ngày. Kéo giữa: dời. Kéo mép: dài thêm. Tắt nút thì không kéo được
     const low = async n => { const r = await cell(n).boundingBox(); return [r.x + r.width / 2, r.y + r.height - 8]; }, drag = async (a, b, act) => { await own.mouse.move(...a); await own.mouse.down(); await own.mouse.move(a[0] + 9, a[1] - 3); await own.mouse.move(...b, {steps: 6}); await act?.(); await own.mouse.up(); await own.waitForTimeout(90); };
@@ -7802,11 +7863,11 @@ cases['nuoi-con'] = async (page, context) => {
     // Kéo từ bảng Việc cần làm vào ô ngày, thả lại thì dời, vào cột giờ thì có giờ; việc vẫn ở trong bảng
     await own.waitForLoadState('networkidle'); const headers = {Authorization: 'Bearer ' + token}, cal = async () => { await saved(); return (await (await own.request.get('/api/ca-nhan/lich/data', {headers})).json()).events.filter(e => e.title === 'Gọi thợ mẫu').map(e => [e.date, e.time, e.till]); };
     await own.locator('#gd-todo-toggle').click(); await own.locator('.gd-todo-add textarea').fill('Gọi thợ mẫu'); await own.keyboard.press('Enter'); const todo = own.locator('#gd-todo-list li[data-id^=td_]', {hasText: 'Gọi thợ mẫu'}); await todo.waitFor();
-    const toss = async (to, check) => { const b = await todo.boundingBox(); await own.mouse.move(b.x + 60, b.y + b.height / 2); await own.mouse.down(); await own.mouse.move(b.x + 40, b.y + b.height / 2 + 4, {steps: 3}); await own.mouse.move(...to, {steps: 8}); if (check) await check(); await own.mouse.up(); await own.waitForTimeout(150); };
-    await toss(await low(D(1)), async () => assert.equal(await own.locator('.lc-cell.is-drop').getAttribute('data-day'), later(D(1)))); assert.deepEqual(await cal(), [[later(D(1)), '', '']]); assert.equal(await own.locator('.is-drop').count(), 0);
+    const toss = async (to, check) => { const b = await todo.boundingBox(); await own.mouse.move(b.x + 60, b.y + b.height / 2); await own.mouse.down(); await own.mouse.move(b.x + 40, b.y + b.height / 2 + 4, {steps: 3}); await own.mouse.move(...to, {steps: 8}); await own.waitForTimeout(80); await own.mouse.move(to[0] + 1, to[1]); if (check) await check(); await own.mouse.up(); await own.waitForTimeout(150); };
+    await toss(await low(D(1)), () => own.locator('.lc-cell.is-drop[data-day="' + later(D(1)) + '"]').waitFor()); assert.deepEqual(await cal(), [[later(D(1)), '', '']]); assert.equal(await own.locator('.is-drop').count(), 0);
     await toss(await low(D(2))); assert.deepEqual(await cal(), [[later(D(2)), '', '']], 'thả lại thì dời, không thêm trùng'); assert.equal(await todo.count(), 1);
     await own.getByRole('button', {name: 'Tuần', exact: true}).click(); await own.waitForTimeout(150); await toss(await at(D(3), 10.1), async () => assert.equal(await own.locator('.lc-ghost').textContent(), '10:00 – 11:00')); assert.deepEqual(await cal(), [[later(D(3)), '10:00', '11:00']]);
-    await own.locator('#gd-todo-toggle').click(); await own.getByRole('button', {name: 'Tháng', exact: true}).click();
+    await own.locator('#gd-todo-panel [data-act=close], .gd-todo-panel [data-act=close]').first().click(); await own.getByRole('button', {name: 'Tháng', exact: true}).click();
     // Google Lịch: máy chủ chưa có khoá thì báo; đã liên kết thì tự đồng bộ khi mở, báo lỗi từ Google, ngắt được
     const gg = own.locator('#lc-google'); await gg.getByText('Chưa bật').waitFor(); let link = {available: true, linked: false, account: 'mau@example.com'}; const calls = [];
     await own.route('**/api/ca-nhan/google**', r => { const act = new URL(r.request().url()).pathname.split('/')[4] || ''; calls.push(act); if (act === 'unlink') link = {...link, linked: false}; return r.fulfill({json: act === 'sync' ? {...link, changed: false, at: new Date().toISOString(), skipped: 2} : link}); });

@@ -41,7 +41,7 @@
           <button type="button" class="hdr-menu-item" id="btn-file-new-project">Tạo dự án mới</button>
           <button type="button" class="hdr-menu-item" id="btn-file-upload">Tải tài liệu (Báo giá/HSKT/3D)</button>
           <button type="button" class="hdr-menu-item" id="btn-file-export-pdf" disabled>Tải bản vẽ có dấu cảnh báo</button>
-          <hr style="margin: 4px 0; border: none; border-top: 1px solid #e2e8f0;">
+          <hr style="margin: 4px 0; border: none; border-top: 1px solid var(--gd-section-border);">
           <button type="button" class="hdr-menu-item" id="btn-refresh">⟳ Tải lại dữ liệu</button>
         </div>
       </details>
@@ -50,7 +50,7 @@
         <summary class="btn btn-outline"><i data-lucide="sparkles"></i> AI ▾</summary>
         <div class="hdr-dropdown-menu">
           <button type="button" class="hdr-menu-item" id="btn-ai-review"><i data-lucide="scan-search"></i> Soát bản vẽ & phối cảnh bằng AI</button>
-          <hr style="margin: 4px 0; border: none; border-top: 1px solid #e2e8f0;">
+          <hr style="margin: 4px 0; border: none; border-top: 1px solid var(--gd-section-border);">
           <button type="button" class="hdr-menu-item" data-open-connections="ai"><i data-lucide="settings"></i> Kết nối AI</button>
         </div>
       </details>
@@ -149,9 +149,9 @@
       <details class="sb-collapsible" open>
         <summary class="sb-head">Danh sách tài liệu</summary>
         <div class="sb-body">
-          <div id="sidebar-doc-summary" style="font-size: 12px; color: #475569; margin-bottom: 8px;">0 tài liệu</div>
+          <div id="sidebar-doc-summary" style="font-size: 12px; color: var(--gd-muted); margin-bottom: 8px;">0 tài liệu</div>
           <div id="sidebar-docs-list" class="sidebar-docs-mini-list">
-            <div style="font-size: 11px; color: #94a3b8;">Chưa có tài liệu</div>
+            <div style="font-size: 11px; color: var(--gd-muted-2);">Chưa có tài liệu</div>
           </div>
           <button type="button" class="btn btn-outline btn-sm" style="width: 100%; margin-top: 8px;" onclick="document.getElementById('file-input').click()">+ Tải tệp mới</button>
         </div>
@@ -261,7 +261,7 @@
               <h3><i data-lucide="palette"></i> Thư viện Phối cảnh 3D theo phòng</h3>
               <span id="renders-count-label" class="badge badge-render">0 ảnh 3D</span>
             </div>
-            <p style="font-size: 12.5px; color: #64748b; margin-top: -6px; margin-bottom: 12px;">
+            <p style="font-size: 12.5px; color: var(--gd-muted-2); margin-top: -6px; margin-bottom: 12px;">
               Ảnh phối cảnh 3D được AI nhận diện phòng và hạng mục. Bấm <strong><i data-lucide="tag"></i> Gắn vào Chốt mã</strong> để liên kết ảnh trực tiếp sang bảng vật liệu.
             </p>
             <div id="renders-gallery-container" class="renders-room-grid">
@@ -446,7 +446,7 @@
       <form id="assign-render-form">
         <input type="hidden" name="assetKey" id="assign-render-asset-key">
         <div style="text-align: center; margin-bottom: 12px;">
-          <img id="assign-render-preview" style="max-height: 140px; border-radius: 6px; border: 1px solid #cbd5e1; object-fit: contain;">
+          <img id="assign-render-preview" style="max-height: 140px; border-radius: 6px; border: 1px solid var(--gd-line); object-fit: contain;">
         </div>
         <label>Bảng Chốt mã:
           <select name="sheetId" id="assign-render-sheet-select" required></select>
@@ -483,7 +483,7 @@
         <button type="button" class="btn-close" onclick="document.getElementById('autofill-profile-dialog').close()">×</button>
       </div>
       <button type="button" class="btn btn-outline" data-open-connections="notion-profile">Chỉnh ánh xạ…</button>
-      <p id="autofill-sources-note" style="font-size: 12.5px; color: #475569; margin: 0 0 10px;">Nguồn: Notion &amp; tệp hợp đồng / báo giá</p>
+      <p id="autofill-sources-note" style="font-size: 12.5px; color: var(--gd-muted); margin: 0 0 10px;">Nguồn: Notion &amp; tệp hợp đồng / báo giá</p>
       <form id="autofill-profile-form">
         <table class="data-table" id="autofill-compare-table">
           <thead>

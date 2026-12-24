@@ -1,7 +1,7 @@
 /* Vẽ hiện trạng: danh sách bản vẽ + màn vẽ toàn màn hình */
 .vh-body { margin: 0; font-family: var(--gd-font); color: var(--gd-ink); background: var(--gd-overlay-bg, #f4f1ec); }
 .vh-body:has(#vh-editor:not([hidden])) { height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
-.vh-muted { color: #6b7280; font-size: 13px; }
+.vh-muted { color: var(--gd-muted-2); font-size: 13px; }
 .vh-body [hidden] { display: none !important; }
 
 /* ----- Danh sách ----- */
