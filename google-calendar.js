@@ -151,11 +151,11 @@ function googleCalendar({secret, env = process.env, fetchFn = fetch, clock = () 
     }
     try {
       token = await bearer(dataKey, state);
-      const items = await pages('', {singleEvents: 'false'}), ids = new Set(items.map(r => r.id)), odd = new Set(items.filter(r => r.recurringEventId).map(r => r.recurringEventId)), known = new Set(Object.values(map).map(m => m.g)), remote = new Map(), series = new Set();
+      const items = await pages('', {singleEvents: 'false'}), ids = new Set(items.map(r => r.id)), odd = new Set(items.filter(r => r.recurringEventId).map(r => r.recurringEventId)), known = new Set(Object.values(map).map(m => m.g)), held = new Set(Object.entries(map).filter(([id]) => local.get(id)?.lock).map(([, m]) => m.g)), remote = new Map(), series = new Set();
       for (const r of items) {
         if (r.status === 'cancelled' || !r.start || !r.end || (r.recurringEventId && ids.has(r.recurringEventId)) || (!known.has(r.id) && r.attendees?.some(a => a.self && a.responseStatus === 'declined'))) continue;
         const f = fromGoogle(r);
-        if (!r.recurrence || f.rep === 'l' || (f.rep && !f.end && !odd.has(r.id))) { remote.set(r.id, r); continue; }
+        if (!r.recurrence || held.has(r.id) || f.rep === 'l' || (f.rep && !f.end && !odd.has(r.id))) { remote.set(r.id, r); continue; }
         series.add(r.id);   // lặp kiểu web không có, hoặc có buổi bị dời / huỷ: lấy từng buổi thành việc lẻ
         for (const one of await pages('/' + encodeURIComponent(r.id) + '/instances', {timeMax: plus(today, AHEAD) + 'T00:00:00+07:00'})) if (one.status !== 'cancelled' && one.start && one.end) remote.set(one.id, {...one, recurrence: undefined, series: r.id});
       }
@@ -170,11 +170,11 @@ function googleCalendar({secret, env = process.env, fetchFn = fetch, clock = () 
         if (!r) {   // không thấy trong danh sách: việc đã cũ, hoặc đã xoá bên Google (hỏi lại cho chắc rồi mới xoá trên web)
           if (lastDay(m.s) < since && !differs(e, m.s)) continue;
           r = await call('GET', path);
-          if (!r || r.status === 'cancelled') { changes.push({id, before: e}); delete map[id]; continue; }
+          if (!r || r.status === 'cancelled') { if (!e.lock) changes.push({id, before: e}); delete map[id]; continue; }
         }
         remote.delete(m.g);
         const f = r.updated === m.u ? m.s : fromGoogle(r), next = {...e}, push = [];
-        for (const g of GROUPS) if (differs(e, m.s, g)) push.push(g); else if (g !== GROUPS[3] || (e.rep !== 'l' && !(r.recurrence && !f.rep))) for (const k of g) next[k] = f[k];   // 2 bên cùng sửa 1 chỗ thì lấy bản trên web
+        for (const g of GROUPS) if (differs(e, e.lock ? f : m.s, g)) push.push(g); else if (e.lock) continue; else if (g !== GROUPS[3] || (e.rep !== 'l' && !(r.recurrence && !f.rep))) for (const k of g) next[k] = f[k];   // 2 bên cùng sửa 1 chỗ, hoặc việc đang khoá: lấy bản trên web
         let u = r.updated;
         if (push.length) {
           if (writes >= WRITES) { again = true; continue; }

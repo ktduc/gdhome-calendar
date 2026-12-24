@@ -389,6 +389,17 @@ test('Lịch cá nhân: việc mới tự lấy màu kế tiếp, đổi bộ m�
   apply(doc, {fill: true}); assert.deepEqual(colors(doc), {viec2: 0, viec4: 1, viec5: 2, viec6: 3, viec3: 4, viec1: 5}); assert.deepEqual(clean(doc), doc);
 });
 
+test('Lịch cá nhân: khoá việc lặp lại, đổi màu từng loại lịch', () => {
+  const {clean, apply} = require('../ca-nhan/lich-data.js'), ev = (id, more) => ({id, title: id, date: '2026-12-28', ...more}), doc = clean({events: [ev('nam01', {rep: 'y', lock: true}), ev('le001', {lock: true})]}), got = id => doc.events.find(e => e.id === id);
+  assert.deepEqual([got('nam01').lock, got('le001').lock], [true, undefined], 'chỉ việc lặp lại mới khoá được');
+  for (const op of [{event: ev('nam01', {rep: 'y', title: 'Khác'})}, {del: 'nam01'}]) assert.equal(typeof apply(doc, op), 'string');
+  assert.equal(got('nam01').title, 'nam01'); assert.equal(apply(doc, {tick: {id: 'nam01', day: '2026-12-28', on: true}}), true, 'đang khoá vẫn tích xong được');
+  assert.equal(apply(doc, {lock: {id: 'nam01', on: false}}), true); assert.equal(apply(doc, {event: ev('nam01', {rep: 'y', title: 'Khác'})}), true); assert.equal(got('nam01').title, 'Khác');
+  assert.notEqual(apply(doc, {lock: {id: 'le001', on: true}}), true);
+  assert.equal(apply(doc, {tone: {k: 'gio', i: 7}}), true); assert.equal(doc.tones.gio, 7); assert.notEqual(apply(doc, {tone: {k: '__proto__', i: 1}}), true); assert.notEqual(apply(doc, {tone: {k: 'gio', i: 99}}), true);
+  assert.equal(apply(doc, {tone: {k: 'gio', i: null}}), true); assert.equal('gio' in doc.tones, false); assert.deepEqual(clean(doc), doc);
+});
+
 test('Lịch cá nhân: việc theo giờ, trùng giờ thì chia cột', () => {
   const {slots} = require('../ca-nhan/lich-tinh.js'), {clean} = require('../ca-nhan/lich-data.js'), at = list => slots(list.map(([time, till, end]) => ({time, till, end}))).map(s => [s.from, s.to, s.col, s.cols]);
   assert.deepEqual(at([['', ''], ['09:00', '10:30'], ['10:00', ''], ['10:30', '11:00'], ['13:00', '13:15'], ['23:30', ''], ['08:00', '', '2026-12-30']]), [[540, 630, 0, 2], [600, 660, 1, 2], [630, 660, 0, 2], [780, 795, 0, 1], [1410, 1440, 0, 1]]);

@@ -2,7 +2,7 @@
   <div class="kt-top"><h1 id="nc-title">Hành trình nuôi con</h1><div class="kt-chips" id="nc-kids"></div><span id="save-status" class="save-status is-inline" role="status"></span></div>
   <section data-view="giai-doan" aria-label="Theo giai đoạn">
     <div class="nc-cols" id="nc-now"></div>
-    <div class="nc-steps kt" id="nc-steps" data-side="giai-doan" role="group" aria-label="Chọn giai đoạn"></div>
+    <details class="sb-collapsible kt kt-tool" data-side="giai-doan" open><summary class="sb-head">Chọn giai đoạn</summary><div class="sb-body nc-steps" id="nc-steps" role="group" aria-label="Chọn giai đoạn"></div></details>
     <div id="nc-stage"></div>
   </section>
   <section data-view="tiem-kham" aria-label="Tiêm và khám" hidden>
@@ -11,7 +11,7 @@
   </section>
   <section data-view="do-mua" aria-label="Đồ cần mua" hidden>
     <div class="nc-sums" id="nc-sums"></div>
-    <div class="nc-tools kt" data-side="do-mua"><span class="kt-mute">Tính tiền các món</span><div class="kt-chips" id="nc-need"></div></div>
+    <details class="sb-collapsible kt kt-tool" data-side="do-mua" open><summary class="sb-head">Tính tiền các món</summary><div class="sb-body nc-tools"><span class="kt-mute">Tính tiền các món</span><div class="kt-chips" id="nc-need"></div></div></details>
     <div id="nc-goods"></div>
     <p class="kt-mute">Giá ước tính theo khoảng thấp đến cao trên thị trường, chỉ để dự trù. Mua thật thì tích “Đã có” và ghi giá thật.</p>
   </section>
@@ -21,7 +21,7 @@
         <label>Tên bé<input name="name" required maxlength="80" autocomplete="off" placeholder="Chưa đặt tên thì ghi tên ở nhà"></label>
         <label>Giới tính<select name="sex"><option value="">Chưa biết</option><option value="m">Bé trai</option><option value="f">Bé gái</option></select></label>
         <div class="kt-row"><label>Ngày sinh<input name="birth" type="date"><small>Chưa sinh thì bỏ trống.</small></label><label>Ngày dự sinh<input name="due" type="date"><small id="nc-due-note"></small></label></div>
-        <div class="kt-chips"><button class="kt-btn">Lưu</button><button type="button" class="kt-chip" data-kid-new hidden>Bỏ sửa</button></div></form></div>
+        <div class="kt-chips"><button class="kt-btn">Lưu</button><button type="button" class="kt-chip" data-kid-new>Bỏ sửa</button></div></form></div>
   </section>
   <p class="kt-mute">Thông tin tham khảo theo CDC, WHO và lịch tiêm chủng mở rộng. Mỗi bé phát triển một khác, luôn theo bác sĩ và nơi tiêm.</p>
   <dialog class="shell-dialog kt-dialog" id="nc-dialog" aria-labelledby="nc-dialog-name"></dialog>

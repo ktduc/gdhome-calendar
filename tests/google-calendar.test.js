@@ -89,6 +89,13 @@ test('Google Lịch: không bao giờ xoá nhầm khi mất dữ liệu, khôi p
   w.set({broken: 'grant'}); const gone = await w.sync(); assert.equal(gone.linked, false); assert.match(gone.error, /Liên kết lại/);
 });
 
+test('Google Lịch: việc đang khoá thì bên web thắng, xoá bên Google cũng không mất', async () => {
+  const w = world(); await w.web({event: ev('nam01', '2026-12-28', {title: 'Hằng năm', rep: 'y'})}, {lock: {id: 'nam01', on: true}}); await w.link(); await w.sync();
+  Object.assign(w.stamp(w.google('Hằng năm')), {summary: 'Đổi bên Google'}); await w.sync(); await w.sync();
+  assert.deepEqual((await w.list()).map(e => [e.title, e.lock]), [['Hằng năm', true]]); assert.ok(w.google('Hằng năm')); assert.equal(w.google('Đổi bên Google'), undefined);
+  w.stamp(w.google('Hằng năm')).status = 'cancelled'; await w.sync(); await w.sync(); assert.deepEqual((await w.list()).map(e => e.title), ['Hằng năm']);
+});
+
 test('Google Lịch: chỉ nhận đúng tài khoản, đủ quyền, đúng phiên; thiếu khoá thì tắt', async () => {
   const w = world(); w.set({email: 'khac@example.com'}); assert.equal(await w.link(), 'account'); w.set({email: ME, scope: 'openid email'}); assert.equal(await w.link(), 'scope');
   assert.equal(await w.cal.callback(w.store, new URLSearchParams({code: 'x', state: 'bịa'})), 'error'); assert.equal((await w.cal.status(w.store, ME)).linked, false);

@@ -54,7 +54,7 @@
     $('list').innerHTML = data.kids.map(k => '<div class="kt-card nc-kid"><div><b>' + esc(k.name) + '</b><small> ' + (k.birth ? 'sinh ' + vn(k.birth) : k.due || due ? 'dự sinh ' + vn(k.due || due) : 'chưa có ngày') + '</small></div><button type="button" class="kt-chip" data-kid-edit="' + k.id + '">Sửa</button><button type="button" class="kt-del" data-kid-del="' + k.id + '" aria-label="Xoá ' + esc(k.name) + '" title="Xoá">' + icon('trash-2') + '</button></div>').join('') ||
       '<div class="kt-card"><h2>Chưa có bé nào</h2><p class="kt-mute">' + (due ? 'Trang đang tính theo ngày dự sinh ' + vn(due) + ' trong Sổ nhắc mẹ bầu. Bé sinh ra thì thêm tên và ngày sinh, dấu đã tích vẫn giữ.' : 'Thêm bé để trang tính tuổi, mốc tiêm và khám.') + '</p></div>';
     $('due-note').textContent = due ? 'Bỏ trống thì lấy ' + vn(due) + ' từ Sổ nhắc.' : '';
-    $('kid-head').textContent = editing ? 'Sửa thông tin bé' : 'Thêm bé'; root.querySelector('[data-kid-new]').hidden = !editing;
+    $('kid-head').textContent = editing ? 'Sửa thông tin bé' : 'Thêm bé'; const stop = root.querySelector('[data-kid-new]'); stop.classList.toggle('is-dim', !editing); stop.inert = !editing;
   }
   function render() {
     const active = document.activeElement, back = active?.closest?.('.nc-item')?.dataset.key, part = active?.hasAttribute?.('data-paid') ? '[data-paid]' : active?.hasAttribute?.('data-have') ? '[data-have]' : '', shot = active?.dataset?.shot;

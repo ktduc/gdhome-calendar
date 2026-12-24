@@ -17,15 +17,15 @@
 .nc-stage-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin-bottom:12px!important}
 .nc .kt-card ul{padding-left:20px}.nc .kt-card ul li{margin:6px 0}
 .nc-danger{border-left:5px solid var(--red)}.nc-danger h2,.nc-danger li::marker{color:var(--red)}
-/* ở menu trái: các giai đoạn là tầng con của Theo giai đoạn, cách tính tiền là tầng con của Đồ cần mua */
-.shell-sidebar :is(.nc-steps,.nc-tools){margin:0 0 4px 18px;padding-left:6px;border-left:2px solid var(--line)}
+/* ở menu trái: ô riêng dưới cùng, đổi theo màn đang mở */
+.shell-sidebar :is(.nc-steps,.nc-tools){margin:0}
 .shell-sidebar .nc-steps{display:grid;grid-template-columns:1fr;gap:1px}
 .shell-sidebar .nc-steps button{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:28px;padding:2px 8px;border:0;border-radius:6px;background:none;font:500 13px/1.25 var(--gd-font);white-space:nowrap}
 .shell-sidebar .nc-steps small{overflow:hidden;font-size:11.5px;text-align:right;text-overflow:ellipsis;white-space:nowrap}
 .shell-sidebar .nc-steps button:hover{background:var(--soft)}
 .shell-sidebar .nc-steps .is-now{font-weight:700;color:var(--accent)}
 .shell-sidebar .nc-steps [aria-pressed=true]{background:var(--accent)!important;color:var(--on-accent)!important}
-.shell-sidebar .nc-tools{gap:4px}.shell-sidebar .nc-tools .kt-chip{min-height:28px;padding:2px 9px;font-size:12.5px}.shell-sidebar .nc-tools .kt-chips{gap:4px}.shell-sidebar .nc-tools .kt-mute{font-size:12.5px}
+.shell-sidebar .nc-tools{gap:4px}.shell-sidebar .nc-tools .kt-chip{min-height:28px;padding:2px 9px;font-size:12.5px}.shell-sidebar .nc-tools .kt-chips{gap:4px}.shell-sidebar .nc-tools .kt-mute{display:none}
 /* tiêm và khám */
 .nc-shots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;align-items:start}
 .nc-lead{margin-bottom:12px!important}

@@ -157,6 +157,8 @@
   const life = p => { const a = yearOf(p.birth) || p.birth, b = yearOf(p.death) || p.death; return p.gone ? (a || b ? (a || '?') + ' – ' + (b || '?') : 'đã mất') : a ? 'sinh ' + a : ''; };
 
   // go: người cần đưa ra giữa khung (vừa thêm, vừa chọn)
+  // Mục không dùng ở cách xem này thì làm mờ, không ẩn: các nút khác đứng nguyên chỗ
+  const dim = (e, off) => { e.classList.toggle('is-dim', off); e.inert = off; };
   function render(go) {
     ix = index(data);
     const all = roots(data, ix); let base = 0;
@@ -172,21 +174,23 @@
     root = tree?.id || '';
     const gens = tree ? Math.max(...tree.cards.map(c => c.depth)) + 1 : 0, off = tree && active ? new Set(tree.hit.map(c => c.id)) : null;
     $('count').textContent = !tree ? '' : active || only ? 'Khớp ' + tree.hit.length + ' / ' + tree.cards.length + ' người' : (branch ? tree.cards.length : data.people.length) + ' người, ' + (gens - base) + ' đời';
-    $('roots').innerHTML = branch ? '<span>Đang xem nhà <b>' + esc([branch, ...ix.spouses(branch)].map(id => person(id).name).join(' – ')) + '</b></span><button type="button" class="kt-chip" data-whole><i data-lucide="undo-2"></i>Về cả cây</button>' : list.length > 1 ? trees.map(t => '<button type="button" class="kt-chip" data-root="' + t.id + '" aria-pressed="' + (t.id === root) + '">Nhà ' + esc(person(t.id).name) + (active ? ' (' + t.hit.length + ')' : '') + '</button>').join('') : '';
+    $('whole').innerHTML = branch ? '<span>Đang xem nhà <b>' + esc([branch, ...ix.spouses(branch)].map(id => person(id).name).join(' – ')) + '</b></span><button type="button" class="kt-chip" data-whole><i data-lucide="undo-2"></i>Về cả cây</button>' : '';
+    $('roots').innerHTML = all.length > 1 ? all.map(id => '<button type="button" class="kt-chip" data-root="' + id + '" aria-pressed="' + (id === root) + '">Nhà ' + esc(person(id).name) + (active && !branch ? ' (' + trees.find(t => t.id === id).hit.length + ')' : '') + '</button>').join('') : '';
     filter.elements.gen.innerHTML = '<option value="">Tất cả</option>' + Array.from({length: Math.max(gens, +loc.gen || 0)}, (x, i) => '<option value="' + (i + 1) + '">Đời ' + (i + 1) + '</option>').join(''); filter.elements.gen.value = loc.gen || '';
-    $('more').textContent = 'Lọc' + (many ? ' (' + many + ')' : ''); $('clear').hidden = !active;
+    $('more').textContent = 'Lọc' + (many ? ' (' + many + ')' : ''); dim($('clear'), !active);
     for (const b of filter.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', b.dataset.mode === mode);
     for (const b of filter.querySelectorAll('[data-space]')) b.setAttribute('aria-pressed', b.dataset.space === space);
     const li = mode === 'li'; if (li) pick = null;
-    $('space').hidden = $('flat').hidden = mode !== 'cay'; $('more').hidden = $('roots').hidden = filter.elements.sort.hidden = li; $('adv').classList.toggle('is-shut', li); $('flat').setAttribute('aria-pressed', flat);
-    filter.hidden = !tree; document.querySelector('.gp-zoom').hidden = !tree || mode !== 'cay'; view.classList.toggle('is-list', mode !== 'cay');
+    for (const e of [$('space'), $('flat'), document.querySelector('.gp-zoom')]) dim(e, mode !== 'cay');
+    for (const e of [$('more'), $('adv'), $('pick'), $('roots'), filter.elements.sort]) dim(e, li); $('flat').setAttribute('aria-pressed', flat);
+    filter.hidden = !tree; document.querySelector('.gp-zoom').hidden = !tree; view.classList.toggle('is-list', mode !== 'cay');
     if (!tree || mode !== 'cay') $('stage').style.cssText = '';
     pair();
     if (!tree) {
       $('stage').innerHTML = '<div class="gp-empty"><h2>Chưa có ai trong gia phả</h2><p class="kt-mute">Bắt đầu từ cụ cao nhất mà anh biết rồi thêm con cháu xuống dưới. Hoặc bắt đầu từ chính anh rồi thêm cha mẹ lên trên.</p><button type="button" class="kt-btn" data-first>Thêm người đầu tiên</button></div>';
       return;
     }
-    if (li) { $('pick').hidden = true; $('stage').innerHTML = envelopes(); if (go) center(go); return; }
+    if (li) { $('stage').innerHTML = envelopes(); if (go) center(go); return; }
     if (mode === 'ds') {
       $('stage').innerHTML = table(tree.hit.sort((a, b) => (col && byCol(col, ix)(a, b)) || by1(person(a.id), person(b.id)) || a.depth - b.depth || a.x - b.x));
       if (go) center(go);
@@ -223,7 +227,7 @@
   function envelopes() {
     const me = data.me || '', parts = Object.keys(LISTS).map(key => ({key, on: lists.includes(key), homes: me ? lixi(data, me, ix, key === 'o') : []})), ids = on => parts.filter(x => x.on === on).flatMap(x => x.homes.flatMap(h => h.list.map(v => v.p.id))); takers = ids(true); others = ids(false);
     const all = parts.filter(x => x.on).flatMap(({key, homes}) => homes.map(h => ({...h, key, list: h.list.filter(x => match(x.p, {q: loc.q}, {}))})).filter(h => h.list.length)), total = all.reduce((n, h) => n + h.list.length, 0); let n = 0;
-    $('count').textContent = me ? total + ' người nhận, ' + all.length + ' nhà' : ''; $('clear').hidden = !loc.q;
+    $('count').textContent = me ? total + ' người nhận, ' + all.length + ' nhà' : ''; dim($('clear'), !loc.q);
     const names = data.people.filter(p => !p.gone).sort((a, b) => given(a).localeCompare(given(b), 'vi')).map(p => '<option value="' + p.id + '"' + (p.id === me ? ' selected' : '') + '>' + esc(p.name + (yearOf(p.birth) ? ' (' + yearOf(p.birth) + ')' : '')) + '</option>').join('');
     const top = '<div class="gp-li"><label>Người lì xì<select data-me><option value="">Chọn anh trong gia phả</option>' + names + '</select></label><div class="kt-seg" role="group" aria-label="Danh sách lì xì">' + Object.entries(LISTS).map(([key, name]) => '<button type="button" data-list="' + key + '" aria-pressed="' + lists.includes(key) + '" title="Bật, tắt; bật được cả hai">' + name + '</button>').join('') + '</div><p class="kt-mute">' + (lists === 'yo' ? 'Đang gộp cả hai danh sách.' : lists === 'o' ? 'Vai bố mẹ trở lên, còn sống, cả hai bên nội ngoại. Không kèm anh chị.' : 'Vai dưới, còn sống, chưa có con thì nhận, kể cả đã cưới. Ai có con rồi thì chỉ các con nhận.') + '</p>' + (takers.length ? '<p class="gp-sum" role="status">' + sumUp() + '</p>' : '') + '</div>';
     if (!all.length) return top + (me ? '<div class="gp-empty"><h2>Không có ai</h2><p class="kt-mute">' + (loc.q ? 'Không ai trong danh sách khớp chữ đang tìm.' : lists === 'o' ? 'Gia phả chưa có ai còn sống ở vai bố mẹ trở lên.' : lists === 'yo' ? 'Cả hai danh sách chưa có ai.' : 'Chưa có em, con, cháu nào thuộc diện nhận lì xì.') + '</p></div>' : '');
@@ -293,14 +297,14 @@
         '<input type="date" tabindex="-1" aria-hidden="true"><button type="button" data-pick aria-label="Chọn từ lịch"><i data-lucide="calendar"></i></button></div><input type="hidden" name="' + name + '" value="' + esc(p[name] || '') + '"><small data-lunar="' + name + '"></small></div>';
     };
     box.setAttribute('data-no-backdrop-close', ''); box.classList.add('is-form');   // tắt qua leave() để không mất chữ đang gõ
-    open('<form>' + close + '<h2 id="gp-name" tabindex="-1">' + esc(title) + '</h2>' + (as ? '' : family(p)) + '<div class="gp-fields' + (mates.length ? ' has-mate' : '') + '">' + field('Họ tên', 'name', 'required maxlength="120" autocomplete="off"', 'is-wide') +
+    open('<form>' + close + '<h2 id="gp-name" tabindex="-1">' + esc(title) + '</h2><div class="gp-fields' + (mates.length ? ' has-mate' : '') + '">' + field('Họ tên', 'name', 'required maxlength="120" autocomplete="off"', 'is-wide') +
       '<fieldset aria-label="Giới tính">' + [['m', 'Nam'], ['f', 'Nữ']].map(([v, t]) => '<label class="kt-inline"><input type="radio" name="sex" value="' + v + '"' + ((p.sex || 'm') === v ? ' checked' : '') + '>' + t + '</label>').join('') +
       '<label class="kt-inline"><input type="checkbox" name="gone"' + (p.gone ? ' checked' : '') + '>Đã mất</label></fieldset>' +
       (mates.length ? '<label>' + (person(known).sex === 'm' ? 'Mẹ' : 'Cha') + '<select name="other">' + mates.map(m => '<option value="' + m + '"' + (m === chosen ? ' selected' : '') + '>' + esc(person(m).name) + '</option>').join('') + '<option value=""' + (chosen ? '' : ' selected') + '>Chưa rõ</option></select></label>' : '') +
       field('Con thứ', 'rank', 'type="number" min="0" max="30" inputmode="numeric"') + date('Sinh', 'birth', 'is-birth') +
       date('Mất', 'death', 'if-gone') + field('Ngày giỗ (âm lịch)', 'gio', 'maxlength="5" placeholder="15/7"', 'if-gone gp-day', '<input type="date" tabindex="-1" aria-hidden="true"><button type="button" data-pick aria-label="Chọn từ lịch" title="Chọn ngày dương, tự đổi sang ngày âm"><i data-lucide="calendar"></i></button>') + field('Nơi an táng', 'grave', 'maxlength="200"', 'if-gone') +
       field('Tên ở nhà, tên khác', 'alias', 'maxlength="120"') + field('Quê quán, nơi ở', 'place', 'maxlength="200"', 'is-place') +
-      '<label class="is-all">Ghi chú<textarea name="note" rows="2" maxlength="3000">' + esc(p.note || '') + '</textarea></label></div><p class="kt-error" role="alert"></p><div class="gp-foot"><button class="kt-btn">Lưu</button><button type="button" class="kt-btn kt-chip" data-close="bo">Không lưu</button>' + (as ? '' : '<button type="button" class="kt-del" data-remove aria-label="Xoá ' + esc(p.name) + '" title="Xoá"><i data-lucide="trash-2"></i></button>') + '</div></form>');
+      '<label class="is-all">Ghi chú<textarea name="note" rows="2" maxlength="3000">' + esc(p.note || '') + '</textarea></label></div><div class="gp-foot"><button class="kt-btn">Lưu</button><button type="button" class="kt-btn kt-chip" data-close="bo">Không lưu</button>' + (as ? '' : '<button type="button" class="kt-del" data-remove aria-label="Xoá ' + esc(p.name) + '" title="Xoá"><i data-lucide="trash-2"></i></button>') + '</div><p class="kt-error" role="alert"></p>' + (as ? '' : family(p)) + '</form>');
     box.dataset.id = as ? '' : of;
     const el = box.querySelector('form'), id = as ? uid() : of;
     if (as) el.elements.name.focus(); else $('name').focus();   // mở để xem thì không bật bàn phím điện thoại
@@ -312,6 +316,7 @@
     };
     const hint = () => {
       const live = {birth: el.elements.birth.value, death: el.elements.death.value, gone: el.elements.gone.checked};
+      for (const x of el.querySelectorAll('.if-gone')) dim(x, !live.gone);
       for (const s of el.querySelectorAll('[data-lunar]')) { const name = s.dataset.lunar, warn = lack(live[name]); s.innerHTML = esc([TINH.lunarText(live[name]), (name === 'death') === live.gone && TINH.ageText(live, today)].filter(Boolean).join(', ')) + (warn ? ' <em>' + esc(warn) + '.</em>' : ''); }
     };
     // ngày giỗ tự điền theo ngày âm hôm mất, trừ khi anh đã tự ghi
@@ -393,7 +398,8 @@
     pick = !pick[0] ? [id] : id === pick[0] ? [] : [pick[0], id];   // đã đủ 2 người: bấm tiếp là đổi người thứ hai
     render();
   });
-  $('roots').addEventListener('click', event => { if (event.target.closest('[data-whole]')) { focus = branch; branch = ''; render(); start(); return; } const b = event.target.closest('[data-root]'); if (b) { root = b.dataset.root; render(root); } });
+  $('whole').addEventListener('click', event => { if (event.target.closest('[data-whole]')) { focus = branch; branch = ''; render(); start(); } });
+  $('roots').addEventListener('click', event => { const b = event.target.closest('[data-root]'); if (b) { branch = ''; root = b.dataset.root; render(root); } });
   document.querySelector('.gp-zoom').addEventListener('click', event => { const b = event.target.closest('[data-zoom]'); if (b) +b.dataset.zoom ? zoomAt(zoom * (b.dataset.zoom > 0 ? 1.25 : .8)) : fit(); });
   // giữ nguyên điểm giữa khung khi phóng to thu nhỏ
   function zoomAt(next, px = view.clientWidth / 2, py = view.clientHeight / 2) {
@@ -428,6 +434,12 @@
     if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) leave();
   });
   box.addEventListener('cancel', event => { if (leave) { event.preventDefault(); leave(); } });
+  // Dòng xưng hô hiện / tắt: cuộn bù đúng phần cao thêm để cây đứng yên trên màn hình
+  function still(change) {
+    const el = $('stage'), top = () => el.getBoundingClientRect().top, was = top(); change(); el.style.marginBottom = '';
+    const by = top() - was; if (by > 0 && mode === 'cay') el.style.marginBottom = Math.max(0, view.scrollTop + by + view.clientHeight - el.getBoundingClientRect().height + 1) / zoom + 'px';
+    view.scrollTop += by;
+  }
   // Xưng hô giữa 2 người đang chọn
   function pair() {
     const el = $('pair'); if (pick) pick = pick.filter(person);
@@ -441,7 +453,7 @@
   }
   $('pair').addEventListener('click', event => {
     const d = event.target.closest('[data-pair]')?.dataset.pair; if (!d) return;
-    pick = d === 'quit' ? null : d === 'swap' ? [pick[1], pick[0]] : []; render();
+    pick = d === 'quit' ? null : d === 'swap' ? [pick[1], pick[0]] : []; still(render);
   });
   // Lọc, sắp xếp, đổi cách xem
   function keep() { try { localStorage.setItem(KEY, JSON.stringify({mode, space, flat, lists, sort, col})); } catch { /* trình duyệt chặn lưu: lần sau về mặc định */ } }
@@ -463,13 +475,13 @@
     else if (b.id === 'gp-flat') { flat = !flat; keep(); render(); start(); }
     else if (b.id === 'gp-more') b.setAttribute('aria-expanded', filter.classList.toggle('is-open'));
     else if (b.id === 'gp-clear') { const by = sort; filter.reset(); filter.elements.sort.value = by; look(); }
-    else if (b.id === 'gp-pick') { pick = pick ? null : []; render(); }
+    else if (b.id === 'gp-pick') { pick = pick ? null : []; still(render); }
   });
   box.addEventListener('click', async event => {
     const b = event.target.closest('button'), id = box.dataset.id; if (!b) return;
     const d = b.dataset, p = person(id);
     if ('close' in d) { if (d.close !== 'bo') return leave(); box.close(); focusCard(focus); }
-    else if ('kin' in d) leave(() => { pick = [id]; render(); });
+    else if ('kin' in d) leave(() => { pick = [id]; still(render); });
     else if (d.show) leave(() => { render(d.show); show(d.show); });
     else if (d.add) leave(() => form({as: d.add, of: id, sex: d.sex || (d.add === 'spouse' && person(id).sex === 'm' ? 'f' : 'm')}));
     else if ('house' in d) leave(() => { branch = headOf(id); focus = ''; render(); start(); view.focus({preventScroll: true}); });

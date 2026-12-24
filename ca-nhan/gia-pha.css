@@ -7,7 +7,8 @@
 @media(max-width:1700px){.gp-bar:has([data-whole]) .gp-note{display:none}}   /* xem riêng 1 nhà: nhường chỗ cho tên nhà */
 .gp-zoom{display:flex;gap:4px}
 .gp-zoom svg{width:20px;height:20px}
-#gp-roots:empty,.gp-houses:has(#gp-roots:empty),.gp-houses:has(#gp-roots[hidden]),#gp-flat[hidden]{display:none!important}
+#gp-roots:empty,.gp-houses:has(#gp-roots:empty),.gp-whole:empty{display:none!important}
+.gp-whole{display:flex;align-items:center;gap:10px}.gp-whole svg{width:18px;height:18px}
 #gp-roots{align-items:center}#gp-roots svg{width:18px;height:18px}
 #gp-roots .kt-chip[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
 /* dòng lọc, sắp xếp: bấm "Lọc" thì mở thêm hàng điều kiện */
@@ -16,12 +17,13 @@
 /* ở menu trái: mỗi thứ 1 hàng, đủ bề rộng */
 .kt .gp>.kt-tool{flex:none}
 .shell-sidebar .gp-filter{flex-direction:column;align-items:stretch;gap:6px;padding:2px 8px 9px}
-.shell-sidebar .gp-filter .kt-seg button{flex:1;padding:0 4px}
+.shell-sidebar .gp-filter .kt-seg button{flex:1 1 auto;padding:0 4px}
 .shell-sidebar .kt.kt-tool .gp-filter :is(.gp-q,.gp-sort){width:100%}
 .shell-sidebar .gp-filter .gp-adv{grid-template-columns:1fr 1fr;gap:6px 8px}
 .shell-sidebar #gp-more:after{content:"›";margin-left:auto;font-size:18px;line-height:1;transition:transform .15s}.shell-sidebar #gp-more[aria-expanded=true]:after{transform:rotate(90deg)}
 .shell-sidebar .gp-filter .gp-adv{order:1}.shell-sidebar .gp-clear{order:2}
-.shell-sidebar #gp-roots{flex-direction:row;font-size:13.5px}
+.shell-sidebar #gp-roots{flex-flow:column;align-items:stretch;gap:4px;font-size:13.5px}   /* mỗi nhà 1 hàng: thêm số người khớp cũng không xuống dòng */
+.shell-sidebar #gp-roots .kt-chip{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kt .gp-filter .gp-q{width:240px}
 .kt .gp-filter .gp-sort{width:200px}
 .kt-seg[hidden]{display:none!important}
@@ -33,7 +35,7 @@
 .kt .gp-adv :is(input,select){margin-top:2px}
 .gp-card.is-off{opacity:.25}
 .gp-stage .gp-card.is-pick{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent);background:var(--soft)}
-.gp-pair{display:flex;align-items:center;justify-content:space-between;gap:8px 20px;padding:10px 16px;border-top:1px solid var(--line);background:var(--soft)}
+.gp-pair{min-height:92px;display:flex;align-items:center;justify-content:space-between;gap:8px 20px;padding:10px 16px;border-top:1px solid var(--line);background:var(--soft)}
 .gp-pair p{line-height:1.5}
 .gp-pair strong{color:var(--accent);font-size:18px}
 .gp-pair-acts{display:flex;gap:8px;flex:none}
@@ -76,7 +78,6 @@
 .kt .gp-give input[data-money]{width:212px;margin:0;text-align:right}
 .kt .gp-give label{display:grid;place-items:center;width:var(--h);height:var(--h);margin:0;cursor:pointer}.gp-give [type=checkbox]{width:22px;height:22px;margin:0;accent-color:var(--accent);cursor:pointer}
 .gp-lixi td.gp-give{cursor:auto}.gp-lixi{max-width:1100px}.gp-lixi tbody:not(:last-child):after{display:none}.gp-lixi thead th{height:40px}
-#gp-adv.is-shut,#gp-filter :is(#gp-more,#gp-pick,.gp-sort)[hidden],#gp-roots[hidden]{display:none!important}
 .gp-view{flex:1;overflow:auto;position:relative;background:var(--card);border-top:1px solid var(--line);cursor:grab;overscroll-behavior:contain;touch-action:pan-x pan-y}
 .gp-view.is-drag{cursor:grabbing;user-select:none}
 .gp-stage{position:relative;margin:0 auto}
@@ -105,14 +106,14 @@ html[data-theme=dark] .gp-gen span{color:var(--ink)}
 .gp-empty{max-width:460px;margin:10vh auto;padding:0 20px;text-align:center}
 .gp-empty .kt-btn{margin-top:16px}
 /* hộp thông tin / form 1 người */
-.gp-dialog{width:min(94vw,480px);max-height:calc(100dvh - 24px);margin:auto;padding:0!important;overflow:auto;background:var(--card)!important;color:var(--ink)}
+.gp-dialog{width:min(94vw,480px);padding:0!important;overflow:auto;background:var(--card)!important;color:var(--ink)}
 .gp-dialog>*{padding:20px}
 .gp-dialog h2{font-size:21px;padding-right:44px;margin-bottom:4px}
 .gp-dialog .gp-close{position:absolute;top:10px;right:10px;padding:0;font-size:26px;line-height:1}
 .gp-dialog .gp-who{border:0;padding:0;background:none;color:var(--accent);font:600 16px/1.5 var(--gd-font);text-align:left;cursor:pointer;min-height:32px;margin-right:16px}
 /* form: 3 cột trên máy tính, 2 cột trên điện thoại, đủ thấp để không phải cuộn */
 /* sửa 1 người: thêm người thân + bấm sang người thân */
-.gp-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.gp-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
 .gp-near{display:flex;flex-wrap:wrap;gap:0 18px;margin-top:6px}
 .gp-near small{display:inline;margin-right:8px}
 .gp-dialog .gp-near .gp-who{display:inline;margin-right:12px;font-size:15px}
@@ -124,7 +125,6 @@ html[data-theme=dark] .gp-gen span{color:var(--ink)}
 .kt .gp-fields label{margin:0}
 .gp-fields .is-wide,.gp-fields .is-place,.gp-fields:not(.has-mate) .is-birth{grid-column:span 2}
 .gp-fields .is-all{grid-column:1/-1}
-.gp-fields:not(:has([name=gone]:checked)) .if-gone{display:none}
 .gp-dialog fieldset{border:0;margin:0;padding:0;display:flex;align-items:flex-end;gap:0 16px}
 .kt .gp-dialog .kt-inline{display:flex;align-items:center;gap:8px;min-height:var(--h);font-weight:500;cursor:pointer}
 .gp-dialog :is([type=radio],[type=checkbox]){width:20px;height:20px;margin:0;accent-color:var(--accent)}
@@ -132,7 +132,7 @@ html[data-theme=dark] .gp-gen span{color:var(--ink)}
 .gp-day{position:relative}
 .gp-date{font-size:14px;font-weight:600}
 .gp-date small{display:block;margin-top:4px;font-size:13px;line-height:1.3;font-weight:400}
-.gp-date small:empty{display:none}
+.gp-date small:empty:before{content:"\00a0"}
 .gp-date em{color:var(--kt-gio);font-style:normal;font-weight:600}
 .gp-segs{position:relative;display:flex;align-items:center;height:calc(var(--h) + 2px);margin-top:4px;padding:0 0 0 8px;border:1px solid color-mix(in srgb,var(--ink) 45%,var(--card));border-radius:10px;background:var(--card);color:var(--mute);font:400 16px var(--gd-font)}
 .gp-segs:focus-within{outline:3px solid var(--accent);outline-offset:2px}
@@ -154,6 +154,7 @@ html[data-theme=dark] .gp-gen span{color:var(--ink)}
   .gp-bar .save-status{width:auto}
   .gp-zoom span{display:none}
   .gp-note{order:1;width:100%;padding:0;border:0;font-size:12.5px;line-height:1.3}
+  .gp-whole{order:1;width:100%;justify-content:space-between}.gp-bar:has([data-whole]) .gp-note{display:none}
   #gp-roots{order:1;width:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:4px}
   #gp-roots .kt-chip{flex:none}
   .gp-filter{padding:0 12px 8px}
@@ -165,7 +166,8 @@ html[data-theme=dark] .gp-gen span{color:var(--ink)}
   .gp-filter.is-open .gp-extra{display:flex}
   .gp-table.gp-lixi :is(th,td):nth-child(n+5){display:table-cell;width:1%;padding:4px}.gp-lixi td:nth-child(2){padding:4px}.gp-notes{width:164px}.gp-table .gp-notes button{min-height:44px;font-size:13px}.kt .gp-give input[data-money]{width:164px}
   .kt .gp-li{padding:10px 12px}.kt .gp-li label{width:100%}.kt .gp-li select{flex:1;width:0}
-  .gp-pair{flex-direction:column;align-items:stretch;padding:8px 12px}
+  .gp-filter:not(.is-open) .gp-clear{display:none}
+  .gp-pair{min-height:178px;flex-direction:column;align-items:stretch;padding:8px 12px}
   .gp-acts,.gp-near{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-12px}
   .gp-acts>*,.gp-near>*{flex:none}
   .gp-clear{order:3}
@@ -178,12 +180,12 @@ html[data-theme=dark] .gp-gen span{color:var(--ink)}
   .kt .gp-fields .is-birth{grid-column:auto}
   /* ô cuối của hàng 2 cột: tự rộng ra khi số ô đứng trước là chẵn */
   .gp-fields .is-place{grid-column:auto}
-  .gp-fields:is(.has-mate:not(:has([name=gone]:checked)),:not(.has-mate):has([name=gone]:checked)) .is-place{grid-column:1/-1}
+  .gp-fields:not(.has-mate) .is-place{grid-column:1/-1}
 }
 /* màn hình thấp: ép gọn để bảng sửa vẫn vừa 1 màn */
 @media(max-height:700px),(max-width:860px) and (max-height:800px){
   .gp-dialog>*{padding:8px 14px}
-  .gp-acts{margin-top:4px}.gp-near{margin-top:0}
+  .gp-acts{margin-top:6px;padding-top:6px}.gp-near{margin-top:0}
   .gp-fields{gap:4px 12px;margin:4px 0 8px}
   .kt .gp-fields :is(input,select,textarea):not([type=checkbox],[type=radio]){min-height:42px;height:42px;margin-top:2px}
   .gp-segs{height:42px;margin-top:2px}.kt .gp-fields .gp-segs input:not([type=date]){min-height:30px;height:30px;margin:0}.gp-segs button,.gp-day button{height:40px}.gp-date small{margin-top:2px}

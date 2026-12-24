@@ -361,8 +361,9 @@
   bottom: 0;
   background-color: rgba(0, 0, 0, 0.4);
   display: none;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
+  padding-top: var(--gd-dialog-top);
   z-index: 1000;
   backdrop-filter: blur(2px);
 }
@@ -377,7 +378,8 @@
   max-width: 500px;
   border-radius: 12px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);
-  overflow: hidden;
+  max-height: calc(100dvh - var(--gd-dialog-top) - 8px);
+  overflow: hidden auto;
   animation: modalIn 0.2s ease-out;
 }
 
@@ -538,6 +540,10 @@
 
 .shell-dialog{border:1px solid #aab7c6;border-radius:9px;max-width:min(95vw,900px);font-family:var(--gd-font)}
 .shell-dialog::backdrop{background:#18202b88}
+/* Bảng nổi neo ở mép trên: nội dung dài ngắn thế nào thì tiêu đề và nút trên đầu vẫn đứng một chỗ, chỉ nở xuống dưới */
+:root{--gd-dialog-top:clamp(8px,calc(14dvh - 80px),90px)}
+dialog:modal:not(.gd-ask,.shell-lightbox){margin-block:var(--gd-dialog-top) auto}
+:where(dialog:modal:not(.gd-ask,.shell-lightbox)){max-height:calc(100dvh - var(--gd-dialog-top) - 8px)}
 :is(dialog,.modal-overlay.active,.app-header) :is(button,a,summary,input,select,textarea):focus-visible{
   outline:2px solid var(--gd-primary);outline-offset:2px
 }

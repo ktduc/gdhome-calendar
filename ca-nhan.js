@@ -84,11 +84,11 @@
     const strip = side.querySelector('a.is-on'); strip.parentElement.scrollLeft = strip.offsetLeft - 60;
   }
   // Ô thao tác của trang ([data-side] trong .html): máy tính nằm ở menu trái, điện thoại nằm nguyên trong trang.
-  // data-side="mã màn" = tầng con ngay dưới màn đó, chỉ hiện khi đang mở màn đó; data-side="" = một ô riêng bên dưới
+  // Mỗi thứ một ô riêng bên dưới; data-side="mã màn" = chỉ hiện khi đang mở màn đó (menu bên trên đứng yên)
   const phone = matchMedia('(max-width:860px)'), KEY = 'ktd-menu';
   let tools = [], shut = {}; try { shut = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
   function place() {
-    for (const {el, home, under} of tools) if (phone.matches) home.after(el); else if (under) side.querySelector('a[href="#' + under + '"]').after(el); else side.append(el);
+    for (const {el, home} of tools) if (phone.matches) home.after(el); else side.append(el);
     for (const d of side.querySelectorAll('details.sb-collapsible')) { d.dataset.first ??= d.open; const s = shut[d.firstElementChild.textContent]; d.open = phone.matches || (s === undefined ? d.dataset.first === 'true' : !s); }
     if (phone.matches) for (const {el} of tools) if (el.matches('details')) { el.dataset.first ??= el.open; el.open = true; }
   }
