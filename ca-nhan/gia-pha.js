@@ -205,16 +205,34 @@
     }).join('') + '</tbody></table>';
   }
   // Lì xì: chọn 1 lần "người lì xì là ai", danh sách tự ra theo gia phả
+  // Số tiền ghi theo nghìn đồng, riêng từng Tết; từ tháng 9 âm thì chuyển sang Tết tới
+  const tet = now.y + (now.m >= 9 ? 1 : 0), gift = id => data.gifts?.[tet]?.[id] || {k: 0, done: false}, dong = k => (k * 1000).toLocaleString('vi-VN') + ' đ'; let takers = [];
+  function sumUp() {
+    const got = takers.map(gift), sum = list => list.reduce((n, g) => n + g.k, 0), done = got.filter(g => g.done);
+    return 'Tết ' + TINH.canChi(tet) + ' ' + tet + ': tổng <b>' + dong(sum(got)) + '</b>, đã đưa <b>' + done.length + '/' + got.length + '</b> người (' + dong(sum(done)) + ')';
+  }
+  // Đang gõ dở ở bảng: chỉ cập nhật số, không vẽ lại để khỏi mất chỗ gõ
+  function syncGifts() {
+    for (const x of $('stage').querySelectorAll('[data-money],[data-done]')) { const g = gift(x.closest('tr').dataset.id); if ('done' in x.dataset) x.checked = g.done; else if (x !== document.activeElement) x.value = g.k || ''; }
+    $('stage').querySelector('.gp-sum').innerHTML = sumUp();
+  }
   function envelopes() {
-    const me = data.me || '', all = me ? lixi(data, me, ix).map(h => ({...h, list: h.list.filter(x => match(x.p, {q: loc.q}, {}))})).filter(h => h.list.length) : [], total = all.reduce((n, h) => n + h.list.length, 0); let n = 0;
+    const me = data.me || '', full = me ? lixi(data, me, ix) : []; takers = full.flatMap(h => h.list.map(x => x.p.id));
+    const all = me ? full.map(h => ({...h, list: h.list.filter(x => match(x.p, {q: loc.q}, {}))})).filter(h => h.list.length) : [], total = all.reduce((n, h) => n + h.list.length, 0); let n = 0;
     $('count').textContent = me ? total + ' người nhận, ' + all.length + ' nhà' : ''; $('clear').hidden = !loc.q;
     const names = data.people.filter(p => !p.gone).sort((a, b) => given(a).localeCompare(given(b), 'vi')).map(p => '<option value="' + p.id + '"' + (p.id === me ? ' selected' : '') + '>' + esc(p.name + (yearOf(p.birth) ? ' (' + yearOf(p.birth) + ')' : '')) + '</option>').join('');
-    const top = '<div class="gp-li"><label>Người lì xì<select data-me><option value="">Chọn anh trong gia phả</option>' + names + '</select></label><p class="kt-mute">Vai dưới, còn sống, chưa có con thì nhận, kể cả đã cưới. Ai có con rồi thì chỉ các con nhận.</p></div>';
+    const top = '<div class="gp-li"><label>Người lì xì<select data-me><option value="">Chọn anh trong gia phả</option>' + names + '</select></label><p class="kt-mute">Vai dưới, còn sống, chưa có con thì nhận, kể cả đã cưới. Ai có con rồi thì chỉ các con nhận.</p>' + (takers.length ? '<p class="gp-sum" role="status">' + sumUp() + '</p>' : '') + '</div>';
     if (!all.length) return top + (me ? '<div class="gp-empty"><h2>Không có ai</h2><p class="kt-mute">' + (loc.q ? 'Không ai trong danh sách khớp chữ đang tìm.' : 'Chưa có em, con, cháu nào thuộc diện nhận lì xì.') + '</p></div>' : '');
-    return top + '<table class="gp-table gp-lixi"><thead><tr><th>Số</th><th>Họ tên</th><th>Quan hệ</th><th>Tuổi</th></tr></thead>' + all.map(h =>
-      '<tbody><tr class="gp-home"><th colspan="4" scope="rowgroup">Nhà ' + esc(h.heads.map(id => person(id).name).join(' – ')) + ' <span>' + (h.pair ? 'đã cưới, chưa có con' : h.list.length + ' người') + '</span></th></tr>' + h.list.map(({p, k}) => { const old = [ages(p), TINH.grade(p, today)].filter(Boolean).join(', ');
-        return '<tr data-id="' + p.id + '" class="' + (p.sex === 'f' ? 'is-f' : 'is-m') + (p.id === focus ? ' is-focus' : '') + '"><td>' + ++n + '</td><td><button type="button">' + esc(p.name) + '</button>' + (p.alias ? '<small>' + esc(p.alias) + '</small>' : '') + '<small class="gp-sub">' + esc([p.alias, k.title, old].filter(Boolean).join(' · ')) + '</small></td><td>' + esc(k.title) + '</td><td>' + esc(old) + '</td></tr>'; }).join('') + '</tbody>').join('') + '</table>';
+    return top + '<table class="gp-table gp-lixi"><thead><tr><th>Số</th><th>Họ tên</th><th>Quan hệ</th><th>Tuổi</th><th>Nghìn đồng</th><th>Đã đưa</th></tr></thead>' + all.map(h =>
+      '<tbody><tr class="gp-home"><th colspan="6" scope="rowgroup">Nhà ' + esc(h.heads.map(id => person(id).name).join(' – ')) + ' <span>' + (h.pair ? 'đã cưới, chưa có con' : h.list.length + ' người') + '</span></th></tr>' + h.list.map(({p, k}) => { const old = [ages(p), TINH.grade(p, today)].filter(Boolean).join(', ');
+        return '<tr data-id="' + p.id + '" class="' + (p.sex === 'f' ? 'is-f' : 'is-m') + (p.id === focus ? ' is-focus' : '') + '"><td>' + ++n + '</td><td><button type="button">' + esc(p.name) + '</button>' + (p.alias ? '<small>' + esc(p.alias) + '</small>' : '') + '<small class="gp-sub">' + esc([p.alias, k.title, old].filter(Boolean).join(' · ')) + '</small></td><td>' + esc(k.title) + '</td><td>' + esc(old) + '</td><td class="gp-give"><input data-money inputmode="numeric" autocomplete="off" maxlength="11" aria-label="Số tiền cho ' + esc(p.name) + ', nghìn đồng" value="' + (gift(p.id).k || '') + '"></td><td class="gp-give"><label><input type="checkbox" data-done aria-label="Đã đưa cho ' + esc(p.name) + '"' + (gift(p.id).done ? ' checked' : '') + '></label></td></tr>'; }).join('') + '</tbody>').join('') + '</table>';
   }
+  $('stage').addEventListener('change', event => {
+    const x = event.target, id = x.closest('tr')?.dataset.id; if (!id) return;
+    if ('done' in x.dataset) return void kho.send({gift: {year: tet, id, done: x.checked}});
+    const n = +x.value.replace(/\D/g, ''), k = n >= 10000 ? Math.round(n / 1000) : n;   // gõ đủ 200.000 thì hiểu là đồng
+    x.value = k || ''; kho.send({gift: {year: tet, id, k}});
+  });
   $('stage').addEventListener('change', event => { if (event.target.matches('[data-me]') && event.target.value) kho.send({me: event.target.value}); });
   // Tên luôn 1 dòng: chữ hẹp ngang, tên quá dài thì nhỏ dần cho vừa ô
   const pen = document.createElement('canvas').getContext('2d'), NAME = 15, ROOM = W - 12;
@@ -352,6 +370,7 @@
   const focusCard = id => { const el = card(id); (el?.querySelector('button') || el)?.focus({preventScroll: true}); };
 
   $('stage').addEventListener('click', event => {
+    if (event.target.closest('.gp-give')) return;
     if (event.target.closest('[data-first]')) return form({as: 'first'});
     const head = event.target.closest('[data-col]')?.dataset.col;
     if (head) { col = {key: head, down: col?.key === head && !col.down}; keep(); render(); return $('stage').querySelector('[data-col="' + head + '"]')?.focus(); }
@@ -445,7 +464,7 @@
     else if (d.goto) leave(() => { branch = ''; root = d.goto; render(id); focusCard(id); });
     else if ('remove' in d && await GDHomeShell.confirm({title: 'Xoá khỏi gia phả?', message: p.name + '. Xoá rồi phải nhập lại từ đầu.', okText: 'Xoá', danger: true}) && await kho.send({del: id})) box.close();
   });
-  kho.onchange = () => { data = kho.data; render(); };
+  kho.onchange = () => { data = kho.data; if (mode === 'li' && document.activeElement.closest('.gp-give')) syncGifts(); else render(); };
   render();
   // mở ra thấy cả cây nếu chữ còn đọc được, không thì đứng ở người đầu dòng họ
   start();
