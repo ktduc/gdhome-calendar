@@ -1087,6 +1087,8 @@ async function gracefulExit() {
   catch (e) { /* bỏ qua */ }
   process.exit(0);
 }
+// Node mặc định đóng kết nối rảnh sau 5 giây: yêu cầu tới đúng lúc đó bị rớt
+server.keepAliveTimeout=120000; server.headersTimeout=125000;
 process.on('SIGTERM', gracefulExit);
 process.on('SIGINT', gracefulExit);
 

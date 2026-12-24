@@ -2,6 +2,8 @@
 (() => {
   const node = typeof module === 'object' && module.exports, GP = node ? require('./gia-pha-tinh.js') : window.GDHomeGiaPha, NC = node ? require('./nuoi-con-tinh.js') : window.GDHomeNuoiCon, {num, ymd} = NC;
   const lastDay = day => { const [y, m] = day.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).getUTCDate(); };
+  // Số tuần trong năm: tuần bắt đầu Thứ Hai, tuần 1 là tuần có Thứ Năm đầu tiên của năm
+  const weekNo = day => { const n = num(day), thu = n - (n + 3) % 7 + 3; return Math.floor((thu - num(ymd(thu).slice(0, 4) + '-01-01')) / 7) + 1; };
   const lunarOf = day => { const [y, m, d] = day.split('-').map(Number); return GP.lunar(d, m, y); };
   // Ngày âm d/m có rơi vào ngày này không; tháng thiếu không có 30 thì tính 29. Tháng nhuận bỏ qua
   const lunarHit = (d, m, now, next) => !now.leap && now.m === m && (now.d === d || (d === 30 && now.d === 29 && next().d === 1));
@@ -25,7 +27,9 @@
       if (kid.birth) care.push({birth: kid.birth, title: 'Sinh nhật ' + (kid.name || 'bé'), href: 'nuoi-con'});
     }
     for (const a of src.mebau?.appts || []) care.push({day: a.date, time: a.time, title: a.title, place: a.place, href: 'me-bau#lich-kham'});
-    const gio = (src.giapha?.people || []).map(p => ({p, at: String(p.gio || '').split('/').map(Number)})).filter(x => x.at[0] && x.at[1]);
+    // trong ngoặc là ngày mất âm lịch; chưa ghi đủ ngày mất thì lấy ngày giỗ
+    const passed = p => { const day = GP.solar(p.death), l = day && lunarOf(day); return l ? l.d + '/' + l.m : ''; };
+    const gio = (src.giapha?.people || []).map(p => ({p, at: String(p.gio || '').split('/').map(Number), mat: passed(p)})).filter(x => x.at[0] && x.at[1]);
     // sinh nhật: người còn sống có đủ ngày tháng năm sinh; bé đã có ở Hành trình nuôi con thì không ghi 2 lần
     const births = (src.giapha?.people || []).filter(p => !p.gone).map(p => ({p, at: GP.solar(p.birth)})).filter(x => x.at && !kids.some(k => k.birth === x.at));
     const hidden = new Set((src.work?.calendars || []).filter(c => c.visible === false).map(c => c.id)), cals = new Map((src.work?.calendars || []).map(c => [c.id, c]));
@@ -35,7 +39,7 @@
       const day = ymd(n), lunar = lunarOf(day), next = () => lunarOf(ymd(n + 1)), items = [];
       for (const e of src.lich?.events || []) if (falls(e, day, lunar, next)) items.push({kind: 'own', id: e.id, title: e.title, color: e.color, till: e.till, time: e.date === day || e.rep ? e.time : '', place: e.place, note: e.note, date: e.date, end: e.end, done: e.rep ? !!e.done?.includes(day) : !!e.done?.length, first: !e.end || day === e.date || day === from});
       for (const c of care) if (c.birth ? day > c.birth && falls({rep: 'y', date: c.birth}, day) : c.day === day) items.push({kind: 'care', title: c.title, cake: !!c.birth, time: c.time || '', place: c.place || '', note: c.note || '', href: c.href});
-      for (const {p, at} of gio) if (lunarHit(at[0], at[1], lunar, next)) items.push({kind: 'gio', title: 'Giỗ ' + p.name, short: 'Giỗ ' + p.name.split(' ').at(-1), time: '', place: '', note: at.join('/') + ' âm lịch', href: 'gia-pha'});
+      for (const {p, at, mat} of gio) if (lunarHit(at[0], at[1], lunar, next)) items.push({kind: 'gio', title: 'Giỗ ' + p.name + ' (' + (mat ? 'mất ' + mat : at.join('/')) + ' âm)', short: 'Giỗ ' + p.name.split(' ').at(-1) + ' (' + (mat || at.join('/')) + ' âm)', time: '', place: '', note: '', href: 'gia-pha'});
       for (const {p, at} of births) if (day > at && falls({rep: 'y', date: at}, day)) items.push({kind: 'sn', cake: true, title: 'Sinh nhật ' + p.name, short: 'SN ' + p.name.split(' ').at(-1), time: '', place: '', note: 'tròn ' + (day.slice(0, 4) - at.slice(0, 4)) + ' tuổi', href: 'gia-pha'});
       items.sort((a, b) => (a.time || '00') < (b.time || '00') ? -1 : (a.time || '00') > (b.time || '00') ? 1 : 0);
       out.push({day, lunar, holiday: src.holiday?.(day)?.name || '', items, work: tasks.filter(t => t.start <= day && t.end >= day)});
@@ -73,6 +77,6 @@
     }
     close(); return out;
   }
-  const api = {collect, bars, falls, slots, mins};
+  const api = {collect, weekNo, bars, falls, slots, mins};
   if (node) module.exports = api; else window.GDHomeLich = api;
 })();

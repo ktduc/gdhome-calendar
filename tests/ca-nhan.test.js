@@ -13,7 +13,7 @@ const {server, initStore, signSession, getStore} = require('../server');
 const SO = require('../ca-nhan/me-bau.js');
 const GP = require('../ca-nhan/gia-pha.js');
 const NC = require('../ca-nhan/nuoi-con-tinh.js');
-const {collect, bars} = require('../ca-nhan/lich-tinh.js');
+const {collect, weekNo, bars} = require('../ca-nhan/lich-tinh.js');
 
 let base;
 const call = async (email, url, body) => {
@@ -315,6 +315,8 @@ test('Nuôi con và lịch: lưu từng thay đổi, lọc dữ liệu lạ', as
   assert.deepEqual((await cal({del: 'ev01'})).json.events, []);
 });
 
+test('Lịch: số tuần trong năm', () => assert.deepEqual(['2026-01-01', '2026-12-27', '2026-12-28', '2027-01-03', '2027-01-04', '2024-12-30'].map(weekNo), [1, 52, 53, 53, 1, 1]));
+
 test('Lịch: gộp việc riêng, giỗ, khám tiêm, lịch công việc; lặp đúng ngày', () => {
   const ev = (id, date, rep, more) => ({id, title: id, date, end: '', time: '', place: '', note: '', rep, ...more});
   const on = (event, from, to) => collect({lich: {events: [event]}}, from, to).filter(d => d.items.length).map(d => d.day);
@@ -326,7 +328,7 @@ test('Lịch: gộp việc riêng, giỗ, khám tiêm, lịch công việc; lặ
   const src = {lich: {events: [ev('Việc', '2026-12-28', '', {time: '18:00'})]}, mebau: {due: '2027-05-01', appts: [{id: 'x', title: 'Khám', date: '2026-12-28', time: '09:00', place: ''}]}, nuoicon: {kids: [], items: [], marks: {be1a: {vgb0: {s: 'xong'}}}}, giapha: {people: [{name: 'Mẫu', gio: '20/11'}, {name: 'Chưa rõ', gio: ''}]},
     work: {calendars: [{id: 'c', name: 'A', color: '#111111', visible: true}, {id: 'an', visible: false}], tasks: [{title: 'HSKT', calendarId: 'c', startDate: '2026-12-27', endDate: '2026-12-29'}, {title: 'Ẩn', calendarId: 'an', startDate: '2026-12-28'}]}, holiday: d => d === '2026-12-28' ? {name: 'Lễ'} : null};
   const [d] = collect(src, '2026-12-28', '2026-12-28');
-  assert.deepEqual(d.items.map(x => x.title), ['Giỗ Mẫu', 'Khám', 'Việc']); assert.deepEqual(d.work.map(t => [t.title, t.cal, t.color]), [['HSKT', 'A', '#111111']]); assert.equal(d.holiday, 'Lễ');
+  assert.deepEqual(d.items.map(x => x.title), ['Giỗ Mẫu (20/11 âm)', 'Khám', 'Việc']); assert.deepEqual(d.work.map(t => [t.title, t.cal, t.color]), [['HSKT', 'A', '#111111']]); assert.equal(d.holiday, 'Lễ');
   assert.deepEqual(collect(src, '2027-05-01', '2027-05-01')[0].items.map(x => x.title), ['Lao (BCG)', 'Sàng lọc sơ sinh: máu gót chân, tim, thính lực', 'Dự sinh'], 'mốc đã tích thì thôi');
   // thanh trong tuần: việc nhiều ngày liền 1 thanh, không đè nhau, việc riêng nằm trên việc công ty
   const wk = bars(collect({lich: {events: [ev('Dài', '2026-12-26', '', {end: '2026-12-29'}), ev('Lẻ', '2026-12-29', ''), ev('Lặp', '2026-12-28', 'w')]}, work: src.work}, '2026-12-28', '2027-01-03'));
@@ -334,6 +336,7 @@ test('Lịch: gộp việc riêng, giỗ, khám tiêm, lịch công việc; lặ
   // sinh nhật: có đủ ngày tháng năm, còn sống, không trùng bé ở Hành trình nuôi con
   const born = [{name: 'A', birth: '30/12/1990'}, {name: 'B', birth: '1990'}, {name: 'C', birth: '30/12/1950', gone: true}, {name: 'D', birth: '30/12/2024'}, {name: 'E', birth: '2026-12-30'}];
   assert.deepEqual(collect({giapha: {people: born}, nuoicon: {kids: [{id: 'k', name: 'D', birth: '2024-12-30', due: ''}], items: [], marks: {}}}, '2026-12-28', '2027-01-03').flatMap(x => x.items.filter(i => i.title.startsWith('Sinh nhật')).map(i => [x.day, i.kind, i.title, i.note])), [['2026-12-30', 'care', 'Sinh nhật D', ''], ['2026-12-30', 'sn', 'Sinh nhật A', 'tròn 36 tuổi']]);
+  assert.deepEqual(collect({giapha: {people: [{name: 'Họ B', gone: true, death: '28/12/2026', gio: '19/11'}]}}, '2026-12-27', '2026-12-28').flatMap(x => x.items.map(i => [x.day, i.title, i.short])), [['2026-12-27', 'Giỗ Họ B (mất 20/11 âm)', 'Giỗ B (20/11 âm)']], 'cúng trước 1 ngày vẫn ghi đúng ngày mất');
   assert.deepEqual(collect({giapha: {people: [{name: 'B', gio: '30/11'}]}}, '2026-12-28', '2027-01-31').filter(x => x.items.length).length, 1);
 });
 
