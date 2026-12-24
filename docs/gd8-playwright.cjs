@@ -7972,6 +7972,11 @@ cases['gia-pha'] = async (page, context) => {
       assert.ok(inside, width + ': Xem cả cây thấy đủ mọi người');
       await own.getByRole('button', {name: 'Phóng to', exact: true}).click();
     }
+    // Lì xì: chọn mình 1 lần, danh sách tự ra; lưu trên máy chủ nên mở lại vẫn còn
+    await own.setViewportSize({width: 390, height: 844}); await own.getByRole('button', {name: 'Lì xì', exact: true}).click(); const me = own.getByLabel('Người lì xì'); await me.selectOption({label: 'CON TRƯỞNG'}).catch(async () => me.selectOption(await me.locator('option', {hasText: 'CON TRƯỞNG'}).getAttribute('value'))); await own.locator('.gp-lixi').waitFor();
+    assert.match(await own.locator('#gp-count').textContent(), /^\d+ người nhận, \d+ nhà$/); await own.reload({waitUntil: 'domcontentloaded'}); await own.locator('.gp-lixi tr[data-id]').first().click(); await box.getByRole('button', {name: 'Không lưu'}).click(); await box.waitFor({state: 'hidden'});
+    for (const width of [390, 1280, 1920]) { await own.setViewportSize({width, height: 850}); assert.ok(await own.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector('#gp-view').scrollWidth <= document.querySelector('#gp-view').clientWidth), width + ': lì xì không tràn ngang'); }
+    await own.getByRole('button', {name: 'Sơ đồ', exact: true}).click(); await own.locator('.gp-card').first().waitFor();
     assert.deepEqual(errors, []);
   } finally {
     await own?.close();

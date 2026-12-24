@@ -1,4 +1,4 @@
-// Gia phả, phần chạy ở server: {people:[{id, name, alias, sex, birth, gone, death, gio, grave, place, note, rank, parents:[≤2 id]}], couples:[[id, id]]}
+// Gia phả, phần chạy ở server: {people:[{id, name, alias, sex, birth, gone, death, gio, grave, place, note, rank, parents:[≤2 id]}], couples:[[id, id]], me: id của anh trong cây (người lì xì)}
 // Quan hệ chỉ ghi 1 chỗ (parents của người con, couples của vợ chồng), nên không bao giờ lệch nhau
 const {number, father} = require('./gia-pha-tinh.js');
 const MAX = 1500, ID = /^[a-z0-9]{4,20}$/;
@@ -16,7 +16,7 @@ function clean(doc) {
   const pairs = new Set();
   const couples = (Array.isArray(doc?.couples) ? doc.couples : []).filter(c => Array.isArray(c) && c.length === 2 && c[0] !== c[1] && c.every(id => seen.has(id)))
     .filter(c => { const key = [...c].sort().join(); return !pairs.has(key) && pairs.add(key); });
-  return {people, couples};
+  return {people, couples, ...(seen.has(doc?.me) && {me: doc.me})};
 }
 
 // Người này thành con thứ n: anh em đang giữ số đó và các số sau tự lùi xuống; chuyển ra sau thì người ở giữa dồn lên lấp chỗ. by = số của mọi người trước khi đổi
@@ -28,7 +28,7 @@ function arrange(doc, person, by, old) {
   for (const x of rest) { while (used.has(x.to)) x.to++; used.add(x.to); x.p.rank = x.to; }
 }
 
-// 1 thay đổi: {person, as:'first'|'child'|'spouse'|'parent', of, other} | {edit:{id,…}} | {del:id}. Trả true, hoặc câu báo lỗi
+// 1 thay đổi: {person, as:'first'|'child'|'spouse'|'parent', of, other} | {edit:{id,…}} | {del:id} | {me:id}. Trả true, hoặc câu báo lỗi
 function apply(doc, op) {
   const find = id => doc.people.find(p => p.id === id), kids = id => doc.people.filter(p => p.parents.includes(id));
   const spouses = id => doc.couples.filter(c => c.includes(id)).map(c => c[0] === id ? c[1] : c[0]);
@@ -68,6 +68,7 @@ function apply(doc, op) {
     if (first && typeof input.other === 'string') person.parents = [first, ...spouses(first).filter(id => id === input.other)];
     return true;
   }
+  if (op.me) { if (!find(op.me)) return 'Người này vừa bị xoá ở máy khác. Tải lại trang.'; doc.me = op.me; return true; }
   if (op.del) {
     const alone = kids(op.del).filter(k => k.parents.length === 1);
     if (alone.length) return 'Còn con trong gia phả (' + alone.slice(0, 3).map(k => k.name).join(', ') + (alone.length > 3 ? '…' : '') + '). Xoá các con trước.';

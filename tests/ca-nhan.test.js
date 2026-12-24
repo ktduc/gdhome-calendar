@@ -364,3 +364,16 @@ test('Gia phả: lớp đang học theo tuổi, đổi con thứ thì anh em t�
   apply(doc, {person: {id: 'con4', name: 'con4', rank: 2}, as: 'child', of: 'bo00'}); assert.equal(now(), '11 23 34 42', 'thêm con vào giữa'); set('con4', 2); assert.equal(now(), '11 23 34 42');
   doc.people.find(p => p.id === 'con2').rank = 1; set('con4', 1); assert.equal(new Set(now().split(' ').map(x => x[1])).size, 4, 'đang trùng số thì gỡ luôn'); assert.equal(doc.people.find(p => p.id === 'chau').rank, 1, 'nhà khác không đổi');
 });
+
+test('Gia phả: danh sách lì xì', () => {
+  const {clean, apply} = require('../ca-nhan/gia-pha-data.js'), people = [], couples = [], add = (id, sex, parents = [], more = {}) => people.push({id, name: id, sex, parents, birth: '', ...more}), wed = (a, b) => couples.push([a, b]);
+  add('ongg', 'm'); add('boo1', 'm', ['ongg'], {rank: 1}); add('chu1', 'm', ['ongg'], {rank: 2}); add('bac1', 'm', ['ongg'], {rank: 3});
+  add('anh1', 'm', ['boo1'], {rank: 1}); add('toi1', 'm', ['boo1'], {rank: 2}); add('voo1', 'f'); wed('toi1', 'voo1'); add('con1', 'f', ['toi1', 'voo1']);
+  add('em01', 'm', ['boo1'], {rank: 3}); add('em02', 'f', ['boo1'], {rank: 4}); add('re02', 'm'); wed('em02', 're02'); add('em03', 'm', ['boo1'], {rank: 5}); add('dau3', 'f'); wed('em03', 'dau3'); add('chau', 'm', ['em03', 'dau3']); add('mat1', 'm', ['boo1'], {rank: 6, gone: true});
+  add('emho', 'f', ['chu1'], {rank: 1}); add('la01', 'm');
+  const list = me => GP.lixi({people, couples}, me).map(h => (h.pair ? '+' : '') + h.heads.join('-') + ': ' + h.list.map(x => x.p.id).join(' '));
+  // em chưa cưới: nhận; em đã cưới chưa có con: cả 2 vợ chồng nhận; em có con: chỉ con nhận; anh, chú, vợ, người mất, người ngoài họ: không
+  assert.deepEqual(list('toi1').sort(), ['+em02-re02: em02 re02', 'boo1: em01', 'chu1: emho', 'em03-dau3: chau', 'toi1-voo1: con1']);
+  people.find(p => p.id === 'chau').gone = true; assert.ok(list('toi1').includes('+em03-dau3: em03 dau3'), 'không còn con thì lại nhận');
+  const doc = clean({people, couples, me: 'khong-co'}); assert.equal(doc.me, undefined); assert.equal(apply(doc, {me: 'toi1'}), true); assert.equal(clean(doc).me, 'toi1'); assert.notEqual(apply(doc, {me: 'zzzz'}), true);
+});
