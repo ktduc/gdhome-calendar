@@ -376,6 +376,10 @@ test('Gia phả: danh sách lì xì', () => {
   assert.deepEqual(list('toi1').sort(), ['+em02-re02: em02 re02', 'boo1: em01', 'chu1: emho', 'em03-dau3: chau', 'toi1-voo1: con1']);
   people.find(p => p.id === 'chau').gone = true; assert.ok(list('toi1').includes('+em03-dau3: em03 dau3'), 'không còn con thì lại nhận');
   const doc = clean({people, couples, me: 'khong-co'}); assert.equal(doc.me, undefined); assert.equal(apply(doc, {me: 'toi1'}), true); assert.equal(clean(doc).me, 'toi1'); assert.notEqual(apply(doc, {me: 'zzzz'}), true);
+  // người lớn: vai bố mẹ trở lên kể cả dâu rể và bên vợ, vai cao trước; không anh chị, không người mất, không thông gia
+  add('ba02', 'f'); wed('ongg', 'ba02'); add('thim', 'f'); wed('chu1', 'thim'); add('bovo', 'm'); add('mevo', 'f'); wed('bovo', 'mevo'); people.find(p => p.id === 'voo1').parents = ['bovo', 'mevo']; people.find(p => p.id === 'bac1').gone = true;
+  add('conr', 'm', ['tgia']); add('tgia', 'm'); wed('con1', 'conr');
+  const elders = GP.lixi({people, couples}, 'toi1', undefined, true).map(h => h.list.map(x => x.p.id).join(' ')); assert.equal(elders[0], 'ongg ba02'); assert.deepEqual(elders.slice(1).sort(), ['boo1', 'bovo mevo', 'chu1 thim']);
   // số tiền và dấu đã đưa: riêng từng Tết, sửa 1 thứ không mất thứ kia, số lạ bị kẹp, xoá người thì bỏ theo
   for (const gift of [{year: 2027, id: 'em01', k: 200}, {year: 2027, id: 'em01', done: true}, {year: 2028, id: 'em01', k: -5}, {year: 2027, id: 'chau', k: 'x'}, {year: 2027, id: 'mat1', k: 50}]) assert.equal(apply(doc, {gift}), true);
   assert.deepEqual(clean(doc).gifts, {2027: {em01: {k: 200, done: true}, mat1: {k: 50, done: false}}}); assert.equal(apply(doc, {gift: {year: '__proto__', id: 'em01', k: 1}}), false); assert.notEqual(apply(doc, {gift: {year: 2027, id: 'zzzz', k: 1}}), true);

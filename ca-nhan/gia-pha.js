@@ -126,18 +126,21 @@
   }
   // Danh sách lì xì của người me: người còn sống, vai dưới (em, con, cháu, chắt…), chưa có con. Ai đã có con thì chỉ các con nhận.
   // Trả [{heads: tên nhà, pair: vợ chồng chưa có con, list: [{p, k: xưng hô}]}], theo thứ tự trên cây; con ở nhà cha mẹ, cặp chưa có con là 1 nhà riêng
-  function lixi(data, me, ix = index(data)) {
+  // old: danh sách người lớn = vai bố mẹ trở lên (kể cả dâu, rể, bên vợ / chồng), có con hay không đều kể; anh chị và thông gia thì không. Vai cao đứng trước
+  const ELDER = [['tổ'], ['kỵ'], ['cụ'], ['ông', 'bà'], ['bố', 'mẹ', 'bố (dượng)', 'mẹ (dì)', 'bác', 'chú', 'thím', 'cô', 'dượng', 'cậu', 'mợ', 'dì']], YOUNG = ['em', 'con', 'cháu', 'chắt', 'chút', 'chít'];
+  function lixi(data, me, ix = index(data), old = false) {
     const {by, spouses, kids} = ix, alive = id => !by.get(id).gone, parent = id => [id, ...spouses(id)].some(x => kids(x).some(k => !k.gone)), at = new Map(), houses = new Map();
     for (const r of roots(data, ix)) for (const c of layout(data, r, ix).cards.sort((a, b) => a.x - b.x)) if (!at.has(c.id)) at.set(c.id, at.size);
     for (const p of [...by.values()].sort((a, b) => at.get(a.id) - at.get(b.id))) {
-      if (p.id === me || p.gone || spouses(me).includes(p.id) || parent(p.id)) continue;
-      const k = TINH.kin(me, p.id, ix); if (!k || !['em', 'con', 'cháu', 'chắt', 'chút', 'chít'].includes(k.call)) continue;
-      const mate = spouses(p.id).filter(alive), pair = mate.length > 0, heads = pair ? [p.id, ...mate].sort((a, b) => at.get(a) - at.get(b)) : p.parents.length ? p.parents : [p.id], key = [...heads].sort().join();
-      if (!houses.has(key)) houses.set(key, {heads, pair, list: []});
+      if (p.id === me || p.gone || spouses(me).includes(p.id) || (!old && parent(p.id))) continue;
+      const k = TINH.kin(me, p.id, ix); const tier = k ? ELDER.findIndex(t => t.includes(k.call)) : -1;
+      if (!k || (old ? tier < 0 || /thông gia/.test(k.title) : !YOUNG.includes(k.call))) continue;
+      const mate = spouses(p.id).filter(alive), pair = mate.length > 0, heads = pair ? [p.id, ...mate].sort((a, b) => at.get(a) - at.get(b)) : !old && p.parents.length ? p.parents : [p.id], key = [...heads].sort().join();
+      if (!houses.has(key)) houses.set(key, {heads, pair, tier, list: []});
       houses.get(key).list.push({p, k});
     }
     for (const h of houses.values()) if (!h.pair) h.list.sort((a, b) => (a.p.seq || 99) - (b.p.seq || 99));
-    return [...houses.values()];
+    return [...houses.values()].sort((a, b) => old ? a.tier - b.tier : 0);
   }
   const GP = {lixi, SPACE, FLAT, index, layout, roots, yearOf, sorts, match, byCol};
   if (typeof module === 'object' && module.exports) { module.exports = GP; return; }
@@ -146,7 +149,7 @@
   const uid = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => (b % 36).toString(36)).join('');
   const now = TINH.today(), today = new Date().toLocaleDateString('en-CA', {timeZone: 'Asia/Ho_Chi_Minh'});
   const SORTS = sorts(now.m * 100 + now.d), filter = $('filter'), KEY = 'ktd-gia-pha-xem', saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
-  let data = kho.data, ix = index(data), root = '', focus = '', zoom = 1, tree = null, mode = ['ds', 'li'].includes(saved.mode) ? saved.mode : 'cay', space = saved.space === 'roi' ? 'roi' : 'sat', flat = !!saved.flat, branch = '', sort = Object.hasOwn(SORTS, saved.sort) ? saved.sort : 'doi', loc = {}, col = Object.hasOwn(COLS, saved.col?.key) ? saved.col : null, pick = null;   // branch = đang xem riêng nhà của người này; pick = [người thứ nhất, người thứ hai] khi đang xem xưng hô
+  let data = kho.data, ix = index(data), root = '', focus = '', zoom = 1, tree = null, mode = ['ds', 'li'].includes(saved.mode) ? saved.mode : 'cay', space = saved.space === 'roi' ? 'roi' : 'sat', flat = !!saved.flat, old = !!saved.old, branch = '', sort = Object.hasOwn(SORTS, saved.sort) ? saved.sort : 'doi', loc = {}, col = Object.hasOwn(COLS, saved.col?.key) ? saved.col : null, pick = null;   // branch = đang xem riêng nhà của người này; pick = [người thứ nhất, người thứ hai] khi đang xem xưng hô
   filter.elements.sort.innerHTML = Object.entries(SORTS).map(([k, [name]]) => '<option value="' + k + '">Xếp: ' + name + '</option>').join(''); filter.elements.sort.value = sort;
   filter.elements.gio.innerHTML = '<option value="">Tất cả</option>' + Array.from({length: 12}, (x, i) => '<option value="' + (i + 1) + '">Tháng ' + (i + 1) + '</option>').join('');
   const person = id => ix.by.get(id);
@@ -206,10 +209,10 @@
   }
   // Lì xì: chọn 1 lần "người lì xì là ai", danh sách tự ra theo gia phả
   // Số tiền ghi theo nghìn đồng, riêng từng Tết; từ tháng 9 âm thì chuyển sang Tết tới
-  const tet = now.y + (now.m >= 9 ? 1 : 0), gift = id => data.gifts?.[tet]?.[id] || {k: 0, done: false}, dong = k => (k * 1000).toLocaleString('vi-VN') + ' đ'; let takers = [];
+  const tet = now.y + (now.m >= 9 ? 1 : 0), gift = id => data.gifts?.[tet]?.[id] || {k: 0, done: false}, dong = k => (k * 1000).toLocaleString('vi-VN') + ' đ'; let takers = [], others = [];   // others = người ở danh sách kia
   function sumUp() {
-    const got = takers.map(gift), sum = list => list.reduce((n, g) => n + g.k, 0), done = got.filter(g => g.done);
-    return 'Tết ' + TINH.canChi(tet) + ' ' + tet + ': tổng <b>' + dong(sum(got)) + '</b>, đã đưa <b>' + done.length + '/' + got.length + '</b> người (' + dong(sum(done)) + ')';
+    const more = others.reduce((n, id) => n + gift(id).k, 0), got = takers.map(gift), sum = list => list.reduce((n, g) => n + g.k, 0), done = got.filter(g => g.done);
+    return 'Tết ' + TINH.canChi(tet) + ' ' + tet + ': tổng <b>' + dong(sum(got)) + '</b>, đã đưa <b>' + done.length + '/' + got.length + '</b> người (' + dong(sum(done)) + ')' + (more ? '. Cả hai danh sách: <b>' + dong(sum(got) + more) + '</b>' : '');
   }
   // Đang gõ dở ở bảng: chỉ cập nhật số, không vẽ lại để khỏi mất chỗ gõ
   function syncGifts() {
@@ -217,14 +220,14 @@
     $('stage').querySelector('.gp-sum').innerHTML = sumUp();
   }
   function envelopes() {
-    const me = data.me || '', full = me ? lixi(data, me, ix) : []; takers = full.flatMap(h => h.list.map(x => x.p.id));
+    const me = data.me || '', [full, rest] = [old, !old].map(o => me ? lixi(data, me, ix, o) : []), ids = list => list.flatMap(h => h.list.map(x => x.p.id)); takers = ids(full); others = ids(rest);
     const all = me ? full.map(h => ({...h, list: h.list.filter(x => match(x.p, {q: loc.q}, {}))})).filter(h => h.list.length) : [], total = all.reduce((n, h) => n + h.list.length, 0); let n = 0;
     $('count').textContent = me ? total + ' người nhận, ' + all.length + ' nhà' : ''; $('clear').hidden = !loc.q;
     const names = data.people.filter(p => !p.gone).sort((a, b) => given(a).localeCompare(given(b), 'vi')).map(p => '<option value="' + p.id + '"' + (p.id === me ? ' selected' : '') + '>' + esc(p.name + (yearOf(p.birth) ? ' (' + yearOf(p.birth) + ')' : '')) + '</option>').join('');
-    const top = '<div class="gp-li"><label>Người lì xì<select data-me><option value="">Chọn anh trong gia phả</option>' + names + '</select></label><p class="kt-mute">Vai dưới, còn sống, chưa có con thì nhận, kể cả đã cưới. Ai có con rồi thì chỉ các con nhận.</p>' + (takers.length ? '<p class="gp-sum" role="status">' + sumUp() + '</p>' : '') + '</div>';
-    if (!all.length) return top + (me ? '<div class="gp-empty"><h2>Không có ai</h2><p class="kt-mute">' + (loc.q ? 'Không ai trong danh sách khớp chữ đang tìm.' : 'Chưa có em, con, cháu nào thuộc diện nhận lì xì.') + '</p></div>' : '');
+    const top = '<div class="gp-li"><label>Người lì xì<select data-me><option value="">Chọn anh trong gia phả</option>' + names + '</select></label><div class="gp-mode" role="group" aria-label="Danh sách lì xì"><button type="button" data-old="" aria-pressed="' + !old + '">Em, con cháu</button><button type="button" data-old="1" aria-pressed="' + old + '">Người lớn</button></div><p class="kt-mute">' + (old ? 'Vai bố mẹ trở lên, còn sống, cả hai bên nội ngoại. Không kèm anh chị.' : 'Vai dưới, còn sống, chưa có con thì nhận, kể cả đã cưới. Ai có con rồi thì chỉ các con nhận.') + '</p>' + (takers.length ? '<p class="gp-sum" role="status">' + sumUp() + '</p>' : '') + '</div>';
+    if (!all.length) return top + (me ? '<div class="gp-empty"><h2>Không có ai</h2><p class="kt-mute">' + (loc.q ? 'Không ai trong danh sách khớp chữ đang tìm.' : old ? 'Gia phả chưa có ai còn sống ở vai bố mẹ trở lên.' : 'Chưa có em, con, cháu nào thuộc diện nhận lì xì.') + '</p></div>' : '');
     return top + '<table class="gp-table gp-lixi"><thead><tr><th>Số</th><th>Họ tên</th><th>Quan hệ</th><th>Tuổi</th><th>Nghìn đồng</th><th>Đã đưa</th></tr></thead>' + all.map(h =>
-      '<tbody><tr class="gp-home"><th colspan="6" scope="rowgroup">Nhà ' + esc(h.heads.map(id => person(id).name).join(' – ')) + ' <span>' + (h.pair ? 'đã cưới, chưa có con' : h.list.length + ' người') + '</span></th></tr>' + h.list.map(({p, k}) => { const old = [ages(p), TINH.grade(p, today)].filter(Boolean).join(', ');
+      '<tbody><tr class="gp-home"><th colspan="6" scope="rowgroup">Nhà ' + esc(h.heads.map(id => person(id).name).join(' – ')) + ' <span>' + (h.pair && !old ? 'đã cưới, chưa có con' : h.list.length + ' người') + '</span></th></tr>' + h.list.map(({p, k}) => { const old = [ages(p), TINH.grade(p, today)].filter(Boolean).join(', ');
         return '<tr data-id="' + p.id + '" class="' + (p.sex === 'f' ? 'is-f' : 'is-m') + (p.id === focus ? ' is-focus' : '') + '"><td>' + ++n + '</td><td><button type="button">' + esc(p.name) + '</button>' + (p.alias ? '<small>' + esc(p.alias) + '</small>' : '') + '<small class="gp-sub">' + esc([p.alias, k.title, old].filter(Boolean).join(' · ')) + '</small></td><td>' + esc(k.title) + '</td><td>' + esc(old) + '</td><td class="gp-give"><input data-money inputmode="numeric" autocomplete="off" maxlength="11" aria-label="Số tiền cho ' + esc(p.name) + ', nghìn đồng" value="' + (gift(p.id).k || '') + '"></td><td class="gp-give"><label><input type="checkbox" data-done aria-label="Đã đưa cho ' + esc(p.name) + '"' + (gift(p.id).done ? ' checked' : '') + '></label></td></tr>'; }).join('') + '</tbody>').join('') + '</table>';
   }
   $('stage').addEventListener('change', event => {
@@ -371,6 +374,7 @@
 
   $('stage').addEventListener('click', event => {
     if (event.target.closest('.gp-give')) return;
+    const list = event.target.closest('[data-old]'); if (list) { old = !!list.dataset.old; keep(); render(); view.scrollTo(0, 0); return $('stage').querySelector('[data-old="' + list.dataset.old + '"]').focus(); }
     if (event.target.closest('[data-first]')) return form({as: 'first'});
     const head = event.target.closest('[data-col]')?.dataset.col;
     if (head) { col = {key: head, down: col?.key === head && !col.down}; keep(); render(); return $('stage').querySelector('[data-col="' + head + '"]')?.focus(); }
@@ -432,7 +436,7 @@
     pick = d === 'quit' ? null : d === 'swap' ? [pick[1], pick[0]] : []; render();
   });
   // Lọc, sắp xếp, đổi cách xem
-  function keep() { try { localStorage.setItem(KEY, JSON.stringify({mode, space, flat, sort, col})); } catch { /* trình duyệt chặn lưu: lần sau về mặc định */ } }
+  function keep() { try { localStorage.setItem(KEY, JSON.stringify({mode, space, flat, old, sort, col})); } catch { /* trình duyệt chặn lưu: lần sau về mặc định */ } }
   function look() {
     const {sort: by, ...rest} = Object.fromEntries(new FormData(filter)); if (by !== sort) { col = null; if (by === 'mat' || by === 'gio') mode = 'ds'; } sort = by; loc = rest;
     keep(); render();
