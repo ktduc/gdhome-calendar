@@ -19,7 +19,7 @@
 .lc-week span:last-child{color:var(--red)}
 .lc-grid{flex:1;min-height:0;position:relative;overflow-y:auto;overflow-anchor:none;overscroll-behavior:contain;scrollbar-width:none;user-select:none}
 .lc-w{position:relative;height:var(--row);overflow:hidden}
-.lc-w.is-now{height:auto;min-height:var(--row)}
+.lc-w:is(.is-now,.is-open){height:auto;min-height:var(--row)}
 .lc-week i,.lc-wk{position:absolute;left:0;width:var(--wk);color:var(--mute);font-size:12px;font-style:normal;font-weight:500;text-align:center}
 .lc-wk{top:0;bottom:0;padding-top:7px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);font-size:13px}
 .is-now .lc-wk{color:var(--accent);font-weight:700}
@@ -63,7 +63,9 @@
 .lc-ev [data-edge=start]{right:auto;left:0;width:6px}
 .can-span .lc-ev [data-edge],.can-work .is-work [data-edge]{display:block}
 .lc.is-drag,.lc.is-drag *{cursor:grabbing!important}
-.lc.is-drag .lc-ev{opacity:.6}
+.lc-ev.is-src{opacity:.45;outline:1.5px dashed var(--ink);outline-offset:-2px}   /* chỉ thanh đang kéo mờ đi, các việc khác giữ nguyên */
+.lc-ev.is-hit{outline:2px solid var(--accent);outline-offset:-2px}
+.can-work .lc-ev.is-work:hover{background-color:color-mix(in srgb,var(--dot,var(--mute)) 32%,transparent)}
 .lc-ev.is-care{background:var(--dot,var(--kt-care))}.lc-ev.is-gio{background:var(--dot,var(--kt-gio))}.lc-ev.is-sn{background:var(--dot,var(--kt-sn))}
 /* lễ Công giáo: lễ trọng nền đỏ, lễ khác nền đỏ nhạt */
 .lc-ev.is-cg{background:var(--red-bg);color:var(--red)}.lc-ev.is-cg.is-big{background:var(--dot,var(--red));color:var(--card)}
@@ -93,7 +95,7 @@ html:not([data-theme=dark]) .lc-ev:is(.is-care,.is-gio,.is-sn){color:#fff}
 .lc-head[aria-pressed=true]{box-shadow:inset 0 -3px 0 var(--accent)}
 .lc-head.is-red,.lc-head.is-red small{color:var(--red)}
 .lc-head.is-today b{border-radius:50%;background:var(--accent);color:var(--on-accent)}
-.lc-all{flex:none;max-height:34%;overflow-y:auto;scrollbar-width:none;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.lc-all{flex:none;user-select:none;max-height:34%;overflow-y:auto;scrollbar-width:none;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .lc-all>div{position:relative;min-height:32px;background:linear-gradient(90deg,var(--line) 1px,transparent 1px) 0 0/calc(100%/var(--n)) 100%}
 .lc-all .lc-bars{min-height:100%;padding:5px 0}
 .lc-hours{position:relative;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;user-select:none}
@@ -108,7 +110,7 @@ html:not([data-theme=dark]) .lc-ev:is(.is-care,.is-gio,.is-sn){color:#fff}
 .lc-slot.is-fix{align-items:center}.lc-slot.is-fix.is-low{justify-content:center}
 .lc-slot [data-edge]{top:auto;bottom:0;left:0;right:0;width:auto;height:7px;cursor:ns-resize}
 .lc-slot [data-edge=start]{top:0;bottom:auto;right:0;width:auto}
-.lc-ghost{position:absolute;z-index:3;padding:2px 7px;border-radius:5px;background:var(--dot,var(--accent));box-shadow:0 4px 12px rgb(0 0 0/.3);font:600 13px/16px var(--gd-font);pointer-events:none}
+.lc-ghost{position:absolute;z-index:3;padding:2px 7px;border-radius:5px;background:var(--dot,var(--accent));box-shadow:0 4px 12px rgb(0 0 0/.3);font:600 13px/18px var(--gd-font);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none}
 /* Chủ nhật: gạch chéo rất nhạt, ô gạch 14px lặp lại; --sun kéo ô gạch khớp với tuần trên nên nối liền; nằm trên nền và dưới chữ */
 .lc-cell:nth-child(7n),.lc-col.is-sun{position:relative;isolation:isolate}
 .lc-cell:nth-child(7n):before,.lc-col.is-sun:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;--c:color-mix(in srgb,var(--ink) 5%,transparent);background:linear-gradient(135deg,var(--c) 0 18%,transparent 0 50%,var(--c) 0 68%,transparent 0) 0 var(--sun,0)/14px 14px}
