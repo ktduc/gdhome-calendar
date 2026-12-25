@@ -640,7 +640,7 @@ test('R&D 05/12: thùng ngăn kéo, thanh chặn khe móc, chậu âm / bếp t�
   const hoi = nk.filter(b => b.n === 'Hồi ngăn kéo'), day = nk.find(b => b.n === 'Đáy ngăn kéo'), th = nk.find(b => b.n === 'Hồi' || b.n === 'Hồi (phần khấu)');
   assert.equal(hoi.length, 6, '3 ngăn × 2 hồi');
   assert.ok(hoi.every(b => b.u[1] - b.u[0] === 18) && day.y[1] - day.y[0] === 9, 'hồi 18, đáy 9');
-  assert.ok(nk.some(b => b.n === 'Ray bi' && b.u[1] - b.u[0] === 10), 'ray bi 10');
+  assert.ok(nk.some(b => b.n === 'Ray bi' && b.u[1] - b.u[0] === 13), 'ray bi 13');
   const nep = nk.filter(b => b.n === 'Nẹp chặn khe móc');
   assert.ok(nep.length === 2 && nep.every(b => b.y[1] - b.y[0] === 60 && b.v[1] - b.v[0] === 18), 'nẹp chặn 18 × 60 sau 2 khe giữa 3 ngăn');
   const vat = nk.filter(b => b.cf);
