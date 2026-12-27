@@ -450,3 +450,17 @@ test('Gia phả: danh sách lì xì', () => {
   assert.deepEqual(clean(doc).gifts, {2027: {em01: {k: 200, done: true}, mat1: {k: 50, done: false}}}); assert.equal(apply(doc, {gift: {year: '__proto__', id: 'em01', k: 1}}), false); assert.notEqual(apply(doc, {gift: {year: 2027, id: 'zzzz', k: 1}}), true);
   assert.equal(apply(doc, {del: 'mat1'}), true); assert.deepEqual(Object.keys(clean(doc).gifts[2027]), ['em01']);
 });
+test('lịch: việc lặp hằng năm nhiều ngày giữ nguyên số ngày, tick theo từng lần', () => {
+  const {clean, apply} = require('../ca-nhan/lich-data.js'), {collect, startOf} = require('../ca-nhan/lich-tinh.js'), e = {id: 'tet01', title: 'Nghỉ', date: '2026-02-14', end: '2026-02-20', rep: 'l'}, doc = clean({events: []});
+  assert.equal(apply(doc, {event: e}), true); assert.equal(doc.events[0].end, '2026-02-20'); assert.equal(startOf(doc.events[0], '2027-02-06'), '2027-02-03');
+  apply(doc, {tick: {id: 'tet01', day: '2027-02-03', on: true}});
+  const d = collect({lich: doc}, '2027-01-20', '2027-02-25').filter(x => x.items.length); assert.deepEqual([d.length, d[0].day, d[0].lunar.d, d[6].lunar.d, d[6].items[0].end, d[6].items[0].done], [7, '2027-02-03', 27, 4, '2027-02-09', true]);
+  apply(doc, {event: {...e, rep: 'y'}}); assert.equal(collect({lich: doc}, '2027-02-01', '2027-02-28').filter(x => x.items.length).length, 7);
+  apply(doc, {event: {...e, rep: 'm'}}); assert.equal(doc.events[0].end, '', 'tuần, tháng: chỉ 1 ngày'); assert.match(apply(doc, {event: {...e, end: '2026-06-01'}}), /60 ngày/);
+});
+
+test('lịch: thêm bé mới là có ngay lịch khám, tiêm của bé', () => {
+  const {collect} = require('../ca-nhan/lich-tinh.js'), kid = (id, name, birth) => ({id, name, birth, due: ''}), get = kids => collect({nuoicon: {kids, marks: {}}}, '2026-01-01', '2026-12-31').flatMap(d => d.items).filter(x => x.kind === 'care');
+  const one = get([kid('be1a', 'Bé A', '2026-01-10')]), two = get([kid('be1a', 'Bé A', '2026-01-10'), kid('be2a', 'Bé B', '2026-03-05')]);
+  assert.ok(one.length > 3); assert.ok(two.length > one.length && two.some(x => x.title.startsWith('Bé B: ')));
+});

@@ -156,7 +156,7 @@ function googleCalendar({secret, env = process.env, fetchFn = fetch, clock = () 
       for (const r of items) {
         if (r.status === 'cancelled' || !r.start || !r.end || (r.recurringEventId && ids.has(r.recurringEventId)) || (!known.has(r.id) && r.attendees?.some(a => a.self && a.responseStatus === 'declined'))) continue;
         const f = fromGoogle(r);
-        if (!r.recurrence || held.has(r.id) || f.rep === 'l' || (f.rep && !f.end && !odd.has(r.id))) { remote.set(r.id, r); continue; }
+        if (!r.recurrence || held.has(r.id) || f.rep === 'l' || (f.rep && (!f.end || f.rep === 'y') && !odd.has(r.id))) { remote.set(r.id, r); continue; }
         series.add(r.id);   // lặp kiểu web không có, hoặc có buổi bị dời / huỷ: lấy từng buổi thành việc lẻ
         for (const one of await pages('/' + encodeURIComponent(r.id) + '/instances', {timeMax: plus(today, AHEAD) + 'T00:00:00+07:00'})) if (one.status !== 'cancelled' && one.start && one.end) remote.set(one.id, {...one, recurrence: undefined, series: r.id});
       }

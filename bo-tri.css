@@ -32,7 +32,8 @@
 #bt-svg [data-hit] { cursor: move; }
 #bt-over { pointer-events: none; }
 #bt-over [data-hit] { pointer-events: auto; }
-#bt-svg text { font-family: Roboto, Arial, sans-serif; }
+#bt-svg text { font-family: "Segoe UI", Roboto, Arial, sans-serif; }   /* kiểu chữ GD trên bản vẽ = Segoe UI Semibold */
+#bt-svg { font-weight: 600; }
 #bt-svg.is-place { cursor: crosshair; }
 #bt-svg.is-pan { cursor: grabbing; }
 .bt-empty { position: absolute; inset: 40% 20px auto; margin: 0; text-align: center; color: var(--gd-warm-muted); }

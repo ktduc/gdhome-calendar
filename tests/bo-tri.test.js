@@ -141,3 +141,33 @@ test('khung tên: Bìa 3D và tờ Layout cùng 1 nguồn hồ sơ dự án', ()
   assert.equal(i.work, 'Thiết kế thi công nội thất căn hộ chung cư'); assert.deepEqual([v.v1, v.v2, v.v3], [i.owner, i.work, i.addr]);
   assert.equal(I.of({name: 'x', profile: {buildingType: 'Khác'}}).work, 'Thiết kế thi công nội thất');
 });
+test('tủ lạnh luôn ở đầu hệ tủ bếp: tự xếp, kéo, đổi dài, đổi dáng', () => {
+  const {f} = meo(), r = f.rooms[0], P = r.pts.reduce((s, _, i) => s + C.segLen(r, i), 0);
+  const atEnd = it => { const g = L.runGeom(f, it), q = it.eq.find(z => z.k === 'lanh'); return L.fridgeEnds(g).some(e => Math.abs(e - q.at) < 30); };
+  for (let s = 0; s < P; s += 700) for (const len of [2600, 3600, 4800]) {
+    let it = L.make('bep', {run: {room: r.id, s, len}, eq: ['lanh', 'chau', 'bep'].map(k => ({k, at: 0}))}); const g = L.runGeom(f, it); if (!g || !L.fridgeEnds(g).length) continue;
+    it = {...it, eq: L.autoEq(f, it)}; assert.ok(atEnd(it), 'tự xếp ' + s + '/' + len);
+    const mid = g.at; it = L.moveEq(f, it, 'lanh', mid); assert.ok(atEnd(it), 'kéo vào giữa vẫn về đầu');
+    const it2 = L.settle(f, {...it, w: len + 600, run: {...it.run, len: len + 600}}); if (L.fridgeEnds(L.runGeom(f, it2) || g).length) assert.ok(atEnd(it2), 'kéo dài');
+  }
+});
+
+test('tivi theo khoảng xem, đổi loại giữ lưng, gióng trục, đồ đi theo bản đo', () => {
+  const p = C.newPlan(), f = p.floors[0], room = C.rectRoom(0, 0, 5000, 4000, 'Khách'); f.rooms = [room]; room.id = 'k';
+  const tv = L.make('tivi', {id: 'tv', x: 2500, y: 200, w: 2400, rot: 0}), so = L.make('sofa3', {id: 'so', x: 2300, y: 3550, rot: 180});
+  const i = L.tvInfo(p, f, [tv, so], tv); assert.ok(i.dist > 3000 && i.dist < 3700, 'khoảng xem ' + i.dist); assert.equal(i.inch, 85); assert.ok(i.max > i.inch);
+  assert.ok(L.tvInfo(p, f, [{...tv, w: 1200}, so], {...tv, w: 1200}).inch <= 50, 'không rộng hơn kệ');
+  assert.equal(L.normalize(JSON.parse(JSON.stringify({floors: {a: {items: [{...tv, inch: 85}]}}}))).floors.a.items[0].inch, 85);
+  const c = L.convert(p, f, [tv, so], so, 'sofaL'); assert.equal(c.id, 'so'); assert.equal(c.t, 'sofaL'); assert.ok(Math.abs(c.y + c.d / 2 - (so.y + so.d / 2)) < 60, 'lưng đứng yên');
+  assert.equal(L.convert(p, f, [tv, so], so, 'giuong'), so, 'khác họ thì không đổi');
+  assert.deepEqual(L.alignTo(tv, [so], 'doc').map(q => [q.x, q.y]), [[2500, 3550]]); assert.deepEqual(L.alignTo(tv, [so]).map(q => q.x), [2500], 'tự chọn trục gần thẳng');
+  const base = L.baseOf(f); room.pts = [[0, 0], [5600, 0], [5600, 4300], [0, 4300]];
+  const m = L.follow(base, f, [{...tv, x: 2400}, so, L.make('ghe', {id: 'gh', x: 4600, y: 3600})]); assert.deepEqual(m.items.map(q => [q.x, q.y]), [[2400, 200], [2300, 3850], [5200, 3900]], 'theo 2 tường gần nhất'); assert.equal(m.n, 2);
+  room.pts.push([-300, 2000]); assert.deepEqual(L.follow(base, f, [tv]).odd, ['Khách'], 'đổi dáng thì báo');
+});
+
+test('bộ màu: 20 màu mỗi bộ, đủ nhóm', () => {
+  const {COLOR_PALETTES: P, PALETTE_NAMES: N, PALETTE_GROUPS: G} = require('../palettes.js');
+  assert.deepEqual(Object.values(G).flat().sort(), Object.keys(P).sort()); assert.deepEqual(Object.keys(N).sort(), Object.keys(P).sort());
+  for (const [k, v] of Object.entries(P)) assert.equal(new Set(v.map(c => c.toUpperCase())).size, 20, k);
+});

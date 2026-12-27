@@ -514,6 +514,7 @@ function exportMSProjectSheet(scale = 2, mode = 'download') {
   if (cloneMultiBar) cloneMultiBar.style.display = 'none';
   const cloneSortBtn = cloneSheet.querySelector('#btn-msp-sort-by-date');
   if (cloneSortBtn) cloneSortBtn.style.display = 'none';
+  cloneSheet.querySelector('#msp-hscroll')?.remove();
   const cloneSplitter = cloneSheet.querySelector('#msp-pane-splitter');
   if (cloneSplitter) cloneSplitter.style.display = 'none';
 

@@ -134,7 +134,8 @@
     const c = best(list, c => {
       const q = {...c.it, eq: L.autoEq(S.floor, c.it)}, lost = q.eq.filter((e, k, l) => { const p = L.eqPlace(c.g, e.at, L.EQ[e.k].slot); return !p || l.slice(0, k).some(z => { const v = L.eqPlace(c.g, z.at, L.EQ[z.k].slot); return v && Math.abs(v.at - p.at) < (L.EQ[e.k].slot + L.EQ[z.k].slot) / 2 - 5; }); }).length;
       const m = c.g.at, entry = S.doors.find(d => d.out), win = c.g.legs.some(l => S.win.some(w => w.seg === l.seg && w.b > l.u0 && w.a < l.u1)), want = small && S.area < 25 ? Math.min(full[c.k], 3800) : full[c.k];
-      return 2000 - Math.abs(c.it.run.len - want) * .5 - lost * 1500 + (win ? 350 : 0) + (c.k === 'L' ? 500 : 0) + (entry ? Math.min(len(sub(entry.c, m)), 6000) * .12 : 0) - (c.g.legs.length > {I: 1, L: 2, U: 3}[c.k] ? 200 : 0);
+      const fr = q.eq.find(e => e.k === 'lanh'), mid = fr && !L.fridgeEnds(c.g).some(e => Math.abs(e - fr.at) < 30);   // tủ lạnh lọt vào giữa: né
+      return (mid ? -3000 : 0) + 2000 - Math.abs(c.it.run.len - want) * .5 - lost * 1500 + (win ? 350 : 0) + (c.k === 'L' ? 500 : 0) + (entry ? Math.min(len(sub(entry.c, m)), 6000) * .12 : 0) - (c.g.legs.length > {I: 1, L: 2, U: 3}[c.k] ? 200 : 0);
     }, small ? o.pick2 : o.pick);
     if (!c) return;
     c.it.eq = L.autoEq(S.floor, c.it); put(S, c.it);

@@ -13,6 +13,7 @@
     sofaL: {g: 'Phòng khách', label: 'Sofa góc', w: 2700, d: 1600, wall: 1, lead: 1},
     ghe: {g: 'Phòng khách', label: 'Ghế đơn', w: 750, d: 750},
     bantra: {g: 'Phòng khách', label: 'Bàn trà', w: 1100, d: 600, lead: 1},
+    tratron: {g: 'Phòng khách', label: 'Bàn trà tròn', w: 800, d: 800, lead: 1},
     tivi: {sys: 1, g: 'Phòng khách', label: 'Kệ tivi', w: 1800, d: 400, wall: 1, lead: 1},
     giay: {sys: 1, g: 'Phòng khách', label: 'Hệ tủ giày', w: 1200, d: 350, wall: 1, need: 700, lead: 1},
     tho: {sys: 1, g: 'Phòng khách', label: 'Tủ thờ', w: 1270, d: 480, wall: 1, need: 700, lead: 1},
@@ -55,6 +56,12 @@
     lanh: {label: 'Tủ lạnh', t: 'tulanh', w: 912, d: 700, slot: 1038}, chau: {label: 'Chậu rửa', t: 'chau', w: 780, d: 450, slot: 800}, rua: {label: 'Máy rửa bát', w: 600, d: 560, slot: 600},
     bep: {label: 'Bếp nấu', t: 'beptu', w: 730, d: 430, slot: 800}, lo: {label: 'Lò nướng', w: 600, d: 560, slot: 600}
   };
+  // Họ đồ: đổi qua lại tại chỗ, khỏi xoá rồi thêm lại
+  const FAMILY = [
+    ['Sofa', {sofa3: 'Sofa thẳng', sofaL: 'Sofa góc chữ L', ghe: 'Ghế đơn'}], ['Bàn trà', {bantra: 'Chữ nhật', tratron: 'Tròn'}], ['Bàn ăn', {ban4: 'Chữ nhật 4 ghế', ban6: 'Chữ nhật 6 ghế', bantron: 'Tròn'}],
+    ['Giường', {giuong: 'Giường đôi', giuongdon: 'Giường đơn'}], ['Tủ, kệ', {tivi: 'Kệ tivi', giay: 'Tủ giày', ao: 'Tủ quần áo', sach: 'Giá sách', tho: 'Tủ thờ', kho: 'Tủ kho'}], ['Bàn', {lam: 'Bàn làm việc', phan: 'Bàn phấn'}],
+    ['Chỗ tắm', {sen: 'Buồng tắm đứng', bontam: 'Bồn tắm'}], ['Điều hoà', {dhl: 'Treo tường', dhc: 'Cassette', dho: 'Nối ống gió'}]];
+  const familyOf = t => FAMILY.find(f => Object.hasOwn(f[1], t));
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), num = (v, d) => Number.isFinite(Number(v)) && v !== null && v !== '' ? Number(v) : d;
   const make = (t, over) => ({id: C.uid(), t, x: 0, y: 0, rot: 0, w: TYPES[t].w, d: TYPES[t].d, ...(t === 'bep' ? {eq: [{k: 'lanh', at: 0}, {k: 'chau', at: 0}, {k: 'bep', at: 0}]} : {}), ...over});
   const nameOf = it => it.name || TYPES[it.t].label;
@@ -63,12 +70,12 @@
   function normalize(data) {
     const items = list => (Array.isArray(list) ? list : []).slice(0, 400).filter(i => i && Object.hasOwn(TYPES, i.t)).map(i => ({
       id: /^[\w-]{1,40}$/.test(String(i.id || '')) ? i.id : C.uid(), t: i.t, x: num(i.x, 0), y: num(i.y, 0), rot: num(i.rot, 0) % 360, w: clamp(num(i.w, TYPES[i.t].w), 30, 30000), d: clamp(num(i.d, TYPES[i.t].d), 30, 30000),
-      ...(i.mir ? {mir: true} : {}), ...(i.hug ? {hug: true} : {}), ...(i.auto ? {auto: true} : {}),
+      ...(i.mir ? {mir: true} : {}), ...(i.hug ? {hug: true} : {}), ...(i.t === 'tivi' && num(i.inch, 0) ? {inch: clamp(Math.round(num(i.inch, 55)), 20, 120)} : {}), ...(i.auto ? {auto: true} : {}),
       ...(i.run && /^[\w-]{1,40}$/.test(String(i.run.room || '')) && TYPES[i.t].sys ? {run: {room: i.run.room, s: num(i.run.s, 0), len: clamp(num(i.run.len, 2400), 200, 60000)}} : {}),
       ...(i.t === 'bep' && Array.isArray(i.eq) ? {eq: i.eq.filter((q, k, l) => q && Object.hasOwn(EQ, q.k) && l.findIndex(z => z?.k === q.k) === k).map(q => ({k: q.k, at: num(q.at, 0)}))} : {}), ...(i.name ? {name: String(i.name).slice(0, 60)} : {}),
       ...(i.cab ? {cab: String(i.cab).slice(0, 60)} : {}), ...(Array.isArray(i.fp) ? {fp: i.fp.slice(0, 80).filter(r => Array.isArray(r) && r.length === 4).map(r => r.map(v => num(v, 0)))} : {})}));
     const floors = {};
-    for (const [k, f] of Object.entries(data?.floors || {}).slice(0, 30)) if (/^[\w-]{1,40}$/.test(k)) floors[k] = {items: items(f?.items), ...(f?.kinds && typeof f.kinds === 'object' ? {kinds: Object.fromEntries(Object.entries(f.kinds).filter(([a, b]) => /^[\w-]{1,40}$/.test(a) && /^[a-z]{1,12}$/.test(b)).slice(0, 100))} : {})};
+    for (const [k, f] of Object.entries(data?.floors || {}).slice(0, 30)) if (/^[\w-]{1,40}$/.test(k)) floors[k] = {items: items(f?.items), ...(f?.base && typeof f.base === 'object' ? {base: Object.fromEntries(Object.entries(f.base).filter(([a, b]) => /^[\w-]{1,40}$/.test(a) && Array.isArray(b)).slice(0, 100).map(([a, b]) => [a, b.slice(0, 200).map(q => [num(q?.[0], 0), num(q?.[1], 0)])]))} : {}), ...(f?.kinds && typeof f.kinds === 'object' ? {kinds: Object.fromEntries(Object.entries(f.kinds).filter(([a, b]) => /^[\w-]{1,40}$/.test(a) && /^[a-z]{1,12}$/.test(b)).slice(0, 100))} : {})};
     const show = data?.show || {}, info = data?.info || {}, s = v => String(v || '').slice(0, 160);
     return {site: /^[\w-]{1,60}$/.test(String(data?.site || '')) ? data.site : '', floors, show: {dims: !!show.dims, lead: show.lead !== false, sizes: show.sizes !== false, dim: !!show.dim, ac: show.ac !== false}, info: {owner: s(info.owner), work: s(info.work), addr: s(info.addr)}, sync: data?.sync !== false,
       ...(Array.isArray(data?.sheets) ? {sheets: data.sheets.slice(0, 60).filter(q => q && Array.isArray(q.zones)).map(q => ({id: /^[\w-]{1,40}$/.test(String(q.id || '')) ? q.id : C.uid(), dir: ['ngang', 'doc'].includes(q.dir) ? q.dir : '', scale: clamp(num(q.scale, 0), 0, 2000),
@@ -155,13 +162,30 @@
   }
   const windowsOn = (r, seg) => (r.openings || []).filter(o => o.type === 'window' && o.seg === seg);
   // Tự xếp thiết bị: tủ lạnh ở đầu xa cửa sổ, chậu dưới cửa sổ, rửa bát sát chậu, bếp cách chậu >= 600 và không sát tủ cao, không dưới cửa sổ
-  function autoEq(floor, it) {
+  // Tủ lạnh chỉ đứng ở 2 đầu hệ tủ (đầu nào đủ khoang); trả các mốc đặt được
+  function fridgeEnds(g) {
+    const s = EQ.lanh.slot, a = g.legs[0], b = g.legs.at(-1), out = [];
+    if (a.in1 - a.in0 >= s - 1) out.push(a.at + a.in0 - a.u0 + s / 2);
+    if (b.in1 - b.in0 >= s - 1) out.push(b.at + b.in1 - b.u0 - s / 2);
+    return out;
+  }
+  const clash = (g, eq) => eq.some((q, k) => { const p = eqPlace(g, q.at, EQ[q.k].slot); return !p || eq.slice(0, k).some(z => { const o = eqPlace(g, z.at, EQ[z.k].slot); return o && Math.abs(o.at - p.at) < (EQ[q.k].slot + EQ[z.k].slot) / 2 - 5; }); });
+  // Hệ tủ vừa đổi dài / đổi dáng: đưa tủ lạnh về đúng đầu, các thiết bị khác giữ chỗ nếu còn vừa. side: đầu tủ lạnh đang đứng trước khi đổi
+  function settle(floor, it, side = null) {
+    const g = it.eq && it.run && runGeom(floor, it), q = g && it.eq.find(z => z.k === 'lanh'); if (!g) return it;
+    const ends = q ? fridgeEnds(g) : [], to = ends.length && ends.reduce((a, b) => side === null ? Math.abs(b - q.at) < Math.abs(a - q.at) ? b : a : side ? Math.max(a, b) : Math.min(a, b));
+    const eq = ends.length ? it.eq.map(z => z.k === 'lanh' ? {...z, at: Math.round(to)} : z) : it.eq;
+    return {...it, eq: clash(g, eq) ? autoEq(floor, {...it, eq}, ends.length ? to : null) : eq};
+  }
+  function autoEq(floor, it, fridge = null) {
     const g = it.run && runGeom(floor, it), want = (it.eq || []).map(q => q.k);
     if (!g) return it.eq || [];
     const used = [], hit = (a, w, pad = 0) => used.some(q => Math.abs(q.at - a) < (q.w + w) / 2 + pad - .5), out = {}, put = (k, p) => { if (p) { out[k] = Math.round(p.at); used.push({k, at: p.at, w: EQ[k].slot}); } };
     const wins = g.legs.flatMap(l => windowsOn(g.room, l.seg).map(o => [l.at + Math.max(o.at, l.u0) - l.u0, l.at + Math.min(o.at + o.w, l.u1) - l.u0])).filter(([a, b]) => b - a > 300), wc = wins.length ? (wins[0][0] + wins[0][1]) / 2 : null;
     const all = (k, score) => { let best = null; for (let a = 0; a <= g.len; a += 50) { const p = eqPlace(g, a, EQ[k].slot); if (!p || hit(p.at, EQ[k].slot)) continue; const v = score(p); if (!best || v > best.v) best = {...p, v}; } put(k, best); };
-    if (want.includes('lanh')) all('lanh', p => (wc === null ? p.at : Math.abs(p.at - wc)) + (Math.min(p.at, g.len - p.at) < EQ.lanh.slot ? 5000 : 0));
+    const ends = fridge === null ? fridgeEnds(g) : [fridge];
+    if (want.includes('lanh') && ends.length) put('lanh', {at: ends.reduce((a, b) => wc === null || Math.abs(b - wc) >= Math.abs(a - wc) ? b : a)});
+    else if (want.includes('lanh')) all('lanh', p => (wc === null ? p.at : Math.abs(p.at - wc)) + (Math.min(p.at, g.len - p.at) < EQ.lanh.slot ? 5000 : 0));
     const end = out.lanh === undefined ? 0 : out.lanh > g.len / 2 ? 0 : g.len;
     if (want.includes('chau')) all('chau', p => wc !== null ? -Math.abs(p.at - wc) : -Math.abs(Math.abs(p.at - end) - Math.max(700, g.len * .3)));
     if (want.includes('rua')) all('rua', p => -Math.abs(p.at - (out.chau ?? end)));
@@ -178,10 +202,23 @@
   function prep(plan, floor, items) {
     let W = null;
     return items.map(it => {
+      if (it.t === 'tivi') it = {...it, _inch: it.inch || tvInfo(plan, floor, items, it).inch};
       if (it.run) { const g = runGeom(floor, it); if (g) return {...it, x: g.at[0], y: g.at[1], _g: g}; const {run, ...rest} = it; return rest; }
       if (it.hug && !it.fp) { W ||= walls(plan, floor); const F = toW(it)([0, it.d / 2 - 1]), r = roomAt(floor, F), p = hugPoly(it, W.filter(s => !r || s.room === r)); return {...it, _g: {hug: true, parts: [p], outline: p}}; }
       return it;
     });
+  }
+  // Cỡ tivi theo khoảng xem: màn chiếm góc nhìn 30° (SMPTE: xa = 1,6 × đường chéo), ngồi gần nhất 40° (THX: 1,2 ×); không rộng hơn kệ
+  const TV_SIZES = [32, 43, 50, 55, 65, 75, 85, 98], tvW = inch => inch * 25.4 * .8716;
+  function tvInfo(plan, floor, items, it) {
+    const R = toW({...it, mir: false}), P = R([0, -it.d / 2 + 90]), f = unit(sub(R([0, 1]), R([0, 0]))), r = roomAt(floor, R([0, 0])); let dist = null, who = '';
+    for (const o of items) {
+      if (!/^(sofa|giuong|ghe)/.test(o.t)) continue;
+      const v = sub(toW({...o, mir: false})([0, /^giuong/.test(o.t) ? -o.d / 2 + 500 : 0]), P), a = dot(v, f);   // mắt người: giữa ghế, đầu giường
+      if (a > 800 && Math.abs(cross(f, v)) < Math.max(1500, o.w / 2) && (!r || roomAt(floor, [o.x, o.y]) === r) && (dist === null || a < dist)) { dist = a; who = o.t; }
+    }
+    if (dist === null) return {inch: TV_SIZES.filter(n => n <= 55 && tvW(n) <= it.w).at(-1) || 32, dist, who};
+    return {inch: TV_SIZES.filter(n => n <= dist / 25.4 / 1.6 + 2 && tvW(n) <= it.w).at(-1) || 32, max: Math.floor(dist / 25.4 / 1.2), dist: Math.round(dist), who};
   }
   const mainAxis = floor => { let best = [0, 0]; for (const r of floor.rooms) for (let i = 0; i < C.segCount(r); i++) { const L = C.segLen(r, i), [a, b] = C.segEnds(r, i), e = sub(b, a); if (L > best[0]) best = [L, mod(Math.atan2(e[1], e[0]) * 180 / Math.PI, 90)]; } return best[1]; };
   // Hệ tủ theo con trỏ: vào bức gần nhất, dính góc; grab: mốc đang nắm (khi kéo dời cả hệ, trượt được qua góc)
@@ -212,12 +249,14 @@
     let L = end ? mod(s - s0, P) : mod(e - s, P);
     if (Math.abs(L - it.run.len) > P / 2) L = 300;   // kéo ngược qua đầu kia
     L = Math.round(clamp(L, 300, P - 100));
-    return {...it, w: L, run: {...it.run, s: end ? s0 : Math.round(mod(e - L, P)), len: L}, ...(it.eq && !end ? {eq: it.eq.map(q => ({...q, at: q.at + L - it.run.len}))} : {})};
+    const out = {...it, w: L, run: {...it.run, s: end ? s0 : Math.round(mod(e - L, P)), len: L}, ...(it.eq && !end ? {eq: it.eq.map(q => ({...q, at: q.at + L - it.run.len}))} : {})}, side = (it.eq?.find(q => q.k === 'lanh')?.at || 0) > it.run.len / 2 ? 1 : 0;
+    return settle(floor, out, side);
   }
   // Dời 1 thiết bị dọc hệ tủ: chỗ trống gần con trỏ nhất, không đè thiết bị khác
   function moveEq(floor, it, k, p) {
     const g = runGeom(floor, it); if (!g) return it;
     const near = g.legs.map(l => { const u = clamp(dot(sub(p, l.a), l.d), l.u0, l.u1); return {at: l.at + u - l.u0, d: len(sub(p, l.at2w(u, it.d / 2)))}; }).sort((a, b) => a.d - b.d)[0].at;
+    if (k === 'lanh') { const e = fridgeEnds(g); if (e.length) { const to = e.reduce((a, b) => Math.abs(b - near) < Math.abs(a - near) ? b : a); return Math.abs(to - it.eq.find(q => q.k === k).at) < 1 ? it : {...it, eq: autoEq(floor, it, to)}; } }
     const other = it.eq.filter(q => q.k !== k).map(q => ({q, p: eqPlace(g, q.at, EQ[q.k].slot)})).filter(z => z.p); let best = null;
     for (let a = 0; a <= g.len; a += 10) { const z = eqPlace(g, a, EQ[k].slot); if (z && !other.some(o => Math.abs(o.p.at - z.at) < (EQ[o.q.k].slot + EQ[k].slot) / 2 - .5) && (!best || Math.abs(z.at - near) < Math.abs(best - near))) best = z.at; }
     return best === null ? it : {...it, eq: it.eq.map(q => q.k === k ? {...q, at: Math.round(best)} : q)};
@@ -228,6 +267,44 @@
     const r = g.room, S = starts(r), n = C.segCount(r), i = g.legs.reduce((a, b) => b.u1 - b.u0 > a.u1 - a.u0 ? b : a).seg, A = C.segLen(r, i), B = Math.min(1800, C.segLen(r, (i + 1) % n)), Z = Math.min(1800, C.segLen(r, (i + n - 1) % n));
     const [s, L] = k === 'U' ? [S[i] - Z, Z + A + B] : k === 'L' ? [S[i] + Math.max(0, A - 2800), Math.min(A, 2800) + B] : [S[i], Math.min(A, 3600)], out = {...it, w: Math.round(L), run: {room: r.id, s: Math.round(mod(s, g.P)), len: Math.round(L)}};
     return out.eq ? {...out, eq: autoEq(floor, out)} : out;
+  }
+  // Đổi loại trong cùng họ: giữ chỗ (lưng đứng yên), hướng, tên riêng; tủ giữ chiều rộng
+  function convert(plan, floor, items, it, t) {
+    if (!familyOf(it.t) || familyOf(it.t) !== familyOf(t)) return it;
+    const a = TYPES[it.t], b = TYPES[t], {auto, inch, ...out} = it; out.t = t;
+    if (!a.sys) out.w = b.w; out.d = b.d;
+    if (!b.sys) delete out.run; if (!b.wall || b.ac) delete out.hug;
+    if (out.run) return out;
+    if (a.wall && b.wall) { const c = toW({...it, mir: false})([0, (b.d - it.d) / 2]); out.x = C.round(c[0], .5); out.y = C.round(c[1], .5); }
+    const {on, ...q} = snap(plan, floor, items.filter(i => i.id !== it.id), out, 60, false); return q;
+  }
+  // Gióng tâm nhiều món về 1 trục qua món chọn đầu tiên. dir: 'ngang' | 'doc' | '' (tự chọn trục đang gần thẳng hơn)
+  function alignTo(ref, list, dir = '') {
+    const a = (mod(ref.rot || 0, 90) > 45 ? mod(ref.rot || 0, 90) - 90 : mod(ref.rot || 0, 90)) * Math.PI / 180, ex = [Math.cos(a), Math.sin(a)], ey = [-ex[1], ex[0]], off = (i, e) => dot(sub([i.x, i.y], [ref.x, ref.y]), e);
+    const e = dir === 'ngang' ? ey : dir === 'doc' ? ex : list.reduce((s, i) => s + Math.abs(off(i, ex)), 0) < list.reduce((s, i) => s + Math.abs(off(i, ey)), 0) ? ex : ey;
+    return list.map(i => { const k = off(i, e); return {...i, x: C.round(i.x - e[0] * k, .5), y: C.round(i.y - e[1] * k, .5)}; });
+  }
+  // Bản đo đổi: đồ đi theo 2 bức tường gần nhất, hệ tủ đi theo góc phòng. base = {id phòng: đỉnh cũ}. Trả {items, n: số món dời, odd: tên phòng đổi hẳn dáng}
+  const baseOf = floor => Object.fromEntries(floor.rooms.filter(r => r.closed).map(r => [r.id, r.pts.map(p => [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10])]));
+  function follow(base, floor, items) {
+    const now = baseOf(floor), diff = floor.rooms.filter(r => base[r.id] && now[r.id] && JSON.stringify(base[r.id]) !== JSON.stringify(now[r.id])), old = diff.filter(r => base[r.id].length === r.pts.length).map(r => ({r, o: {...r, pts: base[r.id]}})), odd = diff.filter(r => base[r.id].length !== r.pts.length).map(r => r.name);
+    let n = 0;
+    const out = items.map(it => {
+      if (it.run) {
+        const z = old.find(q => q.r.id === it.run.room); if (!z) return it;
+        const A = starts(z.o), B = starts(z.r), P = A.at(-1), Q = B.at(-1), at = s => { s = mod(s, P); let i = A.findLastIndex((v, k) => k < A.length - 1 && v <= s + 1); return {i, u: Math.max(0, s - A[i]), L: A[i + 1] - A[i]}; }, a = at(it.run.s), b = at(it.run.s + it.run.len), many = a.i !== b.i && !(b.u < 2 && mod(a.i + 1, A.length - 1) === b.i), end = b.u < 2;
+        const s = many || a.u > a.L / 2 ? a.u < 2 ? B[a.i] : B[a.i + 1] - (a.L - a.u) : B[a.i] + a.u, L = a.u < 2 && end || many ? mod(B[b.i] + b.u - s, Q) : it.run.len;
+        if (Math.abs(mod(s - it.run.s + Q / 2, Q) - Q / 2) < 1 && Math.abs(L - it.run.len) < 1) return it;
+        n++; const o = {...it, w: Math.round(L), run: {...it.run, s: Math.round(mod(s, Q)), len: Math.round(L)}}; return settle(floor, o, (it.eq?.find(q => q.k === 'lanh')?.at || 0) > it.run.len / 2 ? 1 : 0);
+      }
+      const p = [it.x, it.y], z = old.find(q => C.pointInPoly(p, q.o.pts)) || (roomAt(floor, p) ? null : old.map(q => ({q, d: perimAt(q.o, p).dist})).filter(q => q.d < 1000).sort((a, b) => a.d - b.d)[0]?.q);
+      if (!z) return it;
+      const segs = z.o.pts.map((a, i) => { const [, b] = C.segEnds(z.o, i), m = C.normal(z.o, i), d = unit(sub(b, a)), u = dot(sub(p, a), d); return {m, v: Math.abs(dot(sub(p, a), m)) + (u < 0 ? -u : Math.max(0, u - len(sub(b, a)))), k: dot(sub(z.r.pts[i], a), m)}; }).sort((a, b) => a.v - b.v), one = segs[0], two = segs.find(s => Math.abs(cross(s.m, one.m)) > .5); if (!two) return it;
+      const den = cross(one.m, two.m), x = (one.k * two.m[1] - two.k * one.m[1]) / den, y = (one.m[0] * two.k - two.m[0] * one.k) / den;
+      if (Math.abs(x) + Math.abs(y) < 1) return it;
+      n++; return {...it, x: C.round(it.x + x, .5), y: C.round(it.y + y, .5)};
+    });
+    return {items: out, n, odd};
   }
   // Đổi cách áp tường của 1 món: '' xoay theo tường | 'hug' mặt thẳng, lưng ôm tường | 'run' chạy theo tường
   function setMode(plan, floor, items, it, mode) {
@@ -319,6 +396,8 @@
         if (it._g.legs.some(l => (it._g.room.openings || []).some(o => o.type !== 'window' && o.seg === l.seg && o.at < l.u1 - 20 && o.at + o.w > l.u0 + 20))) say(nameOf(it) + ' che cửa / lối đi.', it.id);
         const lost = (it.eq || []).filter((q, k, l) => { const p = eqPlace(it._g, q.at, EQ[q.k].slot); return !p || l.slice(0, k).some(z => { const o = eqPlace(it._g, z.at, EQ[z.k].slot); return o && Math.abs(o.at - p.at) < (EQ[q.k].slot + EQ[z.k].slot) / 2 - 5; }); });
         if (lost.length) say(nameOf(it) + ' thiếu chỗ cho ' + lost.map(q => EQ[q.k].label.toLowerCase()).join(', ') + '.', it.id);
+        const fr = it.eq?.find(z => z.k === 'lanh'), fp = fr && eqPlace(it._g, fr.at, EQ.lanh.slot);
+        if (fp && !fridgeEnds(it._g).some(e => Math.abs(e - fp.at) < 30)) say('Tủ lạnh đang nằm giữa hệ tủ bếp: kéo dài một đầu tủ tới hơn ' + EQ.lanh.slot + ' để đưa tủ lạnh ra đầu.', it.id);
         const at = k => { const q = it.eq?.find(z => z.k === k); return q && eqPlace(it._g, q.at, EQ[k].slot)?.at; }, a = at('chau'), b = at('bep');
         if (a != null && b != null && Math.abs(a - b) - 755 < 595) say('Mặt sơ chế giữa chậu và bếp chỉ còn ' + Math.max(0, Math.round(Math.abs(a - b) - 755)) + ' (nên từ 600).', it.id);
       } else if (TYPES[it.t].out && !rooms.some(r => C.pointInPoly([it.x, it.y], r.pts))) { /* dàn nóng đặt ngoài nhà */ }
@@ -349,8 +428,8 @@
 
   // ---------- Nét vẽ ----------
   const INK = '#3f3f46', FILL = '#c4bfbd', SOFT = '#d6d2d0', WHITE = '#fff';
-  // Cỡ chữ trên giấy (mm, đo từ các tờ LAYOUT của anh) × tỉ lệ = cỡ trong mặt bằng
-  const TEXT = {room: 3.5, lead: 2.4, dim: 2.4, title: 6.6, info: 4.5};
+  // Cỡ chữ trên giấy (mm, đọc thẳng từ chữ trong 5 PDF LAYOUT cũ 28/12/2026: cao chữ hoa tên phòng 2.67, dim 1.8, chú thích 1.6, tên bản vẽ 4.0, khung tên 3.25; cỡ font = cao / 0.7) × tỉ lệ = cỡ trong mặt bằng
+  const TEXT = {room: 3.8, area: 2.57, lead: 2.29, dim: 2.57, small: 1.59, title: 5.71, info: 4.64};
   function itemPrims(it, o = {}) {
     if (it._g?.legs) return runPrims(it, o);
     if (it._g) {   // đồ ôm tường chéo: thân theo đúng góc tường, chi tiết mặt vẽ như đồ thường
@@ -380,7 +459,8 @@
     else if (T === 'sofaL') { const s = Math.min(900, it.d), k = Math.min(900, it.w), a = 150, n = Math.max(1, Math.round((it.w - k - a) / 750)); poly([[-x, -y], [x, -y], [x, -y + s], [-x + k, -y + s], [-x + k, y], [-x, y]], {fill: FILL}); L([-x + 110, -y + 110], [x - a, -y + 110]); L([-x + 110, -y + 110], [-x + 110, y - 20]); L([x - a, -y + 110], [x - a, -y + s]); L([-x + k, -y + 210], [-x + k, -y + s]); backs(-x + k, x - a, -y + 210, n, -y + s); backs(-x + 210, -x + k, -y + 210, 1, 0); L([-x + 210, -y + 210], [-x + 210, y - 60]); L([-x + 210, y - 60], [-x + k, y - 60]); }
     else if (T === 'ghe') { box(-x, -y, x, y, {fill: FILL}, [260, 260, 90, 90]); poly([[-x + 120, y], [-x + 120, -y + 330], [-x + 190, -y + 200], [0, -y + 150], [x - 190, -y + 200], [x - 120, -y + 330], [x - 120, y]], {fill: SOFT, ...thin}); }
     else if (T === 'bantra') { box(-x, -y, x, y, {fill: FILL}, 70); box(-x + 35, -y + 35, x - 35, y - 35, thin, 50); }
-    else if (T === 'tivi') { box(-x, -y, x, y, {fill: FILL}, [0, 0, 60, 60]); const w = Math.min(720, x - 60); poly([[-w, -y + 60], [w, -y + 60], [w, -y + 85], [w * .5, -y + 100], [-w * .5, -y + 100], [-w, -y + 85]], {fill: '#52525b', ...thin}); }
+    else if (T === 'tratron') { const r = Math.min(x, y); O([0, 0], r, {...st, fill: FILL}); O([0, 0], r - 35); }
+    else if (T === 'tivi') { box(-x, -y, x, y, {fill: FILL}, [0, 0, 60, 60]); const inch = it.inch || it._inch || 55, w = tvW(inch) / 2; if (o.sizes !== false) txt('TIVI ' + inch + '"', [0, -y + 105 + TEXT.small * U * .7], TEXT.small * U); poly([[-w, -y + 60], [w, -y + 60], [w, -y + 85], [w * .5, -y + 100], [-w * .5, -y + 100], [-w, -y + 85]], {fill: '#52525b', ...thin}); }
     else if (T === 'beptu') { box(-x, -y, x, y, {fill: WHITE, ...eqp}, 25); [[-.48, -.1], [.48, -.1], [0, .35]].slice(0, it.w > 800 ? 3 : 2).forEach(([k, v]) => { const r = Math.min(x, y) * .55; O([k * x, v * y], r, eqp); L([k * x - r * 1.25, v * y], [k * x + r * 1.25, v * y], eqp); L([k * x, v * y - r * 1.25], [k * x, v * y + r * 1.25], eqp); }); }
     else if (T === 'chau') { box(-x, -y, x, y, {fill: WHITE, ...eqp}, 45); box(-x + 35, -y + 85, x - 35, y - 35, {...thin, ...eqp}, 60); O([0, 25], 48, eqp); O([0, 25], 14, eqp); tap(0, -y + 40); }
     else if (T === 'tulanh') { box(-x, -y, x, y, {fill: FILL, ...eqp}, 15); box(-x + 25, -y + 25, x - 25, y - 85, {...thin, ...eqp}); L([-x, y - 60], [x, y - 60], eqp); L([0, y - 60], [0, y], eqp); L([-60, y + 22], [-20, y + 22], {w: 1.8, ...eqp}); L([60, y + 22], [20, y + 22], {w: 1.8, ...eqp}); }
@@ -506,11 +586,11 @@
   // Tên đồ gióng ra cạnh gần nhất (trái / phải ưu tiên, trên / dưới khi đồ nằm sát mép đó), xếp hàng không đè nhau
   function leaders(items, box, font) {
     const rows = {l: [], r: [], t: [], b: []}, out = [], G = 500, step = font * 2.1;
-    for (const it of items) if (TYPES[it.t].lead) { const c = centerOf(it), far = {l: c[0] - box.x0, r: box.x1 - c[0], t: c[1] - box.y0 + 1200, b: box.y1 - c[1] + 1200}; rows[Object.keys(far).reduce((a, k) => far[k] < far[a] ? k : a)].push({it, c, s: nameOf(it).toUpperCase()}); }
+    for (const it of items) if (TYPES[it.t].lead) { const c = centerOf(it), far = {l: c[0] - box.x0, r: box.x1 - c[0], t: c[1] - box.y0 + 1200, b: box.y1 - c[1] + 1200}; rows[Object.keys(far).reduce((a, k) => far[k] < far[a] ? k : a)].push({it, c, s: nameOf(it).toUpperCase() + (it.t === 'tivi' ? ' - TIVI ' + (it.inch || it._inch || 55) + ' INCH' : '')}); }
     const spread = (v, gap, hi) => { for (let k = 1; k < v.length; k++) v[k] = Math.max(v[k], v[k - 1] + gap(k)); const over = v.length ? v.at(-1) - Math.max(hi, v.at(-1) - (v.at(-1) - hi)) : 0; if (over > 0) for (let k = v.length - 1; k >= 0; k--) v[k] = k === v.length - 1 ? v[k] - over : Math.min(v[k], v[k + 1] - gap(k + 1)); return v; };
     const put = (z, mid, end, tp) => { const st = {stroke: '#b27a83', w: .7, layer: 'GHICHU', hit: 'it:' + z.it.id}; out.push({t: 'circle', c: z.c, r: font * .22, fill: '#7a1f2b', ...st, stroke: '#7a1f2b'}, {t: 'line', a: z.c, b: mid, ...st}, {t: 'line', a: mid, b: end, ...st}, {t: 'text', p: tp, s: z.s, size: font, fill: '#27272a', layer: 'GHICHU', hit: st.hit}); };
-    for (const side of ['l', 'r']) { const l = rows[side].sort((a, b) => a.c[1] - b.c[1]), sx = side === 'l' ? -1 : 1, X = (side === 'l' ? box.x0 : box.x1) + sx * G, ys = spread(l.map(z => z.c[1]), () => step, Math.max(box.y1, l.at(-1)?.c[1] || 0)); l.forEach((z, k) => { const w = z.s.length * font * .62; put(z, [X, ys[k]], [X + sx * w, ys[k]], [X + sx * w / 2, ys[k] - font * .7]); }); }
-    for (const side of ['t', 'b']) { const l = rows[side].sort((a, b) => a.c[0] - b.c[0]), sy = side === 't' ? -1 : 1, Y = (side === 't' ? box.y0 : box.y1) + sy * G, w = l.map(z => z.s.length * font * .62), xs = spread(l.map(z => z.c[0]), k => w[k] + font, Infinity); l.forEach((z, k) => put(z, [xs[k], Y], [xs[k] - w[k], Y], [xs[k] - w[k] / 2, Y - font * .7])); }
+    for (const side of ['l', 'r']) { const l = rows[side].sort((a, b) => a.c[1] - b.c[1]), sx = side === 'l' ? -1 : 1, X = (side === 'l' ? box.x0 : box.x1) + sx * G, ys = spread(l.map(z => z.c[1]), () => step, Math.max(box.y1, l.at(-1)?.c[1] || 0)); l.forEach((z, k) => { const w = z.s.length * font * .66; put(z, [X, ys[k]], [X + sx * w, ys[k]], [X + sx * w / 2, ys[k] - font * .7]); }); }
+    for (const side of ['t', 'b']) { const l = rows[side].sort((a, b) => a.c[0] - b.c[0]), sy = side === 't' ? -1 : 1, Y = (side === 't' ? box.y0 : box.y1) + sy * G, w = l.map(z => z.s.length * font * .66), xs = spread(l.map(z => z.c[0]), k => w[k] + font, Infinity); l.forEach((z, k) => put(z, [xs[k], Y], [xs[k] - w[k], Y], [xs[k] - w[k] / 2, Y - font * .7])); }
     return out;
   }
   // Ống đồng: mỗi dàn lạnh nối về dàn nóng gần nhất
@@ -533,7 +613,7 @@
     const dims = o.dim ? autoDims(plan, {...floor, rooms}, items, o) : [];
     out.push(...dims);
     const f = TEXT.room * U;
-    for (const r of rooms) if (r.pts.length > 2) { const p = labelSpot(r, items, f, [...doorZones(plan, floor, items).map(z => z.pts), ...dims.filter(p => p.t === 'text').map(p => C.dimBox(p))]); out.push({t: 'text', p, s: r.name.toUpperCase(), size: f, weight: 700, fill: '#111', layer: 'CHU'}); }
+    for (const r of rooms) if (r.pts.length > 2) { const g = TEXT.area * U, p = labelSpot(r, items, f, [...doorZones(plan, floor, items).map(z => z.pts), ...dims.filter(p => p.t === 'text').map(p => C.dimBox(p))]); out.push({t: 'text', p: [p[0], p[1] - g * .6], s: r.name.toUpperCase(), size: f, weight: 900, fill: '#111', layer: 'CHU'}); if (r.closed) out.push({t: 'text', p: [p[0], p[1] + f * .75], s: (C.area(r) / 1e6).toFixed(1).replace('.', ',') + ' m²', size: g, fill: '#52525b', layer: 'CHU'}); }
     if (o.lead !== false) { const b = C.bounds(base.filter(p => p.layer === 'TUONG' || p.layer === 'DIM')); if (b) out.push(...leaders(items, b, TEXT.lead * U)); }
     return out;
   }
@@ -546,7 +626,7 @@
     for (let i = 1; i < 12; i++) for (let j = 1; j < 12; j++) {
       const p = [x0 + (x1 - x0) * i / 12, y0 + (y1 - y0) * j / 12];
       if (!C.pointInPoly(p, room.pts) || polysAll.some(q => C.pointInPoly(p, q))) continue;
-      const half = room.name.length * font * .33, near = pts => { const b = pts.map(q => [q[0] - p[0], q[1] - p[1]]); let m = Infinity; for (let k = 0; k < b.length; k++) { const a = b[k], e = sub(b[(k + 1) % b.length], a), t = clamp(-dot(a, e) / (dot(e, e) || 1), 0, 1), v = add(a, mul(e, t)); m = Math.min(m, Math.max(Math.abs(v[0]) - half, 0) + Math.abs(v[1])); } return m; };
+      const half = room.name.length * font * .36, near = pts => { const b = pts.map(q => [q[0] - p[0], q[1] - p[1]]); let m = Infinity; for (let k = 0; k < b.length; k++) { const a = b[k], e = sub(b[(k + 1) % b.length], a), t = clamp(-dot(a, e) / (dot(e, e) || 1), 0, 1), v = add(a, mul(e, t)); m = Math.min(m, Math.max(Math.abs(v[0]) - half, 0) + Math.abs(v[1])); } return m; };
       const s = Math.min(1200, near(room.pts), ...polysAll.map(near)) - len(sub(p, c)) * .08;
       if (s > best[1]) best = [p, s];
     }
@@ -566,5 +646,5 @@
     const out = fp.map(r => [r[0] - x0, r[1] - y0, r[2] - x0, r[3] - y0]);
     return {fp: out, w: Math.max(...out.map(r => r[2])), d: Math.max(...out.map(r => r[3]))};
   }
-  return {TYPES, EQ, TEXT, walls, prep, runGeom, eqPlace, moveEq, runShape, autoEq, snapRun, dragEnd, setMode, perimAt, roomAt, cast, doorZones, autoDims, toW, centerOf, make, nameOf, normalize, snap, audit, prims, itemPrims, leaders, shapes, quad, polysHit, cabFootprint, labelSpot};
+  return {TYPES, EQ, TEXT, FAMILY, familyOf, TV_SIZES, tvInfo, settle, fridgeEnds, convert, alignTo, baseOf, follow, walls, prep, runGeom, eqPlace, moveEq, runShape, autoEq, snapRun, dragEnd, setMode, perimAt, roomAt, cast, doorZones, autoDims, toW, centerOf, make, nameOf, normalize, snap, audit, prims, itemPrims, leaders, shapes, quad, polysHit, cabFootprint, labelSpot};
 });

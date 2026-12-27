@@ -294,19 +294,7 @@
           <span class="sb-title"><i data-lucide="palette"></i> Bảng màu</span>
         </div>
         <div class="sb-body">
-          <select id="sidebar-palette-select" class="form-select msp-mini-select" title="Chọn bộ màu (20 màu - 2 hàng)">
-            <option value="default">Mặc định GD HOME</option>
-            <option value="default_soft">Mặc định Dịu mắt</option>
-            <option value="olive">Olive / Rêu Đất</option>
-            <option value="mauve">Mauve / Khói Tím</option>
-            <option value="rust">Gạch nung / Gỉ sắt</option>
-            <option value="eagle">Lông vũ / Nâu Đá</option>
-            <option value="flat">Flat UI</option>
-            <option value="tableau">Tableau 20</option>
-            <option value="material">Google Material</option>
-            <option value="tailwind">Tailwind</option>
-            <option value="brewer">ColorBrewer</option>
-          </select>
+          <select id="sidebar-palette-select" class="form-select msp-mini-select" title="Chọn bộ màu (20 màu - 2 hàng)"></select>
           <div class="sidebar-palette-preview" id="sidebar-palette-preview" title="Bấm vào màu bất kỳ hoặc bấm nút bên dưới để tự nhảy màu theo thứ tự"></div>
           <button type="button" class="btn btn-outline btn-sm btn-full" id="btn-apply-palette-sequence" title="Tô lại màu các việc lần lượt theo thứ tự bảng màu">
             Tự nhảy màu theo thứ tự
@@ -523,6 +511,8 @@
                 </div>
               </div>
             </div>
+            <!-- Thanh trượt ngang của Gantt, dính đáy màn hình khi danh sách còn dài xuống dưới -->
+            <div class="msp-hscroll" id="msp-hscroll" aria-hidden="true"><div></div></div>
 
             <!-- Chân trang MS Project -->
             <footer class="schedule-footer msp-footer">
@@ -648,19 +638,7 @@
             <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
               <label style="margin-bottom:0;">Màu sắc thanh tiến độ (2 hàng • Tự nhảy màu theo Palette)</label>
               <div style="display:flex; align-items:center; gap:6px;">
-                <select id="modal-palette-select" class="form-select" style="width:auto; padding:3px 8px; font-size:12px; font-weight:600;">
-                  <option value="default">Palette Mặc định (20 màu)</option>
-                  <option value="default_soft">Palette Mặc định Dịu mắt (20 màu)</option>
-                  <option value="olive">Palette Olive / Rêu Đất (20 màu)</option>
-                  <option value="mauve">Palette Mauve / Khói Tím (20 màu)</option>
-                  <option value="rust">Palette Gạch nung / Gỉ sắt (20 màu)</option>
-                  <option value="eagle">Palette Lông vũ / Nâu Đá (20 màu)</option>
-                  <option value="flat">Palette Flat UI (20 màu)</option>
-                  <option value="tableau">Palette Tableau 20 (20 màu)</option>
-                  <option value="material">Palette Google Material (20 màu)</option>
-                  <option value="tailwind">Palette Tailwind (20 màu)</option>
-                  <option value="brewer">Palette ColorBrewer (20 màu)</option>
-                </select>
+                <select id="modal-palette-select" class="form-select" style="width:auto; padding:3px 8px; font-size:12px; font-weight:600;"></select>
                 <input type="color" id="custom-color-picker" value="#cc0000" title="Chọn màu tùy chỉnh bất kỳ">
               </div>
             </div>

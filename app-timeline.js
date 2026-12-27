@@ -972,6 +972,14 @@ function autoFitMspColumns(silent = false) {
 
 // Thiết lập kéo thả co giãn độ rộng từng cột (như Excel) & thanh chia đôi bảng
 function setupExcelColumnResizing() {
+  const gantt = document.getElementById('msp-gantt-pane'), bar = document.getElementById('msp-hscroll');
+  if (gantt && bar) {   // thanh trượt dính đáy: khớp chỗ + bề rộng với khung Gantt, trượt bên nào bên kia theo
+    const canvas = document.getElementById('msp-gantt-canvas');
+    const fit = () => { bar.style.marginLeft = gantt.offsetLeft + 'px'; bar.style.width = gantt.clientWidth + 'px'; bar.firstElementChild.style.width = gantt.scrollWidth + 'px'; bar.style.visibility = gantt.scrollWidth > gantt.clientWidth + 1 ? '' : 'hidden'; bar.scrollLeft = gantt.scrollLeft; };
+    const watch = new ResizeObserver(fit); watch.observe(gantt); watch.observe(canvas);
+    bar.addEventListener('scroll', () => { if (Math.abs(gantt.scrollLeft - bar.scrollLeft) > 1) gantt.scrollLeft = bar.scrollLeft; });
+    gantt.addEventListener('scroll', () => { if (Math.abs(gantt.scrollLeft - bar.scrollLeft) > 1) bar.scrollLeft = gantt.scrollLeft; });
+  }
   const header = document.getElementById('msp-table-header');
   const splitter = document.getElementById('msp-pane-splitter');
   const btnAutoFit = document.getElementById('btn-Autofit-msp-cols');

@@ -4,7 +4,8 @@ const DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, TIME = /^([01]\d|2
 const text = (v, max) => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '';
 const lines = (v, max) => typeof v === 'string' ? v.replace(/\r\n?/g, '\n').replace(/[^\S\n]+/g, ' ').trim().slice(0, max) : '';   // ghi chú giữ xuống dòng
 const real = v => DATE.test(v) && new Date(v + 'T00:00:00Z').toISOString().slice(0, 10) === v;
-const row = (e, next) => { const done = [...new Set(Array.isArray(e.done) ? e.done.filter(real) : [])].sort().slice(-400), rep = ['w', 'm', 'y', 'l'].includes(e.rep) ? e.rep : '', end = !rep && real(e.end) && e.end > e.date ? e.end : '', time = TIME.test(e.time) ? e.time : ''; return {id: e.id, title: text(e.title, 200), date: e.date, end, time, till: time && !end && TIME.test(e.till) && e.till > time ? e.till : '', place: text(e.place, 200), note: lines(e.note, 2000), rep, color: /^1?\d$/.test(e.color) ? +e.color : next % 20, ...(done.length && {done: rep ? done : [e.date]}), ...(e.lock === true && {lock: true})}; };   // chưa có màu: lấy màu kế tiếp
+const lasts = e => (Date.parse(e.end) - Date.parse(e.date)) / 864e5;   // việc lặp hằng năm kéo dài được tối đa 60 ngày sau ngày đầu
+const row = (e, next) => { const done = [...new Set(Array.isArray(e.done) ? e.done.filter(real) : [])].sort().slice(-400), rep = ['w', 'm', 'y', 'l'].includes(e.rep) ? e.rep : '', end = !['w', 'm'].includes(rep) && real(e.end) && e.end > e.date && (!rep || lasts(e) <= 60) ? e.end : '', time = TIME.test(e.time) ? e.time : ''; return {id: e.id, title: text(e.title, 200), date: e.date, end, time, till: time && !end && TIME.test(e.till) && e.till > time ? e.till : '', place: text(e.place, 200), note: lines(e.note, 2000), rep, color: /^1?\d$/.test(e.color) ? +e.color : next % 20, ...(done.length && {done: rep ? done : [e.date]}), ...(e.lock === true && {lock: true})}; };   // chưa có màu: lấy màu kế tiếp
 const TONES = ['care', 'gio', 'sn', 'work', 'cg'], isTone = c => /^#[0-9a-f]{6}$/i.test(c), isIcon = name => ICONS.includes(name), LOCKED = 'Việc này đang khoá, mở khoá trước khi sửa.';
 const ok = e => e && ID.test(e.id) && real(e.date) && text(e.title, 200);
 module.exports = {
@@ -27,7 +28,8 @@ module.exports = {
     if (!op.event || typeof op.event !== 'object') return false;
     if (!text(op.event.title, 200)) return 'Nhập nội dung.';
     if (!real(op.event.date)) return 'Chọn ngày.';
-    if (op.event.end && !op.event.rep && op.event.end < op.event.date) return 'Ngày kết thúc phải sau ngày bắt đầu.';
+    if (op.event.end && !['w', 'm'].includes(op.event.rep) && op.event.end < op.event.date) return 'Ngày kết thúc phải sau ngày bắt đầu.';
+    if (['y', 'l'].includes(op.event.rep) && real(op.event.end) && lasts(op.event) > 60) return 'Việc lặp hằng năm kéo dài tối đa 60 ngày.';
     if (!ok(op.event)) return false;
     const i = doc.events.findIndex(e => e.id === op.event.id);
     if (doc.events[i]?.lock) return LOCKED;

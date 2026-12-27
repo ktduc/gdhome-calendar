@@ -4,7 +4,7 @@
   const lastDay = day => { const [y, m] = day.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).getUTCDate(); };
   // Số tuần trong năm: tuần bắt đầu Thứ Hai, tuần 1 là tuần có Thứ Năm đầu tiên của năm
   const weekNo = day => { const n = num(day), thu = n - (n + 3) % 7 + 3; return Math.floor((thu - num(ymd(thu).slice(0, 4) + '-01-01')) / 7) + 1; };
-  const lunarOf = day => { const [y, m, d] = day.split('-').map(Number); return GP.lunar(d, m, y); };
+  const moons = new Map(), lunarOf = day => { if (!moons.has(day)) { const [y, m, d] = day.split('-').map(Number); moons.set(day, GP.lunar(d, m, y)); } return moons.get(day); };
   // Ngày âm d/m có rơi vào ngày này không; tháng thiếu không có 30 thì tính 29. Tháng nhuận bỏ qua
   const lunarHit = (d, m, now, next) => !now.leap && now.m === m && (now.d === d || (d === 30 && now.d === 29 && next().d === 1));
   // Tên viết tắt: 'Nguyễn Văn Mẫu' -> 'NV MẪU', chỉ dùng khi ô lịch không đủ chỗ. short = các cách ghi trên ô, từ đủ tới gọn
@@ -20,6 +20,12 @@
     if (e.rep === 'm') return at === Math.min(d, lastDay(day));
     if (e.rep === 'y') return day.slice(5, 7) === e.date.slice(5, 7) && at === Math.min(d, lastDay(day));
     const l = lunarOf(e.date); return lunarHit(l.d, l.m, now, next);
+  }
+  // Việc lặp hằng năm kéo dài nhiều ngày: ngày đầu của lần lặp đang chứa ngày này, '' = không có
+  const long = e => e.rep && e.end ? num(e.end) - num(e.date) : 0;
+  function startOf(e, day) {
+    for (let n = num(day), k = 0; k <= long(e); k++) { const d = ymd(n - k); if (falls(e, d, lunarOf(d), () => lunarOf(ymd(n - k + 1)))) return d; }
+    return '';
   }
   // Lễ Công giáo theo lịch phụng vụ dùng ở Việt Nam -> Map(ngày -> [{name, big: lễ trọng hoặc Tam nhật Thánh}])
   const FEASTS = {'01-01': '!Đức Maria, Mẹ Thiên Chúa', '02-02': '*Dâng Chúa Giêsu trong đền thánh', '02-22': 'Lập tông tòa thánh Phêrô', '04-25': 'Thánh Máccô', '05-03': 'Thánh Philípphê và Giacôbê', '05-14': 'Thánh Mátthia', '05-31': 'Đức Mẹ thăm viếng bà Êlisabét', '06-24': '!Sinh nhật thánh Gioan Tẩy Giả', '06-29': '!Thánh Phêrô và Phaolô', '01-25': 'Thánh Phaolô trở lại', '07-03': 'Thánh Tôma', '07-22': 'Thánh Maria Mađalêna', '07-25': 'Thánh Giacôbê', '08-06': '*Chúa Hiển Dung', '08-10': 'Thánh Lôrensô', '08-15': '!Đức Mẹ Hồn Xác Lên Trời', '08-24': 'Thánh Batôlômêô', '09-08': 'Sinh nhật Đức Mẹ', '09-14': '*Suy tôn Thánh Giá', '09-21': 'Thánh Mátthêu', '09-29': 'Các Tổng lãnh Thiên thần', '10-01': 'Thánh Têrêsa Hài Đồng Giêsu', '10-18': 'Thánh Luca', '10-28': 'Thánh Simon và Giuđa', '11-01': '!Các Thánh Nam Nữ', '11-02': '*Cầu cho các tín hữu đã qua đời', '11-09': '*Cung hiến đền thờ Latêranô', '11-30': 'Thánh Anrê', '12-03': 'Thánh Phanxicô Xaviê', '12-25': '!Chúa Giáng Sinh', '12-26': 'Thánh Têphanô', '12-27': 'Thánh Gioan Tông đồ', '12-28': 'Các Thánh Anh Hài'};
@@ -68,7 +74,7 @@
     const out = [];
     for (let n = num(from); n <= num(to); n++) {
       const day = ymd(n), lunar = lunarOf(day), next = () => lunarOf(ymd(n + 1)), items = src.church ? (church(+day.slice(0, 4)).get(day) || []).map(x => ({kind: 'cg', title: x.name, big: x.big, time: '', place: '', note: x.big ? 'Lễ trọng' : ''})) : [];
-      for (const e of src.lich?.events || []) if (falls(e, day, lunar, next)) items.push({kind: 'own', id: e.id, title: e.title, color: e.color, rep: e.rep, lock: !!e.lock, till: e.till, time: e.date === day || e.rep ? e.time : '', place: e.place, note: e.note, date: e.date, end: e.end, done: e.rep ? !!e.done?.includes(day) : !!e.done?.length, first: !e.end || day === e.date || day === from});
+      for (const e of src.lich?.events || []) { const s = long(e) ? startOf(e, day) : falls(e, day, lunar, next) ? e.rep ? day : e.date : ''; if (s) items.push({kind: 'own', id: e.id, title: e.title, color: e.color, rep: e.rep, lock: !!e.lock, till: e.till, time: s === day ? e.time : '', place: e.place, note: e.note, date: long(e) ? s : e.date, end: long(e) ? ymd(num(s) + long(e)) : e.end, done: e.rep ? !!e.done?.includes(s) : !!e.done?.length, first: !e.end || day === s || day === from}); }
       for (const c of care) if (c.birth ? day > c.birth && falls({rep: 'y', date: c.birth}, day) : c.day === day) items.push({kind: 'care', title: c.title, cake: !!c.birth, ...(c.birth && {short: birthday(c.name)}), time: c.time || '', place: c.place || '', note: c.note || '', href: c.href});
       for (const {p, died, year, at} of gio) if (died ? day > died && falls({rep: 'y', date: died}, day) : lunarHit(at[0], at[1], lunar, next)) items.push({kind: 'gio', title: 'Giỗ ' + p.name + ' (' + (died ? 'mất ' : '') + at.join('/') + ' âm)', short: [p.name, brief(p.name)].map(n => 'Giỗ ' + n + ' (' + at.join('/') + ' âm)'), ...((years => years > 0 ? {years, note: 'đã mất ' + years + ' năm'} : {note: ''})(died ? day.slice(0, 4) - died.slice(0, 4) : year && lunar.y - year)), time: '', place: '', href: 'gia-pha'});
       for (const {p, at} of births) if (day > at && falls({rep: 'y', date: at}, day)) items.push({kind: 'sn', cake: true, title: 'Sinh nhật ' + p.name, short: birthday(p.name), time: '', place: '', note: 'tròn ' + (day.slice(0, 4) - at.slice(0, 4)) + ' tuổi', href: 'gia-pha'});
@@ -134,6 +140,6 @@
   // Biểu tượng chọn được cho từng loại lịch
   const ICONS = 'baby stethoscope syringe heart-pulse pill flame flower flower-2 leaf cake gift party-popper sparkles briefcase hammer hard-hat building-2 house church cross star heart bell calendar-days users tree-pine book-open moon sun music plane car'.split(' ');
   // docs/build-lucide.cjs đọc dòng này: data-lucide="baby" data-lucide="stethoscope" data-lucide="syringe" data-lucide="heart-pulse" data-lucide="pill" data-lucide="flame" data-lucide="flower" data-lucide="flower-2" data-lucide="leaf" data-lucide="cake" data-lucide="gift" data-lucide="party-popper" data-lucide="sparkles" data-lucide="briefcase" data-lucide="hammer" data-lucide="hard-hat" data-lucide="building-2" data-lucide="house" data-lucide="church" data-lucide="cross" data-lucide="star" data-lucide="heart" data-lucide="bell" data-lucide="calendar-days" data-lucide="users" data-lucide="tree-pine" data-lucide="book-open" data-lucide="moon" data-lucide="sun" data-lucide="music" data-lucide="plane" data-lucide="car"
-  const api = {collect, church, weekNo, bars, falls, slots, mins, toHex, fromHex, tint, ICONS};
+  const api = {collect, church, weekNo, bars, falls, long, startOf, slots, mins, toHex, fromHex, tint, ICONS};
   if (node) module.exports = api; else window.GDHomeLich = api;
 })();

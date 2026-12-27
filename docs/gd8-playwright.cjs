@@ -94,6 +94,14 @@ cases['lich-active'] = async page => {
   await page.locator('.project-owner-header').first().waitFor();
   await page.locator('#btn-view-msproject').click();
   await page.locator('.msp-task-bar[data-task-id="la-on"]').waitFor();
+  {   // thanh trượt ngang luôn thấy dù danh sách dài hơn màn hình
+    await page.setViewportSize({width:1280,height:700}); await page.evaluate(() => { document.getElementById('msp-table-body').style.minHeight = '2500px'; document.getElementById('msp-gantt-canvas').style.minWidth = '4000px'; }); await page.waitForTimeout(150);
+    const r = await page.evaluate(() => { const b = document.getElementById('msp-hscroll').getBoundingClientRect(), g = document.getElementById('msp-gantt-pane').getBoundingClientRect(); return {top:b.top,bottom:b.bottom,h:innerHeight,dx:Math.abs(b.left-g.left),dw:Math.abs(b.width-g.width),tall:g.bottom}; });
+    assert.ok(r.bottom <= r.h+1 && r.bottom >= r.h-2 && r.tall > r.h,'thanh trượt trong màn hình '+JSON.stringify(r)); assert.ok(r.dx < 3 && r.dw < 3,JSON.stringify(r));
+    assert.equal(await page.evaluate(async () => { document.getElementById('msp-hscroll').scrollLeft = 300; await new Promise(f => setTimeout(f,120)); return document.getElementById('msp-gantt-pane').scrollLeft; }),300);
+    if (process.env.GD8_SHOTS) await page.screenshot({path:path.join(process.env.GD8_SHOTS,'tl-truot.png')});
+    await page.evaluate(() => { document.getElementById('msp-table-body').style.minHeight = document.getElementById('msp-gantt-canvas').style.minWidth = ''; });
+  }
   assert.equal(await page.locator('.msp-task-bar[data-task-id="la-done"]').count(),0,'Dự án Hoàn thành không hiện');
   assert.equal(await page.locator('.project-owner-header').count(),1,'Thanh bên chỉ có dự án đang làm');
   assert.equal(await page.evaluate(() => getVisibleTasks().map(t => t.id).join()),'la-on');
@@ -7609,8 +7617,8 @@ cases['bo-tri'] = async (page,{browser}) => {
   const plan = require('../tests/can-ho-mau.js')(require('../ve-hien-trang-core.js'));
   let doc = {plans:[],updatedAt:0};
   await page.route('**/api/projects',r => { if (r.request().method() !== 'POST') return r.fulfill({json:{projects:[{id:'pw-bt',name:'Căn hộ mẫu'}]}}); saved.push(r.request().postDataJSON()); return r.fulfill({json:{project:{profile:saved.at(-1).profile}}}); });
-  await page.route('**/api/site-plans',r => r.fulfill({json:{plans:[{id:'site-mau',name:'Đo căn hộ mẫu',projectId:'pw-bt',rooms:6,updatedAt:1}]}}));
-  await page.route('**/api/site-plans/site-mau',r => r.fulfill({json:{data:plan,updatedAt:1}}));
+  await page.route('**/api/site-plans',r => r.fulfill({json:{plans:[{id:'site-mau',name:'Đo căn hộ mẫu',projectId:'pw-bt',rooms:6,updatedAt:siteAt}]}})); let siteAt = 1, renamed = null;
+  await page.route('**/api/site-plans/site-mau',r => { if (r.request().method() === 'POST') { renamed = r.request().postDataJSON(); assert.equal(renamed.baseAt,siteAt); plan.floors = renamed.data.floors; return r.fulfill({json:{id:'site-mau',updatedAt:++siteAt}}); } return r.fulfill({json:{name:'Đo căn hộ mẫu',projectId:'pw-bt',data:plan,updatedAt:siteAt}}); });
   await page.route('**/api/cabinet-plans/pw-bt',r => r.fulfill({json:{plans:[{id:'tu1',kind:'bep',name:'bếp chữ I',data:require('../tu-bep.js').sample()}],updatedAt:1}}));
   // tầng 2: 2 khu rời nhau, có phòng tường chéo
   { const C = require('../ve-hien-trang-core.js'), mk = (id,name,pts,openings) => ({...C.rectRoom(0,0,1000,1000,name),id,name,pts,openings:(openings || []).map((o,i) => ({id:id+i,hinge:'l',swing:'in',...o}))});
@@ -7694,6 +7702,21 @@ cases['bo-tri'] = async (page,{browser}) => {
   for (const w of [1280,2560,375]) { await page.setViewportSize({width:w,height:800}); await page.waitForTimeout(100); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),'tờ in tràn ngang ở '+w); await shot('bt-to-'+w+'.png'); }
   await page.locator('[data-mode=plan]').click(); await page.locator('[data-floor="0"]').click();
   if (shots) { const p2 = await browser.newPage(); await p2.setViewportSize({width:1588,height:1123}); await p2.setContent(html); await p2.screenshot({path:path.join(shots,'bt-a3.png')}); await p2.close(); }
+  // đổi loại tại chỗ, tivi tự chọn cỡ, chọn nhiều rồi gióng trục, đổi tên phòng, bản đo đổi thì đồ đi theo, copy ảnh tờ in
+  await page.setViewportSize({width:1920,height:900}); await page.locator('[data-act=fit]').click();
+  const get = async t => (await items()).find(i => i.t === t), tap = async (i,mod) => { if (mod) await page.keyboard.down('Control'); await page.mouse.click(...await at([i.x,i.y])); if (mod) await page.keyboard.up('Control'); };
+  const s1 = await get('sofaL'); await tap(s1); await page.locator('#bt-pop [data-f=type]').selectOption('sofa3'); const s2 = await get('sofa3'); assert.equal(s2.id,s1.id,'đổi loại giữ nguyên món');
+  await page.keyboard.press('Escape'); const tv = await get('tivi'); await tap(tv); await page.locator('#bt-pop [data-f=inch]').selectOption('75'); assert.equal((await get('tivi')).inch,75);
+  await tap(s2,true); assert.match(await page.locator('#bt-pop h3').textContent(),/2 món/); await shot('bt-nhieu.png');
+  await page.locator('#bt-pop [data-do="align:ngang"]').click(); assert.ok(Math.abs((await get('tivi')).y-(await get('sofa3')).y) < 1,'thẳng hàng ngang');
+  await page.keyboard.press('Control+z'); await page.keyboard.press('Escape');
+  const ng = plan.floors[0].rooms.find(r => /ngủ/i.test(r.name)), mid = await page.evaluate(id => { const S = GDLayoutPage.state, r = S.site.floors[0].rooms.find(r => r.id === id); return GDLayoutCore.labelSpot ? GDLayoutCore.labelSpot(r,GDLayoutPage.items()) : GDPlanCore.centroid(r); },ng.id);
+  await page.mouse.click(...await at(mid)); await page.locator('#bt-pop [data-room=name]').fill('Phòng con'); await page.keyboard.press('Enter');
+  await page.waitForFunction(() => /PHÒNG CON/.test(document.getElementById('bt-draw').textContent)); assert.ok(renamed.data.floors[0].rooms.some(r => r.name === 'Phòng con')); assert.match(await page.locator('#bt-draw').textContent(),/\d,\d m²/);
+  await page.waitForTimeout(3100); const gi = await get('giuong'); for (const r of plan.floors[0].rooms) r.pts = r.pts.map(([x,y]) => [x+500,y]); siteAt++;
+  await page.evaluate(() => dispatchEvent(new Event('focus'))); await page.waitForFunction(x => Math.abs(GDLayoutPage.items().find(i => i.t === 'giuong').x-x-500) < 1,gi.x);
+  await page.evaluate(() => { navigator.clipboard.write = async l => { window.__png = (await l[0].getType('image/png')).size; }; }); await page.locator('[data-mode=sheet]').click(); await page.locator('#bt-page svg').waitFor(); assert.match(await page.locator('#bt-page').textContent(),/A3 · \d\d\/\d\d\/\d{4}/);
+  await page.locator('[data-act=copy]').click(); await page.waitForFunction(() => window.__png > 50000); await shot('bt-to-moi.png'); await page.locator('[data-mode=plan]').click(); await page.keyboard.press('Escape');
   for (const w of [1280,1440,1920,2560,375]) {
     await page.setViewportSize({width:w,height:w === 2560 ? 1080 : 800}); await page.waitForTimeout(120);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),'tràn ngang ở '+w);
@@ -7963,11 +7986,14 @@ cases['nuoi-con'] = async (page, context) => {
     await own.setViewportSize({width: 1440, height: 900}); await nav('Lịch cá nhân').click();
     await own.locator('.lc-side').getByText('HSKT <b>mẫu</b>').waitFor(); await own.locator('.is-now .is-work').waitFor();
     await own.getByRole('button', {name: 'Thêm việc', exact: true}).click(); const box = own.locator('#lc-dialog');
+    await box.locator('[name=time]').fill('09:00'); await box.locator('[name=till]').fill('10:00'); await box.locator('[data-notime]').click(); assert.deepEqual([await box.locator('[name=time]').inputValue(), await box.locator('[name=till]').inputValue(), await box.locator('[name=till]').isDisabled()], ['', '', true], 'nút X xoá cả 2 giờ'); { const y = await box.locator('[name=time],[name=till],[data-notime]').evaluateAll(l => l.map(e => Math.round(e.getBoundingClientRect().bottom))); assert.ok(Math.max(...y) - Math.min(...y) < 12, 'giờ, đến giờ, nút X cùng 1 hàng ' + y); }
+    await box.locator('[name=date]').fill('2026-02-14'); await box.locator('[name=end]').fill('2026-02-20'); await box.locator('[name=rep]').selectOption('l'); assert.equal(await box.locator('[name=end]').inputValue(), '2026-02-20', 'lặp ngày âm giữ nguyên khoảng ngày'); assert.equal(await box.locator('[name=end]').isDisabled(), false); assert.match(await box.locator('.lc-moon').textContent(), /27\/12 đến 4\/1, 7 ngày/); await box.locator('[name=rep]').selectOption(''); await box.locator('[name=date]').fill(await own.evaluate(() => new Date().toLocaleDateString('en-CA', {timeZone: 'Asia/Ho_Chi_Minh'}))); await box.locator('[name=end]').fill(''); if (process.env.GD8_SHOTS) await own.screenshot({path: path.join(process.env.GD8_SHOTS, 'lich-gio.png')});
     await box.getByLabel('Nội dung').fill('Tập <b>bơi</b>'); await box.getByLabel('Giờ, bỏ trống là cả ngày').fill('06:00'); await box.getByLabel('Lặp lại').selectOption('w'); assert.ok(await box.getByLabel('Đến ngày').isDisabled());
     await box.getByRole('button', {name: 'Lưu'}).click(); await box.waitFor({state: 'hidden'});
     await own.locator('.is-now .lc-ev', {hasText: '06:00 Tập <b>bơi</b>'}).waitFor(); await own.locator('#lc-soon').getByText('Tập <b>bơi</b>').first().waitFor();
     await own.locator('.lc-side [data-edit]').click(); await box.getByLabel('Nội dung').fill('Đi bơi'); await box.getByRole('button', {name: 'Lưu'}).click(); await own.locator('.is-now .lc-ev', {hasText: 'Đi bơi'}).waitFor();
     await own.getByRole('button', {name: 'Thêm việc', exact: true}).click(); await own.mouse.click(20, 700); await box.waitFor({state: 'hidden'});
+    { const b = own.locator('[data-full]'), open = () => own.locator('.lc-w.is-open').count(), n = await own.locator('.lc-w').count(); assert.equal(await b.getAttribute('aria-pressed'), 'false'); await b.click(); assert.equal(await open(), n - 1, 'mọi tuần đều mở'); assert.equal(await own.locator('.lc-more').count(), 0); if (process.env.GD8_SHOTS) await own.screenshot({path: path.join(process.env.GD8_SHOTS, 'lich-trai.png')}); await b.click(); assert.equal(await open(), 0); }
     await own.getByLabel('Lịch công việc', {exact: true}).uncheck(); assert.equal(await own.locator('.lc .is-work').count(), 0);
     await own.reload({waitUntil: 'domcontentloaded'}); await own.locator('.is-now .lc-ev', {hasText: 'Đi bơi'}).waitFor(); assert.equal(await own.getByLabel('Lịch công việc', {exact: true}).isChecked(), false, 'nhớ nguồn đã tắt'); await own.getByLabel('Lịch công việc', {exact: true}).check(); await own.locator('.is-now .is-work').first().waitFor({state: 'attached'});
     // lễ Công giáo: lễ trọng đỏ ô ngày, bỏ tick thì mất; tên tháng cùng 1 cỡ chữ

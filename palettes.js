@@ -78,6 +78,43 @@ const COLOR_PALETTES = {
     '#B15928', '#A6CEE3', '#B2DF8A', '#FB9A99', '#FDBF6F',
     '#CAB2D6', '#FFFF99', '#1B9E77', '#D95F02', '#7570B3',
     '#E7298A', '#66A61E', '#E6AB02', '#A6761D', '#666666'
+  ],
+  // Thêm 28/12/2026: mỗi bộ một không khí riêng, không trùng nhau
+  pastel: [
+    '#F4B8B8', '#F7CDA9', '#F5E1A4', '#CFE3B0', '#B2DDC6',
+    '#ADDDE0', '#B3CEEF', '#C3BEEB', '#DDBCE6', '#F2BBD3',
+    '#E8A5A0', '#EBBB8E', '#E4CC85', '#B6CF92', '#96C9AF',
+    '#93C7CD', '#9AB8DE', '#AAA5DA', '#C8A3D4', '#DDA2BD'
+  ],
+  nordic: [
+    '#5E81AC', '#81A1C1', '#6FA8B5', '#8FBCBB', '#A3BE8C',
+    '#D9BE7C', '#D08770', '#BF616A', '#B48EAD', '#4C566A',
+    '#48678C', '#6B89A8', '#578D99', '#73A19F', '#87A270',
+    '#BFA35F', '#B56E58', '#A24E57', '#987292', '#7B88A1'
+  ],
+  gom: [
+    '#1F3A5F', '#B5533C', '#D9A35B', '#5F7F6B', '#7A3E48',
+    '#3F6C8F', '#C97B5A', '#E3C592', '#8CA58F', '#A3656B',
+    '#2C4F73', '#93412E', '#BF8840', '#476352', '#5F2F39',
+    '#6A93B0', '#DB9C80', '#A88F63', '#A9BBA6', '#4A4038'
+  ],
+  bien: [
+    '#0B3C5D', '#14567F', '#1D70A2', '#328CC1', '#5FA8D3',
+    '#8CC4E3', '#0F4C4C', '#17706E', '#22938F', '#4DB6AC',
+    '#80CBC4', '#26547C', '#3D7EA6', '#6A9FB5', '#A5C9D6',
+    '#2F4858', '#4F6D7A', '#7895A2', '#B3D4D9', '#1B7F9E'
+  ],
+  hoanghon: [
+    '#3D1E6D', '#5C2A84', '#8A2E88', '#B0337F', '#D13C6F',
+    '#E8505B', '#F2704F', '#F78F45', '#FBAF45', '#FCCF5B',
+    '#4B2C7F', '#743089', '#A13A85', '#C54A78', '#DE6266',
+    '#EB8059', '#F19E54', '#F6BC5E', '#9C5B8F', '#6B4A8C'
+  ],
+  hoadao: [
+    '#8E3B5A', '#B0506F', '#CC6A86', '#DF8AA0', '#EBAAB9',
+    '#F4C9D2', '#A4707F', '#C39AA4', '#6E8B6B', '#94AB87',
+    '#BACBA9', '#7A5C61', '#D58F7F', '#E6B1A1', '#9A6A8D',
+    '#BB90AE', '#D9B8CE', '#5F6F5E', '#C2A99B', '#A3485E'
   ]
 };
 const PALETTE_NAMES = {
@@ -91,8 +128,20 @@ const PALETTE_NAMES = {
   tableau: 'Tableau 20',
   material: 'Google Material',
   tailwind: 'Tailwind',
-  brewer: 'ColorBrewer'
+  brewer: 'ColorBrewer',
+  pastel: 'Pastel kẹo ngọt',
+  nordic: 'Bắc Âu trầm lạnh',
+  gom: 'Gốm lam & đất nung',
+  bien: 'Xanh biển',
+  hoanghon: 'Hoàng hôn',
+  hoadao: 'Hoa đào & lá non'
 };
+const PALETTE_GROUPS = {
+  'Dịu mắt, nhiều màu': ['default_soft', 'pastel', 'nordic', 'gom', 'hoadao'],
+  'Một tông': ['olive', 'mauve', 'rust', 'eagle', 'bien', 'hoanghon'],
+  'Rực, dễ phân biệt': ['default', 'flat', 'tableau', 'material', 'tailwind', 'brewer']
+};
+const paletteOptions = () => Object.entries(PALETTE_GROUPS).map(([group, keys]) => '<optgroup label="' + group + '">' + keys.map(k => '<option value="' + k + '">' + PALETTE_NAMES[k] + '</option>').join('') + '</optgroup>').join('');
 
 // Tự động tính màu chữ (Đen đậm hoặc Trắng) dựa trên độ sáng của màu nền Palette để luôn đọc rõ 100%
 function getContrastTextColor(hexColor, limit = 0.60) {
@@ -105,4 +154,4 @@ function getContrastTextColor(hexColor, limit = 0.60) {
   const luminance = 0.299 * r + 0.587 * g + 0.114 * b;
   return luminance > limit ? '#1e293b' : '#ffffff';
 }
-if (typeof module === 'object') module.exports = { COLOR_PALETTES, PALETTE_NAMES, getContrastTextColor };
+if (typeof module === 'object') module.exports = { COLOR_PALETTES, PALETTE_NAMES, PALETTE_GROUPS, paletteOptions, getContrastTextColor };

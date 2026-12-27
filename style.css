@@ -1577,7 +1577,7 @@ body {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow: clip;   /* clip: vẫn bo góc mà thanh trượt con dính được đáy màn hình */
 }
 
 /* Header phong cách Microsoft Project (Các mảng phẳng: nền đen nhạt dịu mắt #2b2e33, điểm nhấn gợi đỏ #b91c1c, không dùng gradient) */
@@ -2513,9 +2513,23 @@ body {
   flex: 1;
   overflow-x: auto;
   overflow-y: hidden;
+  scrollbar-width: none;   /* thanh trượt thật là .msp-hscroll, luôn thấy trên màn hình */
   background: var(--gd-surface);
   position: relative;
 }
+
+.msp-hscroll {
+  position: sticky;
+  bottom: -40px;   /* bù lề dưới của khung cuộn: nằm sát đáy, dưới nút Việc cần làm */
+  z-index: 6;
+  overflow-x: scroll;
+  overflow-y: hidden;
+  height: 18px;
+  background: var(--gd-bg-muted);
+  border-top: 1px solid var(--gd-line);
+}
+.msp-hscroll > div { height: 1px; }
+@media print { .msp-hscroll { display: none; } }
 
 .msp-gantt-canvas {
   position: relative;

@@ -66,13 +66,13 @@
   // prim: hàm nét -> svg; info {owner, work, addr}; logo: ảnh; esc
   function svg(ctx, r, {prim, info, logo, esc, foot = ''}) {
     const P = PAPER[r.dir], F = P.foot, k = 1 / r.scale, Z = L.TEXT, one = r.slots.length === 1, up = s => esc(String(s).toUpperCase());
-    const row = (y, l, v, bold) => '<text x="' + F.label + '" y="' + y + '" font-size="' + Z.info + '">' + l + '</text><text x="' + F.value + '" y="' + y + '" font-size="' + Z.info + '"' + (bold ? ' font-weight="700"' : '') + '>' + up(v) + '</text>';
-    const title = (x, y, s) => '<text class="bt-title" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" font-size="' + Z.title + '" font-weight="700">' + up(s) + '</text>';
-    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + P.w + ' ' + P.h + '" width="' + P.w + 'mm" height="' + P.h + 'mm"><style>text{font-family:Roboto,Arial,sans-serif}</style><rect width="' + P.w + '" height="' + P.h + '" fill="#fff"/>' +
+    const row = (y, l, v, bold) => '<text x="' + F.label + '" y="' + y + '" font-size="' + Z.info + '">' + l + '</text><text x="' + F.value + '" y="' + y + '" font-size="' + Z.info + '"' + (bold ? ' font-weight="900"' : '') + '>' + up(v) + '</text>';
+    const title = (x, y, s) => '<text class="bt-title" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" font-size="' + Z.title + '" font-weight="900">' + up(s) + '</text>';
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + P.w + ' ' + P.h + '" width="' + P.w + 'mm" height="' + P.h + 'mm" font-family="Segoe UI, Roboto, Arial, sans-serif" font-weight="600"><rect width="' + P.w + '" height="' + P.h + '" fill="#fff"/>' +
       r.slots.map((q, i) => { const {ps, b} = draw(ctx, r.zones[i], r.scale); return b ? '<g data-zone="' + i + '" transform="translate(' + (q.x - b.x0 * k) + ' ' + (q.y - b.y0 * k) + ') scale(' + k + ')">' + ps.map(p => prim({...p, hit: null}, .13 * r.scale)).join('') + '</g>' + title(one ? F.logo : q.x, one ? F.y - 6 : q.ty, titleOf(ctx.plan, r.zones[i])) : ''; }).join('') +
       (logo ? '<image href="' + logo + '" x="' + F.logo + '" y="' + F.y + '" width="84" height="20.5" preserveAspectRatio="xMinYMid meet"/>' : '') +
       row(F.y + 5, 'CHỦ ĐẦU TƯ:', info.owner, true) + row(F.y + 11.7, 'CÔNG TRÌNH:', info.work) + row(F.y + 18.6, 'ĐỊA CHỈ:', info.addr, true) +
-      '<text x="' + (P.w - 14) + '" y="' + (P.h - 8) + '" font-size="2.8" fill="#71717a" text-anchor="end">' + esc(foot + (foot ? ' · ' : '') + 'TỈ LỆ 1:' + r.scale + ' · A3') + '</text></svg>';
+      '<text x="' + (P.w - 14) + '" y="' + (P.h - 8) + '" font-size="2.8" fill="#71717a" text-anchor="end">' + esc(foot + (foot ? ' · ' : '') + 'TỈ LỆ 1:' + r.scale + ' · A3 · ' + new Date().toLocaleDateString('vi-VN', {day: '2-digit', month: '2-digit', year: 'numeric'})) + '</text></svg>';
   }
   return {SCALES, PAPER, clusters, zonesOf, zoneRooms, titleOf, arrange, autoSheets, layout, svg, draw};
 });

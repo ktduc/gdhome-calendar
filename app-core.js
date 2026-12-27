@@ -323,6 +323,7 @@ function syncFooterNoteWithDaysOff() {
 // HỆ THỐNG PALETTE MÀU 2 HÀNG (20 MÀU / PALETTE) & TỰ NHẢY MÀU THEO THỨ TỰ
 // =========================================================================
 // COLOR_PALETTES, PALETTE_NAMES, getContrastTextColor: palettes.js (dùng chung với KTD)
+for (const id of ['sidebar-palette-select', 'modal-palette-select']) { const sel = document.getElementById(id); if (sel) sel.innerHTML = paletteOptions(); }
 function getActivePaletteColors() {
   const key = AppState.colorPaletteTheme || 'default';
   return COLOR_PALETTES[key] || COLOR_PALETTES.default;
