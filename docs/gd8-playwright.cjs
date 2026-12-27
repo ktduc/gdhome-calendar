@@ -7608,10 +7608,17 @@ cases['bo-tri'] = async (page,{browser}) => {
   const shots = process.env.GD8_SHOTS, shot = name => shots && page.screenshot({path:path.join(shots,name)});
   const plan = require('../tests/can-ho-mau.js')(require('../ve-hien-trang-core.js'));
   let doc = {plans:[],updatedAt:0};
-  await page.route('**/api/projects',r => r.fulfill({json:{projects:[{id:'pw-bt',name:'Căn hộ mẫu'}]}}));
+  await page.route('**/api/projects',r => { if (r.request().method() !== 'POST') return r.fulfill({json:{projects:[{id:'pw-bt',name:'Căn hộ mẫu'}]}}); saved.push(r.request().postDataJSON()); return r.fulfill({json:{project:{profile:saved.at(-1).profile}}}); });
   await page.route('**/api/site-plans',r => r.fulfill({json:{plans:[{id:'site-mau',name:'Đo căn hộ mẫu',projectId:'pw-bt',rooms:6,updatedAt:1}]}}));
   await page.route('**/api/site-plans/site-mau',r => r.fulfill({json:{data:plan,updatedAt:1}}));
   await page.route('**/api/cabinet-plans/pw-bt',r => r.fulfill({json:{plans:[{id:'tu1',kind:'bep',name:'bếp chữ I',data:require('../tu-bep.js').sample()}],updatedAt:1}}));
+  // tầng 2: 2 khu rời nhau, có phòng tường chéo
+  { const C = require('../ve-hien-trang-core.js'), mk = (id,name,pts,openings) => ({...C.rectRoom(0,0,1000,1000,name),id,name,pts,openings:(openings || []).map((o,i) => ({id:id+i,hinge:'l',swing:'in',...o}))});
+    plan.floors.push({...JSON.parse(JSON.stringify(plan.floors[0])),id:'t2',name:'Tầng 2',columns:[],rooms:[
+      mk('xeo','Khách bếp xéo',[[0,0],[4400,0],[4400,7000],[900,7000],[-900,5400],[0,4400]],[{seg:0,at:2600,w:950,type:'door'},{seg:2,at:1200,w:1400,type:'window'}]),
+      mk('roi','Phòng làm việc',[[9000,0],[12600,0],[12600,3600],[9000,3600]],[{seg:3,at:300,w:850,type:'door'}])]}); }
+  const saved = [];
+  await page.route('**/api/surveys/pw-bt',r => r.fulfill({json:{answers:{bep_thiet_bi:['rua_bat'],pn_phong:[{who:'vo_chong',bed:'1m6',items:['trang_diem']}]}}}));
   await page.route('**/api/layouts/pw-bt',r => { if (r.request().method() === 'POST') doc = {plans:r.request().postDataJSON().plans,updatedAt:doc.updatedAt + 1}; return r.fulfill({json:doc}); });
   await page.setViewportSize({width:1920,height:900});
   await page.goto('/bo-tri?project=pw-bt',{waitUntil:'domcontentloaded'});
@@ -7649,6 +7656,43 @@ cases['bo-tri'] = async (page,{browser}) => {
   await page.locator('[data-act=pdf]').click(); await page.waitForFunction(() => GDLayoutPage.lastPrint);
   const html = await page.evaluate(() => GDLayoutPage.lastPrint);
   assert.match(html,/MẶT BẰNG BỐ TRÍ NỘI THẤT/); assert.match(html,/CHỦ ĐẦU TƯ/);
+  // kéo cạnh đổi cỡ: cạnh kia đứng yên
+  const b0 = (await items())[2], hs = await at([b0.x,b0.y]); await page.mouse.click(...hs);
+  const edge = await at([b0.x+b0.w/2,b0.y]); await page.mouse.move(...edge); await page.mouse.down(); const e2 = await at([b0.x+b0.w/2+300,b0.y]); await page.mouse.move(...e2,{steps:5}); await shot('bt-keo.png'); await page.mouse.up();
+  const b1 = (await items())[2]; assert.ok(Math.abs(b1.w-b0.w-300) <= 15,'kéo cỡ '+b1.w); assert.ok(Math.abs((b1.x-b1.w/2)-(b0.x-b0.w/2)) <= 1,'cạnh trái đứng yên');
+  await page.keyboard.press('Control+z'); await page.keyboard.press('Escape');
+  // tầng 2: hệ tủ bếp đặt vào tường, kéo đầu qua góc chéo, bật máy rửa bát
+  await page.locator('[data-floor="1"]').click();
+  await put('bep',[2600,6800]); let bep = (await items())[0]; assert.ok(bep.run && bep.eq.length === 3,'bếp chạy theo tường');
+  const end = await page.locator('#bt-over [data-hit="end:1"]').last().boundingBox(), to = await at([-200,6000]);
+  await page.mouse.move(end.x+end.width/2,end.y+end.height/2); await page.mouse.down(); await page.mouse.move(...to,{steps:8}); await page.mouse.up();
+  const b2 = (await items())[0]; assert.ok(b2.run.len > bep.run.len+500,'qua góc sang bức chéo '+b2.run.len);
+  await page.locator('#bt-pop [data-eq=rua]').check(); assert.equal((await items())[0].eq.length,4);
+  await page.locator('#bt-pop [data-do=eq]').click(); await shot('bt-bep.png');
+  const eq = await page.locator('#bt-draw [data-hit$=":bep"]').first().boundingBox(), ea = (await items())[0].eq.find(q => q.k === 'bep').at;
+  await page.mouse.move(eq.x+eq.width/2,eq.y+eq.height/2); await page.mouse.down(); await page.mouse.move(eq.x+eq.width/2+40,eq.y+eq.height/2+20,{steps:4}); await page.mouse.up();
+  assert.notEqual((await items())[0].eq.find(q => q.k === 'bep').at,ea,'kéo bếp dọc hệ tủ');
+  await page.keyboard.press('Escape');
+  // tủ áo ôm tường chéo
+  await put('ao',[-300,4900]); await page.locator('#bt-pop [data-f=mode]').selectOption('hug'); assert.equal((await items())[1].hug,true); await page.keyboard.press('Delete');
+  // tự bố trí: phòng, rồi cả tầng (có hỏi vì đang có đồ tự kê tay)
+  await page.mouse.click(...await at([10800,1800])); await page.locator('#bt-pop [data-room=kind]').waitFor(); assert.equal(await page.locator('#bt-pop [data-room=kind]').inputValue(),'lam');
+  await page.locator('#bt-pop [data-do=auto]').click(); await page.waitForFunction(() => GDLayoutPage.items().some(i => i.t === 'lam'));
+  await page.locator('[data-act=auto]').click(); await page.locator('dialog[open]').getByRole('button',{name:'Thay'}).click(); await page.waitForFunction(() => GDLayoutPage.items().some(i => i.t === 'dhn'));
+  await page.locator('[data-show=dim]').check(); await page.keyboard.press('Escape'); await page.locator('[data-act=fit]').click(); await shot('bt-auto.png');
+  assert.ok((await items()).find(i => i.t === 'bep').eq.some(q => q.k === 'rua'),'theo phiếu khảo sát');
+  // tờ in: vùng, tỉ lệ, khung tên chung hồ sơ dự án
+  await page.locator('[data-mode=sheet]').click(); await page.locator('#bt-page svg').waitFor();
+  assert.equal(await page.locator('[data-zc]').count(),2,'nhận 2 khu rời ở tầng 2'); await shot('bt-to.png');
+  await page.locator('[data-act=info]').click(); await page.locator('#bt-info [name=customer]').fill('Chủ nhà mẫu'); await page.locator('#bt-info [name=buildingType]').fill('Chung cư'); await page.locator('#bt-info button[value=ok]').click();
+  await page.waitForFunction(() => /CĂN HỘ CHUNG CƯ/.test(document.getElementById('bt-page').textContent)); assert.equal(saved[0].profile.customer,'Chủ nhà mẫu');
+  await page.locator('[data-zf=t2]').first().uncheck(); await page.locator('[data-zf=t2][data-zc="0"]').check(); await page.locator('[data-shadd]').click(); await page.locator('[data-zf=t2][data-zc="1"]').check();
+  await page.locator('[data-sh=dir]').selectOption('doc'); await page.locator('[data-sh=scale]').selectOption('25'); await shot('bt-to2.png');
+  const lay = await page.evaluate(() => GDLayoutPage.pages().lay.map(r => [r.dir,r.scale,r.zones.length])); assert.deepEqual(lay.at(-1),['doc',25,1]);
+  await page.locator('[data-act=pdf]').click(); await page.waitForFunction(() => /section class="doc"/.test(GDLayoutPage.lastPrint));
+  if (shots) { const p2 = await browser.newPage(); await p2.setContent(await page.evaluate(() => GDLayoutPage.lastPrint)); await p2.pdf({path:path.join(shots,'bt.pdf'),preferCSSPageSize:true,printBackground:true}); await p2.close(); }
+  for (const w of [1280,2560,375]) { await page.setViewportSize({width:w,height:800}); await page.waitForTimeout(100); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),'tờ in tràn ngang ở '+w); await shot('bt-to-'+w+'.png'); }
+  await page.locator('[data-mode=plan]').click(); await page.locator('[data-floor="0"]').click();
   if (shots) { const p2 = await browser.newPage(); await p2.setViewportSize({width:1588,height:1123}); await p2.setContent(html); await p2.screenshot({path:path.join(shots,'bt-a3.png')}); await p2.close(); }
   for (const w of [1280,1440,1920,2560,375]) {
     await page.setViewportSize({width:w,height:w === 2560 ? 1080 : 800}); await page.waitForTimeout(120);

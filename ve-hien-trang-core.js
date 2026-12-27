@@ -675,7 +675,7 @@
   // ---------- Xuất DXF (R2000, mm 1:1, trục y lật lên) ----------
   // lớp trong bản vẽ -> [layer, màu] đúng bộ layer GD HOME (QUY UOC FILE CAD mục 4A) để dán thẳng vào file dự án
   const DXF_LAYERS = {TUONG: ['-GD-TUONG', 255], CUA: ['-GD-CUA DI', 76], CUASO: ['-GD-CUA SO', 154], THIETBI: ['-GD-THIET BI', 146], DIM: ['-GD-DIM 2', 16], CHU: ['-GD-TEXT', 145], COT: ['-GD-BE TONG', 6], HATCH: ['-GD-HATCH', 251],
-    THANG: ['-GD-THAY', 155], DAM: ['-GD-KHUAT', 247], TRAN: ['-GD-THAY 2', 191], GHICHU: ['-GD-DIM', 16], ANH: ['-GD-AN', 189], BANGKE: ['-GD-DIM', 16], MATDUNG: ['-GD-THAY', 155], DO: ['-GD-DO NOI THAT', 27], MANH: ['-GD-MANH', 149], CAY: ['-GD-CAY', 64], PHA: ['-GD-VET CAT', 50]};
+    THANG: ['-GD-THAY', 155], DAM: ['-GD-KHUAT', 247], TRAN: ['-GD-THAY 2', 191], GHICHU: ['-GD-DIM', 16], ANH: ['-GD-AN', 189], BANGKE: ['-GD-DIM', 16], MATDUNG: ['-GD-THAY', 155], DO: ['-GD-DO NOI THAT', 27], MANH: ['-GD-MANH', 149], CAY: ['-GD-CAY', 64], PHA: ['-GD-VET CAT', 50], DH: ['.GD HS-DIEU HOA', 75]};
   const dxfText = s => String(s).replace(/[^\x20-\x7e]/g, ch => '\\U+' + ch.codePointAt(0).toString(16).toUpperCase().padStart(4, '0'));
   function toDxf(prims) {
     const L = [];
@@ -1095,7 +1095,9 @@
     return plan;
   }
 
-  return {uid, add, sub, mul, dot, len, unit, round, wordsToNumber, tokens, parseCommand, stepVector, segCount, segEnds, segLen, signedArea, area, perimeter,
+  const dimBox = p => { const h = p.size * .7, w = Math.abs(p.rot || 0) > 45 ? h : p.size * p.s.length * .33, v = Math.abs(p.rot || 0) > 45 ? p.size * p.s.length * .33 : h, [x, y] = p.p; return [[x - w, y - v], [x + w, y - v], [x + w, y + v], [x - w, y + v]]; };   // khung chữ
+
+  return {dimBox, uid, add, sub, mul, dot, len, unit, round, wordsToNumber, tokens, parseCommand, stepVector, segCount, segEnds, segLen, signedArea, area, perimeter,
     normal, segInfo, wallQuad, setSegLength, hatchLines, across, backSegs, withShared, placeStruct, structPoly, snapRoom, attachRoom, splitCut, splitRoom, auditFloor, STRUCT, structOnSeg, structPrims, clipOut, centroid, pointInPoly, nearestSeg, simplifySketch, DEVICES, floorPrimitives, dimLine, bounds, toDxf, newPlan, rectRoom, samplePlan, COLOR, readable,
     CEIL, sizeWH, sizeText, wrapText, scheduleRows, parseRoomDescription, roomFromDescription, elevFrame, elevPrimitives, parseDxf, rayDist, homography, applyH};
 });

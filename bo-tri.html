@@ -12,7 +12,10 @@
   <link rel="stylesheet" href="/bo-tri.css">
   <script src="/shell.js" defer></script>
   <script src="/ve-hien-trang-core.js" defer></script>
+  <script src="/project-info.js" defer></script>
   <script src="/bo-tri-core.js" defer></script>
+  <script src="/bo-tri-auto.js" defer></script>
+  <script src="/bo-tri-sheet.js" defer></script>
   <script src="/bo-tri.js" defer></script>
 </head>
 <body class="bt-body gd-layout-body">
@@ -54,12 +57,20 @@
     </aside>
     <main class="gd-app-main bt-main">
       <section class="bt-lib" id="bt-lib" aria-label="Thư viện đồ"></section>
+      <section class="bt-lib bt-sheets" id="bt-sheets" aria-label="Các tờ in" hidden></section>
       <section class="bt-work" aria-label="Mặt bằng bố trí">
         <div class="bt-bar">
+          <div class="bt-floors" role="tablist" aria-label="Kiểu xem">
+            <button type="button" role="tab" data-mode="plan" aria-selected="true">Mặt bằng</button>
+            <button type="button" role="tab" data-mode="sheet" aria-selected="false">Tờ in A3</button>
+          </div>
           <div class="bt-floors" id="bt-floors" role="tablist" aria-label="Tầng"></div>
+          <button type="button" class="btn btn-outline btn-sm" data-act="auto" title="Tự kê đồ cả tầng theo loại phòng và phiếu khảo sát. Bấm lại để xem phương án khác">Tự bố trí</button>
           <label><input type="checkbox" data-show="lead"> Tên đồ</label>
           <label><input type="checkbox" data-show="sizes"> Cỡ đồ</label>
+          <label><input type="checkbox" data-show="dim"> Dim tự động</label>
           <label><input type="checkbox" data-show="dims"> Kích thước tường</label>
+          <label><input type="checkbox" data-show="ac"> Điều hoà</label>
           <span class="bt-gap"></span>
           <button type="button" class="btn btn-outline btn-sm" data-act="fit">Vừa màn hình</button>
           <button type="button" class="btn btn-outline btn-sm" data-act="info">Khung tên</button>
@@ -73,9 +84,22 @@
           <details class="bt-warn" id="bt-warn" hidden><summary id="bt-warn-sum"></summary><ul id="bt-warn-list"></ul></details>
           <div class="bt-pop" id="bt-pop" hidden></div>
           <p class="bt-hint" id="bt-hint"></p>
+          <div class="bt-page" id="bt-page" hidden></div>
         </div>
       </section>
     </main>
   </div>
+  <dialog class="bt-dlg" id="bt-info" aria-labelledby="bt-info-t">
+    <form method="dialog">
+      <h3 id="bt-info-t">Khung tên</h3>
+      <p class="bt-note">Lưu vào hồ sơ dự án, dùng chung với Bìa 3D, Bảng thống kê và hợp đồng.</p>
+      <label>Chủ đầu tư<input name="customer" maxlength="160"></label>
+      <label>Loại công trình<input name="buildingType" maxlength="80" list="bt-types"></label>
+      <datalist id="bt-types"></datalist>
+      <label>Địa chỉ<input name="address" maxlength="200"></label>
+      <p class="bt-note" id="bt-info-line"></p>
+      <div class="bt-btns"><button class="btn btn-primary btn-sm" value="ok">Lưu</button><button class="btn btn-outline btn-sm" value="" formnovalidate>Thôi</button></div>
+    </form>
+  </dialog>
 </body>
 </html>

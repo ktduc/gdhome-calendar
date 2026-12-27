@@ -83,3 +83,61 @@ test('layout lưu kho riêng, không lẫn bản vẽ tủ', async () => {
   assert.equal(out.d.plans.length, 0);
   assert.notEqual(keyFor('u', 'p1'), keyFor('u', 'p1', 'layouts'));
 });
+
+// Căn méo góc (số tự đặt): bếp 135°, phòng ngủ tường xiên
+const meo = () => {
+  const p = C.newPlan(), f = p.floors[0], mk = (id, name, pts, openings = []) => ({...C.rectRoom(0, 0, 1000, 1000, name), id, name, pts, openings: openings.map((o, i) => ({id: id + i, hinge: 'l', swing: 'in', ...o}))});
+  f.rooms = [mk('a', 'Phòng khách + bếp', [[0, 0], [4400, 0], [4400, 7000], [900, 7000], [-900, 5400], [0, 4400]], [{seg: 0, at: 2600, w: 950, type: 'door'}, {seg: 2, at: 1200, w: 1400, type: 'window'}]),
+    mk('b', 'Phòng ngủ', [[4600, 0], [9200, 0], [9200, 3800], [4600, 5200]], [{seg: 3, at: 300, w: 850, type: 'door'}])];
+  return {p, f};
+};
+const inRoom = (r, q) => q.every(v => C.pointInPoly(v, r.pts) || C.segCount(r) && Array.from({length: C.segCount(r)}, (_, i) => { const [a, b] = C.segEnds(r, i), d = C.unit(C.sub(b, a)); return Math.abs(d[0] * (v[1] - a[1]) - d[1] * (v[0] - a[0])); }).some(e => e < 2));
+
+test('tường chéo: hệ tủ nối góc 135°, đồ ôm lưng, kéo đầu qua góc', () => {
+  const {p, f} = meo(), run = {...L.make('bep'), run: {room: 'a', s: 11400 + 500, len: 4800}, w: 4800}, g = L.runGeom(f, run);
+  assert.equal(g.legs.length, 2); assert.equal(g.tight, false);
+  assert.ok(inRoom(f.rooms[0], g.outline), 'hệ tủ nằm trọn trong phòng');
+  // mặt trước 2 đoạn gặp nhau đúng 1 điểm, cách mỗi tường đúng chiều sâu
+  for (const l of g.legs) assert.ok(Math.abs(Math.abs((g.front[1][0] - l.a[0]) * l.n[0] + (g.front[1][1] - l.a[1]) * l.n[1]) - 600) < 1);
+  run.eq = L.autoEq(f, run); assert.equal(L.audit(p, f, [run]).warn.length, 0, JSON.stringify(L.audit(p, f, [run]).warn));
+  const more = L.dragEnd(f, run, 1, [-500, 5000]); assert.ok(more.run.len > run.run.len);
+  const left = L.dragEnd(f, run, 0, [4000, 7000]); assert.equal(Math.round(left.run.s + left.run.len), Math.round(run.run.s + run.run.len), 'đầu kia đứng yên');
+  for (const k of ['I', 'L', 'U']) assert.equal(L.runGeom(f, L.runShape(f, run, k)).legs.length, {I: 1, L: 2, U: 3}[k]);
+  const ao = L.setMode(p, f, [], L.make('ao', {x: 7600, y: 3700, w: 2000}), 'hug'), [q] = L.prep(p, f, [ao]);
+  assert.equal(ao.rot % 90, 0, 'mặt giữ thẳng theo nhà'); assert.ok(q._g.outline.length >= 4 && inRoom(f.rooms[1], q._g.outline), 'lưng cắt theo tường xiên');
+  const back = L.normalize(JSON.parse(JSON.stringify({floors: {x: {items: [run, ao]}}}))).floors.x.items; assert.equal(back[0].run.len, 4800); assert.equal(back[1].hug, true); assert.ok(!('_g' in back[1]));
+});
+
+test('tự bố trí: không vướng, không đè, đúng loại phòng, đổi phương án, theo khảo sát', () => {
+  const A = require('../bo-tri-auto.js'), {p, f} = meo(), h = home(), kd = (q, fl, o) => A.furnishFloor(q, fl, [], o);
+  assert.deepEqual(['P. Ngủ Master', 'WC 1', 'Phòng khách + bếp', 'Lô gia', 'Phòng bé'].map(A.kindOf), ['ngu', 'wc', 'khachbep', 'bancong', 'khac']);
+  for (const [q, fl] of [[p, f], [h, h.floors[0]]]) for (const pick of [0, 1, 2]) {
+    const l = kd(q, fl, {pick}), w = L.audit(q, fl, l).warn.filter(x => /chồng|đè|mở ra vướng|ngoài phòng|che cửa/.test(x.text));
+    assert.deepEqual(w.map(x => x.text), [], 'phương án ' + pick);
+    for (const t of ['bep', 'giuong', 'ao', 'dhl', 'dhn']) assert.ok(l.some(i => i.t === t), t + ' pa ' + pick);
+  }
+  assert.notDeepEqual(kd(p, f, {pick: 0}).map(i => [i.t, i.x, i.y]), kd(p, f, {pick: 1}).map(i => [i.t, i.x, i.y]));
+  const w = A.wishFrom({bep_thiet_bi: ['rua_bat'], pn_phong: [{who: 'vo_chong', bed: '1m4', items: []}], pk_sofa: 'van', dieu_hoa: 'am_tran'}), l = kd(p, f, {wish: w});
+  assert.ok(l.find(i => i.t === 'bep').eq.some(q => q.k === 'rua')); assert.equal(l.find(i => i.t === 'giuong').w, 1500); assert.ok(l.some(i => i.t === 'dho') && !l.some(i => i.t === 'sofaL'));
+  const only = A.furnishFloor(p, f, [L.make('ghe', {id: 'giu', x: 6500, y: 2000})], {only: ['a']}); assert.ok(only.some(i => i.id === 'giu'), 'phòng khác giữ nguyên');
+});
+
+test('tờ in: nhận khu rời, chọn tỉ lệ chuẩn lớn nhất, đồng bộ cả bộ, dim tự động cộng đủ', () => {
+  const SH = require('../bo-tri-sheet.js'), {p, f} = meo();
+  assert.equal(SH.clusters(p, f).length, 1);
+  p.floors.push({...f, id: 't2', name: 'Tầng 2', rooms: [f.rooms[0], {...f.rooms[1], id: 'c', pts: f.rooms[1].pts.map(([x, y]) => [x + 9000, y])}]});
+  assert.equal(SH.clusters(p, p.floors[1]).length, 2);
+  const ctx = {plan: p, floors: {}, show: {}}, sh = SH.autoSheets(ctx), lay = SH.layout(ctx, sh, true);
+  assert.equal(new Set(lay.map(r => r.scale)).size, 1, 'cả bộ 1 tỉ lệ');
+  for (const r of lay) { assert.ok(SH.SCALES.includes(r.scale) && !r.over); const A = SH.PAPER[r.dir].area; for (const q of r.slots) assert.ok(q.x >= A.x - .1 && q.x + q.w <= A.x + A.w + .1 && q.y + q.h <= A.y + A.h + .1, 'nằm trong giấy'); }
+  assert.match(SH.titleOf(p, {floor: 't2', rooms: ['a']}), /Tầng 2 - Phòng khách/);
+  const big = SH.arrange(ctx, {dir: 'ngang', zones: [{floor: 't2', rooms: []}]}, 20); assert.equal(big.over, true);
+  const h = home(), hf = h.floors[0], d = L.autoDims(h, hf, [L.make('ao', {x: 5200, y: 300})], {scale: 50}).filter(q => q.t === 'text').map(q => Number(q.s));
+  assert.ok(d.includes(2000) || d.includes(1800) || d.length >= 2, 'có dim rộng tủ: ' + d);
+});
+
+test('khung tên: Bìa 3D và tờ Layout cùng 1 nguồn hồ sơ dự án', () => {
+  const I = require('../project-info.js'), pr = {name: 'DA', profile: {customer: 'Chủ mẫu', buildingType: 'Chung cư', address: 'Hà Nội'}}, i = I.of(pr), v = require('../tool-nho-page').fromProject(pr);
+  assert.equal(i.work, 'Thiết kế thi công nội thất căn hộ chung cư'); assert.deepEqual([v.v1, v.v2, v.v3], [i.owner, i.work, i.addr]);
+  assert.equal(I.of({name: 'x', profile: {buildingType: 'Khác'}}).work, 'Thiết kế thi công nội thất');
+});

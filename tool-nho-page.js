@@ -48,13 +48,13 @@
     phong: {name: 'Phòng', tpl: 'bia-phong', items: ['PHÒNG KHÁCH', 'PHÒNG KHÁCH BẾP', 'PHÒNG BẾP ĂN', 'PHÒNG NGỦ MASTER', 'PHÒNG NGỦ 1', 'PHÒNG NGỦ 2', 'PHÒNG NGỦ CON', 'PHÒNG THỜ', 'PHÒNG LÀM VIỆC', 'PHÒNG VỆ SINH', 'SẢNH', 'HÀNH LANG CẦU THANG', 'BAN CÔNG', 'PHÒNG GIẶT PHƠI']},
     ct: {name: 'Loại công trình', items: ['căn hộ chung cư', 'nhà phố', 'căn hộ liền kề', 'biệt thự', 'shophouse', 'penthouse', 'văn phòng']}
   };
-  const CT_PREFIX = 'Thiết kế thi công nội thất ';
+  const Info = root.GDProjectInfo || require('./project-info.js'), CT_PREFIX = Info.WORK + ' ';   // cùng nguồn khung tên với tờ Layout
   // Bìa dự án lấy từ hồ sơ dự án (Bảng thống kê): chủ đầu tư, loại công trình, địa điểm (thiếu ô nào thì giữ chữ đang có)
   function fromProject(project) {
-    const p = project?.profile || {}, out = {};
-    if (p.customer) out.v1 = p.customer;
-    if (p.buildingType) out.v2 = CT_PREFIX + p.buildingType.trim().toLowerCase();
-    if (p.address || project?.name) out.v3 = p.address || project.name;
+    const i = Info.of(project), out = {};
+    if (i.owner) out.v1 = i.owner;
+    if (i.type) out.v2 = CT_PREFIX + i.type;
+    if (i.addr || i.name) out.v3 = i.addr || i.name;
     return out;
   }
 
