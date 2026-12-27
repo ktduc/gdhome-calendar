@@ -59,7 +59,7 @@
     const due = src.mebau?.due || '', kids = src.nuoicon ? (src.nuoicon.kids.length ? src.nuoicon.kids : due ? [{id: 'be1a', name: '', birth: '', due: ''}] : []) : [], care = [];
     for (const kid of kids) {
       const who = kid.name && kids.length > 1 ? kid.name + ': ' : '', marks = src.nuoicon.marks[kid.id] || {};
-      for (const p of NC.plan(kid, due)) if (!marks[p.key]) care.push({day: p.from, title: who + p.name, note: p.note, href: 'nuoi-con#tiem-kham'});
+      for (const p of NC.plan(kid, due)) if (!marks[p.key] && !(p.week && src.mebau?.appts?.some(a => a.title === p.name))) care.push({day: p.from, title: who + p.name, note: p.note, href: 'nuoi-con#tiem-kham'});
       if (!kid.birth && (kid.due || due)) care.push({day: kid.due || due, title: who + 'Dự sinh', note: '', href: 'nuoi-con'});
       if (kid.birth) care.push({birth: kid.birth, name: kid.name || 'bé', title: 'Sinh nhật ' + (kid.name || 'bé'), href: 'nuoi-con'});
     }

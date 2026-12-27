@@ -14,7 +14,7 @@
   function shotRow(p) {
     const m = marks()[p.key], late = !m && p.to < today, now = !m && p.from <= today && !late;
     return '<label class="kt-inline nc-shot"><input type="checkbox" data-shot="' + p.key + '"' + (m ? ' checked' : '') + '><span><b>' + esc(p.name) + '</b><small> ' + esc([KIND[p.kind], p.note].filter(Boolean).join('. ')) + '</small></span><span class="nc-when">' +
-      (m ? 'Xong ' + (m.d ? vn(m.d) : '') : (late ? '<span class="kt-pill nc-late">Quá hẹn</span>' : now ? '<span class="kt-pill">Đến lúc</span>' : '') + '<span>' + (p.from === p.to ? vn(p.from) : 'từ ' + vn(p.from)) + '</span>') + '</span></label>';
+      (m ? 'Xong ' + (m.d ? vn(m.d) : '') : (late ? (p.week ? '<span class="kt-mute">Đã qua </span>' : '<span class="kt-pill nc-late">Quá hẹn</span>') : now ? '<span class="kt-pill">Đến lúc</span>' : '') + '<span>' + (p.from === p.to ? vn(p.from) : 'từ ' + vn(p.from)) + '</span>') + '</span></label>';
   }
   function now(w) {
     const k = kid();
@@ -29,7 +29,7 @@
       '<div class="kt-card"><h2>Sắp tới</h2><ul class="nc-next">' + (next && (w.born || w.left > 0) ? '<li><b>Sang giai đoạn ' + next.name + '</b><span>' + wait(w.next) + '</span></li>' : '') + soon.map(p => '<li><b>' + esc(p.name) + '</b><span>' + wait(p.from) + '</span></li>').join('') + '</ul>' + (w.born ? '' : '<a class="kt-link" href="/ktd/me-bau">Mở Sổ nhắc mẹ bầu</a>') + '</div>';
   }
   function stage(i) {
-    const s = STAGES[i], end = STAGES[i + 1]?.months?.[0] ?? 999, shots = s.months ? plan(kid(), due).filter((p, n) => NC.SHOTS[n][2] >= s.months[0] && NC.SHOTS[n][2] < end) : [], sum = budget(goods(s, data.items), marks(), need);
+    const s = STAGES[i], end = STAGES[i + 1]?.months?.[0] ?? 999, shots = plan(kid(), due).filter(p => s.months ? p.month >= s.months[0] && p.month < end : p.week >= s.weeks[0] && p.week <= s.weeks[1]), sum = budget(goods(s, data.items), marks(), need);
     const card = (name, body, more = '') => body ? '<div class="kt-card ' + more + '"><h2>' + name + '</h2>' + body + '</div>' : '';
     return '<h2 class="nc-stage-head">' + s.name + ' <span class="kt-mute">' + s.when + '. ' + s.sum + '</span></h2><div class="nc-cols"><div>' + card('Nên làm', li(s.care)) + card('Giấc ngủ', s.sleep ? '<p>' + s.sleep + '</p>' : '') + card('Bé thường làm được', s.miles ? li(s.miles) + '<p class="kt-mute">Chậm một mốc thì hỏi bác sĩ khi khám. Sinh non hơn 3 tuần thì tính theo ngày dự sinh.</p>' : '') + '</div><div>' +
       card(s.months ? 'Đưa bé đi khám ngay nếu' : 'Đi viện ngay nếu', li(s.danger), 'nc-danger') + card('Tiêm và khám', shots.map(shotRow).join('')) +

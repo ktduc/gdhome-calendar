@@ -49,17 +49,7 @@
     ['3 tháng giữa', ['Siêu âm hình thái tuần 20–22', 'Nghiệm pháp dung nạp đường tuần 24–28', 'Bắt đầu tiêm uốn ván theo hướng dẫn', 'Vận động nhẹ đều đặn']],
     ['3 tháng cuối', ['Đếm cử động thai mỗi ngày', 'Ngủ nghiêng trái', 'Chuẩn bị giỏ đồ đi sinh từ tuần 34', 'Khám hằng tuần từ tuần 36']]];
   const DANGER = ['Ra máu âm đạo', 'Đau bụng dữ dội hoặc bụng gò cứng liên tục', 'Rỉ hoặc ra nước âm đạo (có thể vỡ ối)', 'Thai máy ít hẳn: dưới 10 lần trong 2 giờ (từ tuần 28)', 'Đau đầu dữ dội, mờ mắt, phù mặt hoặc tay đột ngột', 'Sốt cao, co giật, khó thở'];
-  const MILES = [
-    [6, 8, 'Khám thai lần đầu', 'Xác nhận thai trong tử cung, nghe tim thai, tính ngày dự sinh'],
-    [11, 13, 'Siêu âm độ mờ da gáy, Double test', 'Sàng lọc dị tật sớm; NIPT làm được từ tuần 10'],
-    [15, 20, 'Triple test', 'Chỉ làm khi bác sĩ chỉ định'],
-    [20, 22, 'Siêu âm hình thái', 'Kiểm tra cấu trúc các cơ quan của bé'],
-    [20, 24, 'Tiêm uốn ván mũi 1', 'Con so thường tiêm 2 mũi, cách nhau ít nhất 1 tháng'],
-    [24, 28, 'Nghiệm pháp dung nạp đường', 'Tầm soát tiểu đường thai kỳ, nhịn ăn trước khi làm'],
-    [27, 36, 'Tiêm phòng ho gà', 'Bảo vệ bé những tháng đầu sau sinh'],
-    [30, 32, 'Siêu âm tăng trưởng, Doppler', 'Xem cân nặng, nước ối, dây rốn'],
-    [35, 37, 'Xét nghiệm liên cầu khuẩn nhóm B', 'Chuẩn bị cho ngày sinh'],
-    [36, 40, 'Khám hằng tuần, đo tim thai', 'Theo dõi đến khi sinh']];
+  const MILES = window.GDHomeNuoiCon.MOM.map(([, a, b, name, , note]) => [a, b, name, note]);
   const SUGGEST = [['07:30', 'Uống axit folic', 0], ['09:00', 'Uống viên sắt', 0], ['10:00', 'Uống nước', 0], ['14:00', 'Uống canxi (cách xa giờ uống sắt)', 0], ['17:30', 'Đi bộ nhẹ 30 phút', 0], ['20:00', 'Đếm cử động thai', 28], ['21:30', 'Đi ngủ, nằm nghiêng trái', 28]];
 
   const kho = window.GDHomePrivate, {send} = kho, esc = GDHomeShell.escape;

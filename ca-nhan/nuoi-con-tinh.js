@@ -91,6 +91,20 @@
       buy: [['xedien', 'Xe đạp điện, mũ bảo hiểm', 'tuy', 9000, 20000], ['maytinh2', 'Máy tính, thiết bị học nghề', 'nen', 10000, 25000]]},
   ];
   // Mốc tiêm và khám: [mã, tên, bắt đầu (tháng tuổi), kết thúc, loại (tiem | dichvu | kham), ghi chú]
+  // Mốc tiêm, khám của mẹ khi mang thai: [mã, tuần từ, tuần đến, tên, loại, ghi chú]; dùng chung cho Sổ nhắc mẹ bầu, Tiêm và khám, Lịch cá nhân
+  const MOM = [
+    ['mkham1', 6, 8, 'Khám thai lần đầu', 'kham', 'Xác nhận thai trong tử cung, nghe tim thai, tính ngày dự sinh'],
+    ['mnt', 11, 13, 'Siêu âm độ mờ da gáy, Double test', 'kham', 'Sàng lọc dị tật sớm; NIPT làm được từ tuần 10'],
+    ['mtriple', 15, 20, 'Triple test', 'kham', 'Chỉ làm khi bác sĩ chỉ định'],
+    ['mhinhthai', 20, 22, 'Siêu âm hình thái', 'kham', 'Kiểm tra cấu trúc các cơ quan của bé'],
+    ['muv1', 20, 24, 'Tiêm uốn ván mũi 1', 'tiem', 'Con so thường tiêm 2 mũi, cách nhau ít nhất 1 tháng'],
+    ['mduong', 24, 28, 'Nghiệm pháp dung nạp đường', 'kham', 'Tầm soát tiểu đường thai kỳ, nhịn ăn trước khi làm'],
+    ['muv2', 25, 35, 'Tiêm uốn ván mũi 2', 'tiem', 'Cách mũi 1 ít nhất 1 tháng, xong trước sinh 1 tháng; hỏi bác sĩ có cần không'],
+    ['mhoga', 27, 36, 'Tiêm phòng ho gà', 'dichvu', 'Bảo vệ bé những tháng đầu sau sinh'],
+    ['mdoppler', 30, 32, 'Siêu âm tăng trưởng, Doppler', 'kham', 'Xem cân nặng, nước ối, dây rốn'],
+    ['mgbs', 35, 37, 'Xét nghiệm liên cầu khuẩn nhóm B', 'kham', 'Chuẩn bị cho ngày sinh'],
+    ['mtuan', 36, 40, 'Khám hằng tuần, đo tim thai', 'kham', 'Theo dõi đến khi sinh'],
+  ];
   const SHOTS = [
     ['vgb0', 'Viêm gan B sơ sinh', 0, 0, 'tiem', 'Trong 24 giờ đầu sau sinh'], ['bcg', 'Lao (BCG)', 0, 1, 'tiem', 'Trong 30 ngày đầu, càng sớm càng tốt'],
     ['slss', 'Sàng lọc sơ sinh: máu gót chân, tim, thính lực', 0, 0, 'kham', 'Hỏi viện trước khi về'], ['kham1', 'Khám lại sau sinh', .25, 1, 'kham', 'Cân nặng, vàng da, rốn, việc bú'],
@@ -119,7 +133,8 @@
   function plan(kid, due) {
     const from = kid.birth || kid.due || due; if (!from) return [];
     const at = n => n % 1 ? ymd(num(addMonths(from, Math.floor(n))) + Math.round(n % 1 * 30)) : addMonths(from, n);
-    return SHOTS.map(([key, name, a, b, kind, note]) => ({key, name, kind, note, from: at(a), to: at(b), age: a < 1 ? (a ? 'Tuần đầu' : 'Mới sinh') : a < 24 ? Math.floor(a) + ' tháng' : a / 12 + ' tuổi'}));
+    const start = num(from) - 280, dm = d => d.slice(8) + '/' + d.slice(5, 7), mom = kid.birth ? [] : MOM.map(([key, a, b, name, kind, note]) => { const to = ymd(start + b * 7 + 6); return {key, name, kind, week: a, from: ymd(start + a * 7), to, age: 'Mẹ, khi mang thai', note: 'Tuần ' + a + '–' + b + ', làm đến ' + dm(to) + '. ' + note}; });   // sinh rồi thì thôi nhắc
+    return [...mom, ...SHOTS.map(([key, name, a, b, kind, note]) => ({key, name, kind, note, month: a, from: at(a), to: at(b), age: a < 1 ? (a ? 'Tuần đầu' : 'Mới sinh') : a < 24 ? Math.floor(a) + ' tháng' : a / 12 + ' tuổi'}))];
   }
   // Dự toán: marks = dấu của bé {mã: {s: 'co' đã có | 'bo' không mua, p: giá thật}}, items = đồ tự thêm, need = các mức tính tiền
   function goods(stage, items = []) {
@@ -140,6 +155,6 @@
       '<text x="100" y="108" text-anchor="middle" font-size="58" font-weight="700" fill="var(--accent)">' + big + '</text><text x="100" y="134" text-anchor="middle" font-size="17" fill="var(--mute)">' + small + '</text>';
   }
 
-  const api = {ring, STAGES, SHOTS, NEED, KIND, addMonths, months, where, plan, goods, budget, money, range, num, ymd};
+  const api = {ring, STAGES, SHOTS, MOM, NEED, KIND, addMonths, months, where, plan, goods, budget, money, range, num, ymd};
   if (typeof module === 'object' && module.exports) module.exports = api; else window.GDHomeNuoiCon = api;
 })();

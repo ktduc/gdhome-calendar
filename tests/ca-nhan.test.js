@@ -462,5 +462,7 @@ test('lịch: việc lặp hằng năm nhiều ngày giữ nguyên số ngày, t
 test('lịch: thêm bé mới là có ngay lịch khám, tiêm của bé', () => {
   const {collect} = require('../ca-nhan/lich-tinh.js'), kid = (id, name, birth) => ({id, name, birth, due: ''}), get = kids => collect({nuoicon: {kids, marks: {}}}, '2026-01-01', '2026-12-31').flatMap(d => d.items).filter(x => x.kind === 'care');
   const one = get([kid('be1a', 'Bé A', '2026-01-10')]), two = get([kid('be1a', 'Bé A', '2026-01-10'), kid('be2a', 'Bé B', '2026-03-05')]);
+  { const due = '2027-03-01', me = (appts, m = {}, birth = '') => collect({nuoicon: {kids: [{id: 'be1a', name: '', birth, due}], marks: {be1a: m}}, mebau: {due, appts}}, '2026-06-01', '2027-03-31').flatMap(d => d.items.map(x => ({...x, day: d.day}))), hg = me([]).find(x => x.title === 'Tiêm phòng ho gà');
+    assert.equal(hg.day, '2026-11-30', 'tuần 27'); assert.match(hg.note, /Tuần 27–36, làm đến 07\/02/); assert.ok(!me([], {mhoga: {s: 'xong'}}).some(x => x.title === 'Tiêm phòng ho gà')); assert.equal(me([{date: '2026-12-10', title: 'Tiêm phòng ho gà'}]).filter(x => x.title === 'Tiêm phòng ho gà').length, 1, 'đã đặt lịch thì không ghi 2 lần'); assert.ok(!me([], {}, '2026-12-20').some(x => /ho gà$/.test(x.title)), 'sinh rồi thì thôi'); }
   assert.ok(one.length > 3); assert.ok(two.length > one.length && two.some(x => x.title.startsWith('Bé B: ')));
 });
