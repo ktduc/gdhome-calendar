@@ -25,6 +25,7 @@
     {path: '/nhan-su', file: 'nhan-su.html', label: 'Nhân viên', icon: 'users', note: 'Thông tin nhân viên, bộ phận, chuyên môn, TAG.', api: ['/api/staff']},
     {path: '/tool-nho', file: 'tool-nho.html', label: 'Tool nhỏ', icon: 'wrench', note: 'Công cụ lặt vặt hằng ngày: bìa 3D, văn bản lưu ý.', api: ['/api/tool-nho']},
     {path: '/ban-ve-tu', file: 'ban-ve-tu.html', label: 'Bản vẽ tủ', icon: 'plan', perm: '/tool-nho', note: 'Công năng tủ bếp, tủ áo, tủ giày theo từng dự án.', api: ['/api/cabinet-plans']},
+    {path: '/bo-tri', file: 'bo-tri.html', label: 'Bố trí layout', icon: 'sofa', perm: '/ve-hien-trang', note: 'Kê đồ lên bản đo hiện trạng của dự án, soát vướng, xuất A3 / DXF.', api: ['/api/layouts']},
     {path: '/tools', file: 'tools.html', label: 'Trang chủ', icon: 'home', perm: null},
     // KTD: mục cá nhân, chỉ nick chủ, server chặn API (private-pages.js); không khai báo icon / nhóm vì tệp này ai cũng tải được
     {path: '/ktd', file: 'ca-nhan.html', label: 'KTD', perm: null, prefix: '/ktd/', alias: ['/ktd']},
@@ -38,7 +39,7 @@
   // Nhóm trên menu GD HOME Tools và trang chủ (thứ tự PAGES ở trên là thứ tự cột quyền đã lưu, không đổi được)
   const GROUPS = [
     ['Dự án', ['/thong-ke', '/du-an', '/', '/mau-tra-loi']],
-    ['Thiết kế', ['/ve-hien-trang', '/bang-trang', '/ban-ve-tu', '/so-sanh']],
+    ['Thiết kế', ['/ve-hien-trang', '/bo-tri', '/bang-trang', '/ban-ve-tu', '/so-sanh']],
     ['Thi công', ['/chot-ma', '/giao-viec']],
     ['Dữ liệu chung', ['/du-lieu', '/nhan-su', '/tool-nho']],
   ];

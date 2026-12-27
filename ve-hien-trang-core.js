@@ -204,6 +204,233 @@
     }
     return best;
   }
+  // ---------- Cả căn: nhiều phòng ghép nhau, tường dùng chung ----------
+  const boxOf = pts => { const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; };
+  const distToEdges = (p, pts) => { let m = Infinity; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length], L = len(sub(b, a)), d = unit(sub(b, a)), t = Math.max(0, Math.min(L, dot(sub(p, a), d))); m = Math.min(m, len(sub(p, add(a, mul(d, t))))); } return m; };
+  const insideStrict = (p, pts) => pointInPoly(p, pts) && distToEdges(p, pts) > .6;
+  // Bỏ phần đoạn a-b nằm lọt trong các đa giác (tường / phòng / ô cửa khác) -> các mẩu còn lại: nét tường hợp nhất, không chồng nét
+  function clipOut(a, b, polys) {
+    const v = sub(b, a), L = len(v);
+    if (L < .5) return [];
+    const bx = boxOf([a, b]), near = polys.filter(q => q.box[0] <= bx[2] + 1 && q.box[2] >= bx[0] - 1 && q.box[1] <= bx[3] + 1 && q.box[3] >= bx[1] - 1);
+    if (!near.length) return [[a, b]];
+    const ts = [0, 1];
+    for (const q of near) for (let i = 0; i < q.pts.length; i++) {
+      const c = q.pts[i], e = sub(q.pts[(i + 1) % q.pts.length], c), cross = v[0] * e[1] - v[1] * e[0];
+      if (Math.abs(cross) < 1e-6) continue;
+      const w = sub(c, a), t = (w[0] * e[1] - w[1] * e[0]) / cross, u = (w[0] * v[1] - w[1] * v[0]) / cross;
+      if (t > 0 && t < 1 && u > -1e-6 && u < 1 + 1e-6) ts.push(t);
+    }
+    ts.sort((x, y) => x - y);
+    const out = [];
+    for (let k = 1; k < ts.length; k++) {
+      if ((ts[k] - ts[k - 1]) * L < .5) continue;
+      const mid = add(a, mul(v, (ts[k] + ts[k - 1]) / 2));
+      if (near.some(q => insideStrict(mid, q.pts))) continue;
+      const p0 = add(a, mul(v, ts[k - 1])), p1 = add(a, mul(v, ts[k])), last = out[out.length - 1];
+      if (last && len(sub(last[1], p0)) < .5) last[1] = p1; else out.push([p0, p1]);
+    }
+    return out;
+  }
+  // Phòng khác ở phía ngoài đoạn i, cách <= max: {room, dist}
+  function across(floor, room, i, at, max = 600) {
+    const [a, b] = segEnds(room, i), d = unit(sub(b, a)), n = normal(room, i), p = add(add(a, mul(d, at)), mul(n, .1));
+    let best = null;
+    for (const o of floor.rooms) {
+      if (o === room || !o.closed) continue;
+      const D = pointInPoly(p, o.pts) ? 0 : rayDist(o.pts, p, n);
+      if (D <= max && (!best || D < best.dist)) best = {room: o, dist: D};
+    }
+    return best;
+  }
+  // Các đoạn tường phòng khác nằm ngay sau lưng đoạn i (chung 1 bức tường, nằm gọn trong đoạn này)
+  function backSegs(plan, floor, room, i) {
+    const [a, b] = segEnds(room, i), d = unit(sub(b, a)), n = normal(room, i), L = segLen(room, i), t = segInfo(plan, room, i).t || plan.wall || 140, out = [];
+    for (const o of floor.rooms) if (o !== room) for (let j = 0; j < segCount(o); j++) {
+      if (dot(normal(o, j), n) > -.999) continue;
+      const [p, q] = segEnds(o, j), gap = dot(sub(p, a), n), u = [dot(sub(p, a), d), dot(sub(q, a), d)].sort((x, y) => x - y);
+      if (gap > -20 && gap <= Math.max(t, segInfo(plan, o, j).t) + 80 && u[0] > -200 && u[1] < L + 200) out.push({room: o, seg: j, gap});
+    }
+    return out;
+  }
+  // Sửa phòng (kéo tường, đổi dài, đổi dày) mà tường chung phía sau đi theo: khe tường giữ nguyên, hoặc bằng bề dày mới
+  function withShared(plan, floor, room, fn, thickSeg = -1) {
+    const pairs = Array.from({length: segCount(room)}, (_, i) => backSegs(plan, floor, room, i).map(x => ({...x, i, n: normal(room, i)}))).flat();
+    fn();
+    for (const x of pairs) {
+      if (x.i >= segCount(room) || dot(normal(room, x.i), x.n) < .999) continue;
+      const t = x.i === thickSeg ? segInfo(plan, room, x.i).t : x.gap, k = (x.seg + 1) % x.room.pts.length;
+      const dv = dot(sub(room.pts[x.i], x.room.pts[x.seg]), x.n) + t;
+      if (x.i === thickSeg) x.room.segs[x.seg] = {...x.room.segs[x.seg], t};
+      if (Math.abs(dv) > .5) for (const q of [x.seg, k]) x.room.pts[q] = add(x.room.pts[q], mul(x.n, dv));
+    }
+  }
+  // Kéo phòng lại gần phòng khác: tự dính cách nhau đúng bề dày tường, tự thẳng mép -> độ dời thêm [dx, dy]
+  function snapRoom(plan, floor, room, tol) {
+    const cand = [];
+    for (let i = 0; i < segCount(room); i++) {
+      const [a, b] = segEnds(room, i), n = normal(room, i), d = unit(sub(b, a)), L = segLen(room, i);
+      for (const o of floor.rooms) if (o !== room) for (let j = 0; j < segCount(o); j++) {
+        const [p, q] = segEnds(o, j), c = dot(normal(o, j), n), gap = dot(sub(p, a), n);
+        if (Math.abs(c) < .9999) continue;
+        const u = [dot(sub(p, a), d), dot(sub(q, a), d)].sort((x, y) => x - y), overlap = Math.min(L, u[1]) - Math.max(0, u[0]);
+        const t = Math.max(segInfo(plan, room, i).t, segInfo(plan, o, j).t) || plan.wall || 140;
+        if (c < 0 && overlap > 100 && Math.abs(gap - t) < tol) cand.push({n, v: gap - t, w: 0});   // dính lưng: cách 1 bề dày tường
+        else if (c > 0 && overlap > -3000 && Math.abs(gap) < tol) cand.push({n, v: gap, w: 1});       // thẳng mép
+      }
+    }
+    cand.sort((x, y) => x.w - y.w || Math.abs(x.v) - Math.abs(y.v));
+    const first = cand[0];
+    if (!first) return [0, 0];
+    const second = cand.find(c => Math.abs(dot(c.n, first.n)) < .001);
+    return add(mul(first.n, first.v), second ? mul(second.n, second.v) : [0, 0]);
+  }
+  // Phòng mới phía bên kia đoạn tường i: rộng w dọc tường, sâu h, lệch off từ đầu đoạn, tường chung dày t
+  function attachRoom(plan, floor, room, i, {w, h, off = 0, t}, name) {
+    const [a, b] = segEnds(room, i), d = unit(sub(b, a)), n = normal(room, i), T = t || segInfo(plan, room, i).t || plan.wall || 140;
+    const p0 = add(add(a, mul(d, off)), mul(n, T)), p1 = add(p0, mul(d, w));
+    const r1 = p => p.map(v => round(v, .1));
+    return {id: uid(), name: name || 'Phòng', closed: true, ceil: room.ceil || 0, pts: [p0, p1, add(p1, mul(n, h)), add(p0, mul(n, h))].map(r1), segs: [{t: T}], openings: [], devices: []};
+  }
+  // Vách chia: vuông góc đoạn i tại vị trí at (mặt vách phía đầu đoạn), chạy tới tường đối diện -> 2 phòng, cửa / thiết bị theo đúng tường cũ
+  function splitCut(room, i, at) {
+    const [a, b] = segEnds(room, i), d = unit(sub(b, a)), m = mul(normal(room, i), -1), p = add(a, mul(d, at)), D = rayDist(room.pts, add(p, mul(m, 1)), m) + 1;
+    return isFinite(D) ? {p, q: add(p, mul(m, D)), d, m, D} : null;
+  }
+  function splitRoom(room, i, at, t, name) {
+    const L = segLen(room, i), c0 = room.closed && at > 50 && at + t < L - 50 && splitCut(room, i, at), c1 = c0 && splitCut(room, i, at + t);
+    if (!c1) return null;
+    const n = room.pts.length, onSeg = q => { let best = null; for (let k = 0; k < n; k++) { if (k === i) continue; const [a, b] = segEnds(room, k), d = unit(sub(b, a)), u = dot(sub(q, a), d), e = Math.abs(dot(sub(q, a), [d[1], -d[0]])); if (e < 1 && u > -1 && u < segLen(room, k) + 1 && (!best || e < best.e)) best = {k, u, e}; } return best; };
+    const j0 = onSeg(c0.q), j1 = onSeg(c1.q);
+    if (!j0 || !j1 || j0.k !== j1.k) return null;   // vách rơi đúng góc tường: chọn chỗ khác
+    const j = j0.k, make = (first, id, nm) => {
+      const pts = [], src = [];   // src[k] = {seg, from}: đoạn mới nằm trên đoạn cũ, bắt đầu từ mm nào; null = vách mới
+      if (first) {   // nửa trước: … -> đầu đoạn i -> vách -> phần sau đoạn j -> …
+        pts.push(room.pts[i]); src.push({seg: i, from: 0}); pts.push(c0.p); src.push(null); pts.push(c0.q); src.push({seg: j, from: j0.u});
+        for (let k = (j + 1) % n; k !== i; k = (k + 1) % n) { pts.push(room.pts[k]); src.push({seg: k, from: 0}); }
+      } else {
+        pts.push(c1.p); src.push({seg: i, from: at + t});
+        for (let k = (i + 1) % n; ; k = (k + 1) % n) { pts.push(room.pts[k]); src.push({seg: k, from: 0}); if (k === j) break; }
+        pts.push(c1.q); src.push(null);
+      }
+      const out = {...JSON.parse(JSON.stringify(room)), id, name: nm, pts: pts.map(p => p.map(v => round(v, .1))), segs: src.map(s => s ? {...(room.segs?.[s.seg] || {})} : {t}), openings: [], devices: [], elev: undefined};
+      src.forEach((s, k) => {
+        if (!s) return;
+        const len1 = segLen(out, k), take = (o, w) => o.seg === s.seg && o.at + w / 2 >= s.from && o.at + w / 2 <= s.from + len1;
+        for (const o of room.openings || []) if (take(o, o.w)) out.openings.push({...o, seg: k, w: Math.min(o.w, len1), at: Math.max(0, Math.min(len1 - Math.min(o.w, len1), o.at - s.from))});
+        for (const o of room.devices || []) if (take(o, 0)) out.devices.push({...o, seg: k, at: o.at - s.from});
+      });
+      return out;
+    };
+    return [make(true, room.id, room.name), make(false, uid(), name || 'Phòng')];
+  }
+  // Soát cả căn: phòng chồng nhau, khe tường mỏng bất thường, phòng chưa khép kín; kèm kích thước phủ bì + tổng diện tích
+  function auditFloor(plan, floor) {
+    const warn = [], rooms = floor.rooms.filter(r => r.closed), seen = new Set();
+    for (const r of floor.rooms) if (!r.closed) warn.push('“' + r.name + '” chưa khép kín.');
+    for (const r of rooms) for (const o of rooms) {
+      if (r === o || seen.has(o.id + r.id)) continue;
+      const hitIn = r.pts.some((p, k) => insideStrict(p, o.pts) && distToEdges(p, o.pts) > 5 || insideStrict(mul(add(p, r.pts[(k + 1) % r.pts.length]), .5), o.pts) && distToEdges(mul(add(p, r.pts[(k + 1) % r.pts.length]), .5), o.pts) > 5);
+      if (hitIn) { warn.push('“' + r.name + '” chồng lên “' + o.name + '”.'); seen.add(r.id + o.id); seen.add(o.id + r.id); }
+    }
+    for (const r of rooms) for (let i = 0; i < segCount(r); i++) {
+      if (segInfo(plan, r, i).k === 'open') continue;
+      const x = across(floor, r, i, segLen(r, i) / 2, 60);
+      if (x && !seen.has(r.id + x.room.id)) { warn.push('Tường giữa “' + r.name + '” và “' + x.room.name + '” chỉ dày ' + Math.round(x.dist) + ' – đo lại.'); seen.add(r.id + x.room.id); seen.add(x.room.id + r.id); }
+    }
+    const pts = floor.rooms.flatMap(r => Array.from({length: segCount(r)}, (_, i) => segInfo(plan, r, i).k === 'open' ? segEnds(r, i) : wallQuad(plan, r, i)).flat()), b = pts.length ? boxOf(pts) : null;
+    return {warn, area: rooms.reduce((n, r) => n + area(r), 0), w: b ? b[2] - b[0] : 0, h: b ? b[3] - b[1] : 0, box: b};
+  }
+
+  // ---------- Kết cấu: cột, vách bê tông, hộp kỹ thuật, dầm, thang, thang máy (đều nằm trong floor.columns, phân loại bằng kind) ----------
+  const STRUCT = {
+    col: {label: 'Cột', w: 220, h: 220, sizes: [[220, 220], [220, 300], [300, 300], [300, 500], [400, 600]]},
+    wall: {label: 'Vách bê tông', w: 1500, h: 200, sizes: [[1500, 200], [2500, 200], [3000, 300]]},
+    box: {label: 'Hộp kỹ thuật', w: 400, h: 400, sizes: [[300, 300], [400, 400], [600, 400]]},
+    beam: {label: 'Dầm', w: 3000, h: 220, z: 2600, sizes: [[3000, 220], [4000, 220], [4000, 300]]},
+    stair: {label: 'Thang thẳng', w: 900, h: 3000, sizes: [[800, 3000], [900, 3000], [1000, 3500]]},
+    stairU: {label: 'Thang chữ U', w: 1900, h: 2900, sizes: [[1700, 2600], [1900, 2900], [2200, 3200]]},
+    stairL: {label: 'Thang chữ L', w: 2400, h: 2400, sizes: [[2200, 2200], [2400, 2400], [2700, 3000]]},
+    lift: {label: 'Thang máy', w: 1500, h: 1500, sizes: [[1400, 1400], [1500, 1500], [1700, 1900]]}
+  };
+  const SOLID = k => !k || k === 'col' || k === 'wall' || k === 'box';   // loại ăn vào tường: tính vào chuỗi kích thước
+  function hatchLines(pts, step) {   // gạch chéo 45° trong đa giác
+    const c = pts.map(p => p[0] + p[1]), out = [];
+    for (let k = Math.ceil(Math.min(...c) / step) * step; k < Math.max(...c); k += step) {
+      const xs = [];
+      pts.forEach((a, i) => { const b = pts[(i + 1) % pts.length], fa = a[0] + a[1] - k, fb = b[0] + b[1] - k; if (fa < 0 !== fb < 0) xs.push(add(a, mul(sub(b, a), fa / (fa - fb)))); });
+      xs.sort((p, q) => p[0] - q[0]);
+      for (let i = 0; i + 1 < xs.length; i += 2) out.push([xs[i], xs[i + 1]]);
+    }
+    return out;
+  }
+  function structPrims(col, font) {
+    const k = col.kind || 'col', c = [col.x, col.y], hw = col.w / 2, hh = col.h / 2, rot = (col.rot || 0) * Math.PI / 180, hit = 'col:' + col.id, out = [];
+    const R = ([x, y]) => { const X = col.mir ? -x : x; return add(c, [X * Math.cos(rot) - y * Math.sin(rot), X * Math.sin(rot) + y * Math.cos(rot)]); };
+    const st = {stroke: COLOR.wall, w: 1.4, layer: 'COT', hit}, thin = {...st, w: .8, stroke: '#6b7280', layer: SOLID(k) ? 'HATCH' : 'THANG'};
+    const L = (a, b, x) => out.push({t: 'line', a: R(a), b: R(b), ...thin, ...x});
+    const box = (x0, y0, x1, y1, x) => out.push({t: 'poly', pts: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(R), close: true, fill: 'none', ...st, ...x});
+    const txt = (s, p, r = 0) => out.push({t: 'text', p: R(p), s, size: font * .75, rot: readable((col.rot || 0) + r), fill: '#374151', layer: 'CHU', hit});
+    if (col.round && k === 'col') { out.push({t: 'circle', c, r: hw, fill: '#fff', ...st}); L([-hw, 0], [hw, 0]); L([0, -hw], [0, hw]); return out; }
+    if (k === 'col' || k === 'wall') {
+      box(-hw, -hh, hw, hh, {fill: '#fff', w: 2.2});
+      const q = [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(R);
+      hatchLines(q, 60).forEach(([a, b]) => out.push({t: 'line', a, b, ...thin}));
+    } else if (k === 'box') { box(-hw, -hh, hw, hh, {fill: '#fff'}); L([-hw, -hh], [hw, hh]); L([hw, -hh], [-hw, hh]); }
+    else if (k === 'beam') { box(-hw, -hh, hw, hh, {fill: 'rgba(148,163,184,.12)', dash: '10 6', w: 1, layer: 'DAM'}); txt('Dầm' + (col.z ? ' đáy +' + col.z : ''), [0, 0]); }
+    else if (k === 'lift') { box(-hw, -hh, hw, hh, {fill: '#fff', layer: 'THANG'}); box(-hw + 150, -hh + 150, hw - 150, hh - 150, {w: .8, layer: 'THANG'}); L([-hw + 150, -hh + 150], [hw - 150, hh - 150]); L([hw - 150, -hh + 150], [-hw + 150, hh - 150]); }
+    else {
+      box(-hw, -hh, hw, hh, {fill: 'rgba(255,255,255,.7)', w: 1, layer: 'THANG'});
+      const fw = k === 'stairU' ? (col.w - 100) / 2 : k === 'stairL' ? Math.min(900, col.w * .45, col.h * .45) : col.w, arrow = (a, b) => { L(a, b, {w: 1.2}); const d = unit(sub(b, a)); L(b, add(b, [-d[0] * 120 - d[1] * 70, -d[1] * 120 + d[0] * 70]), {w: 1.2}); L(b, add(b, [-d[0] * 120 + d[1] * 70, -d[1] * 120 - d[0] * 70]), {w: 1.2}); };
+      if (k === 'stair') { const n = Math.max(2, col.n || Math.round(col.h / 250)); for (let i = 1; i < n; i++) L([-hw, hh - i * col.h / n], [hw, hh - i * col.h / n]); arrow([0, hh - 100], [0, -hh + 120]); txt('LÊN', [0, hh - 260], 90); }
+      else if (k === 'stairU') {   // 2 vế, chiếu nghỉ phía trên
+        const y0 = -hh + fw, n = Math.max(2, Math.round((hh - y0) / 250));
+        L([-hw, y0], [hw, y0]); box(-50, y0, 50, hh, {w: .8, layer: 'THANG'});
+        for (let i = 1; i < n; i++) { const y = hh - i * (hh - y0) / n; L([-hw, y], [-50, y]); L([50, y], [hw, y]); }
+        L([-hw + fw / 2, hh - 100], [-hw + fw / 2, y0 - fw / 2], {w: 1.2}); L([-hw + fw / 2, y0 - fw / 2], [hw - fw / 2, y0 - fw / 2], {w: 1.2}); arrow([hw - fw / 2, y0 - fw / 2], [hw - fw / 2, hh - 120]); txt('LÊN', [-hw + fw / 2, hh - 260], 90);
+      } else {   // chữ L: lên theo cạnh trái, chiếu nghỉ góc trên trái, rẽ phải
+        const x1 = -hw + fw, y1 = -hh + fw, n1 = Math.max(2, Math.round((hh - y1) / 250)), n2 = Math.max(2, Math.round((hw - x1) / 250));
+        out.length = 0; out.push({t: 'poly', pts: [[-hw, -hh], [hw, -hh], [hw, y1], [x1, y1], [x1, hh], [-hw, hh]].map(R), close: true, fill: 'rgba(255,255,255,.7)', ...st, w: 1, layer: 'THANG'});
+        for (let i = 0; i < n1; i++) L([-hw, y1 + i * (hh - y1) / n1], [x1, y1 + i * (hh - y1) / n1]);
+        for (let i = 0; i < n2; i++) L([x1 + i * (hw - x1) / n2, -hh], [x1 + i * (hw - x1) / n2, y1]);
+        L([-hw + fw / 2, hh - 100], [-hw + fw / 2, -hh + fw / 2], {w: 1.2}); arrow([-hw + fw / 2, -hh + fw / 2], [hw - 120, -hh + fw / 2]); txt('LÊN', [-hw + fw / 2, hh - 260], 90);
+      }
+    }
+    return out;
+  }
+  const structPoly = (col, pad = 0) => {
+    const rot = (col.rot || 0) * Math.PI / 180, x = col.w / 2 + pad, y = (col.round ? col.w : col.h) / 2 + pad;
+    return [[-x, -y], [x, -y], [x, y], [-x, y]].map(([u, v]) => [col.x + u * Math.cos(rot) - v * Math.sin(rot), col.y + u * Math.sin(rot) + v * Math.cos(rot)]);
+  };
+  // Đặt kết cấu tại điểm p: gần tường / góc thì tự áp vào. Cột, vách: mặt ngoài trùng mặt ngoài tường; hộp kỹ thuật, thang: áp mặt trong
+  function placeStruct(plan, floor, p, col, tol = 300) {
+    const out = {...col, x: p[0], y: p[1]}, k = col.kind || 'col';
+    if (k === 'beam') return out;
+    const flush = k === 'col' || k === 'wall', near = [];
+    for (const room of floor.rooms) for (let i = 0; i < segCount(room); i++) {
+      if (segInfo(plan, room, i).k === 'open') continue;
+      const [a, b] = segEnds(room, i), d = unit(sub(b, a)), n = normal(room, i), u = dot(sub(p, a), d), v = -dot(sub(p, a), n), t = segInfo(plan, room, i).t;
+      if (u > -t && u < segLen(room, i) + t) near.push({a, d, n, v, t});
+    }
+    const ang = near.length ? near.reduce((x, y) => Math.abs(y.v) < Math.abs(x.v) ? y : x) : null;
+    if (!ang) return out;
+    const half = m => { const r = (out.rot || 0) * Math.PI / 180; return col.round ? col.w / 2 : Math.abs(Math.cos(r) * m[0] + Math.sin(r) * m[1]) * col.w / 2 + Math.abs(Math.cos(r) * m[1] - Math.sin(r) * m[0]) * col.h / 2; };
+    if (col.rot == null && Math.abs(ang.v) < tol + col.h / 2) { const deg = Math.round(Math.atan2(ang.d[1], ang.d[0]) * 1800 / Math.PI) / 10; if (k === 'wall' || Math.abs(deg % 90) > .5) out.rot = ((deg % 180) + 180) % 180; }
+    const snaps = near.map(s => ({n: s.n, dv: s.v - (flush ? half(s.n) - s.t : half(s.n))})).filter(s => Math.abs(s.dv) < tol + (flush ? 0 : half(s.n))).sort((x, y) => Math.abs(x.dv) - Math.abs(y.dv));
+    const one = snaps[0], two = one && snaps.find(s => Math.abs(dot(s.n, one.n)) < .01);
+    for (const s of [one, two]) if (s) { out.x += s.n[0] * s.dv; out.y += s.n[1] * s.dv; }
+    out.x = round(out.x, 1); out.y = round(out.y, 1);
+    return out;
+  }
+  // Cột sát / ăn vào tường nào: {room, seg, at0, at1 (2 mặt cột dọc tường), into (nhô vào phòng)}
+  function structOnSeg(plan, room, i, col) {
+    if (!SOLID(col.kind)) return null;
+    const [a, b] = segEnds(room, i), d = unit(sub(b, a)), n = normal(room, i), L = segLen(room, i), rot = (col.rot || 0) * Math.PI / 180, ex = [Math.cos(rot), Math.sin(rot)], ey = [-ex[1], ex[0]];
+    const half = v => col.round ? col.w / 2 : Math.abs(dot(ex, v)) * col.w / 2 + Math.abs(dot(ey, v)) * col.h / 2, c = sub([col.x, col.y], a), u = dot(c, d), v = -dot(c, n), hu = half(d), into = v + half(n);
+    if (into < 5 || v - half(n) > 30 || u + hu < 5 || u - hu > L - 5) return null;   // không nhô vào phòng / đứng xa tường / ngoài đoạn
+    return {room, seg: i, at0: Math.max(0, u - hu), at1: Math.min(L, u + hu), u, hu, into};
+  }
+
   // Làm gọn nét phác tay: Douglas-Peucker, bẻ về 0/45/90°, làm tròn 100, gần điểm đầu thì khép kín
   function simplifySketch(path, tol) {
     const rdp = (pts) => {
@@ -277,34 +504,54 @@
     const inScope = p => !opts.only || rooms.some(r => r.closed && pointInPoly(p, r.pts));
     // ảnh hiện trường đã nắn (mm thật), nằm dưới mọi nét để vẽ / đo đè lên
     for (const im of floor.pimgs || []) out.push({t: 'img', name: im.name, p: [im.x, im.y], w: im.w, h: im.h, layer: 'ANH', hit: 'pi:' + im.id});
+    // Cả căn: tô mọi bức tường trước, nền phòng đè lên sau, rồi mới tới nét – 2 phòng chung tường chỉ còn 1 bức tường
+    const polyOf = (pts, room) => ({pts, box: boxOf(pts), room}), quads = [], floors = [], doors = [];
+    const opQuad = (room, op) => {
+      const [a, b] = segEnds(room, op.seg), d = unit(sub(b, a)), n = normal(room, op.seg), x = across(floor, room, op.seg, op.at + op.w / 2, 500);
+      const t = Math.max(segInfo(plan, room, op.seg).t, x ? x.dist : 0), p0 = add(a, mul(d, op.at)), p1 = add(a, mul(d, op.at + op.w));
+      return {p0, p1, d, n, t, o0: add(p0, mul(n, t)), o1: add(p1, mul(n, t))};
+    };
     for (const room of rooms) {
       const count = segCount(room);
-      if (room.closed && room.pts.length > 2) push({t: 'poly', pts: room.pts, close: true, fill: opts.roomFill || 'rgba(255,255,255,.55)', layer: 'PHONG', hit: 'room:' + room.id});
-      // tường
+      for (let i = 0; i < count; i++) {
+        if (segInfo(plan, room, i).k === 'open') continue;
+        const q = wallQuad(plan, room, i);
+        quads.push({...polyOf(q, room), seg: i});
+        push({t: 'poly', pts: q, close: true, fill: opts.wallFill || COLOR.wallFill, layer: 'TUONG', hit: 'seg:' + room.id + ':' + i});
+      }
+      if (room.closed && room.pts.length > 2) floors.push(polyOf(room.pts, room));
+      for (const op of room.openings || []) if (op.seg < count) { const q = opQuad(room, op); doors.push({...polyOf([q.p0, q.p1, q.o1, q.o0], room), op}); }
+    }
+    for (const f of floors) push({t: 'poly', pts: f.pts, close: true, fill: opts.roomFill || 'rgba(255,255,255,.9)', layer: 'PHONG', hit: 'room:' + f.room.id});
+    for (const room of rooms) {
+      const count = segCount(room);
       for (let i = 0; i < count; i++) {
         const info = segInfo(plan, room, i), hit = 'seg:' + room.id + ':' + i;
         if (info.k === 'open') { push({t: 'line', a: segEnds(room, i)[0], b: segEnds(room, i)[1], stroke: COLOR.outer, w: 1, dash: '6 4', layer: 'TUONG', hit}); continue; }
-        const q = wallQuad(plan, room, i);
-        push({t: 'poly', pts: q, close: true, fill: COLOR.wallFill, layer: 'TUONG', hit});
+        const q = wallQuad(plan, room, i), others = [...quads.filter(p => p.room !== room || p.seg !== i), ...floors.filter(p => p.room !== room), ...doors];
+        const edge = (p0, p1, style) => clipOut(p0, p1, others).forEach(([a, b]) => push({t: 'line', a, b, layer: 'TUONG', hit, ...style}));
         // nét trong / ngoài ngắt tại cửa
         const [a, b] = segEnds(room, i), d = unit(sub(b, a)), n = normal(room, i), L = segLen(room, i);
         const gaps = (room.openings || []).filter(op => op.seg === i).map(op => [op.at, op.at + op.w]).sort((x, y) => x[0] - y[0]);
         let from = 0;
         const piece = (s0, s1, first, last) => {
           if (s1 - s0 < 0.5 && !first && !last) return;
-          push({t: 'line', a: add(a, mul(d, s0)), b: add(a, mul(d, s1)), stroke: COLOR.wall, w: 2.4, layer: 'TUONG', hit});
-          push({t: 'line', a: first ? q[3] : add(add(a, mul(d, s0)), mul(n, info.t)), b: last ? q[2] : add(add(a, mul(d, s1)), mul(n, info.t)), stroke: COLOR.outer, w: 1, layer: 'TUONG', hit});
+          edge(add(a, mul(d, s0)), add(a, mul(d, s1)), {stroke: COLOR.wall, w: 2.4});
+          edge(first ? q[3] : add(add(a, mul(d, s0)), mul(n, info.t)), last ? q[2] : add(add(a, mul(d, s1)), mul(n, info.t)), {stroke: opts.wallFill ? COLOR.wall : COLOR.outer, w: opts.wallFill ? 2.4 : 1});
         };
         for (const [g0, g1] of gaps) { if (g0 > from) piece(from, g0, from === 0, false); from = Math.max(from, g1); }
         if (from < L) piece(from, L, from === 0, true);
-        if (!room.closed && i === 0) push({t: 'line', a: q[0], b: q[3], stroke: COLOR.outer, w: 1, layer: 'TUONG'});
-        if (!room.closed && i === count - 1) push({t: 'line', a: q[1], b: q[2], stroke: COLOR.outer, w: 1, layer: 'TUONG'});
+        if (!room.closed && i === 0) edge(q[0], q[3], {stroke: COLOR.outer, w: 1});
+        if (!room.closed && i === count - 1) edge(q[1], q[2], {stroke: COLOR.outer, w: 1});
       }
+    }
+    for (const col of (floor.columns || []).filter(c => inScope([c.x, c.y]) || opts.only && rooms.some(r => Array.from({length: segCount(r)}, (_, i) => structOnSeg(plan, r, i, c)).some(Boolean)))) structPrims(col, font).forEach(p => out.push(p));
+    for (const room of rooms) {
+      const count = segCount(room);
       // cửa
       for (const op of room.openings || []) {
         if (op.seg >= count) continue;
-        const [a, b] = segEnds(room, op.seg), d = unit(sub(b, a)), n = normal(room, op.seg), t = segInfo(plan, room, op.seg).t;
-        const p0 = add(a, mul(d, op.at)), p1 = add(a, mul(d, op.at + op.w)), o0 = add(p0, mul(n, t)), o1 = add(p1, mul(n, t));
+        const {p0, p1, d, n, t, o0, o1} = opQuad(room, op);
         const hit = 'op:' + room.id + ':' + op.id;
         push({t: 'poly', pts: [p0, p1, o1, o0], close: true, fill: opts.bg || '#ffffff', layer: 'BG', hit});
         if (ceil) { [0, t].forEach(o => push({t: 'line', a: add(p0, mul(n, o)), b: add(p1, mul(n, o)), stroke: COLOR.outer, w: .8, dash: '6 5', layer: 'CUA', hit})); continue; }
@@ -312,7 +559,7 @@
         push({t: 'line', a: p0, b: o0, stroke: color, w: 1.6, layer: 'CUA', hit});
         push({t: 'line', a: p1, b: o1, stroke: color, w: 1.6, layer: 'CUA', hit});
         if (op.type === 'window') {
-          [0, .5, 1].forEach(f => push({t: 'line', a: add(p0, mul(n, t * f)), b: add(p1, mul(n, t * f)), stroke: color, w: f === .5 ? 1.6 : 1, layer: 'CUA', hit}));
+          [0, .5, 1].forEach(f => push({t: 'line', a: add(p0, mul(n, t * f)), b: add(p1, mul(n, t * f)), stroke: color, w: f === .5 ? 1.6 : 1, layer: 'CUASO', hit}));
         } else if (op.type === 'door') {
           const leaves = op.leaves === 2 ? [[p0, d, op.w / 2], [p1, mul(d, -1), op.w / 2]] : [[op.hinge === 'r' ? p1 : p0, op.hinge === 'r' ? mul(d, -1) : d, op.w]];
           const into = op.swing === 'out' ? n : mul(n, -1), base = op.swing === 'out' ? t : 0;
@@ -344,26 +591,18 @@
         }
       }
       // ghi tên phòng
-      if (room.pts.length > 1) {
+      if (room.pts.length > 1 && opts.names !== false) {
         const c = centroid(room), lines = [room.name || 'Phòng'];
         if (room.closed) lines.push('S = ' + (area(room) / 1e6).toFixed(2).replace('.', ',') + ' m²');
         if (room.ceil) lines.push((room.gyps && ceil ? 'Trần BT +' : 'Trần +') + room.ceil);
         if (room.gyps && ceil) lines.push('Trần TC +' + room.gyps);
         lines.forEach((s, k) => push({t: 'text', p: add(c, [0, (k - (lines.length - 1) / 2) * font * 1.5]), s, size: k ? font * .9 : font * 1.1, weight: k ? 400 : 700, fill: COLOR.text, layer: 'CHU', hit: 'room:' + room.id}));
       }
-      if (showDims) for (let i = 0; i < count; i++) dimsForSeg(plan, room, i, font, plan.devDims !== false, ceil).forEach(p => out.push(p));
+      if (showDims) for (let i = 0; i < count; i++) dimsForSeg(plan, room, i, font, plan.devDims !== false, ceil, floor).forEach(p => out.push(p));
     }
-    for (const col of (floor.columns || []).filter(c => inScope([c.x, c.y]))) {
-      const c = [col.x, col.y], hw = col.w / 2, hh = col.h / 2, rot = (col.rot || 0) * Math.PI / 180;
-      const R = ([x, y]) => add(c, [x * Math.cos(rot) - y * Math.sin(rot), x * Math.sin(rot) + y * Math.cos(rot)]);
-      const hit = 'col:' + col.id;
-      if (col.round) push({t: 'circle', c, r: hw, fill: COLOR.col, stroke: COLOR.wall, w: 1.4, layer: 'COT', hit});
-      else {
-        const q = [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(R);
-        push({t: 'poly', pts: q, close: true, fill: COLOR.col, stroke: COLOR.wall, w: 1.4, layer: 'COT', hit});
-        push({t: 'line', a: q[0], b: q[2], stroke: '#9ca3af', w: 1, layer: 'COT', hit});
-        push({t: 'line', a: q[1], b: q[3], stroke: '#9ca3af', w: 1, layer: 'COT', hit});
-      }
+    if (showDims && !opts.only && plan.overall !== false && rooms.length > 1) {   // kích thước phủ bì cả căn
+      const b = auditFloor(plan, floor).box, o = 350 + font * 6.5 + (plan.wall || 140);
+      if (b) { dimLine([b[0], b[3]], [b[2], b[3]], -o, String(Math.round(b[2] - b[0])), font * 1.1, null).forEach(p => out.push(p)); dimLine([b[0], b[1]], [b[0], b[3]], -o, String(Math.round(b[3] - b[1])), font * 1.1, null).forEach(p => out.push(p)); }
     }
     for (const dim of (floor.dims || []).filter(d => (d.mode || 'plan') === (ceil ? 'ceil' : 'plan') && inScope(d.a))) dimLine(dim.a, dim.b, dim.off || 0, String(Math.round(len(sub(dim.b, dim.a)))), font, 'fdim:' + dim.id).forEach(p => out.push(p));
     if (ceil) {
@@ -399,20 +638,25 @@
     return out;
   }
   // Dim 1 đoạn tường: lớp chia (cửa, thiết bị) sát tường, lớp tổng ngoài cùng; ghi phía ngoài phòng
-  function dimsForSeg(plan, room, i, font, devDims, totalOnly) {
+  function dimsForSeg(plan, room, i, font, devDims, totalOnly, floor) {
     const [a, b] = segEnds(room, i), L = segLen(room, i), d = unit(sub(b, a)), n = normal(room, i), t = segInfo(plan, room, i).t;
     if (L < 1) return [];
     const marks = new Set([0, Math.round(L)]);
     if (!totalOnly) for (const op of room.openings || []) if (op.seg === i) { marks.add(Math.round(op.at)); marks.add(Math.round(op.at + op.w)); }
     if (devDims && !totalOnly) for (const dev of room.devices || []) if (dev.seg === i) marks.add(Math.round(dev.at));
+    const plain = () => inner && ticks.length < 3 && Array.from({length: segCount(room)}, (_, j) => j).some(j => twinDim(j) && (j < i || ![.5, .1, .9].some(f => across(floor, room, j, L * f, t + 350 + font * 4))));   // tường đối diện đã ghi cùng số
+    if (!totalOnly) for (const c of floor?.columns || []) { const on = structOnSeg(plan, room, i, c); if (on) { marks.add(Math.round(on.at0)); marks.add(Math.round(on.at1)); } }
     const ticks = [...marks].filter(v => v >= 0 && v <= L + 0.5).sort((x, y) => x - y);
     const along = v => add(a, mul(d, v));
     // dimLine dời theo pháp tuyến trái của (A->B) = [d.y,-d.x]; đổi dấu nếu khác pháp tuyến ra ngoài
-    const sgn = Math.sign(dot([d[1], -d[0]], n)) || 1, base = t + 350, hit = 'seg:' + room.id + ':' + i, out = [];
+    const sgn = Math.sign(dot([d[1], -d[0]], n)) || 1, hit = 'seg:' + room.id + ':' + i, out = [];
+    // tường ngăn (bên kia là phòng khác): ghi vào trong phòng mình để không đè sang phòng bên
+    const twinDim = j => j !== i && Math.abs(segLen(room, j) - L) < 1 && Math.abs(dot(normal(room, j), n)) > .999, inner = floor && floor.rooms.length > 1 && [.5, .1, .9].some(f => across(floor, room, i, L * f, t + 350 + font * 4)), base = inner ? -220 : t + 350, lift = inner ? -font * 1.9 : font * 3, ext = inner ? 0 : t + 60;
+    if (plain()) return out;
     if (ticks.length > 2) {
-      for (let k = 1; k < ticks.length; k++) out.push(...dimLine(along(ticks[k - 1]), along(ticks[k]), sgn * base, String(ticks[k] - ticks[k - 1]), font * .9, hit, t + 60));
-      out.push(...dimLine(a, b, sgn * (base + font * 3), String(Math.round(L)), font, hit, t + 60));
-    } else out.push(...dimLine(a, b, sgn * base, String(Math.round(L)), font, hit, t + 60));
+      for (let k = 1; k < ticks.length; k++) out.push(...dimLine(along(ticks[k - 1]), along(ticks[k]), sgn * base, String(ticks[k] - ticks[k - 1]), font * (inner ? .8 : .9), hit, ext));
+      out.push(...dimLine(a, b, sgn * (base + lift), String(Math.round(L)), font * (inner ? .85 : 1), hit, ext));
+    } else out.push(...dimLine(a, b, sgn * base, String(Math.round(L)), font * (inner ? .85 : 1), hit, ext));
     return out;
   }
   function bounds(prims) {
@@ -428,32 +672,51 @@
     return x0 === Infinity ? null : {x0, y0, x1, y1};
   }
 
-  // ---------- Xuất DXF (R12, mm 1:1, trục y lật lên) ----------
-  const DXF_LAYERS = {TUONG: 7, CUA: 30, THIETBI: 6, DIM: 3, CHU: 7, COT: 8, PHONG: 9, TRAN: 5, GHICHU: 1, ANH: 4, BANGKE: 7, MATDUNG: 7};
+  // ---------- Xuất DXF (R2000, mm 1:1, trục y lật lên) ----------
+  // lớp trong bản vẽ -> [layer, màu] đúng bộ layer GD HOME (QUY UOC FILE CAD mục 4A) để dán thẳng vào file dự án
+  const DXF_LAYERS = {TUONG: ['-GD-TUONG', 255], CUA: ['-GD-CUA DI', 76], CUASO: ['-GD-CUA SO', 154], THIETBI: ['-GD-THIET BI', 146], DIM: ['-GD-DIM 2', 16], CHU: ['-GD-TEXT', 145], COT: ['-GD-BE TONG', 6], HATCH: ['-GD-HATCH', 251],
+    THANG: ['-GD-THAY', 155], DAM: ['-GD-KHUAT', 247], TRAN: ['-GD-THAY 2', 191], GHICHU: ['-GD-DIM', 16], ANH: ['-GD-AN', 189], BANGKE: ['-GD-DIM', 16], MATDUNG: ['-GD-THAY', 155], DO: ['-GD-DO NOI THAT', 27], MANH: ['-GD-MANH', 149], CAY: ['-GD-CAY', 64], PHA: ['-GD-VET CAT', 50]};
   const dxfText = s => String(s).replace(/[^\x20-\x7e]/g, ch => '\\U+' + ch.codePointAt(0).toString(16).toUpperCase().padStart(4, '0'));
   function toDxf(prims) {
     const L = [];
     const e = (...pairs) => { for (let k = 0; k < pairs.length; k += 2) L.push(String(pairs[k]), String(pairs[k + 1])); };
     const f = v => (Math.round(v * 1000) / 1000).toString();
-    e(0, 'SECTION', 2, 'HEADER', 9, '$ACADVER', 1, 'AC1009', 9, '$INSUNITS', 70, 4, 0, 'ENDSEC');
-    e(0, 'SECTION', 2, 'TABLES', 0, 'TABLE', 2, 'LAYER', 70, Object.keys(DXF_LAYERS).length);
-    for (const [name, color] of Object.entries(DXF_LAYERS)) e(0, 'LAYER', 2, name, 70, 0, 62, color, 6, 'CONTINUOUS');
+    // R2000 (không phải R12): tên layer GD HOME có dấu cách, R12 cấm nên AutoCAD không mở được. R2000 bắt buộc có mã đối tượng + đủ các bảng
+    let handle = 0x100;
+    const H = () => (handle++).toString(16).toUpperCase();
+    const layers = [...new Map([['0', 7], ...Object.values(DXF_LAYERS)])];
+    const table = (name, h, rows) => { e(0, 'TABLE', 2, name, 5, h, 330, 0, 100, 'AcDbSymbolTable', 70, rows.length); for (const [type, cls, ...rest] of rows) e(0, type, name === 'DIMSTYLE' ? 105 : 5, type === 'BLOCK_RECORD' ? rest.shift() : H(), 330, h, 100, 'AcDbSymbolTableRecord', 100, cls, ...rest); e(0, 'ENDTAB'); };
+    e(0, 'SECTION', 2, 'HEADER', 9, '$ACADVER', 1, 'AC1015', 9, '$HANDSEED', 5, 'FFFFFF', 9, '$INSUNITS', 70, 4, 0, 'ENDSEC');
+    e(0, 'SECTION', 2, 'CLASSES', 0, 'ENDSEC', 0, 'SECTION', 2, 'TABLES');
+    table('VPORT', '8', []);
+    table('LTYPE', '5', ['ByBlock', 'ByLayer', 'Continuous'].map(n => ['LTYPE', 'AcDbLinetypeTableRecord', 2, n, 70, 0, 3, '', 72, 65, 73, 0, 40, 0]));
+    table('LAYER', '2', layers.map(([n, color]) => ['LAYER', 'AcDbLayerTableRecord', 2, n, 70, 0, 62, color, 6, 'Continuous', 390, 'F']));
     // font TrueType để chữ tiếng Việt (\U+) hiện đúng trong AutoCAD, không rơi về txt.shx
-    e(0, 'ENDTAB', 0, 'TABLE', 2, 'STYLE', 70, 1, 0, 'STYLE', 2, 'STANDARD', 70, 0, 40, 0, 41, 1, 50, 0, 71, 0, 42, 2.5, 3, 'arial.ttf', 4, '', 0, 'ENDTAB');
+    table('STYLE', '3', [['STYLE', 'AcDbTextStyleTableRecord', 2, 'Standard', 70, 0, 40, 0, 41, 1, 50, 0, 71, 0, 42, 2.5, 3, 'arial.ttf', 4, '']]);
+    table('VIEW', '6', []); table('UCS', '7', []);
+    table('APPID', '9', [['APPID', 'AcDbRegAppTableRecord', 2, 'ACAD', 70, 0]]);
+    e(0, 'TABLE', 2, 'DIMSTYLE', 5, 'A', 330, 0, 100, 'AcDbSymbolTable', 70, 0, 100, 'AcDbDimStyleTable', 0, 'ENDTAB');
+    table('BLOCK_RECORD', '1', [['BLOCK_RECORD', 'AcDbBlockTableRecord', '1F', 2, '*Model_Space', 340, 0], ['BLOCK_RECORD', 'AcDbBlockTableRecord', '1B', 2, '*Paper_Space', 340, 0]]);
+    e(0, 'ENDSEC', 0, 'SECTION', 2, 'BLOCKS');
+    for (const [own, name] of [['1F', '*Model_Space'], ['1B', '*Paper_Space']]) e(0, 'BLOCK', 5, H(), 330, own, 100, 'AcDbEntity', 8, 0, 100, 'AcDbBlockBegin', 2, name, 70, 0, 10, 0, 20, 0, 30, 0, 3, name, 1, '', 0, 'ENDBLK', 5, H(), 330, own, 100, 'AcDbEntity', 8, 0, 100, 'AcDbBlockEnd');
     e(0, 'ENDSEC', 0, 'SECTION', 2, 'ENTITIES');
-    const line = (a, b, layer) => e(0, 'LINE', 8, layer, 10, f(a[0]), 20, f(-a[1]), 30, 0, 11, f(b[0]), 21, f(-b[1]), 31, 0);
+    const ent = (type, cls, layer, ...rest) => e(0, type, 5, H(), 330, '1F', 100, 'AcDbEntity', 8, layer, 100, cls, ...rest);
+    const line = (a, b, layer) => ent('LINE', 'AcDbLine', layer, 10, f(a[0]), 20, f(-a[1]), 30, 0, 11, f(b[0]), 21, f(-b[1]), 31, 0);
     for (const p of prims) {
-      const layer = DXF_LAYERS[p.layer] != null ? p.layer : null;
-      if (!layer || p.layer === 'PHONG') continue;
+      const layer = DXF_LAYERS[p.layer]?.[0];   // nền, vùng bấm: không xuất
+      if (!layer) continue;
       if (p.t === 'line') line(p.a, p.b, layer);
+      else if (p.t === 'poly' && (!p.stroke || p.stroke === 'none' || p.stroke === 'transparent' || p.stroke === p.fill)) continue;   // mảng tô, nét đã có riêng
       else if (p.t === 'poly') p.pts.forEach((pt, k) => { if (k < p.pts.length - 1 || p.close) line(pt, p.pts[(k + 1) % p.pts.length], layer); });
-      else if (p.t === 'circle') e(0, 'CIRCLE', 8, layer, 10, f(p.c[0]), 20, f(-p.c[1]), 30, 0, 40, f(p.r));
+      else if (p.t === 'circle') ent('CIRCLE', 'AcDbCircle', layer, 10, f(p.c[0]), 20, f(-p.c[1]), 30, 0, 40, f(p.r));
       else if (p.t === 'arc') {
         const deg = v => v * 180 / Math.PI, lo = Math.min(p.a0, p.a1), hi = Math.max(p.a0, p.a1);
         const n360 = v => ((v % 360) + 360) % 360;
-        e(0, 'ARC', 8, layer, 10, f(p.c[0]), 20, f(-p.c[1]), 30, 0, 40, f(p.r), 50, f(n360(-deg(hi))), 51, f(n360(-deg(lo))));
-      } else if (p.t === 'text') e(0, 'TEXT', 8, layer, 10, f(p.p[0]), 20, f(-p.p[1]), 30, 0, 40, f(p.size), 1, dxfText(p.s), 50, f(-(p.rot || 0)), 72, p.anchor === 'start' ? 0 : p.anchor === 'end' ? 2 : 1, 73, 2, 11, f(p.p[0]), 21, f(-p.p[1]), 31, 0);
+        ent('ARC', 'AcDbCircle', layer, 10, f(p.c[0]), 20, f(-p.c[1]), 30, 0, 40, f(p.r), 100, 'AcDbArc', 50, f(n360(-deg(hi))), 51, f(n360(-deg(lo))));
+      } else if (p.t === 'text') ent('TEXT', 'AcDbText', layer, 10, f(p.p[0]), 20, f(-p.p[1]), 30, 0, 40, f(p.size), 1, dxfText(p.s), 50, f(-(p.rot || 0)), 72, p.anchor === 'start' ? 0 : p.anchor === 'end' ? 2 : 1, 11, f(p.p[0]), 21, f(-p.p[1]), 31, 0, 100, 'AcDbText', 73, 2);
     }
+    e(0, 'ENDSEC', 0, 'SECTION', 2, 'OBJECTS', 0, 'DICTIONARY', 5, 'C', 330, 0, 100, 'AcDbDictionary', 281, 1, 3, 'ACAD_GROUP', 350, 'D', 3, 'ACAD_PLOTSTYLENAME', 350, 'E', 0, 'DICTIONARY', 5, 'D', 330, 'C', 100, 'AcDbDictionary', 281, 1,
+      0, 'ACDBDICTIONARYWDFLT', 5, 'E', 330, 'C', 100, 'AcDbDictionary', 281, 1, 3, 'Normal', 350, 'F', 100, 'AcDbDictionaryWithDefault', 340, 'F', 0, 'ACDBPLACEHOLDER', 5, 'F', 330, 'E');
     e(0, 'ENDSEC', 0, 'EOF');
     return L.join('\r\n') + '\r\n';
   }
@@ -833,6 +1096,6 @@
   }
 
   return {uid, add, sub, mul, dot, len, unit, round, wordsToNumber, tokens, parseCommand, stepVector, segCount, segEnds, segLen, signedArea, area, perimeter,
-    normal, segInfo, wallQuad, setSegLength, centroid, pointInPoly, nearestSeg, simplifySketch, DEVICES, floorPrimitives, dimLine, bounds, toDxf, newPlan, rectRoom, samplePlan, COLOR, readable,
+    normal, segInfo, wallQuad, setSegLength, hatchLines, across, backSegs, withShared, placeStruct, structPoly, snapRoom, attachRoom, splitCut, splitRoom, auditFloor, STRUCT, structOnSeg, structPrims, clipOut, centroid, pointInPoly, nearestSeg, simplifySketch, DEVICES, floorPrimitives, dimLine, bounds, toDxf, newPlan, rectRoom, samplePlan, COLOR, readable,
     CEIL, sizeWH, sizeText, wrapText, scheduleRows, parseRoomDescription, roomFromDescription, elevFrame, elevPrimitives, parseDxf, rayDist, homography, applyH};
 });

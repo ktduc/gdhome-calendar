@@ -65,7 +65,7 @@ test('vẽ hiện trạng: dim tường ghi cửa, xuất DXF có lớp và ch�
   assert.ok(texts.includes('+400') && texts.some(s => s.startsWith('S = 11,52')), 'cao độ thiết bị, diện tích phòng');
   const dxf = C.toDxf(prims);
   assert.match(dxf, /^0\r\nSECTION/);
-  assert.match(dxf, /\r\nTUONG\r\n/);
+  assert.match(dxf, /\r\n-GD-TUONG\r\n/);
   assert.match(dxf, /P1 \\U\+2013 Ph\\U\+00F2ng ng\\U\+1EE7/);
   assert.ok(dxf.trim().endsWith('EOF'));
   assert.ok(C.bounds(prims).x1 > 8900);

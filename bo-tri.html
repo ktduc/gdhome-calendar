@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bố trí layout · GD HOME</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/shell.css">
+  <link rel="stylesheet" href="/tools.css">
+  <link rel="stylesheet" href="/bo-tri.css">
+  <script src="/shell.js" defer></script>
+  <script src="/ve-hien-trang-core.js" defer></script>
+  <script src="/bo-tri-core.js" defer></script>
+  <script src="/bo-tri.js" defer></script>
+</head>
+<body class="bt-body gd-layout-body">
+  <header class="app-header">
+    <div class="header-left">
+      <a class="app-logo" href="/bo-tri">
+        <img src="/gdhome-icon.png" class="header-logo-img" alt="GD HOME">
+        <span>Bố trí layout</span>
+      </a>
+      <details class="gd-tools-menu" data-shell-menu></details>
+    </div>
+    <div class="header-right">
+      <div class="shell-toolbar" id="bt-toolbar">
+        <span id="save-status" class="save-status is-inline is-saved" role="status">✓ Đã lưu</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="gd-app-layout">
+    <aside class="shell-sidebar sidebar-compact" aria-label="Phương án theo dự án">
+      <details class="sb-collapsible" open>
+        <summary class="sb-head">Dự án</summary>
+        <div class="sb-body"><select id="bt-project" aria-label="Chọn dự án"><option value="">- Chọn dự án -</option></select></div>
+      </details>
+      <details class="sb-collapsible" open>
+        <summary class="sb-head">Bản đo hiện trạng</summary>
+        <div class="sb-body bt-stack">
+          <select id="bt-site" aria-label="Chọn bản đo hiện trạng"></select>
+          <a class="btn btn-outline btn-sm" id="bt-site-edit" href="/ve-hien-trang">Mở bản đo</a>
+        </div>
+      </details>
+      <details class="sb-collapsible" open>
+        <summary class="sb-head">Phương án</summary>
+        <div class="sb-body">
+          <nav class="sb-nav bt-list" id="bt-list" aria-label="Phương án của dự án"></nav>
+          <button type="button" class="btn btn-outline btn-sm" id="bt-add">+ Phương án mới</button>
+        </div>
+      </details>
+    </aside>
+    <main class="gd-app-main bt-main">
+      <section class="bt-lib" id="bt-lib" aria-label="Thư viện đồ"></section>
+      <section class="bt-work" aria-label="Mặt bằng bố trí">
+        <div class="bt-bar">
+          <div class="bt-floors" id="bt-floors" role="tablist" aria-label="Tầng"></div>
+          <label><input type="checkbox" data-show="lead"> Tên đồ</label>
+          <label><input type="checkbox" data-show="sizes"> Cỡ đồ</label>
+          <label><input type="checkbox" data-show="dims"> Kích thước tường</label>
+          <span class="bt-gap"></span>
+          <button type="button" class="btn btn-outline btn-sm" data-act="fit">Vừa màn hình</button>
+          <button type="button" class="btn btn-outline btn-sm" data-act="info">Khung tên</button>
+          <button type="button" class="btn btn-outline btn-sm" data-act="png">Tải ảnh</button>
+          <button type="button" class="btn btn-outline btn-sm" data-act="dxf">DXF</button>
+          <button type="button" class="btn btn-primary btn-sm" data-act="pdf">In / PDF A3</button>
+        </div>
+        <div class="bt-stage" id="bt-stage">
+          <svg id="bt-svg" tabindex="0" aria-label="Mặt bằng"><g id="bt-world"><g id="bt-draw"></g><g id="bt-over"></g></g></svg>
+          <p class="bt-empty" id="bt-empty">Chọn dự án ở cột trái.</p>
+          <details class="bt-warn" id="bt-warn" hidden><summary id="bt-warn-sum"></summary><ul id="bt-warn-list"></ul></details>
+          <div class="bt-pop" id="bt-pop" hidden></div>
+          <p class="bt-hint" id="bt-hint"></p>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

@@ -4,7 +4,7 @@
   const $ = id => document.getElementById(id);
   const esc = v => Shell.escape(String(v ?? ''));
   const svg = $('vh-svg'), world = $('vh-world'), drawLayer = $('vh-draw'), over = $('vh-over'), pop = $('vh-pop');
-  const S = {id: '', plan: null, view: {x: 0, y: 0, k: 0.12}, mode: 'plan', tool: 'select', lock: true, sel: null, draft: null, devType: 'o_cam',
+  const S = {id: '', plan: null, view: {x: 0, y: 0, k: 0.12}, mode: 'plan', tool: 'select', lock: true, sel: null, draft: null, devType: 'o_cam', structType: 'col', structSize: null,
     ceilType: 'downlight', ceilSize: 90, ceilLevel: 2700, ceilLed: false, lenMode: 'square', multi: false, multiSel: [], boxDraft: null,
     hist: [], fut: [], dirty: false, saveTimer: 0, projects: [], cursor: null, dimDraft: null, arrowDraft: null, pendingPhoto: null, elev: null, bgBar: false, bgPts: null, popHide: false};
   const assetUrls = new Map();
@@ -297,10 +297,21 @@
     const er = S.elev && roomById(S.elev.roomId);
     $('vh-elev-bar').hidden = !er;
     if (er) $('vh-elev-title').textContent = 'Mặt đứng · ' + er.name + ' · đoạn ' + (S.elev.i + 1) + '/' + C.segCount(er);
+    renderTotal();
     renderBg();
     document.querySelector('[data-act=undo]').disabled = !S.hist.length && !S.draft?.pts.length;
     document.querySelector('[data-act=redo]').disabled = !S.fut.length;
     renderOverlay(); applyView(); renderPop();
+  }
+  // Cả căn: tổng diện tích, phủ bì, chỗ cần đo lại
+  function renderTotal() {
+    const box = $('vh-total'), rooms = floor().rooms;
+    box.hidden = !!S.elev || !rooms.length;
+    if (box.hidden) return;
+    const a = C.auditFloor(S.plan, floor());
+    $('vh-total-sum').textContent = 'Cả tầng ' + (a.area / 1e6).toFixed(1).replace('.', ',') + ' m² · phủ bì ' + fmt(a.w) + ' × ' + fmt(a.h) + (a.warn.length ? ' · ⚠ ' + a.warn.length : '');
+    box.classList.toggle('is-warn', a.warn.length > 0);
+    $('vh-total-list').innerHTML = (a.warn.length ? a.warn : ['Các phòng khớp nhau.']).map(t => '<li>' + esc(t) + '</li>').join('');
   }
   function renderOverlay() {
     const out = [], k = S.view.k, px = v => v / k;
@@ -322,7 +333,7 @@
         const dev = room.devices.find(o => o.id === sel.id);
         if (dev) { const [a, b] = C.segEnds(room, dev.seg), d = C.unit(C.sub(b, a)); out.push({t: 'circle', c: C.add(a, C.mul(d, dev.at)), r: px(16), stroke: '#2563eb', w: 2.5}); }
       }
-      if (sel.kind === 'col') { const col = floor().columns.find(c => c.id === sel.id); if (col) out.push({t: 'circle', c: [col.x, col.y], r: Math.max(col.w, col.h) * .75, stroke: '#2563eb', w: 2, dash: '5 4'}); }
+      if (sel.kind === 'col') { const col = floor().columns.find(c => c.id === sel.id); if (col) out.push({t: 'poly', pts: C.structPoly(col, px(5)), close: true, fill: 'none', stroke: '#2563eb', w: 2, dash: '5 4'}); }
       if (sel.kind === 'ci') { const it = (floor().ceilItems || []).find(c => c.id === sel.id); if (it) { const [w, h] = C.sizeWH(it.size ?? C.CEIL[it.type]?.def); out.push({t: 'circle', c: [it.x, it.y], r: Math.max(w, h) / 2 + px(8), stroke: '#2563eb', w: 2, dash: '5 4'}); } }
       if (sel.kind === 'cl') { const cl = (floor().ceilLines || []).find(c => c.id === sel.id); if (cl) out.push({t: 'poly', pts: cl.pts, close: !!cl.closed, fill: 'none', stroke: '#2563eb', w: 3, dash: '8 5'}); }
       if (sel.kind === 'note') { const nt = notesList().find(n => n.id === sel.id); if (nt) out.push({t: 'circle', c: [nt.x, nt.y], r: px(8), stroke: '#2563eb', w: 2.5, fill: '#fff'}); }
@@ -334,7 +345,7 @@
     }
     for (const m of S.multiSel) {
       if (m.kind === 'room') { const r = roomById(m.id); if (r) out.push({t: 'poly', pts: r.pts, close: r.closed, fill: 'rgba(37,99,235,.10)', stroke: '#2563eb', w: 2.5, dash: '8 5'}); }
-      else if (m.kind === 'col') { const c = floor().columns.find(x => x.id === m.id); if (c) out.push({t: 'circle', c: [c.x, c.y], r: Math.max(c.w, c.h) * .75, stroke: '#2563eb', w: 2.5, dash: '5 4'}); }
+      else if (m.kind === 'col') { const c = floor().columns.find(x => x.id === m.id); if (c) out.push({t: 'poly', pts: C.structPoly(c, px(5)), close: true, fill: 'none', stroke: '#2563eb', w: 2.5, dash: '5 4'}); }
       else if (m.kind === 'ci') { const it = (floor().ceilItems || []).find(x => x.id === m.id); if (it) { const [w, h] = C.sizeWH(it.size ?? C.CEIL[it.type]?.def); out.push({t: 'circle', c: [it.x, it.y], r: Math.max(w, h) / 2 + px(8), stroke: '#2563eb', w: 2.5, dash: '5 4'}); } }
       else if (m.kind === 'cl') { const cl = (floor().ceilLines || []).find(x => x.id === m.id); if (cl) out.push({t: 'poly', pts: cl.pts, close: !!cl.closed, fill: 'none', stroke: '#2563eb', w: 3, dash: '6 4'}); }
       else if (m.kind === 'note') { const nt = notesList().find(x => x.id === m.id); if (nt) out.push({t: 'circle', c: [nt.x, nt.y], r: px(9), stroke: '#2563eb', w: 2.5, fill: 'rgba(37,99,235,.15)'}); }
@@ -387,7 +398,7 @@
     draw: 'Chạm đặt điểm đầu rồi gõ / đọc số (dọc 3500, ngang 1200 cửa sổ…) hoặc chạm điểm tiếp · phím mũi tên khoá hướng · Enter trống = khép kín · Esc = kết thúc · hoặc kéo 1 nét phác quanh phòng',
     'ceil-line': 'Chạm đặt các điểm đường giật cấp / hắt LED · gõ số kích thước · Enter trống = khép kín · Esc = kết thúc nét hở',
     device: 'Chọn loại thiết bị rồi chạm bản vẽ để đặt',
-    column: 'Chạm chỗ đặt cột vuông 200 (gần tường thì tự ăn vào tường)',
+    column: 'Chọn loại, cỡ rồi chạm bản vẽ để đặt · gần tường / góc thì tự áp vào tường',
     dim: 'Chạm điểm đầu, điểm cuối (tự bắt góc tường) rồi chạm chỗ đặt đường kích thước',
     note: 'Chạm lên bản vẽ để đặt khung ghi chú nhiều dòng',
     arrow: 'Bấm lần lượt điểm đầu mũi tên → điểm gập → điểm chân rồi nhập chữ',
@@ -401,6 +412,7 @@
     $('vh-ceil').classList.toggle('is-on', S.mode === 'ceil');
     $('vh-tool-ceilline').hidden = !ceil;
     $('vh-devices').hidden = ceil || S.tool !== 'device';
+    $('vh-structs').hidden = !!S.elev || S.tool !== 'column';
     $('vh-ceil-devices').hidden = !ceil;
     renderCeilSub();
   }
@@ -432,6 +444,7 @@
     svg.classList.toggle('is-draw', tool === 'draw' || tool === 'ceil-line');
     svg.classList.toggle('is-place', ['device', 'column', 'dim', 'note', 'arrow', 'photo', 'bg-scale', 'bg-move'].includes(tool));
     $('vh-devices').hidden = ceilUI() || tool !== 'device';
+    $('vh-structs').hidden = !!S.elev || tool !== 'column';
     $('vh-ceil-devices').hidden = !ceilUI();
     renderCeilSub();
     $('vh-draw-btns').hidden = tool !== 'draw' && tool !== 'ceil-line';
@@ -440,6 +453,17 @@
     if (tool !== 'select') { S.sel = null; S.multi = false; S.multiSel = []; $('vh-multi')?.classList.remove('is-on'); }
     renderPop(); renderOverlay();   // về Chọn sau khi đặt: hiện bảng thuộc tính của đối tượng vừa đặt
   }
+  function renderStructs() {
+    const cur = C.STRUCT[S.structType], [w, h] = S.structSize ||= [cur.w, cur.h];
+    $('vh-structs').innerHTML = Object.entries(C.STRUCT).map(([k, d]) => `<button type="button" data-struct="${k}" class="${k === S.structType ? 'is-on' : ''}">${esc(d.label)}</button>`).join('') +
+      '<span class="vh-sep"></span>' + cur.sizes.map(([a, b]) => `<button type="button" data-ssize="${a}x${b}" class="${a === w && b === h ? 'is-on' : ''}">${a}×${b}</button>`).join('');
+  }
+  $('vh-structs').addEventListener('click', e => {
+    const k = e.target.closest('[data-struct]')?.dataset.struct, z = e.target.closest('[data-ssize]')?.dataset.ssize;
+    if (k) { S.structType = k; S.structSize = null; } else if (z) S.structSize = z.split('x').map(Number); else return;
+    renderStructs();
+  });
+  renderStructs();
   $('vh-devices').innerHTML = Object.entries(C.DEVICES).map(([k, d]) => `<button type="button" data-dev="${k}">${esc(d.label)}</button>`).join('');
   $('vh-devices').addEventListener('click', e => {
     const b = e.target.closest('[data-dev]');
@@ -470,16 +494,18 @@
   });
 
   // ================= Vẽ chu vi =================
+  const outerPts = () => floor().rooms.flatMap(r => Array.from({length: C.segCount(r)}, (_, i) => C.wallQuad(S.plan, r, i).slice(2)).flat());
   function snapPt(p, exceptDraft) {
     const tol = 12 / S.view.k;
     for (const room of floor().rooms) for (const q of room.pts) if (C.len(C.sub(q, p)) < tol) return q.slice();
+    for (const q of outerPts()) if (C.len(C.sub(q, p)) < tol) return q.slice();   // góc ngoài tường = góc trong của phòng kề
     if (!exceptDraft && S.draft?.pts.length > 2 && C.len(C.sub(S.draft.pts[0], p)) < tol) return S.draft.pts[0].slice();
     const s = S.plan.snap || 10;
     return [C.round(p[0], s), C.round(p[1], s)];
   }
   // gióng: trục x / y của p trùng (trong 12px) với điểm đã pick hoặc góc phòng có sẵn -> bắt theo, ghi đường gióng để vẽ
   function track(p, axes) {
-    const d = S.draft, tol = 12 / S.view.k, cands = [...d.pts.slice(0, -1), ...floor().rooms.flatMap(r => r.pts)], out = p.slice();
+    const d = S.draft, tol = 12 / S.view.k, cands = [...d.pts.slice(0, -1), ...floor().rooms.flatMap(r => r.pts), ...outerPts()], out = p.slice();
     d.guides = [];
     for (const k of axes) {
       let best = null;
@@ -906,9 +932,10 @@
       const op = room.openings.find(o => o.id === d.hit.b);
       op.at = Math.max(0, Math.min(fr.L - op.w, C.round(base.at + du, s))); op.full = false;
     } else if (d.hit.kind === 'room' && room) room.pts = base.pts.map(p => [C.round(p[0] + delta[0], s), C.round(p[1] + delta[1], s)].map((v, k) => v - C.round(base.pts[0][k], s) + base.pts[0][k]));
+    if (!fr && d.hit.kind === 'room' && room) { const v = C.snapRoom(S.plan, floor(), room, Math.min(400, 14 / S.view.k)); room.pts = room.pts.map(p => C.add(p, v)); }   // dính vào phòng bên, chung 1 bức tường
     else if (d.hit.kind === 'seg' && room) {   // kéo tường: dời song song (co / giãn phòng)
       const i = Number(d.hit.b), n = C.normal({...base, pts: base.pts}, i), dn = C.round(C.dot(delta, n), s), j = (i + 1) % base.pts.length;
-      room.pts = base.pts.map((p, k) => k === i || k === j ? C.add(p, C.mul(n, dn)) : p);
+      C.withShared(S.plan, floor(), room, () => { room.pts = base.pts.map((p, k) => k === i || k === j ? C.add(p, C.mul(n, dn)) : p); });
     } else if (d.hit.kind === 'vtx' && room) {
       const j = Number(d.hit.b);
       room.pts = base.pts.map((p, k) => k === j ? snapPt(C.add(p, delta), true) : p);
@@ -920,7 +947,8 @@
       if (near) { dev.seg = near.seg; dev.at = C.round(near.at, s); }
     } else if (d.hit.kind === 'col') {
       const col = floor().columns.find(c => c.id === d.hit.a);
-      col.x = C.round(base.x + delta[0], s); col.y = C.round(base.y + delta[1], s);
+      const q = [C.round(base.x + delta[0], s), C.round(base.y + delta[1], s)];
+      Object.assign(col, SNAP_IN.includes(col.kind) ? C.placeStruct(S.plan, floor(), q, {...col, rot: col.rot || 0}, Math.min(200, 12 / S.view.k) - Math.max(col.w, col.h) / 2) : {x: q[0], y: q[1]});
     } else if (d.hit.kind === 'ci') {
       const it = (floor().ceilItems || []).find(c => c.id === d.hit.a);
       if (it) { it.x = C.round(base.x + delta[0], s); it.y = C.round(base.y + delta[1], s); }
@@ -1163,15 +1191,32 @@
       S.sel = {kind: 'ar', id};
     });
   }
+  const SNAP_IN = ['box', 'stair', 'stairU', 'stairL', 'lift'];
   function addColumn(w) {
-    const s = S.plan.snap || 10, size = 200, id = C.uid();
-    let c = [C.round(w[0], s), C.round(w[1], s)];
-    const near = C.nearestSeg(floor(), w, (room, i) => C.segInfo(S.plan, room, i).k !== 'open');
-    if (near && near.dist < 300) {   // cột sát tường: ăn vào tường, mặt ngoài cột trùng mặt ngoài tường
-      const [a, b] = C.segEnds(near.room, near.seg), d = C.unit(C.sub(b, a)), n = C.normal(near.room, near.seg), t = C.segInfo(S.plan, near.room, near.seg).t;
-      c = C.add(C.add(a, C.mul(d, C.round(near.at, s))), C.mul(n, t - size / 2));
-    }
-    commit(() => { floor().columns.push({id, x: c[0], y: c[1], w: size, h: size}); S.sel = {kind: 'col', id}; });
+    const s = S.plan.snap || 10, id = C.uid(), spec = C.STRUCT[S.structType], [cw, ch] = S.structSize || [spec.w, spec.h];
+    const col = C.placeStruct(S.plan, floor(), [C.round(w[0], s), C.round(w[1], s)], {id, kind: S.structType, w: cw, h: ch, ...(spec.z ? {z: spec.z} : {})});
+    commit(() => { floor().columns.push(col); S.sel = {kind: 'col', id}; });
+  }
+  // Phòng kề: dựng phòng mới ngay sau lưng đoạn tường, chung 1 bức tường
+  async function attachRoom() {
+    const {room: rid, i} = S.sel, room = roomById(rid), L = Math.round(C.segLen(room, i));
+    const v = await Shell.ask({title: 'Thêm phòng kề', message: 'Gõ rộng × sâu lòng phòng mới (mm). Lệch so với đầu đoạn tường thì thêm số thứ 3.\nVD: 2400 x 1800 hoặc 2400 x 1800 x 600', input: {value: L + ' x 3000'}});
+    if (v == null) return;
+    const [w, h, off = 0] = (String(v).match(/-?\d+/g) || []).map(Number);
+    if (!(w >= 300 && h >= 300 && w <= 50000 && h <= 50000)) return Shell.toast('Cần 2 số rộng và sâu, tính bằng mm.');
+    const add = C.attachRoom(S.plan, floor(), room, i, {w, h, off}, 'P' + (floor().rooms.length + 1));
+    commit(() => { floor().rooms.push(add); S.sel = {kind: 'room', room: add.id}; });
+    fit();
+  }
+  // Xây vách chia phòng: vuông góc đoạn đang chọn
+  async function splitRoom() {
+    const {room: rid, i} = S.sel, room = roomById(rid), L = C.segLen(room, i), t0 = S.plan.partition || 100;
+    const v = await Shell.ask({title: 'Chia phòng bằng vách', message: 'Vách vuông góc với đoạn đang chọn (dài ' + fmt(L) + '). Gõ khoảng cách từ đầu đoạn tới vách × bề dày vách.', input: {value: C.round((L - t0) / 2, 10) + ' x ' + t0}});
+    if (v == null) return;
+    const [at, t = t0] = (String(v).match(/\d+/g) || []).map(Number);
+    const two = at > 0 && t > 0 && C.splitRoom(room, i, at, t, 'P' + (floor().rooms.length + 1));
+    if (!two) return Shell.toast('Không chia được ở vị trí này: vách phải nằm trong đoạn tường và chạm một mặt tường đối diện.');
+    commit(() => { floor().rooms.splice(floor().rooms.indexOf(room), 1, ...two); S.sel = {kind: 'room', room: two[1].id}; });
   }
   function addOpening(type) {
     const room = roomById(S.sel.room), i = S.sel.i, L = C.segLen(room, i);
@@ -1221,6 +1266,7 @@
         (info.k !== 'open' ? num('Dày', 'thick', info.t) : '') +
         '<div class="vh-btns vh-kinds">' + kb('wall', 'Tường') + kb('partition', 'Vách') + kb('open', 'Lối đi') +
         '<button type="button" data-pop="door">+ Cửa</button><button type="button" data-pop="window">+ Cửa sổ</button><button type="button" data-pop="open">+ Ô mở</button></div>' +
+        '<div class="vh-btns"><button type="button" data-pop="attach">+ Phòng kề</button>' + (room.closed ? '<button type="button" data-pop="split">Chia phòng</button>' : '') + '</div>' +
         '<div class="vh-btns"><button type="button" data-pop="elev">▥ Mặt đứng</button><button type="button" data-pop="room">Cả phòng</button></div>';
     } else if (sel.kind === 'op' && room) {
       const op = room.openings.find(o => o.id === sel.id);
@@ -1266,9 +1312,12 @@
     } else if (sel.kind === 'col') {
       const col = floor().columns.find(c => c.id === sel.id);
       if (!col) { S.sel = null; pop.hidden = true; return; }
-      html = head('Cột') + num('Rộng', 'colw', col.w) + num('Sâu', 'colh', col.h) + num('Xoay (độ)', 'colr', col.rot || 0) +
-        `<label class="vh-check"><input type="checkbox" data-f="colround" ${col.round ? 'checked' : ''}> Cột tròn</label>` +
-        '<div class="vh-btns"><button type="button" class="vh-danger" data-pop="del"><i data-lucide="trash-2"></i> Xoá</button></div>';
+      const k = col.kind || 'col', stair = k.startsWith('stair');
+      html = head(C.STRUCT[k].label) + `<label>Loại<select data-f="colkind">${Object.entries(C.STRUCT).map(([x, d]) => `<option value="${x}">${esc(d.label)}</option>`).join('')}</select></label>` +
+        num(k === 'beam' || k === 'wall' ? 'Dài' : 'Rộng', 'colw', col.w) + num(k === 'beam' || k === 'wall' ? 'Dày' : stair ? 'Dài' : 'Sâu', 'colh', col.h) + num('Xoay (độ)', 'colr', col.rot || 0) +
+        (k === 'beam' ? num('Cao đáy dầm', 'colz', col.z || 0) : '') + (k === 'stair' ? num('Số bậc', 'coln', col.n || Math.round(col.h / 250)) : '') +
+        (k === 'col' ? `<label class="vh-check"><input type="checkbox" data-f="colround" ${col.round ? 'checked' : ''}> Cột tròn</label>` : '') +
+        '<div class="vh-btns">' + (stair && k !== 'stair' ? '<button type="button" data-pop="colmir">⇆ Lật chiều lên</button>' : '') + '<button type="button" class="vh-danger" data-pop="del"><i data-lucide="trash-2"></i> Xoá</button></div>';
     } else if (sel.kind === 'pi') {
       const im = (floor().pimgs || []).find(p => p.id === sel.id);
       if (!im) { S.sel = null; pop.hidden = true; return; }
@@ -1302,6 +1351,7 @@
     pop.innerHTML = html;
     if (sel.kind === 'seg') pop.querySelector('[data-f=lenmode]').value = S.lenMode || 'square';
     if (sel.kind === 'op') { const op = room.openings.find(o => o.id === sel.id); pop.querySelector('[data-f=optype]').value = op.type; const lv = pop.querySelector('[data-f=leaves]'); if (lv) lv.value = op.leaves === 2 ? '2' : '1'; }
+    if (sel.kind === 'col') pop.querySelector('[data-f=colkind]').value = floor().columns.find(c => c.id === sel.id).kind || 'col';
     if (sel.kind === 'dev') pop.querySelector('[data-f=devtype]').value = room.devices.find(o => o.id === sel.id).type;
     if (sel.kind === 'ci') { const it = (floor().ceilItems || []).find(c => c.id === sel.id); pop.querySelector('[data-f=citype]').value = it.type; pop.querySelector('[data-f=cisize]').value = String(it.size ?? C.CEIL[it.type]?.def); }
     if (sel.kind === 'note') { const nt = notesList().find(n => n.id === sel.id); pop.querySelector('[data-f=nlist]').value = nt.list || 'none'; }
@@ -1328,8 +1378,8 @@
     const nt = notesList().find(n => n.id === sel?.id), ar = arrowsList().find(a => a.id === sel?.id);
     commit(() => {
       switch (f) {
-        case 'len': if (v > 0 && v <= 200000) C.setSegLength(room, sel.i, v, S.lenMode || 'square'); break;
-        case 'thick': if (v > 0) { room.segs[sel.i] = {...room.segs[sel.i], t: v}; } break;
+        case 'len': if (v > 0 && v <= 200000) C.withShared(S.plan, floor(), room, () => C.setSegLength(room, sel.i, v, S.lenMode || 'square')); break;
+        case 'thick': if (v > 0) C.withShared(S.plan, floor(), room, () => { room.segs[sel.i] = {...room.segs[sel.i], t: v}; }, sel.i); break;
         case 'segk': room.segs[sel.i] = {...room.segs[sel.i], k: raw}; break;
         case 'opw': if (v > 0) { op.w = Math.min(v, C.segLen(room, op.seg)); op.full = false; op.at = Math.min(op.at, C.segLen(room, op.seg) - op.w); } break;
         case 'opat': op.at = Math.max(0, Math.min(C.segLen(room, op.seg) - op.w, v)); op.full = false; break;
@@ -1350,6 +1400,9 @@
         case 'colw': if (v > 0) col.w = v; break;
         case 'colh': if (v > 0) col.h = v; break;
         case 'colr': col.rot = v || 0; break;
+        case 'colkind': if (C.STRUCT[raw]) { const d = C.STRUCT[raw]; Object.assign(col, {kind: raw, w: d.w, h: d.h, z: d.z, n: undefined}); } break;
+        case 'colz': col.z = v > 0 ? Math.round(v) : 0; break;
+        case 'coln': if (v >= 2 && v <= 40) col.n = Math.round(v); break;
         case 'colround': col.round = raw; break;
         case 'citype': if (ci) { ci.type = raw; ci.size = C.CEIL[raw]?.def; } break;
         case 'cisize': if (ci) ci.size = /^\d+$/.test(String(raw)) ? Number(raw) : raw; break;
@@ -1391,6 +1444,9 @@
     else if (act === 'room') { S.sel = {kind: 'room', room: sel.room}; renderAll(); }
     else if (act.startsWith('segk:')) commit(() => { room.segs[sel.i] = {...room.segs[sel.i], k: act.slice(5)}; });
     else if (act === 'segPrev' || act === 'segNext') { const n = C.segCount(room); S.sel = {...sel, i: (sel.i + (act === 'segNext' ? 1 : n - 1)) % n}; renderAll(); }
+    else if (act === 'attach') attachRoom();
+    else if (act === 'split') splitRoom();
+    else if (act === 'colmir') commit(() => { const col = floor().columns.find(c => c.id === sel.id); col.mir = !col.mir; });
     else if (act === 'elev') openElev(sel.room, sel.i);
     else if (act === 'flip') commit(() => { const op = room.openings.find(o => o.id === sel.id), k = ['l:in', 'r:in', 'r:out', 'l:out'], n = k[(k.indexOf((op.hinge || 'l') + ':' + (op.swing || 'in')) + 1) % 4].split(':'); op.hinge = n[0]; op.swing = n[1]; });
     else if (act === 'devflip') commit(() => { const dev = room.devices.find(o => o.id === sel.id); dev.flip = !dev.flip; });
@@ -1717,7 +1773,7 @@
     const f = $('vh-settings-form').elements, p = S.plan;
     for (const k of ['name', 'address', 'surveyor', 'wall', 'partition', 'snap', 'font']) f[k].value = p[k] ?? '';
     f.projectId.value = p.projectId || '';
-    for (const k of ['showDims', 'devDims', 'grid']) f[k].checked = p[k] !== false;
+    for (const k of ['showDims', 'devDims', 'overall', 'grid']) f[k].checked = p[k] !== false;
     $('vh-settings').returnValue = '';
     $('vh-settings').showModal();
   }
@@ -1729,7 +1785,7 @@
       p.name = f.name.value.trim().slice(0, 120) || p.name;
       p.address = f.address.value.trim(); p.surveyor = f.surveyor.value.trim(); p.projectId = f.projectId.value;
       for (const k of ['wall', 'partition', 'snap', 'font']) { const v = Number(f[k].value); if (v > 0) p[k] = v; }
-      for (const k of ['showDims', 'devDims', 'grid']) p[k] = f[k].checked;
+      for (const k of ['showDims', 'devDims', 'overall', 'grid']) p[k] = f[k].checked;
     });
   });
 
@@ -1746,6 +1802,12 @@
     else if (act === 'fit') fit();
     else if (act === 'lock') { S.lock = !S.lock; $('vh-lock').classList.toggle('is-on', S.lock); }
     else if (act === 'settings') openSettings();
+    else if (act === 'layout') {
+      if (!S.plan.projectId) { Shell.toast('Chọn dự án cho bản đo trước.'); return openSettings(); }
+      await save();
+      if (S.dirty) return;   // chưa lên server thì trang kia không đọc được (save đã báo lỗi)
+      location.href = '/bo-tri?project=' + encodeURIComponent(S.plan.projectId) + '&hien-trang=' + encodeURIComponent(S.id);
+    }
     else if (act === 'dxf') exportDxf();
     else if (act === 'png') exportPng();
     else if (act === 'export') openExport();

@@ -2498,19 +2498,19 @@ cases['home-nhom'] = async page => {
 };
 cases['home'] = async page => {
   // Trang chủ: 4 nhóm công cụ đúng thứ tự, menu cùng nhóm + Thư viện vật liệu, logo về trang chủ, ảnh bìa, đổi nền; /du-lieu là trang riêng; gộp dự án
-  const order = ['/thong-ke','/du-an','/','/mau-tra-loi','/ve-hien-trang','/bang-trang','/ban-ve-tu','/so-sanh','/chot-ma','/giao-viec','/nhan-su','/tool-nho'];   // Thư viện vật liệu (/du-lieu): mở từ Chốt mã hoặc menu, không có ô ở trang chủ
+  const order = ['/thong-ke','/du-an','/','/mau-tra-loi','/ve-hien-trang','/bo-tri','/bang-trang','/ban-ve-tu','/so-sanh','/chot-ma','/giao-viec','/nhan-su','/tool-nho'];   // Thư viện vật liệu (/du-lieu): mở từ Chốt mã hoặc menu, không có ô ở trang chủ
   for (const width of [1280,1440,1920,2560]) {
     await page.setViewportSize({width,height:900});
     await page.goto('/tools',{waitUntil:'domcontentloaded'});
     await page.locator('.home-tile').first().waitFor();
-    assert.deepEqual(await page.$$eval('.home-row', rows => rows.map(r => r.querySelectorAll('.home-tile').length)),[4,4,2,2]);
+    assert.deepEqual(await page.$$eval('.home-row', rows => rows.map(r => r.querySelectorAll('.home-tile').length)),[4,4,1,2,2]);
     assert.deepEqual(await page.$$eval('.home-group-name', list => list.map(x => x.value)),['Dự án','Thiết kế','Thi công','Dữ liệu chung']);
     assert.deepEqual(await page.$$eval('.home-tile', a => a.map(x => x.getAttribute('href'))),order);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),'Không tràn ngang ở ' + width);
   }
   assert.equal(await page.locator('#projects').count(),0,'Bỏ danh sách Dự án của tôi');
   await page.locator('.gd-tools-menu summary').click();
-  assert.deepEqual(await page.$$eval('.gd-menu-group a', a => a.map(x => x.getAttribute('href'))),order.toSpliced(10,0,'/du-lieu'));
+  assert.deepEqual(await page.$$eval('.gd-menu-group a', a => a.map(x => x.getAttribute('href'))),order.toSpliced(11,0,'/du-lieu'));
   await page.keyboard.press('Escape');
   // Ảnh bìa (chế độ không đăng nhập = 1 tài khoản, được sửa)
   await page.locator('.home-cover-actions:not([hidden])').waitFor();
@@ -2524,7 +2524,7 @@ cases['home'] = async page => {
   assert.equal(await page.locator('[data-tone-pick=sage]').getAttribute('aria-pressed'),'true','Tone nhớ trên máy');
   await page.locator('.gd-tools-menu summary').click();
   assert.match(await page.locator('.gd-tools-menu nav').evaluate(n => getComputedStyle(n).boxShadow),/\d{3,}px/,'Menu mở làm tối nền');
-  assert.equal(await page.locator('.gd-tools-menu nav svg').count(),15,'Icon đơn sắc SVG');
+  assert.equal(await page.locator('.gd-tools-menu nav svg').count(),16,'Icon đơn sắc SVG');
   await page.keyboard.press('Escape');
   // Logo ở trang khác về trang chủ
   await page.goto('/thong-ke',{waitUntil:'domcontentloaded'});
@@ -3147,7 +3147,7 @@ const hardToRead = page => page.evaluate(() => {
   }
   return [...bad.values()].sort();
 });
-const LOOK_PAGES = ['/tools', '/thong-ke', '/mau-tra-loi', '/', '/chot-ma', '/du-an', '/giao-viec', '/so-sanh', '/du-lieu', '/ve-hien-trang', '/bang-trang', '/nhan-su', '/tool-nho', '/ban-ve-tu'];
+const LOOK_PAGES = ['/tools', '/thong-ke', '/mau-tra-loi', '/', '/chot-ma', '/du-an', '/giao-viec', '/so-sanh', '/du-lieu', '/ve-hien-trang', '/bang-trang', '/nhan-su', '/tool-nho', '/ban-ve-tu', '/bo-tri'];
 
 cases['mau-toi'] = async (first, {browser}) => {
   // Mọi trang nội bộ, chế độ đêm và ban ngày: chữ phải đọc được trên nền thật của nó (cùng bộ màu với mục KTD)
@@ -3276,7 +3276,7 @@ cases['ve-hien-trang'] = async (page,{browser}) => {
   const [dl] = await Promise.all([page.waitForEvent('download'),page.evaluate(() => GDPlanPage.exportDxf())]);
   assert.match(dl.suggestedFilename(),/Tầng 1.dxf$/);
   const dxf = await page.evaluate(() => GDPlanCore.toDxf(GDPlanCore.floorPrimitives(GDPlanPage.state.plan,GDPlanPage.state.plan.floors[0])));
-  assert.match(dxf,/AC1009/); assert.match(dxf,/\r\nTUONG\r\n/);
+  assert.match(dxf,/AC1015/); assert.match(dxf,/\r\n-GD-TUONG\r\n/);
   // Kéo 1 nét phác quanh phòng -> phòng vuông
   await page.locator('[data-tool=draw]').click();
   const r = await page.locator('#vh-svg').boundingBox(), ox = r.x + 60, oy = r.y + r.height - 200;
@@ -7568,6 +7568,95 @@ async function main() {
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });
 
+cases['vh-ca-can'] = async (page) => {
+  // Đo cả căn: phòng kề chung tường, chia phòng, cột / thang áp tường, tường chung đi theo, tổng diện tích + cảnh báo
+  const shots = process.env.GD8_SHOTS, shot = name => shots && page.screenshot({path:path.join(shots,name)});
+  const ask = async v => { await page.locator('.shell-ask input, dialog[open] input').first().fill(v); await page.keyboard.press('Enter'); await page.waitForTimeout(150); };
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto('/ve-hien-trang',{waitUntil:'domcontentloaded'});
+  await page.locator('[data-home=new]').click();
+  await page.fill('#vh-new [name=name]','Căn hộ mẫu');
+  await page.locator('#vh-new .btn-primary').click();
+  await page.locator('.vh-tools [data-act=quick-room]').click();
+  const state = () => page.evaluate(() => { const S = GDPlanPage.state, f = S.plan.floors[S.plan.active]; return JSON.parse(JSON.stringify({rooms:f.rooms, cols:f.columns, sel:S.sel})); });
+  const pick = (room,i) => page.evaluate(([room,i]) => { const S = GDPlanPage.state; S.sel = {kind:'seg', room, i}; GDPlanPage.renderAll(); },[room,i]);
+  let s = await state(); const a = s.rooms[0].id;
+  await pick(a,1); await page.locator('[data-pop=attach]').click(); await ask('4000 x 5000');
+  s = await state(); assert.equal(s.rooms.length,2);
+  const x0 = Math.max(...s.rooms[0].pts.map(p => p[0]));
+  assert.equal(Math.min(...s.rooms[1].pts.map(p => p[0])) - x0,140,'phòng kề cách đúng 1 bức tường');
+  await pick(s.rooms[1].id,1); await page.locator('[data-pop=split]').click(); await ask('2000 x 100');
+  s = await state(); assert.equal(s.rooms.length,3,'chia thành 2 phòng');
+  await pick(a,0); await page.locator('#vh-pop [data-f=len]').fill('3600'); await page.keyboard.press('Enter');
+  s = await state();
+  assert.equal(Math.min(...s.rooms[1].pts.map(p => p[0])) - Math.max(...s.rooms[0].pts.map(p => p[0])),140,'sửa dài phòng này, tường chung đi theo');
+  await page.locator('[data-tool=column]').click(); await page.locator('[data-struct=stairU]').click();
+  await page.evaluate(() => GDPlanPage.fit());
+  const pt = async p => page.evaluate(p => { const v = GDPlanPage.state.view, r = document.getElementById('vh-svg').getBoundingClientRect(); return [p[0]*v.k+v.x+r.left,p[1]*v.k+v.y+r.top]; },p);
+  const r0 = s.rooms[0].pts, c = await pt([r0[0][0]+1050,r0[0][1]+1550]);
+  await page.mouse.click(...c);
+  s = await state(); assert.equal(s.cols[0].kind,'stairU');
+  assert.deepEqual([s.cols[0].x - r0[0][0],s.cols[0].y - r0[0][1]],[950,1450],'thang tự áp vào góc phòng');
+  await page.locator('[data-tool=column]').click(); await page.locator('[data-struct=col]').click();
+  await page.mouse.click(...await pt([s.rooms[1].pts[1][0]-80,s.rooms[1].pts[1][1]+80]));
+  await page.locator('[data-tool=select]').click();
+  assert.match(await page.locator('#vh-total-sum').textContent(),/Cả tầng \d+,\d m² · phủ bì \d+ × \d+$/,'không cảnh báo');
+  await shot('vh-ca-can.png');
+};
+cases['bo-tri'] = async (page,{browser}) => {
+  // Bố trí layout: dự án giả + bản đo mẫu -> tạo phương án, kéo đồ vào, tự áp tường, soát vướng, hoàn tác, lưu, in A3, 5 bề rộng
+  const shots = process.env.GD8_SHOTS, shot = name => shots && page.screenshot({path:path.join(shots,name)});
+  const plan = require('../tests/can-ho-mau.js')(require('../ve-hien-trang-core.js'));
+  let doc = {plans:[],updatedAt:0};
+  await page.route('**/api/projects',r => r.fulfill({json:{projects:[{id:'pw-bt',name:'Căn hộ mẫu'}]}}));
+  await page.route('**/api/site-plans',r => r.fulfill({json:{plans:[{id:'site-mau',name:'Đo căn hộ mẫu',projectId:'pw-bt',rooms:6,updatedAt:1}]}}));
+  await page.route('**/api/site-plans/site-mau',r => r.fulfill({json:{data:plan,updatedAt:1}}));
+  await page.route('**/api/cabinet-plans/pw-bt',r => r.fulfill({json:{plans:[{id:'tu1',kind:'bep',name:'bếp chữ I',data:require('../tu-bep.js').sample()}],updatedAt:1}}));
+  await page.route('**/api/layouts/pw-bt',r => { if (r.request().method() === 'POST') doc = {plans:r.request().postDataJSON().plans,updatedAt:doc.updatedAt + 1}; return r.fulfill({json:doc}); });
+  await page.setViewportSize({width:1920,height:900});
+  await page.goto('/bo-tri?project=pw-bt',{waitUntil:'domcontentloaded'});
+  await page.locator('#bt-add').click();
+  await page.locator('#bt-draw polygon').first().waitFor({state:'attached'});
+  const at = p => page.evaluate(p => { const v = GDLayoutPage.state.view, r = document.getElementById('bt-svg').getBoundingClientRect(); return [p[0]*v.k+v.x+r.left,p[1]*v.k+v.y+r.top]; },p);
+  const items = () => page.evaluate(() => JSON.parse(JSON.stringify(GDLayoutPage.items())));
+  // kéo thả từ thư viện
+  await page.locator('[data-t=giuong]').scrollIntoViewIfNeeded(); const tile = await page.locator('[data-t=giuong]').boundingBox();
+  await page.mouse.move(tile.x+30,tile.y+30); await page.mouse.down(); await page.mouse.move(...await at([6000,1500]),{steps:4}); await page.mouse.move(...await at([6750,1650]),{steps:4}); await page.mouse.up();
+  let l = await items();
+  assert.equal(l.length,1); assert.equal(l[0].rot,90,'lưng giường tự quay vào tường'); assert.equal(l[0].x,6850);
+  await shot('bt-1.png');
+  // bấm rồi đặt
+  const put = async (t,p) => { await page.locator(`[data-t=${t}]`).click(); await page.mouse.click(...await at(p)); };
+  await put('sofaL',[1000,3500]); await put('ban4',[2900,5200]); await put('ao',[5200,350]); await put('tivi',[4000,2000]);
+  l = await items(); assert.equal(l.length,5);
+  // đè lên nhau -> cảnh báo; hoàn tác -> hết
+  await put('khoi',[2900,5200]);
+  assert.match(await page.locator('#bt-warn-sum').textContent(),/chỗ cần xem/);
+  await page.keyboard.press('Control+z'); await page.waitForTimeout(80);
+  assert.equal((await items()).length,5,'hoàn tác');
+  // tủ thật của dự án
+  await page.locator('[data-cab=tu1]').click(); await page.waitForFunction(() => GDLayoutPage.state.place); await page.mouse.click(...await at([2200,7450]));
+  l = await items(); assert.ok(l[5].fp.length > 1,'hình chiếu lấy từ bản vẽ tủ');
+  // kéo dời, đổi cỡ
+  await page.locator('#bt-pop [data-f=name]').waitFor();
+  await page.keyboard.press('Escape');
+  const s0 = await at([5200,300]); await page.mouse.move(...s0); await page.mouse.down(); await page.mouse.move(s0[0]+20,s0[1]+3,{steps:5}); await page.mouse.up();
+  await page.locator('#bt-pop [data-f=w]').fill('2000'); await page.keyboard.press('Enter');
+  assert.equal((await items())[3].w,2000);
+  await page.waitForTimeout(1000); assert.equal(doc.plans[0].data.floors[plan.floors[0].id].items.length,6,'tự lưu');
+  await page.keyboard.press('Escape'); await page.evaluate(() => { document.activeElement.blur(); GDLayoutPage.state.sel=''; GDLayoutPage.noPrint = true; });
+  await page.locator('[data-act=fit]').click();
+  await page.locator('[data-act=pdf]').click(); await page.waitForFunction(() => GDLayoutPage.lastPrint);
+  const html = await page.evaluate(() => GDLayoutPage.lastPrint);
+  assert.match(html,/MẶT BẰNG BỐ TRÍ NỘI THẤT/); assert.match(html,/CHỦ ĐẦU TƯ/);
+  if (shots) { const p2 = await browser.newPage(); await p2.setViewportSize({width:1588,height:1123}); await p2.setContent(html); await p2.screenshot({path:path.join(shots,'bt-a3.png')}); await p2.close(); }
+  for (const w of [1280,1440,1920,2560,375]) {
+    await page.setViewportSize({width:w,height:w === 2560 ? 1080 : 800}); await page.waitForTimeout(120);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),'tràn ngang ở '+w);
+    await shot('bt-'+w+'.png');
+  }
+  await page.reload({waitUntil:'domcontentloaded'}); await page.waitForFunction(() => window.GDLayoutPage?.items().length === 6);
+};
 cases['vh-crop'] = async (page) => {
   // Cắt phối cảnh: ảnh có tứ giác đỏ méo -> kéo 4 góc vào tứ giác -> nhập 3000×2000 -> ảnh đỏ kín nằm cạnh hình đang vẽ, đúng mm
   const shots = process.env.GD8_SHOTS, shot = (p,name) => shots && p.screenshot({path:path.join(shots,name)});

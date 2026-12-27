@@ -70,6 +70,12 @@
 #vh-svg.is-draw [data-hit], #vh-svg.is-place [data-hit] { cursor: crosshair; }
 .vh-hint { position: absolute; left: 10px; bottom: 6px; margin: 0; font-size: 12px; color: var(--gd-muted-2); background: rgba(255, 255, 255, .85); padding: 3px 8px; border-radius: 6px; pointer-events: none; max-width: calc(100% - 20px); }
 
+.vh-total { position: absolute; z-index: 5; left: 10px; top: 10px; max-width: min(420px, calc(100% - 20px)); font-size: 13px; background: var(--gd-surface); border: 1px solid var(--gd-line); border-radius: 8px; }
+.vh-total summary { cursor: pointer; padding: 6px 10px; font-weight: 600; }
+.vh-total.is-warn { border-color: #d97706; }
+.vh-total.is-warn summary { color: #92400e; }
+.vh-total ul { margin: 0; padding: 0 12px 8px 28px; max-height: 40vh; overflow: auto; }
+
 .vh-pop { position: absolute; z-index: 20; top: 10px; right: 10px; width: 300px; max-height: calc(100% - 50px); overflow: auto; box-sizing: border-box; background: var(--gd-surface); border: 1px solid #d1d5db; border-radius: 12px; box-shadow: var(--gd-overlay-shadow); padding: 10px; display: grid; gap: 8px; font-size: 13px; }
 .vh-pop h3 { margin: 0; font-size: 14px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
 .vh-pop label { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: center; gap: 6px; color: var(--gd-muted); }
