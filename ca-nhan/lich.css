@@ -135,6 +135,7 @@ html:not([data-theme=dark]) .lc-ev:is(.is-care,.is-gio,.is-sn){color:#fff}
 .lc-google .kt-chips{margin-top:8px;align-items:center}
 .kt .lc-google label{display:flex;align-items:center;gap:8px;margin:0;font-size:14px}.kt .lc-google input{width:142px;margin:0}
 .lc-google a.kt-btn{text-decoration:none}
+.lc-steps{margin:0 0 8px;padding-left:20px;font-size:14px}.lc-steps li{margin:4px 0}.lc-steps a{color:var(--accent)}
 .lc-tone{display:flex;gap:8px;margin-top:8px}.lc-tone select{flex:1;min-width:0;margin:0}.lc-tone .kt-chip{flex:none}
 .shell-sidebar .lc-tone{flex-wrap:wrap;gap:6px;margin:0}.shell-sidebar .lc-tone>*{flex:1 0 100%}.shell-sidebar .lc-strip{margin-top:2px}
 .lc-strip{display:grid;grid-template-columns:repeat(20,1fr);height:12px;margin-top:8px;border-radius:6px;overflow:hidden}

@@ -1,7 +1,7 @@
 // Bot Telegram: mỗi sáng nhắn cho chủ mục KTD việc trong ngày kèm ghi chú; nhắn gì cho bot cũng được trả lời việc hôm nay, có chữ "mai" thì việc ngày mai.
 // Cấu hình trên server: TELEGRAM_BOT_TOKEN (lấy từ @BotFather). Telegram gọi vào RENDER_EXTERNAL_URL/api/telegram/webhook, kèm mật mã do server đặt.
 const crypto = require('node:crypto');
-const {keyFor, PRIVATE} = require('./private-pages');
+const {calendarSource} = require('./private-pages');
 const {withScheduleWrite} = require('./project-profiles');
 const {storeKeyFor} = require('./todo-sync');
 const {collect} = require('./ca-nhan/lich-tinh');
@@ -48,9 +48,8 @@ function telegram({secret, env = process.env, fetchFn = fetch, clock = () => new
     await api('setWebhook', {url: base + '/api/telegram/webhook', secret_token: hook, allowed_updates: ['message']});
   }
   async function tell(store, dataKey, chat, tomorrow) {
-    const today = vn().slice(0, 10), read = async slug => PRIVATE[slug].clean(await store.get(keyFor(slug, dataKey))), work = await store.get(dataKey) || {}, owners = new Map((work.projectOwners || []).map(o => [o.id, o.name]));
-    const src = {lich: await read('lich'), mebau: await read('me-bau'), nuoicon: await read('nuoi-con'), giapha: await read('gia-pha'), work: {
-      tasks: (work.tasks || []).filter(t => t.progress !== 100 && t.calendarId !== 'cal_todo'), calendars: (work.calendars || []).map(c => ({...c, name: [owners.get(c.ownerId), c.name].filter(Boolean).join(' · ')}))}};
+    const today = vn().slice(0, 10), src = await calendarSource(store, dataKey), owners = new Map(src.work.projectOwners.map(o => [o.id, o.name]));
+    src.work.calendars = src.work.calendars.map(c => ({...c, name: [owners.get(c.ownerId), c.name].filter(Boolean).join(' · ')}));
     for (const text of pages(digest(src, (await store.get(storeKeyFor(dataKey)))?.items, tomorrow ? plus(today, 1) : today, today))) await api('sendMessage', {chat_id: chat, text, parse_mode: 'HTML', link_preview_options: {is_disabled: true}});
   }
   // Telegram gọi vào đây. Trả false = không phải Telegram

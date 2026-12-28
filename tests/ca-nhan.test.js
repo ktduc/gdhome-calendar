@@ -24,7 +24,7 @@ const call = async (email, url, body) => {
 };
 test.before(async () => { await initStore(); await new Promise(r => server.listen(0, '127.0.0.1', r)); base = 'http://127.0.0.1:' + server.address().port; });
 test.after(async () => { server.closeAllConnections(); await new Promise(r => server.close(r)); fs.rmSync(dir, {recursive: true, force: true}); });
-const URLS = ['/api/ca-nhan', '/api/ca-nhan/me-bau', '/api/ca-nhan/me-bau/data', '/api/ca-nhan/gia-pha', '/api/ca-nhan/gia-pha/data', '/api/ca-nhan/lich', '/api/ca-nhan/lich/data', '/api/ca-nhan/google', '/api/ca-nhan/telegram', '/api/ca-nhan/nuoi-con', '/api/ca-nhan/nuoi-con/data'];
+const URLS = ['/api/ca-nhan', '/api/ca-nhan/me-bau', '/api/ca-nhan/me-bau/data', '/api/ca-nhan/gia-pha', '/api/ca-nhan/gia-pha/data', '/api/ca-nhan/lich', '/api/ca-nhan/lich/data', '/api/ca-nhan/google', '/api/ca-nhan/telegram', '/api/ca-nhan/widget', '/api/ca-nhan/nuoi-con', '/api/ca-nhan/nuoi-con/data'];
 
 test('Cá nhân: chỉ nick chủ đọc / ghi được, người khác nhận như API không tồn tại', async () => {
   const home = await call('chu@example.com', '/api/ca-nhan');
@@ -55,7 +55,7 @@ test('Cá nhân: tệp tải công khai không có nội dung riêng, thư mục
     const got = await call('', url);
     assert.equal(got.status, 200, url); assert.ok(!/me-bau|mẹ bầu|dự sinh|thai|gia-pha|gia phả|nuoi-con|nuôi con|lịch cá nhân/i.test(got.raw), url + ' lộ nội dung riêng');
   }
-  for (const url of ['/ca-nhan/me-bau.html', '/ca-nhan/me-bau.js', '/ca-nhan/me-bau.css', '/ca-nhan/khung.css', '/ca-nhan/gia-pha.js', '/ca-nhan/gia-pha-data.js', '/ca-nhan/gia-pha-tinh.js', '/ktd/me-bau.js', '/ca-nhan/nuoi-con.js', '/ca-nhan/nuoi-con-tinh.js', '/ca-nhan/lich.js', '/ca-nhan/trang-chu.js', '/ca-nhan/..%2fca-nhan/me-bau.js', '/private-pages.js']) assert.equal((await call('chu@example.com', url)).status, 404, url);
+  for (const url of ['/ca-nhan/me-bau.html', '/ca-nhan/me-bau.js', '/ca-nhan/me-bau.css', '/ca-nhan/khung.css', '/ca-nhan/gia-pha.js', '/ca-nhan/gia-pha-data.js', '/ca-nhan/gia-pha-tinh.js', '/ktd/me-bau.js', '/ca-nhan/nuoi-con.js', '/ca-nhan/nuoi-con-tinh.js', '/ca-nhan/lich.js', '/ca-nhan/trang-chu.js', '/ca-nhan/widget-iphone.js', '/lich-widget.js', '/ca-nhan/..%2fca-nhan/me-bau.js', '/private-pages.js']) assert.equal((await call('chu@example.com', url)).status, 404, url);
 });
 
 test('Cá nhân: mặc định chỉ nick anh Đức; không bật đăng nhập Google thì đóng', () => {

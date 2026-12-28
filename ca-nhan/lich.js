@@ -519,5 +519,22 @@
   });
   $('tele').addEventListener('change', async event => { if (!event.target.value) return; try { tele = await teleCall('time', {hour: event.target.value}); teleBox(); GDHomeShell.toast('Mỗi sáng nhắn lúc ' + tele.hour + '.'); } catch (error) { teleBox(error.message); } });
   teleBox(); GDHomeShell.api('/api/ca-nhan/telegram').then(r => { tele = r; teleBox(); }, () => { tele = {available: false}; teleBox(); });
+
+  // Widget iPhone: tạo mã có khoá riêng để dán vào ứng dụng Scriptable; mã chỉ hiện lúc vừa tạo, máy chủ không giữ lại
+  let wid = {}, widCode = '';
+  function widBox(note = '') {
+    const chip = (act, name) => '<button type="button" class="kt-chip" data-wid="' + act + '">' + name + '</button>';
+    $('widget').innerHTML = (widCode ? '<ol class="lc-steps"><li>Cài ứng dụng miễn phí <a href="https://apps.apple.com/app/scriptable/id1405459188" target="_blank" rel="noopener">Scriptable</a> trên iPhone.</li><li>Bấm Copy mã.</li><li><a href="scriptable:///add">Mở Scriptable</a>, dán mã vào trang trống, đặt tên Lịch KTD, bấm Done.</li><li>Giữ ngón tay ở màn hình chính, thêm widget Scriptable. Giữ vào widget, chọn Sửa widget, mục Script chọn Lịch KTD.</li></ol><p class="kt-mute">Mã có khoá xem lịch của anh, đừng gửi cho người khác.</p>'
+      : '<p class="kt-mute">' + (wid.linked === undefined ? 'Đang kiểm tra…' : wid.linked ? 'Đang dùng mã tạo ngày ' + vn(wid.at) + '. Đổi mục Hiện trên lịch thì bấm Cập nhật mục hiện.' : 'Xem lịch ngay ở màn hình chính và màn hình khoá. Mở trang này trên iPhone để làm cho nhanh.') + '</p>') + (note ? '<p class="kt-error" role="alert">' + esc(note) + '</p>' : '') +
+      '<div class="kt-chips">' + (widCode ? '<button type="button" class="kt-btn" data-wid="copy">Copy mã</button>' : '') + (wid.linked === undefined ? '' : wid.linked ? (widCode ? '' : chip('show', 'Cập nhật mục hiện') + chip('connect', 'Tạo mã mới')) + chip('unlink', 'Ngắt') : chip('connect', 'Tạo widget')) + '</div>';
+  }
+  $('widget').addEventListener('click', async event => {
+    const b = event.target.closest('[data-wid]'), act = b?.dataset.wid; if (!act) return;
+    if (act === 'copy') return GDHomeShell.copyText(widCode, 'Đã copy mã, dán vào Scriptable.');
+    if (wid.linked && act !== 'show' && !await GDHomeShell.confirm(act === 'unlink' ? {title: 'Ngắt widget iPhone?', message: 'Widget thôi xem được lịch. Muốn dùng lại thì tạo mã mới.', okText: 'Ngắt'} : {title: 'Tạo mã mới?', message: 'Mã đang dùng trên iPhone hết hiệu lực, phải dán lại mã mới.', okText: 'Tạo mã mới'})) return;
+    b.disabled = true;
+    try { const {code = '', ...r} = await GDHomeShell.api('/api/ca-nhan/widget/' + act, {method: 'POST', body: {hide: [...hide]}}); wid = r; widCode = code.replace('__WEB__', location.origin); widBox(); if (act === 'show') GDHomeShell.toast('Widget sẽ hiện theo các mục đang bật.'); } catch (error) { widBox(error.message); }
+  });
+  widBox(); GDHomeShell.api('/api/ca-nhan/widget').then(r => { wid = r; widBox(); }, error => widBox(error.message));
   tools(); look(mode); loadWork();
 })();
