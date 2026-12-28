@@ -3072,7 +3072,7 @@ body {
 .custom-context-menu {
   position: fixed;
   z-index: 4500;
-  min-width: 245px;
+  max-height: calc(100dvh - 16px); overflow-y: auto; min-width: 245px;
   background: var(--gd-surface);
   border: 1px solid var(--gd-line);
   border-radius: 8px;

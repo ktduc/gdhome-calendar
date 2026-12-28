@@ -216,6 +216,12 @@
 
   // ---------- sự kiện ----------
   function wire() {
+    Shell.onMenu(byId('ns-wrap'), 'tr[data-id]', el => {
+      const it = doc.items.find(x => x.id === el.dataset.id), pick = (key, label) => [label, () => { const b = byId('ns-wrap').querySelector('tr[data-id="' + it.id + '"] [data-pick=' + key + ']'); if (b) openPicker(b); }]; if (!it) return;
+      const tel = it.phone?.replace(/[^\d+]/g, '');
+      return [it.name || 'Nhân viên', [tel && ['Gọi ' + it.phone, 'tel:' + tel], tel && ['Mở Zalo', () => open('https://zalo.me/' + tel, '_blank', 'noopener')], tel && ['Copy số điện thoại', () => Shell.copyText(it.phone)], it.email && ['Gửi email', 'mailto:' + it.email], it.email && ['Copy email', () => Shell.copyText(it.email)], '-',
+        ...COLS.filter(c => ['select', 'multi'].includes(c.type)).map(c => pick(c.key, 'Đổi ' + c.label.toLowerCase())), ...Shell.rowActs(el, '[data-del]')]];
+    });
     document.addEventListener('click', async e => {
       const t = e.target;
       if (pop && pop.el.contains(t)) return popClick(e);

@@ -759,6 +759,10 @@ No text, no labels, no numbers, no frames other than the white gutters, no water
       renderSheet();
       refreshPromptsSoon();   // hộp prompt đang mở thì chuyển theo bảng vừa chọn
     };
+    GDHomeShell.onMenu(tree, '[data-board-id]', el => {
+      const b = doc.boards.find(x => x.id === el.dataset.boardId), then = id => () => { if (current !== b.id) tree.querySelector('[data-board="' + CSS.escape(b.id) + '"]').click(); if (id) byId(id).click(); };
+      return b && [b.heading || b.idea || 'Bảng chưa đặt tên', [['Mở bảng', then()], [b.status === 'new' ? 'Duyệt bảng này' : 'Bỏ duyệt', then('cmp-approve')], ...GDHomeShell.pickActs(b.id === current && byId('cmp-cat-select'), 'Chuyển sang'), ['Xoá bảng', then('cmp-delete'), {danger: true}]]];
+    });
     tree.addEventListener('contextmenu', e => {
       const head = e.target.closest('.cmp-cat-head');
       if (!head) return;

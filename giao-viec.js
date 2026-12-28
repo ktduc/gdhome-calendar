@@ -1023,6 +1023,16 @@
       renderAssignments();
     });
 
+    const callActs = c => { const tel = (c?.phone || '').replace(/[^\d+]/g, ''), zalo = (c?.zalo || c?.phone || '').replace(/\D/g, ''); return ['-', tel && ['Gọi ' + c.name, 'tel:' + tel], zalo && ['Mở Zalo', () => open('https://zalo.me/' + zalo, '_blank', 'noopener')], tel && ['Copy số điện thoại', () => GDHomeShell.copyText(c.phone)]]; };
+    GDHomeShell.onMenu(byId('tbody-assignments'), 'tr[data-assignment-id]', el => {
+      const a = state.assignments.find(x => x.id === el.dataset.assignmentId); if (!a) return;
+      return [[a.category, a.projectName].filter(Boolean).join(', ') || 'Phiếu giao việc', [...GDHomeShell.rowActs(el), a.projectId && ['Hồ sơ dự án', '/du-an?project=' + encodeURIComponent(a.projectId)], ...callActs(state.contractors.find(c => c.id === a.contractorId))]];
+    });
+    GDHomeShell.onMenu(byId('contractor-grid'), '.contractor-card', el => { const c = state.contractors.find(x => x.id === el.dataset.contractorId); return c && [c.name, [...GDHomeShell.rowActs(el), ...callActs(c)]]; });
+    GDHomeShell.onMenu(byId('pdf-thumbnails-container'), '.pdf-thumb-item', el => {
+      const i = +el.dataset.visualIdx, p = state.pdfPages[i], set = fn => () => { state.pdfPages.forEach((x, k) => { x.selected = fn(x, k); }); renderPdfThumbnails(); };
+      return p && ['Trang ' + p.pageNumber, [[p.selected ? 'Bỏ chọn trang này' : 'Chọn trang này', set((x, k) => k === i ? !x.selected : x.selected)], ['Chỉ chọn trang này', set((x, k) => k === i)], ['Chọn từ đây tới cuối', set((x, k) => k >= i || x.selected)], '-', ...GDHomeShell.rowActs(el)]];
+    });
     // Delegated actions for assignments table
     byId('tbody-assignments')?.addEventListener('click', e => {
       const btn = e.target.closest('[data-action]');

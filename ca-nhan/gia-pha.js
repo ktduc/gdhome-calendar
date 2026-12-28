@@ -377,6 +377,15 @@
       if (ok) { box.close(); render(id); focusCard(id); after?.(); }
     };
   }
+  GDHomeShell.onMenu($('stage'), '[data-id]', el => {
+    const id = el.dataset.id, p = person(id); if (!p || mode === 'cay' && dragged) return;
+    const add = (as, sex, name) => ['Thêm ' + name, () => form({as, of: id, sex})], has = s => p.parents.some(x => person(x)?.sex === s);
+    return [p.name, [['Xem, sửa thông tin', () => { focus = id; show(id); }], '-', add('child', 'm', 'con trai'), add('child', 'f', 'con gái'), p.sex === 'm' ? add('spouse', 'f', 'vợ') : add('spouse', 'm', 'chồng'), p.parents.length < 2 && !has('m') && add('parent', 'm', 'cha'), p.parents.length < 2 && !has('f') && add('parent', 'f', 'mẹ'), '-',
+      data.people.length > 1 && ['Xưng hô với…', () => { pick = [id]; still(render); }], mode === 'cay' && headOf(id) !== root && (ix.spouses(id).length || ix.kids(id).length) && ['Xem riêng nhà này', () => { branch = headOf(id); focus = ''; render(); start(); }],
+      ['Copy họ tên', () => GDHomeShell.copyText(p.name)],
+      ['Xoá khỏi gia phả…', async () => { if (await GDHomeShell.confirm({title: 'Xoá khỏi gia phả?', message: p.name + '. Xoá rồi phải nhập lại từ đầu.', okText: 'Xoá', danger: true})) kho.send({del: id}); }, {danger: true}]]];
+  });
+  GDHomeShell.onMenu(view, '#gp-view', () => ['Cây gia phả', [branch && ['Xem lại cả cây', () => { focus = branch; branch = ''; render(); start(); }], mode === 'cay' && ['Vừa màn hình', fit], mode === 'cay' && ['Cỡ thật', () => setZoom(1)], data.people.length > 1 && ['Xưng hô giữa 2 người', () => $('pick').click()]]]);
   const card = id => $('stage').querySelector('[data-id="' + id + '"]');
   const focusCard = id => { const el = card(id); (el?.querySelector('button') || el)?.focus({preventScroll: true}); };
 

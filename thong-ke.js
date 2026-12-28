@@ -916,6 +916,17 @@
       });
     });
     const wrap = byId('tk-wrap');
+    GDHomeShell.onMenu(wrap, '[data-row]', el => {
+      const p = projects.find(x => x.id === el.dataset.row), q = '?project=' + encodeURIComponent(p?.id), stage = p && val(p, 'stage'); if (!p) return;
+      return [p.name, [['Hồ sơ dự án', '/du-an' + q], ['Lịch tiến độ', '/' + q], ['Chốt mã vật liệu', '/chot-ma' + q], ['Bố trí layout', '/bo-tri' + q], ['Bản vẽ tủ', '/ban-ve-tu' + q], ['Giao việc thầu', '/giao-viec' + q], '-', ['Thanh toán…', () => openPayments(p.id)],
+        ...STAGES.filter(s => s !== stage).map(s => ['Chuyển sang ' + s, () => saveField(p.id, 'stage', s).catch(() => render())]), '-',
+        ['Copy tên dự án', () => GDHomeShell.copyText(p.name)], p.profile.phone && ['Copy số điện thoại', () => GDHomeShell.copyText(p.profile.phone)], p.profile.address && ['Copy vị trí', () => GDHomeShell.copyText(p.profile.address)],
+        ['Gộp / xoá dự án…', () => openDeleteProject(p.id), {danger: true}]]];
+    });
+    GDHomeShell.onMenu(wrap, 'thead th[data-sort]', el => {
+      const key = el.dataset.sort, col = colOf(key), sortBy = dir => { prefs.sort = {key, dir}; remember(); render(); };
+      return [col.label, [['Sắp xếp tăng dần', () => sortBy(1)], ['Sắp xếp giảm dần', () => sortBy(-1)], '-', ['Đổi tên cột', () => el.dispatchEvent(new MouseEvent('dblclick', {bubbles: true}))], col.width && ['Độ rộng tự động', () => { col.width = 0; saveSchema(); }], key !== 'project' && ['Ẩn cột này', () => { col.hidden = true; saveSchema(); }]]];
+    });
     // Kéo mép phải tiêu đề = chỉnh độ rộng; bấm đúp = về tự động
     let resizing = false, resizedAt = 0, dragCol = null;
     wrap.addEventListener('pointerdown', e => {

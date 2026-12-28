@@ -245,7 +245,7 @@ function openDayOverrideContextMenu(e, dateStr) {
     showToast(msg);
   };
   const dLabel = formatShortVNDate(dateStr);
-  const items = [];
+  const items = [{ label: '➕ Thêm công việc ngày này', onClick: () => openTaskModal(null, dateStr, AppState.activeCalendarId) }, { divider: true }];
   if (current !== 'off') {
     items.push({ label: '⛔ Đánh dấu là NGÀY NGHỈ riêng', onClick: () => setOverride('off', `Đã đánh dấu ${dLabel} là ngày nghỉ`) });
   }
@@ -424,6 +424,18 @@ async function confirmAndDeleteTasks(tasks) {
   return true;
 }
 
+// Dời cả việc sớm / muộn n ngày, giữ đủ số ngày làm việc
+function shiftTasksByDays(list, n) {
+  list.forEach(t => {
+    const byWork = t.skipSundays !== false, count = byWork ? countWorkingDays(t.startDate, t.endDate) : 0, add = (s, k) => { const d = parseDateStr(s); d.setDate(d.getDate() + k); return formatDateStr(d); };
+    let start = t.startDate;
+    for (let i = Math.abs(n); i > 0; i--) { start = add(start, Math.sign(n)); for (let g = 0; byWork && g < 30 && isDateDayOff(start, true).isOff; g++) start = add(start, Math.sign(n)); }
+    t.endDate = count > 0 ? computeEndDateByWorkingDays(start, count) : add(t.endDate, Math.round((parseDateStr(start) - parseDateStr(t.startDate)) / 864e5));
+    t.startDate = start;
+  });
+  syncAllFromMSProject(`Đã dời ${list.length > 1 ? list.length + ' việc' : '"' + list[0].title + '"'} ${n > 0 ? 'muộn' : 'sớm'} ${Math.abs(n)} ngày!`);
+}
+
 function openTaskContextMenu(e, task) {
   if (!task) return;
   hideFloatingTooltip();
@@ -432,7 +444,18 @@ function openTaskContextMenu(e, task) {
   const selectedIds = Array.isArray(AppState.selectedTaskIds) ? AppState.selectedTaskIds : [];
   const isPartOfMulti = selectedIds.length > 1 && selectedIds.includes(task.id);
 
+  const picked = isPartOfMulti ? AppState.tasks.filter(t => selectedIds.includes(t.id)) : [task], finished = picked.every(t => t.progress === 100);
   showCustomContextMenu(e.clientX, e.clientY, `📋 Công việc: ${task.title}`, [
+    {
+      label: finished ? '☐ Bỏ đánh dấu xong' : '✅ Đánh dấu xong 100%',
+      onClick: () => {
+        picked.forEach(t => { t.progress = finished ? 0 : 100; });
+        syncAllFromMSProject(finished ? 'Đã bỏ đánh dấu xong!' : `Đã xong ${picked.length > 1 ? picked.length + ' việc' : '"' + task.title + '"'}!`);
+      }
+    },
+    { label: '⬅️ Dời sớm 1 ngày', onClick: () => shiftTasksByDays(picked, -1) },
+    { label: '➡️ Dời muộn 1 ngày', onClick: () => shiftTasksByDays(picked, 1) },
+    { divider: true },
     {
       label: isActualDaysMode
         ? `🔄 Chuyển sang Ngày làm việc (${calc.workDays} ngày • Bật gạch chéo nghỉ)`
@@ -706,6 +729,33 @@ function openPredecessorPicker(task) {
   showCustomContextMenu(rect.x, rect.y, `🔗 Liên kết cho: "${truncateLabel(task.title, 30)}"`, items);
 }
 
+// Ẩn / hiện giai đoạn: want(cal) = có hiện hay không
+function showOnlyCalendars(want, msg) {
+  AppState.calendars.forEach(c => { c.visible = !!want(c); });
+  syncAllFromMSProject(msg);
+}
+function projectLinkItems(ownerId) {
+  if (!ownerId) return [];
+  const q = '?project=' + encodeURIComponent(ownerId), go = path => () => { location.href = path + q; };
+  return [{ label: '📁 Mở Hồ sơ dự án', onClick: go('/du-an') }, { label: '🏷️ Mở Chốt mã vật liệu', onClick: go('/chot-ma') }, { label: '🛋️ Mở Bố trí layout', onClick: go('/bo-tri') }];
+}
+// Tiêu đề dự án ở thanh trái: các nút sẵn có của dự án + lọc nhanh
+function openOwnerContextMenu(e, owner, headerEl) {
+  hideFloatingTooltip();
+  const mini = [...headerEl.querySelectorAll('button.owner-mini-btn')];
+  showCustomContextMenu(e.clientX, e.clientY, `📁 Dự án: ${owner.name}`, [
+    { label: '➕ Thêm giai đoạn', onClick: () => mini[0]?.click() },
+    { label: '✎ Đổi tên dự án', onClick: () => mini[1]?.click() },
+    { label: owner.collapsed ? '▼ Mở danh sách giai đoạn' : '▶ Thu gọn giai đoạn', onClick: () => headerEl.click() },
+    { divider: true },
+    { label: '🎯 Chỉ hiện dự án này', onClick: () => showOnlyCalendars(c => c.ownerId === owner.id, `Chỉ hiện "${owner.name}"`) },
+    { label: '👁️ Hiện tất cả dự án', onClick: () => showOnlyCalendars(() => true, 'Đã hiện tất cả dự án') },
+    { divider: true },
+    ...projectLinkItems(owner.id),
+    ...(mini[2] ? [{ divider: true }, { label: '🗑️ Xóa dự án…', danger: true, onClick: () => mini[2].click() }] : [])
+  ]);
+}
+
 function openProjectContextMenu(e, cal) {
   if (!cal) return;
   hideFloatingTooltip();
@@ -756,6 +806,12 @@ function openProjectContextMenu(e, cal) {
       label: '✎ Đổi tên / màu dự án',
       onClick: () => openCalendarCategoryModal(cal)
     },
+    { divider: true },
+    { label: cal.visible === false ? '👁️ Hiện giai đoạn này' : '🚫 Ẩn giai đoạn này', onClick: () => { cal.visible = cal.visible === false; syncAllFromMSProject(); } },
+    { label: '🎯 Chỉ hiện giai đoạn này', onClick: () => showOnlyCalendars(c => c === cal, `Chỉ hiện "${cal.name}"`) },
+    { label: '👁️ Hiện tất cả', onClick: () => showOnlyCalendars(() => true, 'Đã hiện tất cả giai đoạn') },
+    { divider: true },
+    ...projectLinkItems(cal.ownerId),
     { divider: true },
     {
       label: '🗑️ Xóa dự án này',

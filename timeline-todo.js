@@ -467,6 +467,15 @@
       addTodo(v);
     });
     root.addEventListener('click', onClick);
+    GDHomeShell.onMenu(listEl, 'li[data-id]', (li) => {
+      const item = st.items.find(i => i.id === li.dataset.id);
+      if (!item || String(item.id).startsWith('tmp_')) return;
+      const day = n => new Date(Date.parse(todayStr()) + n * 864e5).toISOString().slice(0, 10);
+      const due = (label, v) => item.done || linkedTask(item) || (item.due || '') === v ? null : [label, () => patch(item, {due: v}, () => { item.due = v; })];
+      return [item.title, [[item.done ? 'Chưa xong, đưa lại danh sách' : 'Đánh dấu xong', () => setDone(item, !item.done)], ['Sửa nội dung', () => startEdit(item.id)], '-',
+        due('Hẹn hôm nay', day(0)), due('Hẹn ngày mai', day(1)), due('Hẹn tuần sau', day(7)), due('Bỏ ngày hẹn', ''), '-',
+        ...GDHomeShell.rowActs(li, '[data-act]:not([data-act=goto])'), ['Copy nội dung', () => GDHomeShell.copyText(item.title)]]];
+    });
     root.addEventListener('change', (e) => {
       if (e.target.matches('.gd-todo-chk')) {
         const item = st.items.find(i => i.id === e.target.closest('li').dataset.id);

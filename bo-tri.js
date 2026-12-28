@@ -390,6 +390,7 @@
     if (!floor()) return;
     svg.focus({preventScroll: true}); svg.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, e);
     if (ptrs.size === 2) { if (drag?.base) { Object.assign(selItem() || {}, drag.base); } drag = {pinch: true}; return; }
+    panned = false;
     if (S.place) { moveGhost(e); if (e.button === 0) drop(); return; }
     const hit = e.button === 0 && e.target.closest('[data-hit]')?.dataset.hit;
     if (hit === 'rot:1') { drag = {rot: true, before: JSON.stringify(S.st)}; return; }
@@ -405,7 +406,7 @@
       const it = selItem(), [x, y] = toWorld(e);
       drag = it ? {x: e.clientX, y: e.clientY, dx: it.x - x, dy: it.y - y, base: {...it}, before: JSON.stringify(S.st), eq: was === id && eq, grab: it.run && grabAt(it, [x, y])} : null;
       renderSel(); hint();
-    } else drag = {pan: true, x: e.clientX, y: e.clientY, view: {...S.view}};
+    } else drag = {pan: true, right: e.button === 2, x: e.clientX, y: e.clientY, view: {...S.view}};
   });
   const grabAt = (it, p) => { const r = floor().rooms.find(q => q.id === it.run.room); if (!r) return 0; const P = Array.from({length: C.segCount(r)}, (_, i) => C.segLen(r, i)).reduce((a, b) => a + b, 0); return ((L.perimAt(r, p).s - it.run.s) % P + P) % P; };
   // kéo cạnh / góc: cạnh đối diện đứng yên, tự chạm tường hoặc món bên cạnh
@@ -419,7 +420,7 @@
     }
     Object.assign(it, out, {x: C.round(c[0], .5), y: C.round(c[1], .5)});
   }
-  let frame = 0;
+  let frame = 0, panned = false;   // panned = vừa kéo hình bằng chuột phải, không mở menu
   svg.addEventListener('pointermove', e => {
     if (S.place && !tileDrag) return moveGhost(e);
     const old = ptrs.get(e.pointerId);
@@ -429,7 +430,7 @@
       zoom((e.clientX + o.clientX) / 2, (e.clientY + o.clientY) / 2, d(e) / (d(old) || 1)); ptrs.set(e.pointerId, e); return;
     }
     if (!old || !drag) return;
-    if (drag.pan) { S.view.x = drag.view.x + e.clientX - drag.x; S.view.y = drag.view.y + e.clientY - drag.y; svg.classList.add('is-pan'); applyView(); return; }
+    if (drag.pan) { panned ||= drag.right && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 5; S.view.x = drag.view.x + e.clientX - drag.x; S.view.y = drag.view.y + e.clientY - drag.y; svg.classList.add('is-pan'); applyView(); return; }
     const it = selItem(), [x, y] = toWorld(e);
     if (!it) return;
     if (drag.many) {
@@ -453,11 +454,28 @@
     drag = null;
     if (d?.moved && d.before) changed(d.before);
     else if (d?.many) { S.sel = d.only; S.more = []; renderSel(); hint(); }
+    else if (d?.right) return;
     else if (d?.pan && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) { const r = S.sel || S.room ? null : L.roomAt(floor(), toWorld(e)); S.sel = ''; S.more = []; S.add = false; S.room = r?.id || ''; renderSel(); hint(); }
     else if (d) renderSel(true);
   };
   svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
-  svg.addEventListener('contextmenu', e => e.preventDefault());
+  // Chuột phải: thao tác của món / phòng dưới chuột, lấy đúng các nút ở bảng bên phải
+  svg.addEventListener('contextmenu', e => {
+    e.preventDefault(); if (!floor() || panned) return;
+    const key = k => dispatchEvent(new KeyboardEvent('keydown', {key: k})), bar = a => document.querySelector('.bt-bar [data-act="' + a + '"]').click();
+    if (S.place) return Shell.quickMenu(e, L.nameOf(S.place), [['Xoay 90°', () => key('r')], ['Thôi đặt', () => key('Escape')]]);
+    drag = null; ptrs.clear();
+    const [kind, id] = (e.target.closest('[data-hit]')?.dataset.hit || '').split(':'), own = ['rot', 'h', 'end'].includes(kind) || items().some(i => i.id === id && group().includes(i));
+    if (!own) { const on = items().some(i => i.id === id); S.sel = on ? id : ''; S.more = []; S.add = false; S.room = on ? '' : L.roomAt(floor(), toWorld(e))?.id || ''; }
+    renderSel(); hint();
+    const it = selItem(), name = pop.querySelector('[data-f=name],[data-room=name]');
+    Shell.quickMenu(e, group().length > 1 ? group().length + ' món đang chọn' : it ? L.nameOf(it) : roomSel()?.name || floor().name, [
+      ...(pop.hidden ? [] : [...Shell.rowActs(pop), '-', name && ['Đổi tên', () => { name.focus(); name.select(); }], ...Shell.pickActs(pop.querySelector('[data-f=type]'), 'Đổi thành'), ...Shell.pickActs(pop.querySelector('[data-room=kind]'), 'Loại phòng')]),
+      ...(it ? [] : ['-', ['Tự bố trí cả tầng', () => bar('auto')], ['Vừa màn hình', fit], ['Xem tờ in A3', () => document.querySelector('[data-mode=sheet]').click()]])]);
+  });
+  Shell.onMenu($('bt-list'), '.bt-item', el => [el.querySelector('.bt-open').textContent, [['Mở', () => el.querySelector('.bt-open').click()], ...Shell.rowActs(el, '.bt-x')]]);
+  Shell.onMenu($('bt-sheets'), '.bt-item', el => [el.querySelector('.bt-open').textContent, [['Mở', () => el.querySelector('.bt-open').click()], ...Shell.rowActs(el, '.bt-x')]]);
+  Shell.onMenu($('bt-page'), 'svg', () => ['Tờ ' + (S.sh + 1), [...Shell.rowActs(document.querySelector('.bt-bar'), '[data-act]'), '-', ['Về mặt bằng', () => document.querySelector('[data-mode=plan]').click()]]]);
 
   // ---------- sửa món đang chọn ----------
   const put = it => { const {on, ...q} = L.snap(S.site, floor(), items(), it, 60, false); Object.assign(it, q); };   // đổi cỡ xong vẫn áp tường

@@ -703,7 +703,7 @@
 
   // ================= Chuột / cảm ứng =================
   const ptrs = new Map();
-  let drag = null;
+  let drag = null, panned = false;   // panned = vừa kéo hình bằng chuột phải, không mở menu
   const parseHit = el => { const h = el?.closest?.('[data-hit]')?.dataset.hit; if (!h) return null; const [kind, a, b] = h.split(':'); return kind === 'wall' ? null : {kind, a, b}; };
   const normMulti = hit => {
     if (!hit || hit.kind === 'sched') return null;
@@ -783,6 +783,7 @@
     ptrs.set(e.pointerId, [e.clientX, e.clientY]);
     if (ptrs.size === 2) { const [p, q] = [...ptrs.values()]; drag = {type: 'pinch', d: Math.hypot(p[0] - q[0], p[1] - q[1]), c: [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]}; S.sketch = null; S.boxDraft = null; return; }
     const w = toWorld(e.clientX, e.clientY), start = {x: e.clientX, y: e.clientY, w, moved: false, touch: e.pointerType !== 'mouse'};
+    panned = false;
     if (e.button === 1 || e.button === 2 || e.altKey) { drag = {type: 'pan', ...start, view: {...S.view}}; return; }
     const hit = parseHit(e.target);
     if (S.tool === 'select') {
@@ -850,6 +851,7 @@
     if (d.type === 'pinch') return;
     const w = toWorld(e.clientX, e.clientY);
     if (d.type === 'pan') {
+      panned = d.moved && e.button === 2;
       if (!d.moved && d.tapHit) { S.multiSel = []; select(d.tapHit, e); }
       else if (!d.moved && d.clear) { S.sel = null; S.multiSel = []; renderAll(); }
       return;
@@ -897,7 +899,23 @@
   };
   svg.addEventListener('pointerup', endPtr);
   svg.addEventListener('pointercancel', endPtr);
-  svg.addEventListener('contextmenu', e => e.preventDefault());
+  // Chuột phải: thao tác của đối tượng dưới chuột, lấy đúng các nút ở bảng sửa
+  svg.addEventListener('contextmenu', e => {
+    e.preventDefault(); if (panned) return;
+    drag = null; ptrs.clear();
+    const act = a => document.querySelector('#vh-editor [data-act="' + a + '"]').click();
+    if (S.draft) return Shell.quickMenu(e, 'Đang vẽ', [S.draft.pts.length > 2 && ['Khép kín thành phòng', () => finishDraft(true)], ['Xong, để hở', () => finishDraft(false)], ['Bỏ điểm vừa vẽ', draftUndo]]);
+    const hit = parseHit(e.target);
+    if (S.tool !== 'select') setTool('select');
+    if (hit && !(S.multiSel.length && inMulti(normMulti(hit)))) { S.multiSel = []; if (hit.kind === 'ph') { S.sel = {kind: 'ph', id: hit.a}; renderAll(); } else select(hit); }
+    if (!hit && S.sel) { S.sel = null; renderAll(); }
+    const name = pop.querySelector('[data-f=rname]');
+    Shell.quickMenu(e, hit && pop.querySelector('h3')?.firstChild.textContent || floor().name, [
+      ...(!hit ? [] : hit.kind === 'ph' ? [['Mở ảnh', () => openPhotoDialog(hit.a)], ['Xoá ảnh', deleteSel, {danger: true}]] : pop.hidden ? [] : [...Shell.rowActs(pop, '[data-pop]:not([data-pop=close],[data-pop^=seg])'), name && ['Đổi tên phòng', () => { name.focus(); name.select(); }],
+        '-', ...[...pop.querySelectorAll('[data-pop^="segk:"]')].map(b => ['Kiểu tường: ' + b.textContent.trim(), () => b.isConnected && b.click(), {on: b.classList.contains('is-on')}])]),
+      ...(hit ? [] : [['Vẽ phòng mới', () => setTool('draw')], ['Thêm phòng chữ nhật có cửa', () => act('quick-room')], ['Thêm ghi chú', () => setTool('note')], ['Đo thêm kích thước', () => setTool('dim')], '-', ['Chọn nhiều', () => toggleMultiMode(true)], [S.mode === 'ceil' ? 'Xem mặt bằng' : 'Xem trần', () => act('ceil')], ['Vừa màn hình', fit], ['Xuất bản vẽ…', () => act('export')]])]);
+  });
+  Shell.onMenu($('vh-list'), '.vh-item', el => [el.querySelector('b').textContent, Shell.rowActs(el)]);
   svg.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015)); }, {passive: false});
   svg.addEventListener('dblclick', e => { if (S.tool === 'draw' && S.draft) { e.preventDefault(); addColumn(S.draft.pts[S.draft.pts.length - 1]); } });
 

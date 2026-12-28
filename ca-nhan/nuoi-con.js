@@ -86,6 +86,10 @@
   }
   function fillKid(k) { editing = k?.id || ''; const f = $('f-kid').elements; for (const n of ['name', 'sex', 'birth', 'due']) f[n].value = k?.[n] || ''; people(); GDHomeShell.icons(); if (k) f.name.focus(); }
 
+  const labelOf = el => el.querySelector('b').textContent;
+  GDHomeShell.onMenu(root, '.nc-item', el => { const c = el.querySelector('[data-have]'); return [labelOf(el), [[c.checked ? 'Bỏ đánh dấu đã mua' : 'Đánh dấu đã mua', () => c.click()], c.checked && ['Ghi giá thật', () => el.querySelector('[data-paid]').focus()], ...GDHomeShell.rowActs(el, 'button').map(x => [x[0].startsWith('Sửa') ? 'Sửa món' : x[0], x[1]]), ['Copy tên món', () => GDHomeShell.copyText(labelOf(el))]]]; });
+  GDHomeShell.onMenu(root, '.nc-shot', el => { const c = el.querySelector('[data-shot]'); return [labelOf(el), [[c.checked ? 'Bỏ đánh dấu xong' : 'Đánh dấu đã xong', () => c.click()], ['Xem trong Lịch cá nhân', '/ktd/lich'], ['Copy nội dung', () => GDHomeShell.copyText(el.querySelector('span').textContent.trim())]]]; });
+  GDHomeShell.onMenu(root, '.nc-kid', el => [labelOf(el), GDHomeShell.rowActs(el)]);
   let down = false;
   box.addEventListener('pointerdown', event => { down = event.target === box; });
   document.addEventListener('click', async event => {   // giai đoạn, cách tính tiền nằm ở menu trái, ngoài khung trang

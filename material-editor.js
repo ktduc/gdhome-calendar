@@ -535,6 +535,21 @@ function suggestions(field,pa,refresh = false) {
 }
 
 
+GDHomeShell.onMenu(document, '.material-sheet-list-item', el => [el.firstElementChild.textContent, GDHomeShell.rowActs(el)]);
+GDHomeShell.onMenu(document, 'li[data-catalog]', el => {
+  const boxes = [...document.querySelectorAll('[data-group-toggle]')], mine = el.querySelector('[data-group-toggle]'), show = want => { for (const id of boxes.map(b => b.dataset.groupToggle)) { const b = document.querySelector('[data-group-toggle="' + CSS.escape(id) + '"]'); if (b && b.checked !== want(id)) b.click(); } };
+  return [el.querySelector('button').textContent, [['Tới nhóm này', () => el.querySelector('button').click()], [mine.checked ? 'Ẩn nhóm' : 'Hiện nhóm', () => mine.click()], ['Chỉ hiện nhóm này', () => show(id => id === mine.dataset.groupToggle)], ['Hiện tất cả các nhóm', () => show(() => true)]]];
+});
+GDHomeShell.onMenu(document, '.material-paper tr[data-row]', (el, event) => {
+  const more = event.target.closest('.image-cell')?.querySelector('[data-action=cell-menu]');
+  if (more) { more.click(); return true; }   // ô ảnh: mở đúng menu ⋯ của ô
+  const acts = GDHomeShell.rowActs(el.querySelector('.row-actions')).map(([name,...rest]) => [name === 'PA' ? 'Thêm phương án' : name,...rest]), tick = el.querySelector('[data-select-row]');
+  return acts.length && [tick?.getAttribute('aria-label')?.replace(/^Chọn /,'') || 'Dòng', [...acts, tick && [tick.checked ? 'Bỏ chọn dòng' : 'Chọn dòng', () => tick.click()]]];
+});
+GDHomeShell.onMenu(document, '.material-paper tr.group', el => {
+  const body = el.closest('tbody'), fold = el.querySelector('[data-action=fold]'), tick = el.querySelector('[data-select-group]');
+  return fold && [el.querySelector('[data-field=groupName]')?.value || 'Nhóm', [[fold.textContent.trim() === '▸' ? 'Mở nhóm' : 'Gập nhóm', () => fold.click()], ...GDHomeShell.rowActs(body, ':scope > tr:last-child > td > [data-action=add-row]'), tick && ['Chọn cả nhóm', () => tick.click()], '-', ...GDHomeShell.rowActs(el, 'button:not([data-action=fold])')]];
+});
 document.addEventListener('click', async event => {
   if (!event.target.closest('#materials,#material-header-actions')) return;
   if (sheet && handleRowSelectionClick(event)) return;
@@ -983,6 +998,8 @@ function openImageCellMenu(anchor, row, group, slot) {
         list[0] = {...(typeof item === 'string' ? {full:item,thumb:item} : item),display};
       });
     });
+    const shot = anchor.closest('.image-cell')?.querySelector('img');
+    if (shot) addItem('<i data-lucide="copy"></i>', 'Copy ảnh', () => GDHomeShell.copyImage(shot));
     addItem('<i data-lucide="search"></i>', 'Chỉnh vùng nhìn…', async () => {
       const view = await GDHomeAssets.editView(list[0]);
       if (view) modify(() => { setImageView(list, 0, view); }, false);

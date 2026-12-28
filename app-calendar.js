@@ -195,6 +195,8 @@ function renderCalendarSidebar() {
       renderCalendarSidebar();
     });
 
+    headerEl.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); openOwnerContextMenu(e, owner, headerEl); });
+
     // Hỗ trợ kéo thả giai đoạn hoặc công việc vào tiêu đề Dự án bên thanh trái
     headerEl.addEventListener('dragover', (e) => {
       if (!_mspDragPayload) return;

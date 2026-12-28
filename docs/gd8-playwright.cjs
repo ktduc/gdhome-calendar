@@ -7644,6 +7644,10 @@ cases['bo-tri'] = async (page,{browser}) => {
   const put = async (t,p) => { await page.locator(`[data-t=${t}]`).click(); await page.mouse.click(...await at(p)); };
   await put('sofaL',[1000,3500]); await put('ban4',[2900,5200]); await put('ao',[5200,350]); await put('tivi',[4000,2000]);
   l = await items(); assert.equal(l.length,5);
+  // chuột phải: món -> xoay, đổi loại; chỗ trống trong phòng -> tự bố trí
+  { const menu = page.locator('.gd-quick'), right = async p => { await page.mouse.click(...await at(p),{button:'right'}); await menu.waitFor(); }, rot = l.find(i => i.t === 'ban4').rot || 0;
+    await right([2900,5200]); await menu.getByRole('menuitem',{name:'Nhân đôi'}).waitFor(); assert.equal(await menu.getByRole('menuitem',{name:'Xoay 90°'}).evaluate(b => b.className.includes('danger')),false); await shot('bt-menu.png'); await menu.getByRole('menuitem',{name:'Xoay 90°'}).click(); assert.equal((await items()).find(i => i.t === 'ban4').rot,(rot + 90) % 360); await page.keyboard.press('Control+z'); await page.waitForTimeout(80); await page.keyboard.press('Escape');
+    await right([1800,5900]); await menu.getByRole('menuitem',{name:'Tự bố trí phòng'}).waitFor(); await shot('bt-menu-phong.png'); await page.keyboard.press('Escape'); await menu.waitFor({state:'detached'}); await page.keyboard.press('Escape'); }
   // đè lên nhau -> cảnh báo; hoàn tác -> hết
   await put('khoi',[2900,5200]);
   assert.match(await page.locator('#bt-warn-sum').textContent(),/chỗ cần xem/);
@@ -7945,6 +7949,55 @@ cases['ca-nhan'] = async (page, context) => {
   }
 };
 
+cases['menu-phai'] = async page => {
+  // Chuột phải ở các trang dùng chung 1 menu: mở đúng hàng, bấm có tác dụng, Esc tắt, nằm trọn màn hình; đang gõ trong ô thì để menu trình duyệt
+  const menu = page.locator('.gd-quick'), item = name => menu.getByRole('menuitem',{name}), shot = name => process.env.GD8_SHOTS && page.screenshot({path:path.join(process.env.GD8_SHOTS,name)});
+  const open = async (target,has,opts = {}) => { await target.click({button:'right',...opts}); await menu.waitFor(); for (const h of has) await item(h).first().waitFor(); assert.ok(await menu.evaluate(m => { const r = m.getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }),'menu nằm trọn màn hình'); };
+  const shut = async () => { await page.keyboard.press('Escape'); await menu.waitFor({state:'detached'}); };
+  await page.setViewportSize({width:1440,height:900});
+  // Lịch: tiêu đề dự án, giai đoạn, việc, ngày
+  await page.goto('/',{waitUntil:'domcontentloaded'}); const ctx = page.locator('#custom-context-menu'), old = async (target,has) => { await target.click({button:'right'}); await ctx.waitFor(); await ctx.getByText(has).first().waitFor(); };
+  await page.locator('.project-owner-header').first().waitFor();
+  await old(page.locator('.project-owner-header').first(),'Chỉ hiện dự án này'); await shot('mp-lich-duan.png'); await ctx.getByText('Chỉ hiện dự án này').click();
+  assert.equal(await page.evaluate(() => { const on = AppState.calendars.filter(c => c.visible !== false); return on.length > 0 && on.every(c => c.ownerId === on[0].ownerId); }),true,'chỉ hiện 1 dự án');
+  await old(page.locator('.calendar-list-item').first(),'Chỉ hiện giai đoạn này'); await ctx.getByText('Hiện tất cả').click(); assert.equal(await page.evaluate(() => AppState.calendars.every(c => c.visible)),true);
+  { const id = 'mp-viec', title = 'Việc mẫu chuột phải'; await page.evaluate(([id,title]) => { const day = [...document.querySelectorAll('.calendar-day-cell[data-date],[data-date]')].map(x => x.dataset.date).filter(d => new Date(d + 'T00:00').getDay() === 3)[1]; AppState.tasks.push({id,title,calendarId:AppState.calendars[0].id,startDate:day,endDate:day,predecessors:[]}); syncAllFromMSProject(); },[id,title]);
+    const get = () => page.evaluate(id => { const t = AppState.tasks.find(t => t.id === id); return {start:t.startDate,n:countWorkingDays(t.startDate,t.endDate,t.skipSundays !== false),p:t.progress || 0}; },id), was = await get(), seg = page.locator('.task-bar-segment',{hasText:title}).first();
+    await old(seg,'Dời muộn 1 ngày'); await shot('mp-lich-viec.png'); await ctx.getByText('Dời muộn 1 ngày').click(); const late = await get(); assert.ok(late.start > was.start); assert.equal(late.n,was.n,'giữ đủ ngày làm việc');
+    await old(seg,'Đánh dấu xong 100%'); await ctx.getByText('Đánh dấu xong 100%').click(); assert.equal((await get()).p,100); }
+  // Thống kê: ô nhập chưa gõ thì ra menu dự án; đang gõ thì thôi
+  await page.goto('/thong-ke',{waitUntil:'domcontentloaded'}); const row = page.locator('tr[data-row=p1]'), name = row.locator('[data-f=project]'); await row.waitFor();
+  await open(name,['Hồ sơ dự án','Chốt mã vật liệu','Chuyển sang Tạm dừng','Copy tên dự án']); await shot('mp-thong-ke.png'); assert.match(await item('Hồ sơ dự án').getAttribute('href'),/^\/du-an\?project=p1$/); await shut();
+  await name.click(); await name.click({button:'right'}); await page.waitForTimeout(150); assert.equal(await menu.count(),0,'đang gõ: menu trình duyệt'); await page.keyboard.press('Escape');
+  { const th = page.locator('thead th[data-sort=address]').first(); if (await th.count()) { await open(th,['Sắp xếp giảm dần','Đổi tên cột','Ẩn cột này']); await item('Ẩn cột này').click(); await th.waitFor({state:'detached'}); } }
+  // Nhân viên
+  await page.goto('/nhan-su',{waitUntil:'domcontentloaded'}); await page.locator('[data-act=add]').click(); const man = page.locator('#ns-wrap tr[data-id]').last();
+  await man.locator('[data-f=name]').fill('Người mẫu'); await man.locator('[data-f=phone]').fill('0900 000 000'); await page.keyboard.press('Tab');
+  await open(man.locator('[data-f=name]'),['Gọi 0900 000 000','Mở Zalo',/^Xoá/]); await shot('mp-nhan-su.png'); await item('Đổi bộ phận').click(); await page.locator('.tk-pop').waitFor(); await page.keyboard.press('Escape');
+  // Việc cần làm, ở mọi trang
+  await page.locator('#gd-todo-toggle').click(); const todo = page.locator('#gd-todo-panel'); await todo.locator('.gd-todo-add textarea, .gd-todo-add input').first().fill('Việc mẫu'); await page.keyboard.press('Enter'); const li = todo.locator('li[data-id]:not([data-id^=tmp_])',{hasText:'Việc mẫu'}); await li.waitFor();
+  await open(li,['Đánh dấu xong','Sửa nội dung','Hẹn ngày mai']); await shot('mp-todo.png'); await item('Hẹn ngày mai').click(); await li.locator('.gd-todo-due').waitFor(); await open(li,['Bỏ ngày hẹn']); await item('Đánh dấu xong').click(); await todo.locator('li:not(.done)',{hasText:'Việc mẫu'}).waitFor({state:'detached'}); await todo.locator('.gd-todo-ms [data-act=close]').click();
+  // Giao việc
+  await page.goto('/giao-viec',{waitUntil:'domcontentloaded'}); await page.locator('#btn-add-contractor').click(); await page.locator('#contractor-name').fill('Đội mẫu'); await page.locator('#contractor-phone').fill('0911111111'); await page.locator('#form-contractor [type=submit]').click(); await page.locator('[data-tab=contractors]').click();
+  const card = page.locator('.contractor-card',{hasText:'Đội mẫu'}); await open(card,['Giao việc','Sửa','Gọi Đội mẫu']); await shot('mp-giao-viec.png'); await item('Sửa').click(); await page.locator('#dialog-contractor[open]').waitFor(); await page.keyboard.press('Escape');
+  // Chốt mã
+  await page.goto('/chot-ma',{waitUntil:'domcontentloaded'}); await page.locator('[data-action=new]').click(); const line = page.locator('.material-paper tr[data-row]').first(); await line.waitFor(); const rows = await page.locator('.material-paper tr[data-row]').count();
+  await open(line.locator('td').first(),['Thêm phương án','Nhân bản dòng','Bỏ dòng','Chọn dòng']); await shot('mp-chot-ma.png'); await item('Nhân bản dòng').click(); assert.equal(await page.locator('.material-paper tr[data-row]').count(),rows + 1);
+  await open(page.locator('.material-paper tr.group').first(),['Gập nhóm','Bỏ nhóm'],{position:{x:6,y:6}}); await shut();
+  await open(page.locator('li[data-catalog]').first(),['Chỉ hiện nhóm này']); await item('Chỉ hiện nhóm này').click(); assert.equal(await page.locator('[data-group-toggle]:checked').count(),1); await open(page.locator('li[data-catalog]').first(),['Hiện tất cả các nhóm']); await item('Hiện tất cả các nhóm').click(); assert.equal(await page.locator('[data-group-toggle]:not(:checked)').count(),0);
+  await page.locator('.material-paper .image-cell').first().click({button:'right'}); await page.locator('.image-cell-dropdown-menu').waitFor();
+  // Hồ sơ dự án: dòng báo giá nhân đôi giữ số đang gõ, đưa lên, xoá
+  await page.goto('/du-an?project=p1',{waitUntil:'domcontentloaded'}); await page.locator('[data-tab=tab-quote]').click(); await page.locator('#btn-add-quote-item').click(); const q = page.locator('#quote-tbody tr:not(.empty-row)'), qn = await q.count(); await q.last().locator('input,select').nth(2).fill('Tủ mẫu');
+  await open(q.last().locator('td').last(),['Thêm dòng bên dưới','Nhân đôi dòng','Xoá dòng']); await item('Nhân đôi dòng').click(); assert.equal(await q.count(),qn + 1); assert.equal(await q.last().locator('input,select').nth(2).inputValue(),'Tủ mẫu'); assert.equal(await q.last().getAttribute('data-id'),null); await open(q.last().locator('td').last(),['Đưa lên']); await item('Xoá dòng').click(); assert.equal(await q.count(),qn);
+  // Vẽ hiện trạng: phòng, chỗ trống, đang vẽ
+  await page.goto('/ve-hien-trang',{waitUntil:'domcontentloaded'}); await page.locator('[data-home=sample]').click(); const seg = page.locator('#vh-draw [data-hit^="seg:"]').first(); await seg.waitFor({state:'attached'});
+  const sb = await page.locator('#vh-svg').boundingBox(), hits = await page.evaluate(() => { const r = document.getElementById('vh-svg').getBoundingClientRect(), out = {}; for (let y = r.top + 5; y < r.bottom - 5; y += 9) for (let x = r.left + 5; x < r.right - 5; x += 9) { const el = document.elementFromPoint(x,y), h = el?.closest('[data-hit]')?.dataset.hit?.split(':')[0]; if (h) out[h] ||= [x,y]; else if (el?.closest('#vh-svg')) out.none ||= [x,y]; } return out; });
+  const at = async (k,has) => { await page.mouse.click(...hits[k],{button:'right'}); await menu.waitFor(); for (const h of has) await item(h).first().waitFor(); };
+  await at('seg',['Cửa','Mặt đứng']); await shot('mp-hien-trang.png'); await shut(); await at('none',['Vẽ phòng mới','Vừa màn hình']); await shut();
+  if (hits.op) { await at('op',['Xoá']); const n = await page.evaluate(() => GDPlanPage.state.hist.length); await item('Xoá').click(); assert.equal(await page.evaluate(() => GDPlanPage.state.hist.length),n + 1); }
+  await page.mouse.move(...hits.none); await page.mouse.down({button:'right'}); await page.mouse.move(hits.none[0] + 80,hits.none[1] + 40,{steps:4}); await page.mouse.up({button:'right'}); await page.waitForTimeout(120); assert.equal(await menu.count(),0,'kéo chuột phải để dời hình thì không mở menu');
+};
+
 cases['nuoi-con'] = async (page, context) => {
   // KTD: Hành trình nuôi con + Lịch cá nhân. Đường dẫn cũ tự về /ktd; lịch công việc chỉ đọc
   process.env.PRIVATE_EMAILS = 'gd20-fixture@example.test';
@@ -7972,7 +8025,7 @@ cases['nuoi-con'] = async (page, context) => {
     const before = await own.locator('#nc-sums strong').first().textContent();
     await item('Áo ngực bầu').getByRole('button', {name: 'Không mua'}).click(); await saved(); assert.notEqual(await own.locator('#nc-sums strong').first().textContent(), before);
     await own.locator('.nc-group[open] [data-new]').click(); await own.locator('#nc-dialog').getByLabel('Tên món').fill('Món <i>riêng</i>'); await own.locator('#nc-dialog').getByLabel('Giá dự kiến, nghìn đồng').fill('1500'); await own.locator('#nc-dialog').getByRole('button', {name: 'Lưu'}).click();
-    await item('Món <i>riêng</i>').getByText('1,5 triệu').waitFor();
+    await item('Món <i>riêng</i>').getByText('1,5 triệu').waitFor(); { const m = own.locator('.gd-quick'); await item('Món <i>riêng</i>').locator('b').first().click({button: 'right'}); await m.getByRole('menuitem', {name: 'Đánh dấu đã mua'}).click(); await saved(); assert.ok(await item('Món <i>riêng</i>').locator('[data-have]').isChecked()); await item('Món <i>riêng</i>').locator('b').first().click({button: 'right'}); await m.getByRole('menuitem', {name: 'Bỏ đánh dấu đã mua'}).click(); await saved(); }
     await nav('Thông tin bé').click(); await own.getByLabel('Tên bé').fill('Bé Mẫu'); await own.locator('#nc-f-kid [name=birth]').fill(later(-61)); await own.getByRole('button', {name: 'Lưu', exact: true}).click();
     await own.locator('.nc-kid', {hasText: 'Bé Mẫu'}).waitFor();
     await nav('Theo giai đoạn').click(); await own.locator('#nc-steps .is-now', {hasText: '1 đến 3 tháng'}).waitFor();
@@ -7988,6 +8041,17 @@ cases['nuoi-con'] = async (page, context) => {
     await own.getByRole('button', {name: 'Thêm việc', exact: true}).click(); const box = own.locator('#lc-dialog');
     await box.locator('[name=time]').fill('09:00'); await box.locator('[name=till]').fill('10:00'); await box.locator('[data-notime]').click(); assert.deepEqual([await box.locator('[name=time]').inputValue(), await box.locator('[name=till]').inputValue(), await box.locator('[name=till]').isDisabled()], ['', '', true], 'nút X xoá cả 2 giờ'); { const y = await box.locator('[name=time],[name=till],[data-notime]').evaluateAll(l => l.map(e => Math.round(e.getBoundingClientRect().bottom))); assert.ok(Math.max(...y) - Math.min(...y) < 12, 'giờ, đến giờ, nút X cùng 1 hàng ' + y); }
     await box.locator('[name=date]').fill('2026-02-14'); await box.locator('[name=end]').fill('2026-02-20'); await box.locator('[name=rep]').selectOption('l'); assert.equal(await box.locator('[name=end]').inputValue(), '2026-02-20', 'lặp ngày âm giữ nguyên khoảng ngày'); assert.equal(await box.locator('[name=end]').isDisabled(), false); assert.match(await box.locator('.lc-moon').textContent(), /27\/12 đến 4\/1, 7 ngày/); await box.locator('[name=rep]').selectOption(''); await box.locator('[name=date]').fill(await own.evaluate(() => new Date().toLocaleDateString('en-CA', {timeZone: 'Asia/Ho_Chi_Minh'}))); await box.locator('[name=end]').fill(''); if (process.env.GD8_SHOTS) await own.screenshot({path: path.join(process.env.GD8_SHOTS, 'lich-gio.png')});
+    // Việc lặp hằng năm kéo dài nhiều ngày: thanh phủ kín ô, qua tuần sau vẫn nối liền
+    { const T = await own.evaluate(() => new Date().toLocaleDateString('en-CA', {timeZone: 'Asia/Ho_Chi_Minh'})), n = Date.parse(T) / 864e5, sun = n + 6 - (n + 3) % 7, iso = k => new Date(k * 864e5).toISOString().slice(0, 10);
+      await box.getByLabel('Nội dung').fill('NGHỈ MẪU'); await box.locator('[name=date]').fill(iso(sun)); await box.locator('[name=end]').fill(iso(sun + 6)); await box.locator('[name=rep]').selectOption('l'); await box.getByRole('button', {name: 'Lưu'}).click(); await box.waitFor({state: 'hidden'});
+      const part = own.locator('.lc-month .lc-ev', {hasText: 'NGHỈ MẪU'}); await part.nth(1).waitFor(); await saved(); await own.waitForTimeout(300); const gaps = await part.evaluateAll(l => l.slice(0, 2).map(e => { const r = e.getBoundingClientRect(), w = e.closest('.lc-w').querySelector('.lc-cell').getBoundingClientRect().width, c = [...e.closest('.lc-w').querySelectorAll('.lc-cell')].map(x => x.getBoundingClientRect()); return [Math.min(...c.map(b => Math.abs(b.left - r.left))), Math.min(...c.map(b => Math.abs(b.right - r.right))), Math.round(r.width / w * 10) / 10]; }));
+      assert.ok(gaps.every(g => g[0] < 8 && g[1] < 8) && gaps[0][2] > .9 && gaps[1][2] > 5.8, 'thanh nhiều ngày phủ kín ô ' + JSON.stringify(gaps)); if (process.env.GD8_SHOTS) await own.screenshot({path: path.join(process.env.GD8_SHOTS, 'lich-tet.png')});
+      await part.first().click({button: 'right'}); const m = own.getByRole('menu'); await m.getByRole('menuitem', {name: 'Dời về hôm trước'}).waitFor(); await m.getByRole('menuitem', {name: 'Xoá'}).click(); await own.locator('dialog.gd-ask').getByRole('button', {name: 'Xoá'}).click(); await part.first().waitFor({state: 'detached'}); await saved();
+      // mũi tiêm: tích xong ngay trên lịch, hoàn tác được; ẩn cả mục từ menu; nguồn ở menu trái
+      const shot = own.locator('.lc-month .is-now .is-care[data-care]').first(); await shot.scrollIntoViewIfNeeded(); const key = await shot.getAttribute('data-care'), one = own.locator('.lc-month [data-care="' + key + '"]'), r = await shot.boundingBox();
+      await own.mouse.click(r.x + 20, r.y + 8, {button: 'right'}); if (process.env.GD8_SHOTS) await own.screenshot({path: path.join(process.env.GD8_SHOTS, 'lich-tiem.png')}); await m.getByRole('menuitem', {name: 'Đánh dấu đã xong'}).click(); await one.first().waitFor({state: 'detached'}); await saved(); await own.locator('#kt-undo').click(); await one.first().waitFor(); await saved();
+      const src = own.locator('.lc-src[data-src=care]'); await src.click({button: 'right'}); await own.locator('.gd-quick').getByRole('menuitem', {name: 'Chỉ xem mục này'}).click(); assert.equal(await own.locator('.lc-src [data-show]:checked').count(), 1); await src.click({button: 'right'}); await own.locator('.gd-quick').getByRole('menuitem', {name: 'Hiện tất cả các mục'}).click(); assert.equal(await own.locator('.lc-src [data-show]:not(:checked)').count(), 0); }
+    await own.getByRole('button', {name: 'Thêm việc', exact: true}).click(); await box.waitFor();
     await box.getByLabel('Nội dung').fill('Tập <b>bơi</b>'); await box.getByLabel('Giờ, bỏ trống là cả ngày').fill('06:00'); await box.getByLabel('Lặp lại').selectOption('w'); assert.ok(await box.getByLabel('Đến ngày').isDisabled());
     await box.getByRole('button', {name: 'Lưu'}).click(); await box.waitFor({state: 'hidden'});
     await own.locator('.is-now .lc-ev', {hasText: '06:00 Tập <b>bơi</b>'}).waitFor(); await own.locator('#lc-soon').getByText('Tập <b>bơi</b>').first().waitFor();
@@ -8303,6 +8367,8 @@ cases['gia-pha'] = async (page, context) => {
     await young.click(); await own.getByText('Không kèm anh chị').waitFor(); await own.reload({waitUntil: 'domcontentloaded'}); await own.getByText('Không kèm anh chị').waitFor(); await young.click(); await adult.click(); await own.getByText('tổng 150.000 đ').waitFor();
     for (const width of [390, 1280, 1920]) { await own.setViewportSize({width, height: 850}); assert.ok(await own.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector('#gp-view').scrollWidth <= document.querySelector('#gp-view').clientWidth), width + ': lì xì không tràn ngang'); }
     await own.getByRole('button', {name: 'Sơ đồ', exact: true}).click(); await own.locator('.gp-card').first().waitFor();
+    // chuột phải vào 1 người: thêm con ngay, không phải mở bảng thông tin
+    { const m = own.locator('.gd-quick'); await own.locator('.gp-card').first().click({button: 'right'}); await m.getByRole('menuitem', {name: 'Xưng hô với…'}).waitFor(); await m.getByRole('menuitem', {name: 'Xoá khỏi gia phả…'}).waitFor(); if (process.env.GD8_SHOTS) await own.screenshot({path: path.join(process.env.GD8_SHOTS, 'gp-menu.png')}); await m.getByRole('menuitem', {name: 'Thêm con trai'}).click(); await box.getByLabel('Họ tên').waitFor(); await own.keyboard.press('Escape'); }
     assert.deepEqual(errors, []);
   } finally {
     await own?.close();

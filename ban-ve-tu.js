@@ -37,6 +37,7 @@
       '<button type="button" class="bv-x" data-ren title="Đổi tên">✎</button><button type="button" class="bv-x" data-del title="Xoá bản vẽ">✕</button></div>').join('')
       : '<p class="bv-note">Dự án chưa có bản vẽ tủ.</p>';
   }
+  Shell.onMenu(byId('bv-list'), '.bv-item', el => [el.querySelector('.bv-open').textContent, [['Mở', () => el.querySelector('.bv-open').click()], ...Shell.rowActs(el, '.bv-x')]]);
   byId('bv-list').addEventListener('click', async e => {
     const id = e.target.closest('[data-id]')?.dataset.id, p = doc.plans.find(x => x.id === id);
     if (!p) return;

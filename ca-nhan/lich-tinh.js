@@ -59,7 +59,7 @@
     const due = src.mebau?.due || '', kids = src.nuoicon ? (src.nuoicon.kids.length ? src.nuoicon.kids : due ? [{id: 'be1a', name: '', birth: '', due: ''}] : []) : [], care = [];
     for (const kid of kids) {
       const who = kid.name && kids.length > 1 ? kid.name + ': ' : '', marks = src.nuoicon.marks[kid.id] || {};
-      for (const p of NC.plan(kid, due)) if (!marks[p.key] && !(p.week && src.mebau?.appts?.some(a => a.title === p.name))) care.push({day: p.from, title: who + p.name, note: p.note, href: 'nuoi-con#tiem-kham'});
+      for (const p of NC.plan(kid, due)) if (!marks[p.key] && !(p.week && src.mebau?.appts?.some(a => a.title === p.name))) care.push({day: p.from, title: who + p.name, note: p.note, href: 'nuoi-con#tiem-kham', mark: kid.id + ' ' + p.key});
       if (!kid.birth && (kid.due || due)) care.push({day: kid.due || due, title: who + 'Dự sinh', note: '', href: 'nuoi-con'});
       if (kid.birth) care.push({birth: kid.birth, name: kid.name || 'bé', title: 'Sinh nhật ' + (kid.name || 'bé'), href: 'nuoi-con'});
     }
@@ -75,7 +75,7 @@
     for (let n = num(from); n <= num(to); n++) {
       const day = ymd(n), lunar = lunarOf(day), next = () => lunarOf(ymd(n + 1)), items = src.church ? (church(+day.slice(0, 4)).get(day) || []).map(x => ({kind: 'cg', title: x.name, big: x.big, time: '', place: '', note: x.big ? 'Lễ trọng' : ''})) : [];
       for (const e of src.lich?.events || []) { const s = long(e) ? startOf(e, day) : falls(e, day, lunar, next) ? e.rep ? day : e.date : ''; if (s) items.push({kind: 'own', id: e.id, title: e.title, color: e.color, rep: e.rep, lock: !!e.lock, till: e.till, time: s === day ? e.time : '', place: e.place, note: e.note, date: long(e) ? s : e.date, end: long(e) ? ymd(num(s) + long(e)) : e.end, done: e.rep ? !!e.done?.includes(s) : !!e.done?.length, first: !e.end || day === s || day === from}); }
-      for (const c of care) if (c.birth ? day > c.birth && falls({rep: 'y', date: c.birth}, day) : c.day === day) items.push({kind: 'care', title: c.title, cake: !!c.birth, ...(c.birth && {short: birthday(c.name)}), time: c.time || '', place: c.place || '', note: c.note || '', href: c.href});
+      for (const c of care) if (c.birth ? day > c.birth && falls({rep: 'y', date: c.birth}, day) : c.day === day) items.push({kind: 'care', title: c.title, cake: !!c.birth, ...(c.birth && {short: birthday(c.name)}), time: c.time || '', place: c.place || '', note: c.note || '', href: c.href, ...(c.mark && {mark: c.mark})});
       for (const {p, died, year, at} of gio) if (died ? day > died && falls({rep: 'y', date: died}, day) : lunarHit(at[0], at[1], lunar, next)) items.push({kind: 'gio', title: 'Giỗ ' + p.name + ' (' + (died ? 'mất ' : '') + at.join('/') + ' âm)', short: [p.name, brief(p.name)].map(n => 'Giỗ ' + n + ' (' + at.join('/') + ' âm)'), ...((years => years > 0 ? {years, note: 'đã mất ' + years + ' năm'} : {note: ''})(died ? day.slice(0, 4) - died.slice(0, 4) : year && lunar.y - year)), time: '', place: '', href: 'gia-pha'});
       for (const {p, at} of births) if (day > at && falls({rep: 'y', date: at}, day)) items.push({kind: 'sn', cake: true, title: 'Sinh nhật ' + p.name, short: birthday(p.name), time: '', place: '', note: 'tròn ' + (day.slice(0, 4) - at.slice(0, 4)) + ' tuổi', href: 'gia-pha'});
       items.sort((a, b) => RANK[a.kind] - RANK[b.kind] || ((a.time || '00') < (b.time || '00') ? -1 : (a.time || '00') > (b.time || '00') ? 1 : 0));

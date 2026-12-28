@@ -123,6 +123,11 @@
     if (el.dataset.check) check(el.dataset.check, el.checked);
     if (el.name === 'lmp' && el.value) { $('f-set').elements.due.value = ymd(num(el.value) + 280); $('set-error').textContent = ''; }
   });
+  // Lịch hẹn, lời nhắc, lời dặn, mốc khám: dùng lại nút và ô tích sẵn có của từng dòng
+  GDHomeShell.onMenu(root, '.mb-appt,.mb-line,.mb-own,#mb-miles li,#mb-today li', el => {
+    const c = el.querySelector('[data-check]'), acts = GDHomeShell.rowActs(el), name = (el.querySelector('div b,span') || el).firstChild?.textContent.trim();
+    return [name, [c && [c.checked ? 'Bỏ đánh dấu xong' : 'Đánh dấu đã xong', () => c.click()], ...acts.map(([t, go, o]) => /^Google/.test(t) ? ['Thêm vào Google Lịch', () => open(go, '_blank', 'noopener')] : [t, go, o]), ['Copy nội dung', () => GDHomeShell.copyText(name)]]];
+  });
   root.addEventListener('click', async event => {
     const button = event.target.closest('button'); if (!button) return;
     const {del: kind, id, suggest, mile, alarm: answer} = button.dataset;

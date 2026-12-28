@@ -1161,3 +1161,14 @@ body.gd-layout-body>.app-header{flex:none}
   .sheet-top-banner .banner-prefix{font-size:16px;white-space:normal}
   .sheet-top-banner .customer-name-inline-input{min-width:0;max-width:100%;font-size:16px}
 }
+
+/* Menu chuột phải dùng chung (shell.js quickMenu) */
+.gd-quick{position:fixed;z-index:10002;box-sizing:border-box;min-width:220px;max-width:min(340px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow-y:auto;padding:6px;border:1px solid var(--gd-line);border-radius:12px;background:var(--gd-surface);color:var(--gd-ink);box-shadow:0 10px 28px rgb(0 0 0/.22);font:500 14px var(--gd-font);text-align:left;user-select:none}
+.gd-quick p{margin:0;padding:6px 10px;overflow:hidden;color:var(--gd-muted);font-size:12.5px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
+.gd-quick :is(button,a){display:flex;align-items:center;box-sizing:border-box;width:100%;min-height:36px;margin:0;padding:6px 10px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;text-align:left;text-decoration:none;cursor:pointer}
+.gd-quick :is(button,a):is(:hover,:focus-visible){background:var(--gd-bg-muted);outline:0}
+.gd-quick .is-danger{color:var(--gd-primary)}
+.gd-quick [aria-checked]::before{content:"";flex:none;width:18px}.gd-quick [aria-checked=true]::before{content:"✓"}
+.gd-quick hr{margin:6px 4px;border:0;border-top:1px solid var(--gd-line)}
+@media(pointer:coarse){.gd-quick :is(button,a){min-height:46px}}
+@media print{.gd-quick{display:none}}

@@ -1108,5 +1108,60 @@ window.GDHomeShell = (() => {
   // Bảng màu dịu mắt dùng chung (= "default_soft" của Lịch, app-core.js): 2 hàng × 10
   const SOFT_COLORS = ['#C85A5A','#D06D4E','#D9884E','#C9A24D','#528C62','#478982','#4A86B0','#5B68A6','#825D9E','#B05574',
     '#9E4747','#A8643B','#B3863E','#658546','#3E756F','#3E6E91','#465E9C','#5D5499','#734C96','#526071'];
-  return { TOOL_ICON,activeProjects,project,isBuilding,SOFT_COLORS,TOOL_GROUPS,TONES,getTone,setTone,setLight,escape,icon,icons,googleSignIn,loginCard,menu,dropdown,closeMenus,toast,saveStatus,undoBar,dialog,ask,confirm:confirmBox,alert:alertBox,prompt:promptBox,aiNotice,lightbox,initHubJobTracker,checkHubActiveJob,hubJobBody,hubJobRetryAction,api,authHeaders:getShellAuthHeaders,takePastedFiles,clipboardFiles,initSidebarToggle,toggleSidebar,layout,renderAccount,account:renderAccount,liftLayer };
+  // Menu chuột phải dùng chung (điện thoại Android: giữ tay). Giữ Shift khi bấm chuột phải thì ra menu gốc của trình duyệt
+  let quick = null, quickBack = null, typingAt = null;
+  document.addEventListener('pointerdown', event => { typingAt = document.activeElement; if (quick && !quick.contains(event.target)) closeQuick(); }, true);
+  document.addEventListener('keydown', event => { if (event.key === 'ContextMenu') typingAt = document.activeElement; }, true);
+  document.addEventListener('wheel', event => { if (quick && !quick.contains(event.target)) closeQuick(); }, {capture:true,passive:true});
+  window.addEventListener('resize', () => closeQuick()); window.addEventListener('blur', () => closeQuick());
+  function closeQuick(back) { if (!quick) return; quick.remove(); quick = null; if (back && quickBack?.isConnected) quickBack.focus({preventScroll:true}); }
+  // list: [nhãn, hàm hoặc đường dẫn, {danger, on}]; '-' = vạch ngăn; rỗng = bỏ qua. Mục xoá luôn nằm cuối
+  function quickMenu(event, title, list) {
+    const all = list.filter(Boolean), danger = all.filter(x => x[2]?.danger);
+    const rows = [...all.filter(x => !x[2]?.danger), ...(danger.length ? ['-', ...danger] : [])].filter((x, i, l) => x !== '-' || i && l[i - 1] !== '-' && i < l.length - 1);
+    if (!rows.length) return false;
+    event.preventDefault(); event.stopPropagation(); closeQuick(); closeMenus();
+    quickBack = document.activeElement; quick = document.createElement('div'); quick.className = 'gd-quick'; quick.setAttribute('role','menu'); quick.setAttribute('aria-label',title || 'Thao tác nhanh');
+    quick.innerHTML = (title ? '<p>' + escape(title) + '</p>' : '') + rows.map((x, i) => x === '-' ? '<hr>' : (typeof x[1] === 'string' ? '<a href="' + escape(x[1]) + '"' : '<button type="button"') + ' data-i="' + i + '" role="' + (x[2]?.on === undefined ? 'menuitem"' : 'menuitemcheckbox" aria-checked="' + !!x[2].on + '"') + (x[2]?.danger ? ' class="is-danger"' : '') + '>' + escape(x[0]) + (typeof x[1] === 'string' ? '</a>' : '</button>')).join('');
+    ([...document.querySelectorAll('dialog[open]')].at(-1) || document.body).append(quick);
+    const box = event.target?.getBoundingClientRect?.() || {left:0,top:0}, r = quick.getBoundingClientRect(), x = event.clientX || box.left + 20, y = event.clientY || box.top + 20;
+    quick.style.left = Math.max(8,Math.min(x,innerWidth - r.width - 8)) + 'px'; quick.style.top = Math.max(8,Math.min(y,innerHeight - r.height - 8)) + 'px';
+    const items = [...quick.querySelectorAll('[role^=menuitem]')]; items[0].focus({preventScroll:true});
+    quick.oncontextmenu = e => e.preventDefault();
+    quick.onclick = e => { e.stopPropagation(); const b = e.target.closest('[data-i]'), go = b && rows[b.dataset.i][1]; if (!b) return; closeQuick(typeof go === 'function'); if (typeof go === 'function') go(); };
+    quick.onkeydown = e => {
+      const step = {ArrowDown:1,ArrowUp:-1}[e.key]; e.stopPropagation();
+      if (step) { e.preventDefault(); items[(items.indexOf(document.activeElement) + step + items.length) % items.length].focus(); }
+      else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); closeQuick(true); }
+    };
+    return true;
+  }
+  const TYPING = 'textarea,select,[contenteditable]:not([contenteditable=false]),input:not([type=checkbox]):not([type=radio])';
+  // make(hàng, sự kiện) -> [tiêu đề, danh sách]; true = trang tự mở menu; rỗng = để menu trình duyệt. Đang gõ trong ô hoặc đang bôi đen chữ thì cũng để menu trình duyệt (copy, dán)
+  function onMenu(root, selector, make) {
+    root?.addEventListener('contextmenu', event => {
+      const el = event.target.closest?.(selector), field = event.target.closest?.(TYPING), picked = getSelection();
+      if (!el || event.defaultPrevented || event.shiftKey || field && field === typingAt || !picked.isCollapsed && picked.containsNode(event.target,true)) return;
+      const out = make(el, event); if (out === true) event.preventDefault(); if (!Array.isArray(out)) return;
+      const img = event.target.closest('img');
+      quickMenu(event, out[0], [...out[1], ...(img && !out[1].some(x => x?.[0] === 'Copy ảnh') ? ['-', ['Copy ảnh', () => copyImage(img)]] : [])]);
+    });
+  }
+  // Nút sẵn có trong 1 hàng thành mục menu: bấm hộ chính nút đó, nên quyền và hộp hỏi vẫn nằm 1 chỗ
+  function rowActs(el, selector = 'button,a[href]') {
+    return [...(el?.querySelectorAll(selector) || [])].filter(b => !b.disabled && !b.closest('[hidden]') && b.style.display !== 'none').map(b => {
+      const text = b.textContent.replace(/\s+/g,' ').trim(), name = (/\p{L}{2}/u.test(text) ? text : b.getAttribute('aria-label') || b.title).replace(/^[^\p{L}\p{N}]+/u,''), href = b.matches('a') && b.getAttribute('href');
+      return name && [name[0].toUpperCase() + name.slice(1), href && href !== '#' ? href : () => b.isConnected ? b.click() : toast('Danh sách vừa cập nhật, bấm chuột phải lại.'), {danger:/^(xoá|xóa|bỏ (dòng|nhóm|tờ))/i.test(name)}];
+    }).filter(Boolean);
+  }
+  // Các lựa chọn của 1 ô chọn thành mục menu
+  const pickActs = (select, label) => !select || select.disabled || select.options.length > 16 ? [] : [...select.options].map(o => [label + ': ' + o.textContent.trim(), () => { select.value = o.value; select.dispatchEvent(new Event('change',{bubbles:true})); }, {on:o.selected}]);
+  async function copyText(text, done = 'Đã copy.') { try { await navigator.clipboard.writeText(text); toast(done); } catch { toast('Trình duyệt chặn copy.'); } }
+  async function copyImage(img) {
+    try {
+      const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext('2d').drawImage(img,0,0);
+      await navigator.clipboard.write([new ClipboardItem({'image/png':new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('ảnh trống')),'image/png'))})]); toast('Đã copy ảnh.');
+    } catch { toast('Không copy được ảnh này. Giữ Shift rồi bấm chuột phải để dùng menu trình duyệt.'); }
+  }
+  return { quickMenu,onMenu,rowActs,pickActs,copyText,copyImage,TOOL_ICON,activeProjects,project,isBuilding,SOFT_COLORS,TOOL_GROUPS,TONES,getTone,setTone,setLight,escape,icon,icons,googleSignIn,loginCard,menu,dropdown,closeMenus,toast,saveStatus,undoBar,dialog,ask,confirm:confirmBox,alert:alertBox,prompt:promptBox,aiNotice,lightbox,initHubJobTracker,checkHubActiveJob,hubJobBody,hubJobRetryAction,api,authHeaders:getShellAuthHeaders,takePastedFiles,clipboardFiles,initSidebarToggle,toggleSidebar,layout,renderAccount,account:renderAccount,liftLayer };
 })();

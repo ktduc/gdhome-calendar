@@ -900,6 +900,17 @@
       }
     };
 
+    GDHomeShell.onMenu(document, 'tr[data-doc-id]', el => { const d = (currentProject?.hub?.documents || []).find(x => x.id === el.dataset.docId); return d && [d.name, [...GDHomeShell.rowActs(el), ['Copy tên tệp', () => GDHomeShell.copyText(d.name)]]]; });
+    GDHomeShell.onMenu(document, '[data-render-doc-id]', el => {
+      const d = (currentProject?.hub?.documents || []).find(x => x.id === el.dataset.renderDocId); if (!d) return;
+      return [d.name, [['Xem lớn', () => window.openRenderLightbox(d.id)], ['Tải ảnh gốc', () => window.downloadAsset(d.assetKey, d.name)], ['Copy tên ảnh', () => GDHomeShell.copyText(d.name)], ...GDHomeShell.rowActs(el)]];
+    });
+    GDHomeShell.onMenu(byId('findings-tbody'), 'tr[data-finding-id]', el => [el.cells[2].textContent, [...GDHomeShell.pickActs(el.querySelector('select'), 'Chuyển'), '-', ['Copy nội dung', () => GDHomeShell.copyText([1, 2, 3, 4].map(i => el.cells[i].textContent.trim()).join(' · '))]]]);
+    GDHomeShell.onMenu(byId('quote-tbody'), 'tr:not(.empty-row)', el => {
+      const fields = el.querySelectorAll('input,select'); if (fields.length < 10) return;
+      const row = keep => { const next = el.cloneNode(true); delete next.dataset.id; next.querySelectorAll('input,select').forEach((x, i) => { x.value = keep || [3, 4, 7].includes(i) ? fields[i].value : i === 6 ? 1 : i > 7 ? 0 : ''; }); el.after(next); next.querySelectorAll('input')[2].focus(); };
+      return [fields[2].value || 'Dòng báo giá', [['Thêm dòng bên dưới', () => row(false)], ['Nhân đôi dòng', () => row(true)], el.previousElementSibling && ['Đưa lên', () => el.previousElementSibling.before(el)], el.nextElementSibling && ['Đưa xuống', () => el.nextElementSibling.after(el)], ['Xoá dòng', () => el.remove(), {danger: true}]]];
+    });
     byId('btn-add-quote-item').onclick = () => {
       const tbody = byId('quote-tbody');
       const emptyRow = tbody.querySelector('.empty-row');
