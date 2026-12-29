@@ -7271,12 +7271,13 @@ cases['tool-nho-note'] = async page => {
     if (process.env.GD8_SHOTS) await page.screenshot({path:path.join(process.env.GD8_SHOTS,'note-link-' + width + '.png')});
   }
   // Tắt việc phát sinh khi xem theo không gian / đội: không hiện, không copy, nhớ sau khi tải lại; theo Loại thì luôn hiện
-  { const extra = page.locator('#tn-note-nav [data-extra]'), rows = page.locator('#tn-note .tn-n-row'), all = await rows.count(), ps = await page.locator('#tn-note .is-ps').count(); assert.ok(ps > 0);
-    await page.locator('[data-by=team]').click(); await extra.uncheck(); assert.equal(await rows.count(),all - ps); assert.equal(await page.locator('.tn-n-hidden').innerText(),'Đang ẩn ' + ps + ' việc phát sinh');
+  { const extra = page.locator('#tn-note-nav [data-extra="1"]'), fix = page.locator('#tn-note-nav [data-extra="0"]'), rows = page.locator('#tn-note .tn-n-row'), all = await rows.count(), ps = await page.locator('#tn-note .is-ps').count(); assert.ok(ps > 0);
+    await page.locator('[data-by=team]').click(); await extra.uncheck(); assert.equal(await rows.count(),all - ps); assert.equal(await page.locator('.tn-n-hidden').innerText(),'Đang ẩn ' + ps + ' việc báo giá thêm');
     if (process.env.GD8_SHOTS) { await page.setViewportSize({width:1920,height:1000}); await page.screenshot({path:path.join(process.env.GD8_SHOTS,'note-an-ps.png')}); }
     await page.evaluate(() => { window.__copied = ''; }); await page.locator('.tn-bar [data-act=copy-all]').click(); await page.waitForFunction(() => window.__copied); assert.ok(!(await page.evaluate(() => window.__copied)).includes('Báo giá thêm'));
     await page.locator('[data-by=kind]').click(); assert.equal(await rows.count(),all); assert.ok(await extra.isDisabled());
-    await page.locator('[data-by=room]').click(); assert.equal(await rows.count(),all - ps); await extra.check(); assert.equal(await rows.count(),all); }
+    await page.locator('[data-by=room]').click(); assert.equal(await rows.count(),all - ps); await extra.check(); assert.equal(await rows.count(),all);
+    await fix.uncheck(); assert.equal(await rows.count(),ps,'chỉ còn phát sinh'); await extra.uncheck(); assert.equal(await rows.count(),0); await page.getByText('bật lại ở menu trái').waitFor(); await extra.check(); await fix.check(); assert.equal(await rows.count(),all); }
   // Copy việc chưa xong / toàn bộ: nhóm và thứ tự đúng như kiểu đang chọn trên màn hình
   for (const by of ['team','kind','room']) for (const act of ['copy','copy-all']) {
     await page.locator('[data-by=' + by + ']').click();

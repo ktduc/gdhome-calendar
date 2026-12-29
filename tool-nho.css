@@ -99,7 +99,7 @@
 /* Phân loại note */
 .tn-n-title { flex: 1 1 260px; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--gd-ink); font: 700 16px Roboto, sans-serif; }
 .tn-n-title:hover, .tn-n-title:focus { border-color: var(--gd-overlay-border); outline: none; }
-.tn-n-extra { padding: 8px 10px 4px; }
+.tn-n-extra { display: flex; padding: 6px 10px 2px; }
 .tn-n-extra:has(:disabled) { opacity: .55; cursor: default; }
 .tn-n-hidden { color: var(--gd-warm-muted); font: 500 13px Roboto, sans-serif; }
 .tn-n-bulk { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid var(--gd-overlay-border); font: 13px Roboto, sans-serif; }

@@ -154,9 +154,9 @@
     let cur = linked || null, by = 'room', adding = false, last = null, addTo = null, draft = '';   // addTo = nhóm đang mở ô thêm việc, draft = chữ đang gõ dở
     const sel = new Set();
     try { const v = localStorage.getItem('tool-nho-note-by'); if (FIELDS[v]) by = v; } catch { /* mặc định theo không gian */ }
-    let extra = true;   // xem theo không gian / đội: có kể việc phát sinh không
-    try { extra = localStorage.getItem('tool-nho-note-ps') !== '0'; } catch { /* mặc định hiện */ }
-    const isExtra = i => i.kind === nameOf(note().names, 'kind', KINDS[1]), shown = items => extra || by === 'kind' ? items : items.filter(i => !isExtra(i));
+    // Xem theo không gian / đội: có kể việc điều chỉnh, phát sinh không (KINDS[0], KINDS[1]); việc loại khác, chưa phân loại thì luôn hiện
+    const KEYS = ['tool-nho-note-dc', 'tool-nho-note-ps'], show = KEYS.map(k => { try { return localStorage.getItem(k) !== '0'; } catch { return true; } });
+    const kindName = k => nameOf(note()?.names, 'kind', KINDS[k]), shown = items => by === 'kind' ? items : items.filter(i => KINDS.every((_, k) => show[k] || i.kind !== kindName(k)));
     const note = () => notes().find(n => n.id === cur) || null;
     const select = (f, value, items, attr, first) => '<select ' + attr + ' aria-label="' + FIELDS[f] + '">' + first +
       optionsOf(items, f, note()?.names).map(o => '<option value="=' + esc(o) + '"' + (o === value ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '<option value="+">+ Thêm khác…</option></select>';
@@ -207,8 +207,8 @@
       }
       if (changed) save();
     }
-    const byHtml = () => { const n = note(), count = n ? n.items.filter(isExtra).length : 0; return '<details class="sb-collapsible" open><summary class="sb-head">Phân loại theo</summary><div class="sb-body"><nav class="sb-nav" aria-label="Phân loại theo">' + Object.entries(FIELDS).map(([f, l]) => '<button type="button" data-by="' + f + '" aria-pressed="' + (f === by) + '" class="' + (f === by ? 'is-on' : '') + '">' + l + '</button>').join('') + '</nav>' +
-      '<label class="tn-check tn-n-extra" title="Tắt thì bảng và phần copy không có việc phát sinh. Xem theo Loại thì luôn hiện."><input type="checkbox" data-extra' + (extra || by === 'kind' ? ' checked' : '') + (by === 'kind' ? ' disabled' : '') + '>Hiện việc phát sinh' + (count ? ' (' + count + ')' : '') + '</label></div></details>'; };
+    const byHtml = () => { return '<details class="sb-collapsible" open><summary class="sb-head">Phân loại theo</summary><div class="sb-body"><nav class="sb-nav" aria-label="Phân loại theo">' + Object.entries(FIELDS).map(([f, l]) => '<button type="button" data-by="' + f + '" aria-pressed="' + (f === by) + '" class="' + (f === by ? 'is-on' : '') + '">' + l + '</button>').join('') + '</nav>' +
+      KINDS.map((_, k) => { const count = note()?.items.filter(i => i.kind === kindName(k)).length; return '<label class="tn-check tn-n-extra" title="Tắt thì bảng và phần copy không có các việc này. Xem theo Loại thì luôn hiện."><input type="checkbox" data-extra="' + k + '"' + (show[k] || by === 'kind' ? ' checked' : '') + (by === 'kind' ? ' disabled' : '') + '>Hiện việc ' + esc(kindName(k).toLowerCase()) + (count ? ' (' + count + ')' : '') + '</label>'; }).join('') + '</div></details>'; };
     function renderNav() {
       const groups = [...new Set([...notes().map(projectName).filter(Boolean), ''])].map(p => [p, notes().filter(n => projectName(n) === p)]).filter(g => g[1].length);
       nav.innerHTML = byHtml() + '<details class="sb-collapsible" open><summary class="sb-head">Bảng note</summary><nav class="sb-body sb-nav" aria-label="Bảng note">' +
@@ -228,14 +228,14 @@
       const seen = shown(n.items), open = seen.filter(i => !i.done), done = seen.filter(i => i.done), hidden = n.items.length - seen.length;
       for (const id of sel) if (!seen.some(i => i.id === id)) sel.delete(id);   // việc đang ẩn thì không còn được chọn
       root.innerHTML = '<div class="tn-bar"><input class="tn-n-title" data-title value="' + esc(n.title) + '" placeholder="Tên bảng note" aria-label="Tên bảng note"><button type="button" class="btn btn-outline btn-sm" data-act="project" title="Gắn bảng này vào dự án đang Thi công">' + esc(projectLabel(n)) + '</button>' +
-        (hidden ? '<span class="tn-n-hidden">Đang ẩn ' + hidden + ' việc phát sinh</span>' : '') +
+        (hidden ? '<span class="tn-n-hidden">Đang ẩn ' + hidden + ' việc ' + esc(KINDS.map((_, k) => k).filter(k => !show[k] && n.items.some(i => i.kind === kindName(k))).map(k => kindName(k).toLowerCase()).join(', ')) + '</span>' : '') +
         '<button type="button" class="btn btn-outline btn-sm" data-act="copy" title="Copy các việc chưa xong để gửi thầu">Copy việc chưa xong</button><button type="button" class="btn btn-outline btn-sm" data-act="copy-all" title="Copy hết nội dung bảng, việc đã xong nằm cuối">Copy toàn bộ</button><button type="button" class="btn btn-outline btn-sm" data-act="add">+ Nhập thêm</button>' +
         '<button type="button" class="btn btn-outline btn-sm" data-act="del-note">Xoá bảng</button>' +
         '<div class="tn-n-bulk" ' + (sel.size ? '' : 'hidden') + '>' + (sel.size ? bulkHtml(n.items) : '') + '</div></div>' +
         (adding ? pasteHtml(n) : '') +
         '<div class="tn-n-groups">' + group(open, by, n.names).map(([k, list]) => '<section class="tn-n-group" data-group="' + esc(k) + '"><header><label class="tn-check"><input type="checkbox" data-pick-group' + (list.every(i => sel.has(i.id)) ? ' checked' : '') + ' aria-label="Chọn cả nhóm"></label><input class="tn-n-name" data-rename value="' + esc(k) + '" placeholder="' + NONE + '" maxlength="80" title="Bấm để đổi tên cho cả nhóm" aria-label="Tên ' + FIELDS[by].toLowerCase() + '"><span>' + list.length + '</span>' + datesHtml(n, k) +
           '<button type="button" class="tn-link" data-act="add-here">+ Thêm</button><button type="button" class="tn-link" data-act="copy-group">Copy</button></header>' + list.map(i => rowHtml(i, n.items)).join('') + (addTo === k ? addHtml(k) : '') + '</section>').join('') + '</div>' +
-        (open.length ? '' : '<p class="tn-empty">' + (hidden ? 'Các việc còn lại là phát sinh, đang ẩn.' : done.length ? 'Đã xong hết các việc trong bảng.' : 'Bảng chưa có việc nào. Bấm “+ Nhập thêm”.') + '</p>') +
+        (open.length ? '' : '<p class="tn-empty">' + (hidden ? 'Các việc còn lại đang ẩn, bật lại ở menu trái.' : done.length ? 'Đã xong hết các việc trong bảng.' : 'Bảng chưa có việc nào. Bấm “+ Nhập thêm”.') + '</p>') +
         (done.length ? '<section class="tn-n-group tn-n-finished"><header><label class="tn-check"><input type="checkbox" data-pick-group' + (done.every(i => sel.has(i.id)) ? ' checked' : '') + ' aria-label="Chọn cả nhóm đã xong"></label><b>ĐÃ XONG</b><span>' + done.length + '</span>' +
           '<button type="button" class="tn-link" data-act="copy-group">Copy</button></header>' + done.map(i => rowHtml(i, n.items)).join('') + '</section>' : '');
     }
@@ -272,8 +272,8 @@
 
     nav.addEventListener('change', e => {
       if (!('extra' in e.target.dataset)) return;
-      extra = e.target.checked; try { localStorage.setItem('tool-nho-note-ps', extra ? '1' : '0'); } catch { /* bỏ qua */ }
-      render(); nav.querySelector('[data-extra]').focus();
+      const k = +e.target.dataset.extra; show[k] = e.target.checked; try { localStorage.setItem(KEYS[k], show[k] ? '1' : '0'); } catch { /* bỏ qua */ }
+      render(); nav.querySelector('[data-extra="' + k + '"]').focus();
     });
     nav.addEventListener('click', e => {
       const view = e.target.closest('[data-by]');
