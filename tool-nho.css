@@ -99,9 +99,9 @@
 /* Phân loại note */
 .tn-n-title { flex: 1 1 260px; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--gd-ink); font: 700 16px Roboto, sans-serif; }
 .tn-n-title:hover, .tn-n-title:focus { border-color: var(--gd-overlay-border); outline: none; }
-.tn-n-by { display: inline-flex; overflow: hidden; border: 1px solid var(--gd-overlay-border); border-radius: 8px; }
-.tn-n-by button { height: 30px; padding: 0 12px; border: 0; background: var(--gd-surface); color: var(--gd-warm-text); font: 500 13px Roboto, sans-serif; cursor: pointer; }
-.tn-n-by button[aria-pressed=true] { background: var(--gd-primary); color: #fff; }
+.tn-n-extra { padding: 8px 10px 4px; }
+.tn-n-extra:has(:disabled) { opacity: .55; cursor: default; }
+.tn-n-hidden { color: var(--gd-warm-muted); font: 500 13px Roboto, sans-serif; }
 .tn-n-bulk { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid var(--gd-overlay-border); font: 13px Roboto, sans-serif; }
 .tn-n-bulk[hidden] { display: none; }
 .tn-n-paste { margin-top: 12px; padding: 14px; background: var(--gd-surface); border: 1px solid var(--gd-overlay-border); border-radius: 10px; font: 500 14px Roboto, sans-serif; }

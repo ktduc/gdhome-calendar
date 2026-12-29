@@ -70,7 +70,7 @@
     const births = (src.giapha?.people || []).filter(p => !p.gone).map(p => ({p, at: GP.solar(p.birth)})).filter(x => x.at && !kids.some(k => k.birth === x.at));
     const hidden = new Set((src.work?.calendars || []).filter(c => c.visible === false).map(c => c.id)), cals = new Map((src.work?.calendars || []).map(c => [c.id, c]));
     const owners = new Map((src.work?.projectOwners || []).map(o => [o.id, o.name]));
-    const tasks = (src.work?.tasks || []).filter(t => t.startDate && !hidden.has(t.calendarId)).map(t => ({id: t.id, job: owners.get(cals.get(t.calendarId)?.ownerId) || cals.get(t.calendarId)?.name || '', title: t.title || 'Việc', note: t.note || '', cal: cals.get(t.calendarId)?.name || '', color: t.color || cals.get(t.calendarId)?.color || '', start: t.startDate, end: t.endDate || t.startDate}));
+    const tasks = (src.work?.tasks || []).filter(t => t.startDate && !hidden.has(t.calendarId)).map(t => ({id: t.id, job: owners.get(cals.get(t.calendarId)?.ownerId) || cals.get(t.calendarId)?.name || '', owner: cals.get(t.calendarId)?.ownerId || '', title: t.title || 'Việc', note: t.note || '', cal: cals.get(t.calendarId)?.name || '', color: t.color || cals.get(t.calendarId)?.color || '', start: t.startDate, end: t.endDate || t.startDate}));
     const out = [];
     for (let n = num(from); n <= num(to); n++) {
       const day = ymd(n), lunar = lunarOf(day), next = () => lunarOf(ymd(n + 1)), items = src.church ? (church(+day.slice(0, 4)).get(day) || []).map(x => ({kind: 'cg', title: x.name, big: x.big, time: '', place: '', note: x.big ? 'Lễ trọng' : ''})) : [];

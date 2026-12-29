@@ -466,3 +466,10 @@ test('lịch: thêm bé mới là có ngay lịch khám, tiêm của bé', () =>
     assert.equal(hg.day, '2026-11-30', 'tuần 27'); assert.match(hg.note, /Tuần 27–36, làm đến 07\/02/); assert.ok(!me([], {mhoga: {s: 'xong'}}).some(x => x.title === 'Tiêm phòng ho gà')); assert.equal(me([{date: '2026-12-10', title: 'Tiêm phòng ho gà'}]).filter(x => x.title === 'Tiêm phòng ho gà').length, 1, 'đã đặt lịch thì không ghi 2 lần'); assert.ok(!me([], {}, '2026-12-20').some(x => /ho gà$/.test(x.title)), 'sinh rồi thì thôi'); }
   assert.ok(one.length > 3); assert.ok(two.length > one.length && two.some(x => x.title.startsWith('Bé B: ')));
 });
+
+test('lịch: mẫu ghi chú thêm, không trùng, xoá; dữ liệu lạ bị bỏ', () => {
+  const {clean, apply} = require('../ca-nhan/lich-data.js'), doc = clean({notes: [{id: 'mau1', t: ' A\r\nB '}, {id: '!', t: 'x'}, null, {id: 'mau2', t: ' '}]});
+  assert.deepEqual(doc.notes, [{id: 'mau1', t: 'A\nB'}]);
+  assert.equal(apply(doc, {note: {id: 'mau3', t: 'A\nB'}}), true); assert.equal(doc.notes.length, 1, 'trùng chữ thì không thêm');
+  assert.equal(apply(doc, {note: {id: 'mau3', t: ' '}}), false); assert.equal(apply(doc, {note: {id: 'mau3', t: 'C'}}), true); apply(doc, {note: {del: 'mau1'}}); assert.deepEqual(clean(doc).notes, [{id: 'mau3', t: 'C'}]);
+});

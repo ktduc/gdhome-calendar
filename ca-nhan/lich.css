@@ -43,7 +43,7 @@
 .lc-num small{font-size:12px!important}.lc-num .is-first{color:var(--accent)!important;font-weight:700}
 .lc-num svg{flex:none;width:19px;height:19px;color:var(--kt-sn)}
 .lc-num em{flex:1;overflow:hidden;color:var(--red);font-style:normal;font-size:12px;text-align:right;text-overflow:ellipsis;white-space:nowrap}
-.lc-ev{position:relative;display:block;height:20px;margin:0 4px;border:0;text-align:left;overflow:hidden;padding:0 6px;border-radius:5px;background:var(--dot,var(--accent));color:var(--on-accent);font:600 12.5px/20px 'Roboto Condensed','Arial Narrow',var(--gd-font);text-overflow:ellipsis;white-space:nowrap}
+.lc-ev{--ml:4px;--mr:4px;position:relative;display:block;height:20px;margin:0 var(--mr) 0 var(--ml);border:0;text-align:left;overflow:hidden;padding:0 6px;border-radius:5px;background:var(--dot,var(--accent));color:var(--on-accent);font:600 12.5px/20px 'Roboto Condensed','Arial Narrow',var(--gd-font);text-overflow:ellipsis;white-space:nowrap}
 /* chữ trên thanh: --k = bóp ngang cho vừa bề rộng thanh, không cắt chữ; dài quá thì thanh cao 2, 3 hàng */
 .lc-fit{display:block;width:calc(100%/var(--k,1));transform:scaleX(var(--k,1));transform-origin:0 0}
 .lc-ev.is-tall{height:auto;padding-top:2px;line-height:16px;white-space:normal;overflow-wrap:anywhere}.lc-ev.is-work.is-tall{padding-top:0;line-height:14px}
@@ -52,10 +52,10 @@
 /* việc công ty gom theo công trình */
 .lc-job{margin:0 4px;overflow:hidden;border-radius:5px;background:color-mix(in srgb,var(--ink) 5%,transparent)}   /* lớp phủ trong suốt: vẫn thấy màu ô bên dưới */
 .lc-job b{display:flex;align-items:center;justify-content:center;width:22px;height:100%;overflow:hidden;color:var(--mute);font:500 9.5px/10px 'Roboto Condensed','Arial Narrow',var(--gd-font);text-align:center;writing-mode:vertical-rl;transform:rotate(180deg)}
-.lc-ev.is-work.is-lead{margin-left:27px}
+.lc-ev.is-work.is-lead{--ml:27px}
 .can-work .lc-ev.is-work{pointer-events:auto;cursor:grab}
-.lc-ev.is-cont{margin-left:0;border-top-left-radius:0;border-bottom-left-radius:0}
-.lc-ev.is-more{margin-right:0;border-top-right-radius:0;border-bottom-right-radius:0}
+.lc-ev.is-cont{--ml:0px;border-top-left-radius:0;border-bottom-left-radius:0}
+.lc-ev.is-more{--mr:0px;border-top-right-radius:0;border-bottom-right-radius:0}
 .lc-ev.is-own{pointer-events:auto;cursor:pointer}
 .lc-ev.is-own:hover{filter:brightness(1.12)}
 .can-move .lc-ev.is-own{cursor:grab}
@@ -119,8 +119,8 @@ html:not([data-theme=dark]) .lc-ev:is(.is-care,.is-gio,.is-sn){color:#fff}
 /* ô mùng 1: tên tháng cỡ lớn, mờ, phủ lên trên các thanh việc nên lúc nào cũng thấy */
 .lc-big{--cell:calc((100% - var(--wk))/7);position:absolute;z-index:2;top:50%;left:calc(var(--wk) + var(--cell)*var(--i) + var(--cell)*.04);transform:translateY(-50%);width:calc(var(--cell)*.92);height:92%;max-height:calc(var(--row)*.92);fill:var(--ink);opacity:.13;pointer-events:none}
 .lc-big text{font:600 28px var(--gd-font);text-anchor:middle;stroke:none}.lc-big .is-no{font-size:126px;font-weight:900;stroke:var(--ink);stroke-width:5;stroke-linejoin:round}.lc-big .is-year{font-size:40px}
-/* tick xong thì mờ; phần việc nằm ở ngày đã qua có gạch chéo mờ (--past = bề rộng phần đã qua) */
-.lc-ev.is-past{background-image:repeating-linear-gradient(135deg,transparent 0 3px,color-mix(in srgb,var(--card) 26%,transparent) 3px 5.4px);background-size:var(--past,100%) 100%;background-repeat:no-repeat}
+/* tick xong thì mờ; phần việc nằm ở ngày đã qua có gạch chéo mờ (--past = tỉ lệ số ngày đã qua; tính theo bề rộng ô nên ngắt đúng mép ngày, dù thanh thụt lề bao nhiêu) */
+.lc-ev.is-past{background-image:repeating-linear-gradient(135deg,transparent 0 3px,color-mix(in srgb,var(--card) 26%,transparent) 3px 5.4px);background-origin:border-box;background-size:calc((100% + var(--ml) + var(--mr))*var(--past,1) - var(--ml)) 100%;background-repeat:no-repeat}
 .lc-ev.is-work.is-past,.lc-row.is-past{background-image:repeating-linear-gradient(135deg,transparent 0 3px,color-mix(in srgb,var(--ink) 9%,transparent) 3px 5.4px)}
 .lc-ev.is-done,.lc-list .is-done .lc-row,.kt-ev.is-done{opacity:.42}
 .lc [data-tick]:not([role^=menuitem]):after{content:"";display:block;box-sizing:border-box;width:13px;height:13px;border:1.5px solid currentColor;border-radius:4px}
@@ -180,7 +180,10 @@ button.lc-row,a.lc-row{cursor:pointer}:is(button,a).lc-row:hover{background:var(
 .lc-note{position:relative}.kt .lc-note textarea{min-height:112px;padding-right:44px;resize:vertical;line-height:1.45}.lc-note .kt-del{position:absolute;right:4px;bottom:16px}.lc-note:has(textarea:placeholder-shown) .kt-del{opacity:.38}
 .lc-row.is-care{--dot:var(--kt-care)}.lc-row.is-gio{--dot:var(--kt-gio)}.lc-row.is-sn{--dot:var(--kt-sn)}.lc-row.is-cg{--dot:var(--red)}.lc-row.is-cg.is-big b{color:var(--red)}
 .lc-side h3{color:var(--mute)}
-.lc-list .lc-jobname{padding:8px 0 4px;color:var(--mute);font-size:13px;font-weight:700}
+.lc-list .lc-jobname{color:var(--mute);font-size:13px;font-weight:700}.lc-jobname a{display:flex;align-items:center;gap:6px;padding:8px 0 4px;color:inherit;text-decoration:none}.lc-jobname a:hover{color:var(--accent);text-decoration:underline}.lc-jobname svg{flex:none;width:14px;height:14px}
+/* ô nổi khi rê chuột vào việc có ghi chú; mẫu ghi chú trong bảng sửa việc */
+.lc-tip{position:fixed;z-index:1090;box-sizing:border-box;max-width:min(380px,calc(100vw - 16px));max-height:60vh;overflow:hidden;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);box-shadow:0 10px 28px rgb(0 0 0/.22);color:var(--ink);font:400 14px/1.45 var(--gd-font);white-space:pre-line;overflow-wrap:anywhere;pointer-events:none}.lc-tip b{display:block;margin-bottom:3px;color:var(--mute);font-size:13px}
+.lc-tpl{display:flex;flex-wrap:wrap;gap:6px;max-height:118px;margin:-4px 0 12px;overflow-y:auto}.lc-tpl span{display:inline-flex;max-width:100%;border-radius:9px;background:var(--soft)}.lc-tpl .kt-chip{min-height:34px;padding:4px 10px}.lc-tpl [data-tpl]{display:block;max-width:230px;overflow:hidden;text-overflow:ellipsis}.lc-tpl [data-untpl]{padding:4px 8px;color:var(--mute)}.kt .lc-tpl .kt-chip svg{width:14px;height:14px}
 @media(max-width:1500px) and (min-width:861px){.lc-bar h1{min-width:188px;font-size:19px}.lc-main{grid-template-columns:minmax(0,1fr) 300px}.lc-ev{padding:0 4px}}
 @media(max-width:2100px) and (min-width:861px){.is-week .lc-head{position:relative;display:grid;grid-template-columns:auto auto;place-content:center;gap:0 5px;padding:3px 2px}.is-week .lc-head small{order:1}.is-week .lc-head b{order:2;grid-column:1/-1;justify-self:center;min-width:26px;height:26px;font-size:17px}.is-week .lc-head svg{position:absolute;right:4px;bottom:6px}.is-week .lc-head em{display:none}}
 @media(max-width:1100px) and (min-width:861px){.lc-main{grid-template-columns:minmax(0,1fr) 280px}}
@@ -199,10 +202,10 @@ button.lc-row,a.lc-row{cursor:pointer}:is(button,a).lc-row:hover{background:var(
   .lc-cell{padding:3px 1px}
   .lc-num{width:100%;height:36px;flex-direction:column;gap:0;justify-content:center}.lc-num b{height:22px;min-width:22px}.lc-num small{font-size:11px!important;line-height:1.1}
   .lc-num em{display:none}.lc-num{position:relative}.lc-num svg{position:absolute;top:-2px;right:0;width:14px;height:14px}
-  .lc-grid :is(.lc-ev,.lc-ev.is-work,.lc-ev.is-own){height:6px;padding:0;border:0;font-size:0;pointer-events:none}.lc-grid .lc-ev.is-work.is-lead{margin-left:4px}.lc-grid .lc-ev.is-work{background:var(--dot,var(--mute))}
+  .lc-grid :is(.lc-ev,.lc-ev.is-work,.lc-ev.is-own){height:6px;padding:0;border:0;font-size:0;pointer-events:none}.lc-grid .lc-ev.is-work.is-lead{--ml:4px}.lc-grid .lc-ev.is-work{background:var(--dot,var(--mute))}
   .lc-bar>.kt-btn{white-space:nowrap}.lc-bar .save-status{width:auto;min-width:0}
   .lc-mode{order:2}.lc-line{grid-template-columns:38px minmax(0,1fr)}.lc-all>span{padding-right:4px;font-size:11px;line-height:1.15}.lc-hours{flex:none;height:58vh}.lc-all{max-height:120px}
-  .is-week .lc-head{flex-direction:column;gap:0;padding:4px 0;font-size:12px}.is-week .lc-head :is(small,em,svg){display:none}.is-week .lc-ev{padding:1px 2px;font:700 11px/13px 'Roboto Condensed',var(--gd-font)}.is-week :is(.lc-ev svg,.lc-job,.lc-years){display:none}.is-week .lc-ev.is-work.is-lead{margin-left:1px}.is-week .lc-all .lc-ev{margin:0 1px;line-height:18px}.is-week .lc-slot small{display:none}
+  .is-week .lc-head{flex-direction:column;gap:0;padding:4px 0;font-size:12px}.is-week .lc-head :is(small,em,svg){display:none}.is-week .lc-ev{padding:1px 2px;font:700 11px/13px 'Roboto Condensed',var(--gd-font)}.is-week :is(.lc-ev svg,.lc-job,.lc-years){display:none}.is-week .lc-ev.is-work.is-lead{--ml:1px}.is-week .lc-all .lc-ev{--ml:1px;--mr:1px;margin:0 1px;line-height:18px}.is-week .lc-slot small{display:none}
   .lc-more,.lc-grid :is(.lc-job,.lc-years),.lc-grid .lc-ev svg,.lc-grid .lc-ev [data-tick],.is-week .lc-ev [data-tick]{display:none}
   .lc-side{padding:14px 14px 0;border-left:0}
 }
