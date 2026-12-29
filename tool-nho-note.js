@@ -154,9 +154,11 @@
     let cur = linked || null, by = 'room', adding = false, last = null, addTo = null, draft = '';   // addTo = nhóm đang mở ô thêm việc, draft = chữ đang gõ dở
     const sel = new Set();
     try { const v = localStorage.getItem('tool-nho-note-by'); if (FIELDS[v]) by = v; } catch { /* mặc định theo không gian */ }
-    // Xem theo không gian / đội: có kể việc điều chỉnh, phát sinh không (KINDS[0], KINDS[1]); việc loại khác, chưa phân loại thì luôn hiện
-    const KEYS = ['tool-nho-note-dc', 'tool-nho-note-ps'], show = KEYS.map(k => { try { return localStorage.getItem(k) !== '0'; } catch { return true; } });
-    const kindName = k => nameOf(note()?.names, 'kind', KINDS[k]), shown = items => by === 'kind' ? items : items.filter(i => KINDS.every((_, k) => show[k] || i.kind !== kindName(k)));
+    // Xem theo không gian / đội: bỏ tick loại nào thì bảng và phần copy không kể loại đó. off = các loại đang tắt, loại có sẵn nhớ theo tên gốc nên đổi tên vẫn giữ
+    const KEY_OFF = 'tool-nho-note-an', off = new Set();
+    try { (JSON.parse(localStorage.getItem(KEY_OFF)) || KINDS.filter((_, k) => localStorage.getItem(['tool-nho-note-dc', 'tool-nho-note-ps'][k]) === '0')).forEach(k => off.add(k)); } catch { /* mặc định hiện hết */ }
+    const kindKey = name => KINDS.find(k => nameOf(note()?.names, 'kind', k) === name) || name, shown = items => by === 'kind' ? items : items.filter(i => !off.has(kindKey(i.kind)));
+    const kindsOf = items => [...optionsOf(items, 'kind', note()?.names), ...(items.some(i => !i.kind) ? [''] : [])];
     const note = () => notes().find(n => n.id === cur) || null;
     const select = (f, value, items, attr, first) => '<select ' + attr + ' aria-label="' + FIELDS[f] + '">' + first +
       optionsOf(items, f, note()?.names).map(o => '<option value="=' + esc(o) + '"' + (o === value ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '<option value="+">+ Thêm khác…</option></select>';
@@ -208,7 +210,7 @@
       if (changed) save();
     }
     const byHtml = () => { return '<details class="sb-collapsible" open><summary class="sb-head">Phân loại theo</summary><div class="sb-body"><nav class="sb-nav" aria-label="Phân loại theo">' + Object.entries(FIELDS).map(([f, l]) => '<button type="button" data-by="' + f + '" aria-pressed="' + (f === by) + '" class="' + (f === by ? 'is-on' : '') + '">' + l + '</button>').join('') + '</nav>' +
-      KINDS.map((_, k) => { const count = note()?.items.filter(i => i.kind === kindName(k)).length; return '<label class="tn-check tn-n-extra" title="Tắt thì bảng và phần copy không có các việc này. Xem theo Loại thì luôn hiện."><input type="checkbox" data-extra="' + k + '"' + (show[k] || by === 'kind' ? ' checked' : '') + (by === 'kind' ? ' disabled' : '') + '>Hiện việc ' + esc(kindName(k).toLowerCase()) + (count ? ' (' + count + ')' : '') + '</label>'; }).join('') + '</div></details>'; };
+      kindsOf(note()?.items || []).map(k => '<label class="tn-check tn-n-extra" title="Bỏ tick thì bảng và phần copy không có các việc này. Xem theo Loại thì luôn hiện."><input type="checkbox" data-extra="' + esc(kindKey(k)) + '"' + (!off.has(kindKey(k)) || by === 'kind' ? ' checked' : '') + (by === 'kind' ? ' disabled' : '') + '><span>' + esc(k || NONE) + '</span><b>' + (note()?.items.filter(i => i.kind === k).length || 0) + '</b></label>').join('') + '</div></details>'; };
     function renderNav() {
       const groups = [...new Set([...notes().map(projectName).filter(Boolean), ''])].map(p => [p, notes().filter(n => projectName(n) === p)]).filter(g => g[1].length);
       nav.innerHTML = byHtml() + '<details class="sb-collapsible" open><summary class="sb-head">Bảng note</summary><nav class="sb-body sb-nav" aria-label="Bảng note">' +
@@ -228,7 +230,7 @@
       const seen = shown(n.items), open = seen.filter(i => !i.done), done = seen.filter(i => i.done), hidden = n.items.length - seen.length;
       for (const id of sel) if (!seen.some(i => i.id === id)) sel.delete(id);   // việc đang ẩn thì không còn được chọn
       root.innerHTML = '<div class="tn-bar"><input class="tn-n-title" data-title value="' + esc(n.title) + '" placeholder="Tên bảng note" aria-label="Tên bảng note"><button type="button" class="btn btn-outline btn-sm" data-act="project" title="Gắn bảng này vào dự án đang Thi công">' + esc(projectLabel(n)) + '</button>' +
-        (hidden ? '<span class="tn-n-hidden">Đang ẩn ' + hidden + ' việc ' + esc(KINDS.map((_, k) => k).filter(k => !show[k] && n.items.some(i => i.kind === kindName(k))).map(k => kindName(k).toLowerCase()).join(', ')) + '</span>' : '') +
+        (hidden ? '<span class="tn-n-hidden">Đang ẩn ' + hidden + ' việc: ' + esc(kindsOf(n.items).filter(k => off.has(kindKey(k)) && n.items.some(i => i.kind === k)).map(k => k || NONE).join(', ')) + '</span>' : '') +
         '<button type="button" class="btn btn-outline btn-sm" data-act="copy" title="Copy các việc chưa xong để gửi thầu">Copy việc chưa xong</button><button type="button" class="btn btn-outline btn-sm" data-act="copy-all" title="Copy hết nội dung bảng, việc đã xong nằm cuối">Copy toàn bộ</button><button type="button" class="btn btn-outline btn-sm" data-act="add">+ Nhập thêm</button>' +
         '<button type="button" class="btn btn-outline btn-sm" data-act="del-note">Xoá bảng</button>' +
         '<div class="tn-n-bulk" ' + (sel.size ? '' : 'hidden') + '>' + (sel.size ? bulkHtml(n.items) : '') + '</div></div>' +
@@ -272,8 +274,8 @@
 
     nav.addEventListener('change', e => {
       if (!('extra' in e.target.dataset)) return;
-      const k = +e.target.dataset.extra; show[k] = e.target.checked; try { localStorage.setItem(KEYS[k], show[k] ? '1' : '0'); } catch { /* bỏ qua */ }
-      render(); nav.querySelector('[data-extra="' + k + '"]').focus();
+      const k = e.target.dataset.extra; off[e.target.checked ? 'delete' : 'add'](k); try { localStorage.setItem(KEY_OFF, JSON.stringify([...off])); } catch { /* bỏ qua */ }
+      render(); [...nav.querySelectorAll('[data-extra]')].find(c => c.dataset.extra === k)?.focus();
     });
     nav.addEventListener('click', e => {
       const view = e.target.closest('[data-by]');
