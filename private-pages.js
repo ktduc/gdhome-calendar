@@ -11,6 +11,7 @@ const {withScheduleWrite} = require('./project-profiles');
 const giaPha = require('./ca-nhan/gia-pha-data');
 const nuoiCon = require('./ca-nhan/nuoi-con-data');
 const lich = require('./ca-nhan/lich-data');
+const staff = require('./staff');
 
 const DIR = path.join(__dirname, 'ca-nhan');
 const DAY = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, TIME = /^([01]\d|2[0-3]):[0-5]\d$/, ID = /^[a-z0-9]{4,20}$/;
@@ -55,7 +56,7 @@ const meBau = {
 };
 const LICH_LIB = ['gia-pha-tinh.js', 'nuoi-con-tinh.js', 'lich-tinh.js'];
 const PRIVATE = {
-  'lich': {label: 'Lịch cá nhân', note: 'Việc riêng, ngày giỗ, sinh nhật, lịch khám và tiêm, xem kèm lịch công việc.', icon: '<i data-lucide="calendar-days"></i>', lib: LICH_LIB, reads: ['me-bau', 'nuoi-con', 'gia-pha'], ...lich},
+  'lich': {label: 'Lịch cá nhân', note: 'Việc riêng, ngày giỗ, sinh nhật, lịch khám và tiêm, xem kèm lịch công việc.', icon: '<i data-lucide="calendar-days"></i>', lib: LICH_LIB, reads: ['me-bau', 'nuoi-con', 'gia-pha', 'nhan-su'], ...lich},
   'nuoi-con': {label: 'Hành trình nuôi con', note: 'Từ lúc bầu đến 18 tuổi: lưu ý, tiêm và khám, đồ cần mua kèm chi phí.', icon: '<i data-lucide="baby"></i>', lib: ['nuoi-con-tinh.js'], reads: ['me-bau'],
     views: [['giai-doan', 'Theo giai đoạn', '<i data-lucide="route"></i>'], ['tiem-kham', 'Tiêm và khám', '<i data-lucide="syringe"></i>'], ['do-mua', 'Đồ cần mua', '<i data-lucide="shopping-cart"></i>'], ['be', 'Thông tin bé', '<i data-lucide="settings"></i>']], ...nuoiCon},
   'me-bau': {label: 'Sổ nhắc mẹ bầu', note: 'Tuần thai, việc hôm nay, lịch khám, điều cần tránh.', icon: '<i data-lucide="calendar-heart"></i>', in: 'nuoi-con', lib: ['nuoi-con-tinh.js'],
@@ -137,10 +138,12 @@ async function backupAll(store, allowed, objects) {
   for (const dataKey of Object.keys(await store.get(COPIES) || {}).filter(allowed)) await backupPrivate(store, dataKey, objects).catch(error => console.error('[KTD] Chưa sao lưu được sang B2:', error.message));
 }
 
+// Sinh nhật đồng nghiệp lấy ở Thông tin nhân viên: chỉ tên và ngày sinh, không kể người đã nghỉ
+const mates = async (store, dataKey) => staff.normalizeDoc(await store.get(staff.keyFor(dataKey))).items.filter(p => p.name && p.birthday && p.status.normalize('NFC').toLowerCase() !== 'đã nghỉ').map(p => ({name: p.name, birth: p.birthday}));
 // Mọi nguồn của Lịch cá nhân cho collect() trong lich-tinh.js, dùng ở máy chủ (Telegram, widget iPhone); việc công ty đã xong không kể
 async function calendarSource(store, dataKey) {
   const read = async slug => PRIVATE[slug].clean(await store.get(keyFor(slug, dataKey))), work = await store.get(dataKey) || {};
-  return {lich: await read('lich'), mebau: await read('me-bau'), nuoicon: await read('nuoi-con'), giapha: await read('gia-pha'),
+  return {lich: await read('lich'), mebau: await read('me-bau'), nuoicon: await read('nuoi-con'), giapha: await read('gia-pha'), nhansu: await mates(store, dataKey),
     work: {tasks: (work.tasks || []).filter(t => t.progress !== 100 && t.calendarId !== 'cal_todo'), calendars: work.calendars || [], projectOwners: work.projectOwners || []}};
 }
 
@@ -149,9 +152,9 @@ async function handlePrivate(req, res, urlPath, {store, dataKey, readJsonBody, s
   const [slug, part, more] = urlPath.split('/').slice(3).filter(Boolean), read = name => fs.readFile(path.join(DIR, name), 'utf8');
   if (req.method === 'GET') backupPrivate(store, dataKey).catch(error => console.error('[KTD] Chưa sao lưu được sang B2:', error.message));
   const copies = async () => (await copiesOf(store, dataKey)).map(({date, size}) => ({date, size})).reverse();
-  const also = async slugs => Object.fromEntries(await Promise.all(slugs.map(async s => [s, PRIVATE[s].clean(await store.get(keyFor(s, dataKey)))])));
+  const also = async slugs => Object.fromEntries(await Promise.all(slugs.map(async s => [s, s === 'nhan-su' ? await mates(store, dataKey) : PRIVATE[s].clean(await store.get(keyFor(s, dataKey)))])));
   const script = async names => (await Promise.all(names.map(read))).join('\n');
-  if (!slug && req.method === 'GET') return sendJson(res, 200, {pages: PAGES, css: await read('khung.css'), js: await script([...LICH_LIB, 'trang-chu.js']), also: await also(Object.keys(PRIVATE)), copies: await copies()});
+  if (!slug && req.method === 'GET') return sendJson(res, 200, {pages: PAGES, css: await read('khung.css'), js: await script([...LICH_LIB, 'trang-chu.js']), also: await also([...Object.keys(PRIVATE), 'nhan-su']), copies: await copies()});
   if (slug === 'sao-luu' && !more && ['GET', 'POST'].includes(req.method) && (await copies()).some(c => c.date === part)) {
     if (req.method === 'GET') return sendJson(res, 200, await readCopy(dataKey, part));
     try { const job = () => restorePrivate(store, dataKey, part); await (gcal ? gcal.guard(store, dataKey, job) : job()); } catch (error) {

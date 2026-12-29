@@ -29,7 +29,7 @@ const URLS = ['/api/ca-nhan', '/api/ca-nhan/me-bau', '/api/ca-nhan/me-bau/data',
 test('Cá nhân: chỉ nick chủ đọc / ghi được, người khác nhận như API không tồn tại', async () => {
   const home = await call('chu@example.com', '/api/ca-nhan');
   assert.deepEqual(home.json.pages.map(p => p.slug), ['lich', 'nuoi-con', 'me-bau', 'gia-pha']);
-  assert.deepEqual(Object.keys(home.json.also), home.json.pages.map(p => p.slug)); assert.ok(home.json.js);
+  assert.deepEqual(Object.keys(home.json.also), [...home.json.pages.map(p => p.slug), 'nhan-su']); assert.ok(home.json.js);
   for (const {slug, views, in: top} of home.json.pages) {
     const {json} = await call('chu@example.com', '/api/ca-nhan/' + slug); assert.ok(json.html && json.css && json.js && json.data, slug);
     assert.deepEqual([...json.html.matchAll(/data-view="([^"]+)"/g)].map(m => m[1]), views.map(v => v[0]), slug + ': thanh bên khớp các màn'); assert.ok(!top || home.json.pages.some(p => p.slug === top));
@@ -372,6 +372,8 @@ test('Lịch: gộp việc riêng, giỗ, khám tiêm, lịch công việc; lặ
   // sinh nhật: có đủ ngày tháng năm, còn sống, không trùng bé ở Hành trình nuôi con
   const born = [{name: 'A', birth: '30/12/1990'}, {name: 'B', birth: '1990'}, {name: 'C', birth: '30/12/1950', gone: true}, {name: 'D', birth: '30/12/2024'}, {name: 'E', birth: '2026-12-30'}];
   assert.deepEqual(collect({giapha: {people: born}, nuoicon: {kids: [{id: 'k', name: 'D', birth: '2024-12-30', due: ''}], items: [], marks: {}}}, '2026-12-28', '2027-01-03').flatMap(x => x.items.filter(i => i.title.startsWith('Sinh nhật')).map(i => [x.day, i.kind, i.title, i.note])), [['2026-12-30', 'care', 'Sinh nhật D', ''], ['2026-12-30', 'sn', 'Sinh nhật A', 'tròn 36 tuổi']]);
+  // đồng nghiệp: đứng ngay sau sinh nhật người nhà; ai đã có trong gia phả thì chỉ ghi 1 lần
+  assert.deepEqual(collect({giapha: {people: [{name: 'Nguyễn Văn Mẫu', birth: '30/12/1990'}]}, nhansu: [{name: 'Mẫu', birth: '1990-12-30'}, {name: 'Trần Thử', birth: '1995-12-30'}, {name: 'Lê Sau', birth: '1995-03-01'}]}, '2026-12-30', '2026-12-30')[0].items.map(i => [i.kind, i.title, i.note, i.href]), [['sn', 'Sinh nhật Nguyễn Văn Mẫu', 'tròn 36 tuổi', 'gia-pha'], ['dn', 'Sinh nhật Trần Thử', 'đồng nghiệp, tròn 31 tuổi', '/nhan-su']]);
   const died = (death, from, to, gio = '19/11') => collect({giapha: {people: [{name: 'Họ B', gone: true, death, gio}]}}, from, to).flatMap(x => x.items.map(i => [x.day, i.title, i.short]));
   assert.deepEqual(died('28/12/2026', '2026-12-01', '2028-01-10'), [['2027-12-28', 'Giỗ Họ B (mất 20/11 âm)', ['Giỗ Họ B (20/11 âm)', 'Giỗ H B (20/11 âm)']]], 'giỗ đúng ngày dương hôm mất, từ năm sau');
   assert.deepEqual(died('28/12/2026', '2027-12-28', '2027-12-28', ''), [['2027-12-28', 'Giỗ Họ B (mất 20/11 âm)', ['Giỗ Họ B (20/11 âm)', 'Giỗ H B (20/11 âm)']]], 'chưa ghi ngày giỗ âm vẫn nhắc');

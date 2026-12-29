@@ -9,8 +9,8 @@ const {collect} = require('./ca-nhan/lich-tinh');
 const {getVnHolidayInfo} = require('./holidays-data');
 const {COLOR_PALETTES} = require('./palettes');
 
-const LINKS = 'ca-nhan-widget-v1', HIDE = ['care', 'gio', 'sn', 'work', 'cg', 'w', 'm', 'y'], AHEAD = 75;   // {email: {hash, at, hide}}
-const DOT = {care: '#2f9468', gio: '#c08018', sn: '#3f8cc4', cg: '#c8453c', work: '#8a8a93'};   // sáng tối đều nhìn rõ
+const LINKS = 'ca-nhan-widget-v1', HIDE = ['care', 'gio', 'sn', 'dn', 'work', 'cg', 'w', 'm', 'y'], AHEAD = 75;   // {email: {hash, at, hide}}
+const DOT = {care: '#2f9468', gio: '#c08018', sn: '#3f8cc4', dn: '#8d6cc2', cg: '#c8453c', work: '#8a8a93'};   // sáng tối đều nhìn rõ
 const hash = key => crypto.createHash('sha256').update(key).digest('hex'), cut = s => String(s || '').slice(0, 80);
 const vnDay = now => now.toLocaleDateString('en-CA', {timeZone: 'Asia/Ho_Chi_Minh'}), plus = (day, n) => new Date(Date.parse(day + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 

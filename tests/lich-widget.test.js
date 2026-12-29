@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const {lichWidget} = require('../lich-widget');
-const {keyFor} = require('../private-pages');
+const {keyFor} = require('../private-pages'), {keyFor: staffKey} = require('../staff');
 const ME = 'chu@example.com', NOW = '2026-12-28T10:00:00+07:00';
 
 async function world() {
@@ -11,6 +11,7 @@ async function world() {
     {id: 'hop1', title: 'Họp mẫu', date: '2026-12-28', time: '14:00', note: 'ghi chú kín', place: 'chỗ kín', color: 3}, {id: 'som1', title: 'Việc sáng', date: '2026-12-28', time: '08:00'},
     {id: 'xong', title: 'Đã xong', date: '2026-12-29', done: ['2026-12-29']}, {id: 'tuan', title: 'Tập mẫu', date: '2026-12-01', rep: 'w'}, {id: 'dai1', title: 'Nghỉ mẫu', date: '2026-12-27', end: '2027-01-02'}]});
   await store.put(ME, {projectOwners: [{id: 'o', name: 'Nhà mẫu'}], calendars: [{id: 'c', ownerId: 'o', name: 'HSKT'}], tasks: [{calendarId: 'c', title: 'Vẽ tủ', startDate: '2026-12-30', endDate: '2027-01-04', note: 'ghi chú kín'}, {calendarId: 'c', title: 'Xong rồi', startDate: '2026-12-28', progress: 100}]});
+  await store.put(staffKey(ME), {items: [{id: 'ns01', name: 'Mẫu An', birthday: '1995-01-20', phone: 'số kín'}, {id: 'ns02', name: 'Mẫu Nghỉ', birthday: '1995-01-21', status: 'Đã nghỉ'}]});
   let ok = true; const widget = lichWidget({allowed: k => ok && k === ME, clock: () => new Date(NOW)});
   return {store, docs, widget, ban: () => { ok = false; }};
 }
@@ -33,6 +34,7 @@ test('Ngắt widget; chưa có khoá thì đổi mục hiện không tạo khoá
 test('Dữ liệu cho widget: đủ lưới tháng, bỏ việc đã xong, không kèm ghi chú và địa điểm', async () => {
   const {store, widget} = await world(), {days} = await widget.read(store, 'Bearer ' + keyOf((await widget.act(store, ME, 'connect', {hide: ['cg']})).code)), raw = JSON.stringify(days);
   assert.equal(days[0].day, '2026-11-30'); assert.ok(!/kín|xong|Xong rồi/i.test(raw)); assert.deepEqual(days.find(d => d.day === '2027-01-01').items.map(x => x.t), ['Nghỉ mẫu', 'Nhà mẫu: Vẽ tủ']);
+  assert.deepEqual(days.flatMap(d => d.items).filter(x => /Sinh nhật/.test(x.t)).map(x => x.t), ['Sinh nhật Mẫu An'], 'đồng nghiệp đã nghỉ thì không nhắc');
   assert.match(days.find(d => d.day === '2027-01-01').le, /dương/i); assert.ok(days.flatMap(d => d.items).every(x => /^#[0-9a-f]{6}$/i.test(x.c)));
 });
 
