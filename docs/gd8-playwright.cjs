@@ -7559,6 +7559,8 @@ cases['tool-ghep'] = async page => {
   assert.ok(await top() > 350,'Kéo xuống mép dưới: tự cuộn xuống');
   await page.mouse.move(780,350); await page.waitForTimeout(150);
   assert.equal(await page.locator('.is-drop-before, .is-drop-after').count(),1,'Có đúng 1 vạch chèn'); await shot('dang-keo');
+  // khe trên thanh công cụ: phần che phải cùng màu nền trang và phủ kín tới mép trên vùng cuộn
+  assert.ok(await page.locator('#tn-pages > .tn-bar').evaluate(b => { const s = getComputedStyle(b).boxShadow, m = document.querySelector('.gd-app-main'), n = s.match(/-?[\d.]+px/g).map(parseFloat); return s.startsWith(getComputedStyle(document.body).backgroundColor) && b.getBoundingClientRect().top + n[1] - n[3] <= m.getBoundingClientRect().top; }),'Không hở phía trên thanh công cụ');
   await hold(70,async () => (await top()) < 20);
   assert.ok(await top() < 20,'Kéo lên mép trên: tự cuộn lên');
   const b1 = await cards.first().boundingBox(); await page.mouse.move(b1.x + 6,b1.y + 60,{steps:3}); await page.waitForTimeout(100); await page.mouse.up();

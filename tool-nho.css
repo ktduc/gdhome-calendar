@@ -2,7 +2,8 @@
 .tn-body { background: var(--gd-overlay-bg); }
 .tn-pane { min-width: 0; }
 .tn-pane[hidden] { display: none; }
-.tn-bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; background: var(--gd-surface); border: 1px solid var(--gd-overlay-border); border-radius: 10px; }
+.tn-bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; background: var(--gd-surface); border: 1px solid var(--gd-overlay-border); border-radius: 10px;
+  box-shadow: 0 -12px 0 12px var(--gd-page-bg); }   /* che khe phía trên (lề 16px của vùng cuộn) để trang cuộn qua không lộ ra */
 .tn-bar-gap { flex: 1; }
 .tn-add { display: flex; flex-wrap: wrap; gap: 6px; }
 .tn-check { display: inline-flex; align-items: center; gap: 6px; color: var(--gd-warm-text); font: 500 13px Roboto, sans-serif; cursor: pointer; }
@@ -158,7 +159,7 @@
 
 /* Bảng note xem trong trang Dự án */
 .tn-n-view { margin-bottom: 24px; }
-.tn-n-view .tn-bar { position: static; font: 13px Roboto, sans-serif; }
+.tn-n-view .tn-bar { position: static; box-shadow: none; font: 13px Roboto, sans-serif; }
 .tn-n-view .tn-n-title { height: auto; }
 .tn-n-row.is-view { grid-template-columns: minmax(0, 1fr) 90px 90px; }
 .tn-n-row.is-view .tn-n-text { grid-column: auto; cursor: auto; background: none; }
