@@ -7122,9 +7122,9 @@ cases['noi-that'] = async page => {
   const out = await page.locator('#nt-out pre').textContent(); assert.ok(out.includes('<b>Mẫu</b>') && out.includes('Biệt thự Vũ Yên'),out);
   assert.match(await page.locator('#nt-out').textContent(),/chưa gửi/);
   // người GD HOME đã đăng nhập: có Việc cần làm / R&D, giao diện trang giữ nguyên
-  const look = () => page.evaluate(() => { location.hash = '#/'; const c = s => { const e = document.querySelector(s), r = e.getBoundingClientRect(), g = getComputedStyle(e); return [r.left,r.width,r.height,g.fontSize,g.fontFamily,g.color,g.backgroundColor].join('|'); }; return ['.nt-top','.nt-cta','.nt-intro p','.nt-card h3','#nt-form input'].map(c); });
+  const look = () => page.evaluate(() => { location.hash = '#/'; const c = s => { const e = document.querySelector(s), r = e.getBoundingClientRect(), g = getComputedStyle(e); return [r.left,r.width,r.height,g.fontSize,g.fontFamily,g.color,g.backgroundColor,g.filter].join('|'); }; return ['body','.nt-logo img','.nt-top','.nt-cta','.nt-intro p','.nt-card h3','#nt-form input'].map(c); });
   await page.evaluate(() => { location.hash = '#/'; }); await page.locator('.nt-hero').waitFor(); const before = await look();
-  await page.evaluate(() => { localStorage.setItem('gdhome_token','mau'); }); await page.reload();
+  await page.evaluate(() => { localStorage.setItem('gdhome_token','mau'); localStorage.setItem('gdhome_light','0'); localStorage.setItem('gdhome_theme','dark'); }); await page.reload();   // đang bật giao diện tối
   await page.waitForFunction(() => window.GDHomeShell && document.querySelector('script[src*="timeline-todo"]')); await page.waitForTimeout(800);
   assert.deepEqual(await look(),before,'shell không đổi giao diện trang');
   if (shots) await page.screenshot({path:path.join(shots,'noithat-staff.jpg'),type:'jpeg',quality:70});

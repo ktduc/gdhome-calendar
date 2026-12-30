@@ -151,6 +151,7 @@ window.GDHomeShell = (() => {
     const legacy = {night: 0, dim: 72}[next.tone];
     look = {tone: TONES.includes(next.tone) ? next.tone : 'sand', light: Math.max(0, Math.min(100, Math.round(legacy ?? (Number.isFinite(+next.light) ? +next.light : 100))))};
     const root = document.documentElement;
+    if (root.dataset.look === 'day') look.light = 100;   // trang có màu riêng (web nội thất): không theo chế độ tối
     root.dataset.tone = look.tone;
     root.dataset.theme = look.light < 50 ? 'dark' : 'light';
     root.classList.toggle('gd-look', look.light < 100);
