@@ -148,10 +148,11 @@ test('ghép ảnh 3D: tên không gian theo bìa phía trước; xáo trộn kh�
 
 test('ghép ảnh 3D: lưu chỉ giữ dữ liệu đúng dạng; tab bản cũ không xoá mất bộ ghép', async () => {
   const {handleToolNho} = require('../tool-nho'), name = 'b'.repeat(64) + '.jpg';
-  const [g] = normalizeDoc({ghep: [{id: 'g', style: 'constructor', per: 99, date: 'x', logo: {w: 900, at: 'zz', img: '../x', o: 50}, v: {ok: 2, '../': 1}, show: {pa: true, x: true},
+  const [g] = normalizeDoc({ghep: [{id: 'g', style: 'constructor', per: 99, date: 'x', project: '../x', logo: {w: 900, at: 'zz', img: '../x', o: 50, on: false}, v: {ok: 2, '../': 1}, show: {pa: true, x: true},
     items: [{id: 'a', tpl: 'anh', h: 1333.4, img: {a: name}}, {id: 'b', tpl: 'anh', h: 5, img: {}}, {id: 'a', tpl: 'bia-tang'}, {id: 'c', tpl: 'luu-y-tk'}]}, {id: '../x'}]}).ghep;
   assert.deepEqual([g.style, g.per, g.date, g.v, g.show], ['', 6, '', {ok: 2}, {pa: true, project: false, room: false}]);
-  assert.deepEqual(g.logo, {w: 60, x: 3, y: 3, o: 50, at: 'tr'});
+  assert.deepEqual(g.logo, {w: 60, x: 3, y: 3, o: 50, at: 'tr', on: false});
+  assert.equal('project' in g, false);
   assert.deepEqual(g.items, [{id: 'a', tpl: 'anh', f: {}, img: {a: name}, h: 1333}]);
   let doc = null;
   const ctx = body => ({store: {get: async () => doc, put: async (k, v) => { doc = v; }}, dataKey: 'x', readJsonBody: async () => body, sendJson: () => {}});

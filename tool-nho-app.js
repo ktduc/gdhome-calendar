@@ -123,21 +123,26 @@
     stage.style.height = Math.ceil(el.offsetHeight * k) + 'px';
   }
   const fitAll = () => { applyZoom(); byId('tn-grid').querySelectorAll('.tn-card').forEach(fit); };
-  // Zoom cỡ trang trên lưới: 100% = cỡ tự xếp theo màn hình, khác 100% thì mỗi trang rộng đúng theo % đó
-  const ZOOM = {min: 40, max: 300, step: 10};
-  let zoom = 100;
-  try { zoom = Math.min(ZOOM.max, Math.max(ZOOM.min, Number(localStorage.getItem('tool-nho-zoom')) || 100)); } catch { /* 100% */ }
+  // Zoom cỡ trang: đổi số trang / hàng, trang luôn dàn khít bề ngang vùng nhìn. Nhớ theo % (100 = số cột tự xếp) nên đổi màn hình vẫn đúng
+  let zoom = 100, cols = {base: 1, now: 1, max: 1};
+  try { zoom = Math.min(2000, Math.max(20, Number(localStorage.getItem('tool-nho-zoom')) || 100)); } catch { /* 100% */ }
   function applyZoom() {
-    const grid = byId('tn-grid');
+    const grid = byId('tn-grid'), bar = byId('tn-zoom');
     grid.style.gridTemplateColumns = '';
-    if (zoom === 100) return;
-    const base = parseFloat(getComputedStyle(grid).gridTemplateColumns);   // cột đầu của lưới tự xếp
-    if (base) grid.style.gridTemplateColumns = 'repeat(auto-fill, min(' + Math.max(120, Math.round(base * zoom / 100)) + 'px, 100%))';
+    const auto = getComputedStyle(grid).gridTemplateColumns;
+    if (!/px/.test(auto)) return;   // lưới đang ẩn
+    const base = auto.split(' ').length, max = Math.max(base + 2, Math.round(base * 2.5));
+    cols = {base, max, now: Math.min(max, Math.max(1, Math.round(base * 100 / zoom)))};
+    if (cols.now !== base) grid.style.gridTemplateColumns = 'repeat(' + cols.now + ', minmax(0, 1fr))';
+    bar.min = -max; bar.max = -1; bar.value = -cols.now;
+    byId('tn-zoom-n').textContent = Math.round(base * 100 / cols.now) + '%';
+    bar.setAttribute('aria-valuetext', cols.now + ' trang mỗi hàng');
   }
-  function setZoom(value) {
-    zoom = Math.min(ZOOM.max, Math.max(ZOOM.min, Math.round(value / ZOOM.step) * ZOOM.step));
+  function setCols(n) {
+    n = Math.min(cols.max, Math.max(1, n));
+    if (n === cols.now) return;
+    zoom = cols.base * 100 / n;
     const main = scroller(), at = main.scrollTop / main.scrollHeight;
-    byId('tn-zoom').value = zoom; byId('tn-zoom-n').textContent = zoom + '%';
     fitAll();
     main.scrollTop = at * main.scrollHeight;   // vẫn ở quanh chỗ đang xem
     try { localStorage.setItem('tool-nho-zoom', zoom); } catch { /* bỏ qua */ }
@@ -237,29 +242,67 @@
       render(); save();
     } catch (error) { Shell.toast('Không tải được logo: ' + error.message); }
   }
+  // Xuất lần lượt từng trang của bộ thành JPG 2000 px; each(ảnh, số trang, trang)
+  let busy = false;
+  const setBtn = (act, text) => { for (const b of byId('tn-g-panel').querySelectorAll('[data-g-act=pdf], [data-g-act=luu]')) { b.disabled = busy; if (b.dataset.gAct === act) b.textContent = text; } };
+  async function eachPage(a, pages, each) {
+    for (const [i, page] of pages.entries()) {
+      const plain = !a.style && page.tpl === 'anh' && a.logo.on === false && !Object.values(a.show).some(Boolean);   // ảnh trơn: lấy thẳng ảnh gốc 2000 px
+      await each(plain ? await assetBlob(page.img.a) : await exportHtml(url => a.style ? G.modern(a, page, i + 1, pages.length, url) : G.traditional(a, page, url), G.DPI), i + 1, page);
+    }
+  }
+  const sheetsOf = a => a.style ? G.pagesOf(a) : [...a.items];
   async function exportPdf() {
-    const a = album(), btn = byId('tn-g-panel').querySelector('[data-g-act=pdf]');
-    if (btn.disabled) return;
-    btn.disabled = true;
-    const label = t => { const b = byId('tn-g-panel').querySelector('[data-g-act=pdf]'); if (b) { b.textContent = t; b.disabled = t !== 'Tải PDF'; } };
+    if (busy) return;
+    busy = true;
+    const a = album(), label = t => setBtn('pdf', t);
     try {
       label('Đang chuẩn bị…');
       await loadScript('/vendor/pdf-lib.min.js', 'PDFLib');
-      const pages = a.style ? G.pagesOf(a) : a.items, doc = await window.PDFLib.PDFDocument.create(), pt = 72 / G.DPI;
+      const pages = sheetsOf(a), doc = await window.PDFLib.PDFDocument.create(), pt = 72 / G.DPI;
       doc.setTitle(G.fileName(a).replace(/\.pdf$/, ''));
-      for (const [i, page] of pages.entries()) {
-        label('Đang ghép ' + (i + 1) + '/' + pages.length + '…');
-        const plain = !a.style && page.tpl === 'anh' && !a.logo.img && !Object.values(a.show).some(Boolean);   // ảnh trơn: đưa thẳng ảnh gốc 2000 px vào PDF
-        const blob = plain ? await assetBlob(page.img.a) : await exportHtml(url => a.style ? G.modern(a, page, i + 1, pages.length, url) : G.traditional(a, page, url), G.DPI);
+      await eachPage(a, pages, async (blob, no) => {
+        label('Đang ghép ' + no + '/' + pages.length + '…');
         const image = await doc.embedJpg(await blob.arrayBuffer());
         doc.addPage([G.W * pt, image.height * pt]).drawImage(image, {x: 0, y: 0, width: G.W * pt, height: image.height * pt});
-      }
+      });
       label('Đang ghi file…');
       const bytes = await doc.save();
       download(new Blob([bytes], {type: 'application/pdf'}), G.fileName(a));
       Shell.toast('Đã ghép ' + pages.length + ' trang, ' + (bytes.length / 1048576).toFixed(1) + ' MB.');
     } catch (error) { Shell.toast('Không ghép được PDF: ' + error.message); }
-    finally { label('Tải PDF'); }
+    finally { busy = false; label('Tải PDF'); }
+  }
+  // Lưu vào dự án: mỗi trang 1 ảnh trong Phối cảnh 3D, đặt tên và nén y như tải PDF 3D lên ở trang Dự án (splitAndUploadPdfRenders)
+  async function saveToProject(project) {
+    if (busy) return;
+    busy = true;
+    const a = album(), label = t => setBtn('luu', t), enc = encodeURIComponent, headers = Shell.authHeaders();
+    delete headers['Content-Type'];   // gửi FormData: trình duyệt tự đặt
+    let done = 0;
+    try {
+      label('Đang chuẩn bị…');
+      const pages = sheetsOf(a), source = G.fileName(a), {hub} = (await Shell.api('/api/project-hub/project?id=' + enc(project.id))).project;
+      const old = (hub.documents || []).filter(d => d.type === 'render' && d.sourcePdf === source), extra = old.filter(d => d.pageNumber > pages.length);
+      if (old.length && !await Shell.ask({title: 'Dự án đã có bộ này', message: '“' + source.replace(/\.pdf$/, '') + '” đã lưu ' + old.length + ' trang trong dự án ' + project.name + '. Thay bằng ' + pages.length + ' trang hiện tại' + (extra.length ? ' (bỏ ' + extra.length + ' trang cuối bị thừa)' : '') + '? Muốn giữ cả hai thì đổi tên bộ, phương án hoặc ngày ghép.', okText: 'Thay'})) return;
+      await eachPage(a, pages, async (blob, no, page) => {
+        label('Đang lưu ' + no + '/' + pages.length + '…');
+        const {full, thumb} = await Img.compress(blob), body = new FormData();
+        body.set('full', full);
+        if (thumb !== full) body.set('thumb', thumb);
+        const room = (page.tpl === 'anh' ? page.f?.r || G.roomOf(a.items, page) : page.room ? P.value(page.room, 't').replace(/\s+/g, ' ').trim() : '') || 'Cả nhà';
+        const r = await fetch('/api/project-hub/documents/upload?projectId=' + enc(project.id) + '&name=' + enc(source.replace(/\.pdf$/, '') + '_trang_' + no + '.webp') + '&type=render&room=' + enc(room) + '&pageNumber=' + no + '&sourcePdf=' + enc(source), {method: 'POST', headers, body});
+        if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || 'HTTP ' + r.status);
+        done = no;
+      });
+      for (const d of extra) await Shell.api('/api/project-hub/documents/delete', {method: 'POST', body: {projectId: project.id, documentId: d.id}});
+      if (a.project !== project.id) { a.project = project.id; save(); }
+      Shell.toast('Đã lưu ' + pages.length + ' trang vào Phối cảnh 3D của dự án ' + project.name + '.');
+    } catch (error) { Shell.toast('Chưa lưu xong vào dự án' + (done ? ' (mới được ' + done + ' trang, bấm lưu lại để làm tiếp)' : '') + ': ' + error.message); }
+    finally {
+      busy = false; label('Lưu vào dự án…');
+      if (done) try { new BroadcastChannel('gdhome-assets').postMessage({type: 'upload', projectId: project.id, at: Date.now()}); } catch { /* tab khác tự thấy khi tải lại */ }
+    }
   }
   function bindGhep() {
     byId('tn-ghep-nav').addEventListener('click', e => {
@@ -302,6 +345,10 @@
       if (act === 'mix') { a.seed = 1 + Math.floor(Math.random() * 999999); a.v = {}; a.c = {}; render(); save(); }
       if (act === 'no-logo') { delete a.logo.img; render(); save(); }
       if (act === 'pdf') exportPdf();
+      if (act === 'luu') {
+        const r = e.target.getBoundingClientRect();
+        openProjectMenu(r.left, r.bottom + 4, saveToProject, 'active', '', a.project);
+      }
       if (act === 'project') {
         const r = e.target.getBoundingClientRect();
         openProjectMenu(r.left, r.bottom + 4, project => fillProject(a.items.find(p => p.tpl === 'bia-du-an'), project), 'active');
@@ -343,7 +390,9 @@
   function fillProject(page, project) {
     if (!page) return Shell.toast('Bộ này chưa có bìa dự án.');
     page.f = {...page.f, ...P.fromProject(project)};
-    rerenderCard(page); save();
+    if (isGhep()) { Object.assign(album(), {title: project.name.slice(0, 120), project: project.id}); render(); }
+    else rerenderCard(page);
+    save();
     Shell.toast('Đã điền theo dự án ' + project.name + '.');
   }
 
@@ -564,7 +613,7 @@
   // ---------- nhập từ dự án (Bảng thống kê): chủ đầu tư, loại công trình, địa điểm ----------
   let projects = null;
   const loadProjects = async () => projects ||= (await Shell.api('/api/projects')).projects || [];
-  async function openProjectMenu(x, y, onPick, building = false, linked = '') {   // building: true = chỉ dự án đang Thi công, 'active' = đang Thiết kế + Thi công; linked: dự án đang gắn (có nút bỏ gắn)
+  async function openProjectMenu(x, y, onPick, building = false, linked = '', first = '') {   // building: true = chỉ dự án đang Thi công, 'active' = đang Thiết kế + Thi công; first: dự án đưa lên đầu; linked: dự án đang gắn (có nút bỏ gắn)
     try { await loadProjects(); } catch (error) { return Shell.toast('Không tải được danh sách dự án: ' + error.message); }
     closeMenu();
     menu = document.createElement('div');
@@ -572,7 +621,8 @@
     menu.innerHTML = '<input type="search" placeholder="Tìm dự án…" aria-label="Tìm dự án"><div class="tn-projects-list"></div>' + (linked ? '<button type="button" role="menuitem" class="is-danger" data-unlink>Bỏ gắn dự án</button>' : '');
     const list = menu.querySelector('.tn-projects-list'), input = menu.querySelector('input');
     const fold = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
-    const shown = building === 'active' ? Shell.activeProjects(projects) : building ? projects.filter(Shell.isBuilding) : projects;
+    let shown = building === 'active' ? Shell.activeProjects(projects) : building ? projects.filter(Shell.isBuilding) : projects;
+    if (first) shown = [...projects.filter(p => p.id === first), ...shown.filter(p => p.id !== first)];
     const paint = () => {
       const q = fold(input.value), hit = shown.filter(p => fold(p.name + ' ' + p.profile?.customer + ' ' + p.profile?.address).includes(q)).slice(0, 60);
       list.innerHTML = hit.length ? hit.map(p => '<button type="button" role="menuitem" data-pid="' + esc(p.id) + '">' + esc(p.name) + (p.profile?.customer ? '<small>' + esc(p.profile.customer) + '</small>' : '') + '</button>').join('')
@@ -733,10 +783,10 @@
       if (idle) requestAnimationFrame(roll);
     }, true);
     for (const type of ['drop', 'dragend']) document.addEventListener(type, () => { edge = null; }, true);
-    byId('tn-zoom').addEventListener('input', e => setZoom(Number(e.target.value)));
-    byId('tn-zoom-box').addEventListener('click', e => { const z = e.target.closest('[data-zoom]')?.dataset.zoom; if (z) setZoom(z === '0' ? 100 : zoom + Number(z)); });
-    byId('tn-pages').addEventListener('wheel', e => { if (e.ctrlKey) { e.preventDefault(); setZoom(zoom + (e.deltaY < 0 ? 10 : -10)); } }, {passive: false});
-    byId('tn-zoom').value = zoom; byId('tn-zoom-n').textContent = zoom + '%';
+    byId('tn-zoom').addEventListener('input', e => setCols(-Number(e.target.value)));
+    byId('tn-zoom-box').addEventListener('click', e => { const z = e.target.closest('[data-zoom]')?.dataset.zoom; if (z) setCols(z === '0' ? cols.base : cols.now - Number(z)); });
+    byId('tn-pages').addEventListener('wheel', e => { if (e.ctrlKey) { e.preventDefault(); setCols(cols.now + Math.sign(e.deltaY)); } }, {passive: false});
+    applyZoom();
     byId('tn-lists').addEventListener('toggle', e => { const k = e.target.dataset?.list; if (k) e.target.open ? closedLists.delete(k) : closedLists.add(k); }, true);
     // Cột danh sách soạn sẵn: tick để tạo bìa hàng loạt (giữ Shift để tick cả đoạn như Windows), Sửa để đổi danh sách
     byId('tn-lists').addEventListener('click', e => {

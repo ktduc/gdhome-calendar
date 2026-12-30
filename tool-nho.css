@@ -203,7 +203,7 @@
 .tn-g-dien-anh { background: #171513; } .tn-g-dien-anh b:nth-child(1) { left: 0; top: 7px; width: 28px; height: 22px; } .tn-g-dien-anh b:nth-child(2) { left: 29px; top: 7px; width: 17px; height: 10px; } .tn-g-dien-anh b:nth-child(3) { left: 29px; top: 18px; width: 17px; height: 11px; }
 .tn-g-mix { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .tn-g-mix label, .tn-g-line { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
-.tn-g-mix.is-off, .tn-g-logo.is-off > :not(h3):not(.tn-g-two) { opacity: .5; }
+.tn-g-mix.is-off, .tn-g-logo.is-off > :not(h3):not(:has([data-g="logo.on"])) { opacity: .5; }
 .tn-g-range { display: grid; grid-template-columns: 76px 1fr 44px; align-items: center; gap: 6px; }
 .tn-g-range input { min-width: 0; width: 100%; accent-color: var(--gd-primary); }
 .tn-g-range output { text-align: right; font-variant-numeric: tabular-nums; }

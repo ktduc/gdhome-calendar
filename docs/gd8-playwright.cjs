@@ -7510,6 +7510,7 @@ cases['tool-ghep'] = async page => {
   await page.locator('[data-g-act=project]').click();
   await page.locator('.tn-projects [data-pid=p1]').click();
   assert.equal(await cards.first().locator('[data-f=v1]').innerText(),'Anh Mẫu');
+  const main0 = () => page.locator('.gd-app-main').evaluate(m => { m.scrollTop = 0; });
   // thông tin trên ảnh
   await page.locator('[data-g="date"]').fill('2026-12-30');
   for (const k of ['show.pa','show.project','show.room']) await page.locator('[data-g="' + k + '"]').check();
@@ -7518,10 +7519,17 @@ cases['tool-ghep'] = async page => {
   assert.match(await info(9),/PHÒNG NGỦ 1/);
   await page.locator('[data-g="pa"]').fill('PA2');
   assert.match(await info(9),/PA2 · 30-12-2026/,'Đổi phương án cập nhật ngay');
-  // logo
+  assert.equal(await page.locator('[data-g=title]').inputValue(),'Căn hộ mẫu GĐ8','Tên bộ tự điền theo công trình');
+  await page.locator('[data-g=title]').fill('Bộ mẫu');
+  // logo GD HOME mặc định luôn hiện, tắt được, đổi được
+  assert.equal(await page.locator('#tn-grid .tn-lg').count(),8,'Logo mặc định có sẵn trên mọi ảnh');
+  assert.ok(await page.locator('#tn-grid .tn-lg img').first().evaluate(i => i.decode().then(() => i.naturalWidth > 400)));
+  await main0(); await shot('logo-gd');
+  await page.locator('[data-g="logo.on"]').uncheck(); assert.equal(await page.locator('#tn-grid .tn-lg').count(),0);
+  await page.locator('[data-g="logo.on"]').check();
   const logo = await page.evaluate(async () => { const c = document.createElement('canvas'); c.width = 400; c.height = 160; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.font = 'bold 110px Arial'; g.fillText('LOGO',20,120); return [...new Uint8Array(await (await new Promise(r => c.toBlob(r,'image/png'))).arrayBuffer())]; });
   await page.locator('[data-g-logo]').setInputFiles({name:'logo.png',mimeType:'image/png',buffer:Buffer.from(logo)});
-  await page.locator('#tn-grid .tn-lg').first().waitFor();
+  await page.locator('#tn-grid .tn-lg img[data-asset]').first().waitFor();
   assert.equal(await page.locator('#tn-grid .tn-lg').count(),8,'Logo chỉ trên ảnh');
   await page.locator('[data-at=tl]').click();
   await page.locator('[data-g="logo.w"]').fill('20');
@@ -7560,10 +7568,13 @@ cases['tool-ghep'] = async page => {
   // bấm vào chữ vẫn sửa được, không bị thành kéo
   await cards.nth(1).locator('[data-f=t]').click(); assert.equal(await page.evaluate(() => document.activeElement?.dataset.f),'t');
   const w0 = (await cards.first().boundingBox()).width;
-  await page.locator('#tn-zoom').fill('200'); const w2 = (await cards.first().boundingBox()).width;
-  await page.waitForTimeout(100); await shot('zoom-200');
-  await page.locator('#tn-zoom').fill('50'); const w5 = (await cards.first().boundingBox()).width;
-  assert.ok(Math.abs(w2 / w0 - 2) < .02 && Math.abs(w5 / w0 - .5) < .02,'Zoom đúng tỉ lệ ' + [w0,w2,w5]);
+  // zoom: đổi số trang / hàng, luôn dàn khít bề ngang
+  const fits = () => page.locator('#tn-grid').evaluate(g => { const r = g.getBoundingClientRect(), n = getComputedStyle(g).gridTemplateColumns.split(' ').length, c = [...g.children].slice(0,n).map(x => x.getBoundingClientRect()); return [n,Math.abs(c[0].left - r.left) < 1 && Math.abs(c.at(-1).right - r.right) < 1.5]; });
+  const [n0,ok0] = await fits(); assert.ok(ok0);
+  await page.locator('[data-zoom="1"]').click(); assert.deepEqual(await fits(),[n0 - 1,true],'Phóng to: bớt 1 trang / hàng, vẫn khít');
+  await page.locator('#tn-zoom').fill('-1'); assert.deepEqual(await fits(),[1,true],'Hết cỡ: 1 trang vừa bề ngang');
+  await page.waitForTimeout(100); await shot('zoom-to');
+  await page.locator('#tn-zoom').fill(String(-n0 * 2)); assert.deepEqual(await fits(),[n0 * 2,true],'Thu nhỏ vẫn khít');
   assert.ok(await cards.nth(2).evaluate(c => { const s = c.querySelector('.tn-stage'), i = c.querySelector('.tn-photo').getBoundingClientRect(); return Math.abs(i.width - s.clientWidth) < 1.5 && Math.abs(i.height - s.clientHeight) < 2; }),'Ảnh khít thẻ sau khi zoom');
   await page.waitForTimeout(100); await shot('zoom-50');
   await page.locator('[data-zoom="0"]').click(); assert.equal((await cards.first().boundingBox()).width,w0,'Về 100%');
@@ -7577,8 +7588,18 @@ cases['tool-ghep'] = async page => {
   const pdf = async label => { const n = await page.evaluate(() => window.__pdf.length); await page.locator('[data-g-act=pdf]').click(); await page.waitForFunction(k => window.__pdf.length > k,n,{timeout:90000}); const f = await page.evaluate(k => window.__pdf[k],n);
     if (shots) require('node:fs').writeFileSync(path.join(shots,'ghep-' + label + '.pdf'),Buffer.from(f.b)); return {name:f.name,sizes:(await PDFDocument.load(Buffer.from(f.b))).getPages().map(p => [p.getWidth(),p.getHeight()].map(v => Math.round(v * 10) / 10))}; };
   const old = await pdf('truyen-thong');
-  assert.equal(old.name,'Anh Mẫu - PA2 - 30-12-2026.pdf');
+  assert.equal(old.name,'Bộ mẫu - PA2 - 30-12-2026.pdf');
   assert.deepEqual(old.sizes,[[600,240],[600,240],[600,337.5],[600,399.9],[600,840],[600,337.5],[600,337.5],[600,337.5],[600,240],[600,337.5],[600,337.5]],'Trang rộng đều 600pt = 2000px ở 240 ppi');
+  // lưu vào dự án: như tải PDF 3D lên (mỗi trang 1 ảnh); lưu lại thì thay, bỏ trang thừa
+  const saved = () => page.evaluate(() => GDHomeShell.api('/api/project-hub/project?id=p1').then(d => (d.project.hub.documents || []).filter(x => x.type === 'render').map(x => [x.sourcePdf,x.pageNumber,x.room,x.version].join('|'))));
+  const store = async () => { await page.locator('[data-g-act=luu]').click(); await page.locator('.tn-projects [data-pid=p1]').click(); };
+  const src = 'Bộ mẫu - PA2 - 30-12-2026.pdf', rooms = ['Cả nhà','Cả nhà',...Array(6).fill('PHÒNG KHÁCH'),'Cả nhà','PHÒNG NGỦ 1','PHÒNG NGỦ 1'];
+  await store(); await page.waitForFunction(() => /Đã lưu 11 trang/.test(document.body.innerText),null,{timeout:25000});
+  assert.deepEqual(await saved(),rooms.map((r,i) => [src,i + 1,r,1].join('|')),'Lưu đủ trang vào Phối cảnh 3D');
+  await page.locator('[data-style=tap-chi]').click(); const sheets = await cards.count(); assert.ok(sheets < 11);
+  await store(); await page.locator('.gd-ask [data-ask=ok]').click();
+  await page.waitForFunction(n => new RegExp('Đã lưu ' + n + ' trang').test(document.body.innerText),sheets,{timeout:25000});
+  const again = await saved(); assert.equal(again.length,sheets,'Lưu lại: thay, không để trang thừa'); assert.ok(again.every(v => v.endsWith('|2')));
   // hiện đại
   for (const style of ['tap-chi','bo-goc','moodboard','dien-anh']) {
     await page.locator('[data-style=' + style + ']').click();

@@ -14,6 +14,7 @@
   const COVER_H = 1250, SECTION_H = 620;
   const LOGO_AT = ['tl', 'tc', 'tr', 'ml', 'mc', 'mr', 'bl', 'bc', 'br'];
   const LOGO = {w: 12, x: 3, y: 3, o: 100, at: 'tr'};
+  const LOGO_GD = '/tool-nho/logo-gd.png';   // logo mặc định, luôn hiện khi chưa tải logo khác
   const INF = {o: 100, b: 60};   // thông tin trên ảnh: độ đậm chữ, độ đậm nền tối sau chữ (%)
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
@@ -134,7 +135,7 @@
     const [v, h] = l.at, pad = n => Math.round(W * n / 100);
     return 'padding:' + pad(l.y) + 'px ' + pad(l.x) + 'px;align-items:' + {t: 'flex-start', m: 'center', b: 'flex-end'}[v] + ';justify-content:' + {l: 'flex-start', c: 'center', r: 'flex-end'}[h] + ';--tn-lw:' + pad(l.w) + 'px;opacity:' + l.o / 100;
   }
-  const logo = (album, url) => { const l = album.logo; return !l.img ? '' : '<div class="tn-lg" style="' + logoStyle(l) + '"><img alt="" data-asset="' + esc(l.img) + '" src="' + esc(url(l.img)) + '"></div>'; };
+  const logo = (album, url) => { const l = album.logo; return l.on === false ? '' : '<div class="tn-lg" style="' + logoStyle(l) + '"><img alt="" ' + (l.img ? 'data-asset="' + esc(l.img) + '" src="' + esc(url(l.img)) : 'src="' + LOGO_GD) + '"></div>'; };
 
   const infStyle = i => '--tn-io:' + i.o / 100 + ';--tn-ib:' + i.b / 100;
   function photoPage(album, item, url) {
@@ -193,18 +194,19 @@
     const l = a.logo, check = (key, label, on) => '<label class="tn-check"><input type="checkbox" data-g="' + key + '"' + (on ? ' checked' : '') + '> ' + label + '</label>';
     const range = (group, key, label, max, min = 0) => '<label class="tn-g-range"><span>' + label + '</span><input type="range" min="' + min + '" max="' + max + '" step="0.5" data-g="' + group + '.' + key + '" value="' + a[group][key] + '"><output>' + a[group][key] + '%</output></label>';
     const card = (key, name, note) => '<button type="button" data-style="' + key + '" aria-pressed="' + (a.style === key) + '"><i class="tn-g-pic tn-g-' + (key || 'cu') + '" aria-hidden="true"><b></b><b></b><b></b></i><span>' + name + '<small>' + note + '</small></span></button>';
-    return '<section><h3>Bộ ghép</h3><input class="tn-g-in" data-g="title" value="' + esc(a.title) + '" placeholder="Tên bộ (mặc định: tên khách)" aria-label="Tên bộ ghép" maxlength="120">' +
+    return '<section><h3>Bộ ghép</h3><input class="tn-g-in" data-g="title" value="' + esc(a.title) + '" placeholder="Tên bộ (tự điền theo công trình)" aria-label="Tên bộ ghép" maxlength="120">' +
       '<button type="button" class="btn btn-outline btn-sm" data-g-act="project" title="Chỉ các công trình đang thiết kế, thi công; điền vào bìa tổng">⇩ Điền từ công trình…</button>' +
       '<div class="tn-g-two"><label>Phương án<input class="tn-g-in" data-g="pa" value="' + esc(a.pa) + '" list="tn-g-pa" maxlength="20"></label><label>Ngày ghép<input class="tn-g-in" type="date" data-g="date" value="' + esc(a.date) + '"></label></div>' +
       '<datalist id="tn-g-pa">' + [1, 2, 3, 4, 5].map(n => '<option value="PA' + n + '">').join('') + '</datalist>' +
-      '<button type="button" class="btn btn-primary" data-g-act="pdf">Tải PDF</button></section>' +
+      '<button type="button" class="btn btn-primary" data-g-act="pdf">Tải PDF</button>' +
+      '<button type="button" class="btn btn-outline" data-g-act="luu" title="Mỗi trang thành 1 ảnh trong Phối cảnh 3D của dự án, như khi tải PDF 3D lên">Lưu vào dự án…</button></section>' +
       '<section><h3>Kiểu ghép</h3><div class="tn-g-styles">' + card('', 'Truyền thống', 'Mỗi bìa, mỗi ảnh 1 trang') + Object.entries(STYLES).map(([k, v]) => card(k, v.name, v.note)).join('') + '</div>' +
       '<div class="tn-g-mix' + (a.style ? '' : ' is-off') + '"><label>Ảnh / tờ<select class="tn-g-in" data-g="per"' + (a.style ? '' : ' disabled') + '>' + [0, 1, 2, 3, 4, 5, 6].map(n => '<option value="' + n + '"' + (a.per === n ? ' selected' : '') + '>' + (n || 'Tự động') + '</option>').join('') + '</select></label>' +
       '<button type="button" class="btn btn-outline btn-sm" data-g-act="mix"' + (a.style ? '' : ' disabled') + '>Xáo trộn</button></div></section>' +
       '<section><h3>Thông tin trên ảnh</h3>' + check('show.pa', 'Phương án + ngày', a.show.pa) + check('show.project', 'Công trình – tên khách', a.show.project) + check('show.room', 'Tên không gian', a.show.room) +
       '<label class="tn-g-line">Vị trí<select class="tn-g-in" data-g="pos"><option value="bottom">Dưới ảnh</option><option value="top"' + (a.pos === 'top' ? ' selected' : '') + '>Trên ảnh</option></select></label>' + range('inf', 'o', 'Độ đậm chữ', 100, 10) + range('inf', 'b', 'Nền tối', 100) + '</section>' +
-      '<section class="tn-g-logo' + (l.img ? '' : ' is-off') + '"><h3>Logo</h3><div class="tn-g-two"><label class="btn btn-outline btn-sm">' + (l.img ? 'Đổi logo' : 'Tải logo') + '<input type="file" accept="image/png,image/jpeg,image/webp" data-g-logo hidden></label>' +
-      '<button type="button" class="btn btn-outline btn-sm" data-g-act="no-logo"' + (l.img ? '' : ' disabled') + '>Bỏ logo</button></div>' +
+      '<section class="tn-g-logo' + (l.on === false ? ' is-off' : '') + '"><h3>Logo</h3>' + check('logo.on', 'Hiện logo', l.on !== false) + '<div class="tn-g-two"><label class="btn btn-outline btn-sm">' + 'Đổi logo' + '<input type="file" accept="image/png,image/jpeg,image/webp" data-g-logo hidden></label>' +
+      '<button type="button" class="btn btn-outline btn-sm" data-g-act="no-logo"' + (l.img ? '' : ' disabled') + ' title="Dùng lại logo GD HOME mặc định">Về mặc định</button></div>' +
       '<div class="tn-g-at" role="group" aria-label="Vị trí logo">' + LOGO_AT.map(p => '<button type="button" data-at="' + p + '" aria-pressed="' + (l.at === p) + '" aria-label="Logo ' + {t: 'trên', m: 'giữa', b: 'dưới'}[p[0]] + ' ' + {l: 'trái', c: 'giữa', r: 'phải'}[p[1]] + '"></button>').join('') + '</div>' +
       range('logo', 'w', 'Cỡ', 60, 2) + range('logo', 'x', 'Cách ngang', 40) + range('logo', 'y', 'Cách dọc', 40) + range('logo', 'o', 'Độ đậm', 100, 5) + check('logo.bia', 'Cả trên trang bìa', l.bia) + '</section>' +
       '<button type="button" class="tn-link" data-g-act="del">Xoá bộ ghép này</button>';
