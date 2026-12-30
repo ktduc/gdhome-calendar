@@ -7076,6 +7076,60 @@ cases['tu-bep'] = async page => {
   }
 };
 
+cases['noi-that'] = async page => {
+  // Web nội thất (demo, trang khách): mọi mục mở được, đủ ảnh, không tràn ngang; lưu, tìm bỏ dấu, xem ảnh, soạn lời nhắn
+  const shots = process.env.GD8_SHOTS, bad = [];
+  page.on('pageerror',e => bad.push(e.message));
+  page.on('response',r => { if (r.url().includes('/noi-that') && r.status() >= 400) bad.push(r.status() + ' ' + r.url()); });
+  await page.goto('/noi-that',{waitUntil:'domcontentloaded'});
+  await page.locator('.nt-hero h1').waitFor();
+  const views = ['','cong-trinh','cong-trinh/can-ho','cong-trinh/van-yen','khong-gian/bep','cam-hung','cam-hung/gam-toi','do-roi','gioi-thieu','lien-he'];
+  for (const width of [390,1000,1280,1440,1920,2560,3058]) {
+    await page.setViewportSize({width,height:width < 500 ? 800 : 1000});
+    for (const v of views) {
+      await page.evaluate(h => { location.hash = '#/' + h; },v);
+      await page.waitForFunction(v => location.hash === '#/' + v && document.querySelector('#nt-main').children.length,v);
+      const w = await page.evaluate(() => [document.documentElement.scrollWidth,document.documentElement.clientWidth]);
+      assert.ok(w[0] <= w[1],'Tràn ngang ở ' + width + ' mục ' + v);
+      if (shots && [390,1440,3058].includes(width)) {
+        await page.evaluate(async () => { document.querySelectorAll('img').forEach(i => { i.loading = 'eager'; }); await Promise.all([...document.images].map(i => i.decode().catch(() => {}))); });
+        await page.screenshot({path:path.join(shots,'noithat-' + width + '-' + (v.replace('/','_') || 'home') + '.jpg'),type:'jpeg',quality:70,fullPage:true});
+      }
+    }
+  }
+  await page.setViewportSize({width:1440,height:900});
+  await page.evaluate(() => { location.hash = '#/'; });
+  // mở đầu vừa 1 màn hình; rê tên phòng đổi ảnh mà khung không nhảy
+  assert.ok(await page.evaluate(() => document.querySelector('.nt-hero').getBoundingClientRect().bottom) <= 901,'Mở đầu vừa 1 màn hình');
+  await page.locator('[data-hero]').click(); assert.equal(await page.locator('.nt-now a').textContent(),'Biệt thự Vũ Yên');
+  const f0 = await page.locator('.nt-frame').boundingBox(); await page.locator('[data-room=bep]').hover();
+  assert.ok(await page.locator('[data-pic=bep].on').count(),'Ảnh đổi theo phòng');
+  assert.equal((await page.locator('.nt-frame').boundingBox()).height,f0.height,'Khung ảnh không nhảy');
+  // tìm không dấu
+  await page.locator('[data-open=nt-search]').click(); await page.locator('#nt-q').fill('biet thu hai phong');
+  assert.equal(await page.locator('#nt-found .nt-row').count(),1); await page.keyboard.press('Enter');
+  await page.waitForFunction(() => location.hash === '#/cong-trinh/vu-yen'); assert.equal(await page.locator('dialog[open]').count(),0,'Chuyển mục thì đóng hộp');
+  // lưu công trình + ảnh, tải lại còn
+  await page.locator('.nt-story [data-save]').click(); await page.locator('[data-img]').first().click();
+  await page.keyboard.press('ArrowRight'); assert.match(await page.locator('#nt-box span').textContent(),/2\/7/);
+  await page.locator('#nt-box [data-save]').click(); await page.locator('#nt-box [data-close]').click();
+  await page.reload(); await page.locator('.nt-story').waitFor(); assert.equal(await page.locator('#nt-count').textContent(),'2');
+  await page.locator('[data-open=nt-saved]').click(); await page.locator('#nt-saved-list [data-drop]').last().click();
+  assert.equal(await page.locator('#nt-saved-list .nt-row').count(),1,'Bỏ lưu được');
+  await page.locator('#nt-saved-list .nt-btn').click(); await page.locator('#nt-form').waitFor();
+  // soạn lời nhắn: kèm mục đã lưu, không chạy mã trong ô nhập, nói rõ chưa gửi
+  await page.locator('[name=ten]').fill('Khách <b>Mẫu</b>'); await page.locator('[name=sdt]').fill('0900000000'); await page.locator('#nt-form .nt-btn').click();
+  const out = await page.locator('#nt-out pre').textContent(); assert.ok(out.includes('<b>Mẫu</b>') && out.includes('Biệt thự Vũ Yên'),out);
+  assert.match(await page.locator('#nt-out').textContent(),/chưa gửi/);
+  // người GD HOME đã đăng nhập: có Việc cần làm / R&D, giao diện trang giữ nguyên
+  const look = () => page.evaluate(() => { location.hash = '#/'; const c = s => { const e = document.querySelector(s), r = e.getBoundingClientRect(), g = getComputedStyle(e); return [r.left,r.width,r.height,g.fontSize,g.fontFamily,g.color,g.backgroundColor].join('|'); }; return ['.nt-top','.nt-cta','.nt-intro p','.nt-card h3','#nt-form input'].map(c); });
+  await page.evaluate(() => { location.hash = '#/'; }); await page.locator('.nt-hero').waitFor(); const before = await look();
+  await page.evaluate(() => { localStorage.setItem('gdhome_token','mau'); }); await page.reload();
+  await page.waitForFunction(() => window.GDHomeShell && document.querySelector('script[src*="timeline-todo"]')); await page.waitForTimeout(800);
+  assert.deepEqual(await look(),before,'shell không đổi giao diện trang');
+  if (shots) await page.screenshot({path:path.join(shots,'noithat-staff.jpg'),type:'jpeg',quality:70});
+  assert.deepEqual(bad,[]);
+};
 cases['tu-mod'] = async page => {
   // Tủ module = lõi chung: mọi bản vẽ trích từ 3D; thêm mặt cắt dọc / ngang bằng cách bấm lên hình -> bản vẽ thêm bên cạnh, kéo nét cắt để dời
   for (const width of [1280,2560]) {

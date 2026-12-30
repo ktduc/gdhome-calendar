@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#38130f">
+  <meta name="description" content="GD HOME thiết kế và thi công nội thất cho biệt thự, nhà phố, căn hộ.">
+  <title>GD HOME · Thiết kế và thi công nội thất</title>
+  <link rel="icon" href="/gdhome-icon.png">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Noto+Serif+Display:ital,wght@0,300..500;1,300..500&display=swap">
+  <link rel="stylesheet" href="/noi-that.css">
+  <script src="/noi-that-data.js" defer></script>
+  <script src="/noi-that.js" defer></script>
+</head>
+<body>
+  <a class="nt-skip" href="#nt-main">Tới nội dung</a>
+  <header class="nt-top">
+    <a class="nt-logo" href="#/"><img src="/gdhome-logo.png" alt="GD HOME – trang chủ" width="1024" height="214"></a>
+    <nav id="nt-nav" aria-label="Menu chính">
+      <a href="#/cong-trinh">Công trình</a>
+      <a href="#/khong-gian/phong-khach">Không gian</a>
+      <a href="#/cam-hung">Cảm hứng</a>
+      <a href="#/do-roi">Đồ rời</a>
+      <a href="#/gioi-thieu">Giới thiệu</a>
+    </nav>
+    <div class="nt-tools">
+      <button type="button" data-open="nt-search" aria-label="Tìm kiếm"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></button>
+      <button type="button" data-open="nt-saved" aria-label="Mục đã lưu"><svg viewBox="0 0 24 24"><path d="M6 3.5h12V21l-6-4.6L6 21z"/></svg><b id="nt-count" hidden></b></button>
+      <a class="nt-cta" href="#/lien-he">Đặt lịch tư vấn</a>
+      <button type="button" class="nt-burger" aria-label="Mở menu" aria-expanded="false" aria-controls="nt-nav"><svg viewBox="0 0 24 24"><path d="M3 8h18M3 16h18"/></svg></button>
+    </div>
+  </header>
+  <main id="nt-main" tabindex="-1"></main>
+  <footer class="nt-foot">
+    <div>
+      <img src="/gdhome-logo.png" alt="GD HOME" width="1024" height="214" loading="lazy">
+      <p>Thiết kế, thi công nội thất và đồ rời cho biệt thự, nhà phố, căn hộ.</p>
+    </div>
+    <nav aria-label="Khám phá"><h2>Khám phá</h2><a href="#/cong-trinh">Công trình</a><a href="#/khong-gian/phong-khach">Không gian</a><a href="#/cam-hung">Cảm hứng</a><a href="#/do-roi">Đồ rời</a></nav>
+    <nav aria-label="GD HOME"><h2>GD HOME</h2><a href="#/gioi-thieu">Giới thiệu</a><a href="#/gioi-thieu/quy-trinh">Quy trình làm việc</a><a href="#/lien-he">Liên hệ</a></nav>
+    <div><h2>Trao đổi trực tiếp</h2><a class="nt-tel" href="tel:0859996636">0859 996 636</a></div>
+  </footer>
+
+  <dialog id="nt-search" aria-label="Tìm kiếm">
+    <form method="dialog"><input id="nt-q" type="search" placeholder="Tìm công trình, căn phòng, bài viết" aria-label="Từ khoá" autocomplete="off"><button aria-label="Đóng">Đóng</button></form>
+    <div id="nt-found" aria-live="polite"></div>
+  </dialog>
+  <dialog id="nt-saved" aria-label="Mục đã lưu">
+    <form method="dialog"><h2>Mục đã lưu</h2><button>Đóng</button></form>
+    <div id="nt-saved-list"></div>
+  </dialog>
+  <dialog id="nt-box" aria-label="Xem ảnh">
+    <img alt="">
+    <p><span></span><button type="button" data-save></button><button type="button" data-step="-1">Trước</button><button type="button" data-step="1">Sau</button><button type="button" data-close>Đóng</button></p>
+  </dialog>
+</body>
+</html>
