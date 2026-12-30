@@ -130,10 +130,11 @@
   }
   function railStart() {
     const el = $('.nt-rail'); if (!el) return (rail = null);
-    const r = rail = {el, pos: 0, glide: 0, wait: 0, drag: null, over: false, seen: false};
+    const r = rail = {el, pos: 0, glide: 0, wait: 0, drag: null, over: false, pace: 1, seen: false};
     const hold = () => { r.wait = performance.now() + 2500; };
     el.addEventListener('mouseenter', () => { r.over = true; }); el.addEventListener('mouseleave', () => { r.over = false; });
-    for (const ev of ['wheel', 'touchstart', 'touchmove', 'keydown', 'focusin']) el.addEventListener(ev, () => { hold(); r.glide = 0; }, {passive: true});
+    el.addEventListener('wheel', e => { if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { hold(); r.glide = 0; } }, {passive: true});
+    for (const ev of ['touchstart', 'touchmove', 'keydown', 'focusin']) el.addEventListener(ev, () => { hold(); r.glide = 0; }, {passive: true});
     el.addEventListener('dragstart', e => e.preventDefault());
     el.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && !e.button) { r.drag = {x: e.clientX, v: 0, far: 0}; r.glide = 0; } });
     el.addEventListener('click', e => { if (r.moved) { e.preventDefault(); e.stopPropagation(); r.moved = false; } }, true);
@@ -149,7 +150,7 @@
         if (Math.abs(el.scrollLeft - r.pos) > 2) r.pos = el.scrollLeft;   // người dùng vừa tự cuộn
         const from = r.pos;
         if (Math.abs(r.glide) > 0.5) { const s = r.glide * (1 - Math.exp(-dt / 130)); r.pos += s; r.glide -= s; hold(); }
-        else if (!still && !calm() && !r.over && !r.drag && now > r.wait && !el.parentElement.querySelector('.nt-rail:focus-visible, .nt-rail :focus-visible')) r.pos += dt * 0.035;
+        else if (!still && !calm() && !r.drag && now > r.wait && !el.parentElement.querySelector('.nt-rail:focus-visible, .nt-rail :focus-visible')) { r.pace += ((r.over ? 0.35 : 1) - r.pace) * 0.06; r.pos += dt * 0.045 * r.pace; }   // rê chuột vào thì trôi chậm lại chứ không đứng
         if (r.pos !== from || r.pos >= loop) { r.pos = ((r.pos % loop) + loop) % loop; el.scrollLeft = r.pos; }
         paintRail(r);
       }
@@ -159,6 +160,14 @@
   }
   addEventListener('pointermove', e => { const d = rail?.drag; if (!d) return; const dx = e.clientX - d.x; d.x = e.clientX; d.v = dx; d.far += Math.abs(dx); rail.glide = 0; rail.pos -= dx; if (rail.pos < 0) rail.pos += rail.el.children[projects.length].offsetLeft - rail.el.children[0].offsetLeft; rail.el.scrollLeft = rail.pos; });
   addEventListener('pointerup', () => { const d = rail?.drag; if (!d) return; rail.drag = null; rail.moved = d.far > 6; setTimeout(() => { if (rail) rail.moved = false; }); rail.glide = -d.v * 9; rail.wait = performance.now() + 2500; });
+
+  // ---- Tông màu: tự mở lần lượt từng dải khi đang nhìn thấy; vừa rê / chạm thì nhường khách vài giây ----
+  let foldRest = 0;
+  setInterval(() => {
+    const f = $('.nt-fold'); if (!f || still || calm() || document.hidden || performance.now() < foldRest || f.matches(':hover') || f.querySelector(':focus-visible')) return;
+    const r = f.getBoundingClientRect(); if (r.top > innerHeight * 0.8 || r.bottom < innerHeight * 0.3) return;
+    const a = $$('a', f), i = a.findIndex(x => x.classList.contains('on')); a.forEach((x, n) => x.classList.toggle('on', n === (i + 1) % a.length));
+  }, 3600);
 
   // ---- Hiện dần khi cuộn tới ----
   const RISE = '.nt-head,.nt-post,.nt-good,.nt-two .nt-card,.nt-wall button,.nt-story>div,.nt-steps li,.nt-ask>*,.nt-contact>figure,.nt-pair figure,.nt-craft>div:last-child,.nt-fold,.nt-half>*,.nt-article>div>*,.nt-page>h1,.nt-article header';
@@ -325,7 +334,7 @@
   // vuốt ngang ảnh mở đầu
   let swipe = null, swiped = -999, tapClosed = null;
   document.addEventListener('click', e => { if (performance.now() - swiped < 80) { e.preventDefault(); e.stopPropagation(); } }, true);   // vuốt xong không tính là bấm vào ảnh
-  addEventListener('pointerdown', e => { const f = e.target.closest?.('.nt-fold a'); tapClosed = f && e.pointerType === 'touch' && !f.classList.contains('on') ? f : null; swipe = e.target.closest?.('.nt-slides') && {x: e.clientX, y: e.clientY}; });
+  addEventListener('pointerdown', e => { const f = e.target.closest?.('.nt-fold a'); if (f) foldRest = performance.now() + 8000; tapClosed = f && e.pointerType === 'touch' && !f.classList.contains('on') ? f : null; swipe = e.target.closest?.('.nt-slides') && {x: e.clientX, y: e.clientY}; });
   addEventListener('pointerup', e => { if (!swipe) return; const dx = e.clientX - swipe.x; if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(e.clientY - swipe.y) * 1.4) { hero(dx < 0 ? 1 : -1); swiped = performance.now(); } swipe = null; });
   addEventListener('dragstart', e => { if (e.target.closest?.('.nt-slides, #nt-box')) e.preventDefault(); });
 

@@ -7129,7 +7129,7 @@ cases['noi-that'] = async page => {
   await page.locator('.nt-works').scrollIntoViewIfNeeded(); await page.evaluate(() => document.querySelector('.nt-works').scrollIntoView()); await page.waitForTimeout(500);
   if (shots) await page.screenshot({path:path.join(shots,'noithat-rail.jpg'),type:'jpeg',quality:80});
   let x0 = await railX(); await page.waitForTimeout(900); assert.ok(await railX() > x0 + 10,'Dải công trình tự trôi');
-  await page.locator('.nt-rail').hover(); await page.waitForTimeout(150); x0 = await railX(); await page.waitForTimeout(500); assert.ok(Math.abs(await railX() - x0) < 3,'Rê chuột thì đứng');
+  await page.locator('.nt-rail').hover(); await page.waitForTimeout(900); x0 = await railX(); await page.waitForTimeout(900); assert.ok(await railX() > x0 + 4,'Rê chuột vẫn trôi, chậm lại'); x0 = await railX();
   const rb = await page.locator('.nt-rail').boundingBox(); await page.mouse.move(rb.x + 700,rb.y + 200); await page.mouse.down(); await page.mouse.move(rb.x + 300,rb.y + 200,{steps:6}); await page.mouse.up();
   assert.ok(await railX() > x0 + 300,'Kéo chuột cuộn được'); assert.equal(await page.evaluate(() => location.hash),'#/','Kéo không tính là bấm');
   await page.mouse.move(5,5); await page.waitForTimeout(2700); x0 = await railX(); await page.locator('[data-rail="1"]').click(); await page.waitForTimeout(700); assert.ok(Math.abs(await railX() - x0) > 200,'Mũi tên cuộn');
@@ -7184,6 +7184,16 @@ cases['noi-that'] = async page => {
   await page.evaluate(() => { localStorage.setItem('gdhome_token','mau'); localStorage.setItem('gdhome_light','0'); localStorage.setItem('gdhome_theme','dark'); }); await page.reload();   // đang bật giao diện tối
   await page.waitForFunction(() => window.GDHomeShell && document.querySelector('script[src*="timeline-todo"]')); await page.waitForTimeout(1800);
   assert.deepEqual(await look(),before,'shell không đổi giao diện trang');
+  // đã đăng nhập, con trỏ nằm trên ảnh: vẫn tự đổi ảnh; hộp xem ảnh phủ kín, ảnh đúng giữa màn hình, ảnh bay đáp trùng chỗ
+  await page.evaluate(() => scrollTo(0,0)); await page.mouse.move(700,400); const nm = await page.locator('.nt-name').textContent(); await page.waitForFunction(n => document.querySelector('.nt-name').textContent !== n,nm,{timeout:9000});
+  await page.evaluate(() => { location.hash = '#/cong-trinh/van-yen'; }); await page.locator('[data-img]').first().waitFor(); await page.waitForTimeout(900); await page.locator('[data-img]').nth(1).scrollIntoViewIfNeeded(); await page.waitForTimeout(900);
+  const path2 = page.evaluate(async () => { const pts = []; const t0 = performance.now(); let last; while (performance.now() - t0 < 3000) { await new Promise(requestAnimationFrame); const f = document.querySelector('#nt-box .nt-fly'); if (f) { const r = f.getBoundingClientRect(); last = [r.left,r.top,r.width,r.height]; pts.push(r.width); } else if (last) { const r = document.querySelector('.nt-stage img').getBoundingClientRect(); return {last,real:[r.left,r.top,r.width,r.height],back:Math.min(...pts.slice(1).map((v,i) => v - pts[i]))}; } } return null; });
+  await page.locator('[data-img]').nth(1).click(); const fl = await path2;
+  assert.ok(fl && fl.last.every((v,i) => Math.abs(v - fl.real[i]) < 1.5) && fl.back > -1,'Ảnh phóng đáp đúng chỗ ' + JSON.stringify(fl));
+  const mid = [fl.real[0] + fl.real[2] / 2,fl.real[1] + fl.real[3] / 2]; assert.ok(Math.abs(mid[0] - 720) < 10 && Math.abs(mid[1] - 450) < 4,'Ảnh giữa màn hình ' + mid);
+  assert.deepEqual(await page.evaluate(() => { const r = document.querySelector('#nt-box').getBoundingClientRect(), g = getComputedStyle(document.querySelector('#nt-box')); return [r.top,r.height,g.backgroundImage,g.backdropFilter]; }),[0,900,'none','none']);
+  if (shots) await page.screenshot({path:path.join(shots,'noithat-box-staff.jpg'),type:'jpeg',quality:80});
+  await page.mouse.click(15,300); await page.waitForTimeout(900); assert.equal(await page.locator('#nt-box[open]').count(),0);
   if (shots) await page.screenshot({path:path.join(shots,'noithat-staff.jpg'),type:'jpeg',quality:70});
   assert.deepEqual(bad,[]);
 };
