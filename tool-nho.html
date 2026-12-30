@@ -6,7 +6,7 @@
   <title>Tool nhỏ · GD HOME</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Condensed:wght@400;500;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Condensed:wght@400;500;900&family=Playfair+Display:wght@400;500&family=Be+Vietnam+Pro:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/shell.css">
   <link rel="stylesheet" href="/tools.css">
   <link rel="stylesheet" href="/tool-nho.css">
@@ -14,6 +14,7 @@
   <script src="/image-compression.js" defer></script>
   <script src="/project-info.js" defer></script>
   <script src="/tool-nho-page.js" defer></script>
+  <script src="/tool-nho-ghep.js" defer></script>
   <script src="/tool-nho-note.js" defer></script>
   <script src="/tool-nho-app.js" defer></script>
 </head>
@@ -38,11 +39,13 @@
     <details class="sb-collapsible" open>
       <summary class="sb-head">Danh mục</summary>
       <nav class="sb-body sb-nav" id="tn-nav" aria-label="Danh mục tool nhỏ">
+        <button type="button" data-cat="ghep">Ghép ảnh 3D</button>
         <button type="button" data-cat="bia">Bìa 3D</button>
         <button type="button" data-cat="luu-y">Văn bản lưu ý</button>
         <button type="button" data-cat="note">Phân loại note</button>
       </nav>
     </details>
+    <div id="tn-ghep-nav" hidden></div>
     <div class="tn-lists" id="tn-lists" aria-label="Danh sách soạn sẵn" hidden></div>
     <div id="tn-note-nav" hidden></div>
    </aside>
@@ -56,8 +59,8 @@
         <button type="button" class="btn btn-outline btn-sm" id="tn-reset" title="Xoá hết, chỉ giữ các trang gốc (về trạng thái gốc đã lưu)">↺ Reset toàn bộ</button>
         <span class="tn-add" id="tn-add"></span>
       </div>
-      <p class="tn-hint">Bấm vào chữ để sửa. Rê chuột vào ô ảnh rồi Ctrl+V để dán. Kéo thanh đầu thẻ (⠿) để đổi thứ tự = thứ tự tên file khi tải. Chuột phải: nhân đôi, tải, xoá (trang gốc không xoá được).</p>
-      <div class="tn-grid" id="tn-grid"></div>
+      <p class="tn-hint" id="tn-hint">Bấm vào chữ để sửa. Rê chuột vào ô ảnh rồi Ctrl+V để dán. Kéo thanh đầu thẻ (⠿) để đổi thứ tự = thứ tự tên file khi tải. Chuột phải: nhân đôi, tải, xoá (trang gốc không xoá được).</p>
+      <div class="tn-work"><div class="tn-grid" id="tn-grid"></div><aside class="tn-g-panel" id="tn-g-panel" aria-label="Tuỳ chọn ghép ảnh" hidden></aside></div>
     </section>
    </main>
   </div>

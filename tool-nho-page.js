@@ -38,10 +38,11 @@
     'bia-phong': {cat: 'bia', name: 'Bìa phòng', w: 2000, h: 800, dpi: 240, f: {t: 'PHÒNG KHÁCH BẾP'}},
     'luu-y-tk': {cat: 'luu-y', name: 'Lưu ý thiết kế', w: 2601, h: null, dpi: 72, sections: TK,
       f: {t: 'TIẾN ĐỘ TRIỂN KHAI - LƯU Ý TRONG QUÁ TRÌNH THIẾT KẾ', i: 'Thời gian triển khai - Không tính ngày nghỉ lễ, Tết, cuối tuần và thời gian chờ khách hàng phản hồi, phê duyệt.'}},
+    'anh': {cat: 'ghep', name: 'Ảnh 3D', w: 2000, h: null, dpi: 240, f: {}},   // ảnh trong Ghép ảnh 3D (vẽ ở tool-nho-ghep.js)
     'luu-y-tc': {cat: 'luu-y', name: 'Lưu ý thi công', w: 2601, h: null, dpi: 72, sections: TC,
       f: {t: 'TIẾN ĐỘ TRIỂN KHAI THI CÔNG NỘI THẤT VÀ PHẦN THÔ', i: 'Thời gian thi công được thống nhất theo hiện trạng, khối lượng công việc và điều kiện thực tế. Mỗi giai đoạn cần thời gian thực hiện, kiểm tra và nghiệm thu để bảo đảm chất lượng, an toàn và tiến độ chung.'}}
   };
-  const CATS = [['bia', 'Bìa 3D'], ['luu-y', 'Văn bản lưu ý']];
+  const CATS = [['ghep', 'Ghép ảnh 3D'], ['bia', 'Bìa 3D'], ['luu-y', 'Văn bản lưu ý']];
   // Danh sách soạn sẵn (anh sửa được ở cột bên trái): tick tầng / phòng để tạo bìa hàng loạt; loại công trình cho ô "Công trình"
   const LISTS = {
     tang: {name: 'Tầng', tpl: 'bia-tang', items: ['TẦNG HẦM', 'TẦNG 1', 'TẦNG LỬNG', 'TẦNG 2', 'TẦNG 3', 'TẦNG 4', 'TẦNG 5', 'TẦNG TUM', 'TẦNG MÁI']},
@@ -77,7 +78,7 @@
       (s.c || (page.f && page.f['c' + i]) ? field(page, 'c' + i, 'tn-cap') : '') + '</label>';
   }
 
-  function render(page, imgUrl) {
+  function render(page, imgUrl, extra = '') {
     const t = TEMPLATES[page.tpl];
     const size = 'width:' + t.w + 'px;' + (t.h ? 'height:' + t.h + 'px;' : '');
     let body = '';
@@ -94,13 +95,13 @@
         '<div class="tn-sec-text">' + field(page, 'h' + i, 'tn-h2') + field(page, 'b' + i, 'tn-p') + '</div>' +
         (s.plain ? '' : slot(page, i, s, imgUrl)) + '</section>').join('');
     }
-    return '<div class="tn-page tn-' + t.cat + ' tn-' + page.tpl + '" data-page="' + esc(page.id) + '" style="' + size + '">' + body + '</div>';
+    return '<div class="tn-page tn-' + t.cat + ' tn-' + page.tpl + '" data-page="' + esc(page.id) + '" style="' + size + '">' + body + extra + '</div>';
   }
 
   // Tên file tải về: số thứ tự + chữ chính của trang
   function fileName(page, index) {
     const t = TEMPLATES[page.tpl];
-    const main = page.tpl === 'bia-du-an' ? value(page, 'v1') : value(page, 't');
+    const main = page.tpl === 'anh' ? '' : page.tpl === 'bia-du-an' ? value(page, 'v1') : value(page, 't');
     const clean = String(main).replace(/\s+/g, ' ').replace(/[\\/:*?"<>|…]+/g, '').trim().slice(0, 60);
     return String(index + 1).padStart(2, '0') + ' - ' + t.name + (clean && clean !== t.name ? ' - ' + clean : '') + '.jpg';
   }

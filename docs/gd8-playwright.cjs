@@ -7473,6 +7473,112 @@ cases['tool-nho'] = async page => {
   if (process.env.GD8_SHOTS) await page.screenshot({path:path.join(process.env.GD8_SHOTS,'tool-nho-2139.png')});
 };
 
+cases['tool-ghep'] = async page => {
+  // Ghép ảnh 3D: bìa + ảnh thả vào giữa, đổi thứ tự, điền từ công trình, thông tin / logo trên ảnh, 4 kiểu hiện đại, PDF rộng đều 2000 px ở 240 ppi
+  const shots = process.env.GD8_SHOTS, shot = name => shots && page.screenshot({path:path.join(shots,'ghep-' + name + '.png')});
+  await page.setViewportSize({width:1920,height:1000});
+  await page.goto('/tool-nho',{waitUntil:'domcontentloaded'});
+  assert.equal(await page.locator('#tn-nav button').first().innerText(),'Ghép ảnh 3D','Mục ghép ở trên cùng');
+  await page.locator('[data-cat=ghep]').click();
+  const cards = page.locator('#tn-grid .tn-card');
+  assert.equal(await cards.count(),1,'Bộ mới có sẵn bìa tổng');
+  for (const v of ['PHÒNG KHÁCH','PHÒNG NGỦ 1']) await page.locator('.tn-list[data-list=phong] [data-pick][value="' + v + '"]').check();
+  await page.locator('.tn-list[data-list=phong] [data-make]').click();
+  assert.equal(await cards.count(),3);
+  // ảnh mẫu đủ cỡ; thả từ máy vào sau bìa phòng khách (nửa phải thẻ)
+  const drop = (sizes,sel,side,prefix) => page.evaluate(async ({sizes,sel,side,prefix}) => {
+    const dt = new DataTransfer();
+    for (const [i,[w,h]] of sizes.entries()) {
+      const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), hue = (i * 47 + prefix.length * 31) % 360;
+      const bg = g.createLinearGradient(0,0,w,h); bg.addColorStop(0,'hsl(' + hue + ' 28% 78%)'); bg.addColorStop(1,'hsl(' + hue + ' 24% 42%)'); g.fillStyle = bg; g.fillRect(0,0,w,h);
+      g.fillStyle = 'hsl(' + hue + ' 18% 30%)'; g.fillRect(w * .12,h * .55,w * .5,h * .25); g.fillStyle = 'hsl(' + hue + ' 40% 90%)'; g.fillRect(w * .66,h * .15,w * .22,h * .4);
+      dt.items.add(new File([await new Promise(r => c.toBlob(r,'image/png'))],prefix + ' ' + (i + 1) + '.png',{type:'image/png'}));
+    }
+    const el = document.querySelector(sel), r = el.getBoundingClientRect(), at = {bubbles:true,cancelable:true,dataTransfer:dt,clientX:r.left + r.width * side,clientY:r.top + r.height * side};
+    el.dispatchEvent(new DragEvent('dragover',at)); el.dispatchEvent(new DragEvent('drop',at));
+  },{sizes,sel,side,prefix});
+  const names = () => page.evaluate(() => GDHomeShell.api('/api/tool-nho').then(d => d.ghep[0].items.map(i => i.tpl === 'anh' ? 'anh' : i.tpl)));
+  const until = async (fn,want,msg) => { let got; for (let i = 0; i < 40; i++) { got = await fn(); if (JSON.stringify(got) === JSON.stringify(want)) return; await page.waitForTimeout(250); } assert.deepEqual(got,want,msg); };
+  await drop([[1600,900],[3000,2000],[1000,1400],[2560,1440],[2000,1125],[1920,1080]],'#tn-grid .tn-card:nth-child(2)',.8,'khach');
+  await page.waitForFunction(() => document.querySelectorAll('#tn-grid .tn-card').length === 9,null,{timeout:15000});
+  await drop([[1600,900],[2400,1350]],'#tn-grid .tn-card:nth-child(9)',.8,'ngu');
+  await page.waitForFunction(() => document.querySelectorAll('#tn-grid .tn-card').length === 11,null,{timeout:15000});
+  await until(names,['bia-du-an','bia-phong','anh','anh','anh','anh','anh','anh','bia-phong','anh','anh'],'Ảnh nằm giữa các bìa');
+  assert.deepEqual(await page.evaluate(() => GDHomeShell.api('/api/tool-nho').then(d => d.ghep[0].items.filter(i => i.h).map(i => i.h))),[1125,1333,2800,1125,1125,1125,1125,1125],'Đúng thứ tự tên file, cao theo rộng 2000');
+  // điền từ công trình đang thiết kế / thi công
+  await page.evaluate(() => GDHomeShell.api('/api/projects',{method:'POST',body:{projectId:'p1',profile:{customer:'Anh Mẫu',buildingType:'Chung cư',address:'Căn hộ mẫu, Hà Nội',stage:'Thiết kế'}}}));
+  await page.locator('[data-g-act=project]').click();
+  await page.locator('.tn-projects [data-pid=p1]').click();
+  assert.equal(await cards.first().locator('[data-f=v1]').innerText(),'Anh Mẫu');
+  // thông tin trên ảnh
+  await page.locator('[data-g="date"]').fill('2026-12-30');
+  for (const k of ['show.pa','show.project','show.room']) await page.locator('[data-g="' + k + '"]').check();
+  const info = i => cards.nth(i).locator('.tn-inf').innerText();
+  assert.match(await info(2),/PHÒNG KHÁCH\s+Căn hộ mẫu, Hà Nội – Anh Mẫu\s+PA1 · 30-12-2026/);
+  assert.match(await info(9),/PHÒNG NGỦ 1/);
+  await page.locator('[data-g="pa"]').fill('PA2');
+  assert.match(await info(9),/PA2 · 30-12-2026/,'Đổi phương án cập nhật ngay');
+  // logo
+  const logo = await page.evaluate(async () => { const c = document.createElement('canvas'); c.width = 400; c.height = 160; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.font = 'bold 110px Arial'; g.fillText('LOGO',20,120); return [...new Uint8Array(await (await new Promise(r => c.toBlob(r,'image/png'))).arrayBuffer())]; });
+  await page.locator('[data-g-logo]').setInputFiles({name:'logo.png',mimeType:'image/png',buffer:Buffer.from(logo)});
+  await page.locator('#tn-grid .tn-lg').first().waitFor();
+  assert.equal(await page.locator('#tn-grid .tn-lg').count(),8,'Logo chỉ trên ảnh');
+  await page.locator('[data-at=tl]').click();
+  await page.locator('[data-g="logo.w"]').fill('20');
+  const lg = await cards.nth(2).evaluate(c => { const s = c.querySelector('.tn-stage').getBoundingClientRect(), l = c.querySelector('.tn-lg img').getBoundingClientRect(); return [(l.left - s.left) / s.width,(l.top - s.top) / s.width,l.width / s.width].map(v => Math.round(v * 100)); });
+  assert.deepEqual(lg,[3,3,20],'Logo góc trên trái, cách 3%, rộng 20%');
+  // kéo đổi thứ tự, rồi hoàn tác
+  await page.setViewportSize({width:1920,height:2600}); await page.waitForTimeout(200);
+  await cards.nth(10).locator('.tn-grip').dragTo(cards.nth(8),{targetPosition:{x:5,y:60}});
+  await until(names,['bia-du-an','bia-phong','anh','anh','anh','anh','anh','anh','anh','bia-phong','anh'],'Kéo ảnh sang phòng khác');
+  assert.match(await info(8),/PHÒNG KHÁCH/,'Tên không gian đổi theo chỗ mới');
+  await page.waitForTimeout(950);
+  await page.locator('.hdr-undo-group button').first().click();
+  await until(names,['bia-du-an','bia-phong','anh','anh','anh','anh','anh','anh','bia-phong','anh','anh'],'Hoàn tác');
+  await page.setViewportSize({width:1920,height:1000}); await page.waitForTimeout(200); await shot('truyen-thong');
+  // PDF: đọc lại bằng pdf-lib, bề rộng mọi trang bằng nhau
+  await page.evaluate(() => { window.__pdf = []; const click = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { if (!this.download) return click.call(this); window.__pdf.push(fetch(this.href).then(r => r.arrayBuffer()).then(b => ({name:this.download,b:[...new Uint8Array(b)]}))); }; });
+  const {PDFDocument} = require('pdf-lib');
+  const pdf = async label => { const n = await page.evaluate(() => window.__pdf.length); await page.locator('[data-g-act=pdf]').click(); await page.waitForFunction(k => window.__pdf.length > k,n,{timeout:90000}); const f = await page.evaluate(k => window.__pdf[k],n);
+    if (shots) require('node:fs').writeFileSync(path.join(shots,'ghep-' + label + '.pdf'),Buffer.from(f.b)); return {name:f.name,sizes:(await PDFDocument.load(Buffer.from(f.b))).getPages().map(p => [p.getWidth(),p.getHeight()].map(v => Math.round(v * 10) / 10))}; };
+  const old = await pdf('truyen-thong');
+  assert.equal(old.name,'Anh Mẫu - PA2 - 30-12-2026.pdf');
+  assert.deepEqual(old.sizes,[[600,240],[600,240],[600,337.5],[600,399.9],[600,840],[600,337.5],[600,337.5],[600,337.5],[600,240],[600,337.5],[600,337.5]],'Trang rộng đều 600pt = 2000px ở 240 ppi');
+  // hiện đại
+  for (const style of ['tap-chi','bo-goc','moodboard','dien-anh']) {
+    await page.locator('[data-style=' + style + ']').click();
+    assert.equal(await page.locator('.tn-ph').count(),8,style + ': đủ 8 ảnh');
+    assert.ok(await page.locator('.tn-ph').evaluateAll(l => l.every(p => { const i = p.querySelector('img'), border = parseFloat(getComputedStyle(p).borderLeftWidth) * 2; return Math.abs((p.offsetWidth - border) / (p.offsetHeight - border) - i.naturalWidth / i.naturalHeight) < .06; })),style + ': ảnh không méo');
+    assert.equal(await page.locator('.tn-sh').count() > 0,style === 'moodboard','Bóng ảnh chỉ có ở Moodboard');
+    await page.waitForTimeout(250); await shot(style);
+    if (shots || style === 'moodboard') { const f = await pdf(style); assert.ok(f.sizes.every(([w]) => w === 600),style + ': PDF rộng đều'); assert.ok(f.sizes.length < 9,'Gom nhiều ảnh / tờ'); }
+  }
+  const order = () => page.locator('.tn-ph').evaluateAll(l => l.map(p => p.dataset.id));
+  const a = await order();
+  await page.locator('.tn-ph').nth(0).dragTo(page.locator('.tn-ph').nth(1));
+  const b = await order();
+  assert.deepEqual([b[0],b[1]].sort(),[a[0],a[1]].sort()); assert.notEqual(a[0],b[0],'Kéo ảnh lên ảnh khác: đổi chỗ');
+  await page.locator('[data-g-act=mix]').click();
+  assert.deepEqual((await order()).sort(),[...a].sort(),'Xáo trộn không mất ảnh');
+  await page.locator('[data-g=per]').selectOption('2');
+  assert.deepEqual(await page.locator('.tn-card-m').evaluateAll(l => l.map(c => c.querySelectorAll('.tn-ph').length).filter(Boolean)),[2,2,2,2],'2 ảnh / tờ');
+  await page.locator('[data-mp=more]').first().click();
+  assert.equal(await page.locator('.tn-card-m').nth(1).locator('.tn-ph').count(),3,'Thêm 1 ảnh vào tờ');
+  await page.locator('[data-new-album]').click();
+  assert.equal(await page.locator('[data-album]').count(),2,'Bộ ghép mới');
+  assert.equal(await page.locator('[data-style=dien-anh]').getAttribute('aria-pressed'),'true','Bộ mới giữ kiểu đang dùng');
+  await page.locator('[data-album]').nth(1).click();
+  await page.locator('[data-style=""]').click();
+  for (const width of [1280,1440,2560,3058,390]) {
+    await page.setViewportSize({width,height:900}); await page.waitForTimeout(150);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),'Không tràn ngang ở ' + width);
+    await shot(width);
+  }
+  await page.locator('[data-cat=bia]').click();
+  assert.equal(await page.locator('#tn-g-panel').isVisible(),false,'Bìa 3D giữ nguyên');
+  assert.equal(await cards.count(),3);
+};
+
 async function main() {
   const dir = await mkdtemp(path.join(os.tmpdir(),'gdhome-gd8-'));
   Object.assign(process.env,{ DATA_DIR:dir,GIST_TOKEN:'',GOOGLE_CLIENT_ID:'',APP_PASSWORD:'',R2_ACCOUNT_ID:'' });

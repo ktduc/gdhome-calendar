@@ -9,11 +9,11 @@ window.GDHomeImages = (() => {
     else reject(new Error('Không nén được ảnh.'));
   },type,quality));
 
-  async function uploadAsset(blob,headers) {
+  async function uploadAsset(blob,headers,url = '/api/materials/assets') {
     for (let attempt = 0; ; attempt++) {
       let response, error;
       try {
-        response = await fetch('/api/materials/assets',{method:'POST',headers:{...headers(),'Content-Type':blob.type},
+        response = await fetch(url,{method:'POST',headers:{...headers(),'Content-Type':blob.type},
           body:blob,signal:AbortSignal.timeout(35000)});
         const data = await response.json().catch(() => ({}));
         if (response.ok && isAssetName(data.name)) return data.name;

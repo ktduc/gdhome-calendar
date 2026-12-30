@@ -113,3 +113,49 @@ test('phân loại note: server lọc dữ liệu, tab bản cũ không xoá m�
   await handleToolNho({method: 'POST'}, {}, '/api/tool-nho', ctx({pages: [], notes: []}));
   assert.equal(saved.notes.length, 0);
 });
+
+test('ghép ảnh 3D: xếp nhiều ảnh / tờ không cắt ảnh, khít bề rộng, không ô nào hỏng', () => {
+  const G = require('../tool-nho-ghep');
+  for (const ratios of [[1.5], [1.78, .7], [1.5, 1.5, 1.5], [.6, 1.8, 1.3, 1], [1.78, 1.78, .56, 1.78, 1.2], [1, 2, 1.5, .8, 1.78, 1.33]]) for (const gap of [22, -34]) {
+    const list = G.layouts(ratios, 1780, gap);
+    assert.ok(list.length);
+    for (const l of list) {
+      assert.equal(l.cells.length, ratios.length);
+      l.cells.forEach((c, i) => assert.ok(Math.abs(c.w / c.h - ratios[i]) < 1e-6, 'giữ tỉ lệ ảnh'));
+      assert.ok(Math.abs(Math.max(...l.cells.map(c => c.x + c.w)) - 1780) < 1e-6 && Math.min(...l.cells.map(c => c.x)) === 0, 'khít bề rộng');
+      assert.ok(Math.abs(Math.max(...l.cells.map(c => c.y + c.h)) - l.h) < 1e-6);
+      if (gap > 0) for (const a of l.cells) for (const b of l.cells) assert.ok(a === b || a.x + a.w <= b.x + 1e-6 || b.x + b.w <= a.x + 1e-6 || a.y + a.h <= b.y + 1e-6 || b.y + b.h <= a.y + 1e-6, 'không đè nhau');
+    }
+  }
+});
+
+test('ghép ảnh 3D: tên không gian theo bìa phía trước; xáo trộn không mất ảnh, không trộn sang phòng khác', () => {
+  const G = require('../tool-nho-ghep');
+  const a = {...G.newAlbum('a', {id: 'c', tpl: 'bia-du-an', f: {v1: 'Anh Mẫu', v3: 'Căn hộ mẫu,\nHà Nội'}}), date: '2026-12-30'};
+  const photos = (k, n) => Array.from({length: n}, (_, i) => ({id: k + i, tpl: 'anh', f: {}, img: {a: 'x'}, h: 1125}));
+  a.items.push({id: 't', tpl: 'bia-tang', f: {t: 'TẦNG 2'}}, ...photos('s', 1), {id: 'p', tpl: 'bia-phong', f: {t: 'PHÒNG KHÁCH'}}, ...photos('k', 7), {id: 'n', tpl: 'bia-phong', f: {t: 'PHÒNG NGỦ'}}, ...photos('n', 4));
+  assert.deepEqual(['s0', 'k3', 'n1'].map(id => G.roomOf(a.items, a.items.find(i => i.id === id))), ['TẦNG 2', 'PHÒNG KHÁCH', 'PHÒNG NGỦ']);
+  assert.equal(G.projectText(a.items), 'Căn hộ mẫu, Hà Nội – Anh Mẫu');
+  assert.equal(G.projectText([{tpl: 'bia-du-an', f: {}}]), '', 'bìa chưa điền: không in chữ mẫu');
+  assert.equal(G.paText(a), 'PA1 · 30-12-2026');
+  assert.equal(G.fileName(a), 'Anh Mẫu - PA1 - 30-12-2026.pdf');
+  for (const style of Object.keys(G.STYLES)) for (const seed of [0, 1, 77, 5000]) for (const per of [0, 1, 4]) {
+    const pages = G.pagesOf({...a, style, seed, per}).filter(p => p.kind === 'photos');
+    assert.deepEqual(pages.flatMap(p => p.items.map(i => i.id)), a.items.filter(G.isPhoto).map(i => i.id));
+    assert.ok(pages.every(p => new Set(p.items.map(i => i.id[0])).size === 1));
+  }
+});
+
+test('ghép ảnh 3D: lưu chỉ giữ dữ liệu đúng dạng; tab bản cũ không xoá mất bộ ghép', async () => {
+  const {handleToolNho} = require('../tool-nho'), name = 'b'.repeat(64) + '.jpg';
+  const [g] = normalizeDoc({ghep: [{id: 'g', style: 'constructor', per: 99, date: 'x', logo: {w: 900, at: 'zz', img: '../x', o: 50}, v: {ok: 2, '../': 1}, show: {pa: true, x: true},
+    items: [{id: 'a', tpl: 'anh', h: 1333.4, img: {a: name}}, {id: 'b', tpl: 'anh', h: 5, img: {}}, {id: 'a', tpl: 'bia-tang'}, {id: 'c', tpl: 'luu-y-tk'}]}, {id: '../x'}]}).ghep;
+  assert.deepEqual([g.style, g.per, g.date, g.v, g.show], ['', 6, '', {ok: 2}, {pa: true, project: false, room: false}]);
+  assert.deepEqual(g.logo, {w: 60, x: 3, y: 3, o: 50, at: 'tr'});
+  assert.deepEqual(g.items, [{id: 'a', tpl: 'anh', f: {}, img: {a: name}, h: 1333}]);
+  let doc = null;
+  const ctx = body => ({store: {get: async () => doc, put: async (k, v) => { doc = v; }}, dataKey: 'x', readJsonBody: async () => body, sendJson: () => {}});
+  await handleToolNho({method: 'POST'}, {}, '/api/tool-nho', ctx({pages: [], ghep: [{id: 'g', items: []}]}));
+  await handleToolNho({method: 'POST'}, {}, '/api/tool-nho', ctx({pages: []}));
+  assert.equal(doc.ghep.length, 1);
+});
