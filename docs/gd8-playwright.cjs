@@ -7103,21 +7103,29 @@ cases['noi-that'] = async page => {
   await page.evaluate(() => { location.hash = '#/'; });
   // mở đầu vừa 1 màn hình; rê tên phòng đổi ảnh mà khung không nhảy
   assert.ok(await page.evaluate(() => document.querySelector('.nt-hero').getBoundingClientRect().bottom) <= 901,'Mở đầu vừa 1 màn hình');
-  await page.locator('[data-hero="1"]').click(); assert.equal(await page.locator('.nt-name').textContent(),'Biệt thự Vũ Yên');
-  await page.locator('[data-hero="-1"]').click(); assert.equal(await page.locator('.nt-name').textContent(),'Biệt thự Văn Yên');
+  await page.locator('[data-hero="1"]').click(); assert.equal(await page.locator('.nt-name').textContent(),'Vũ Yên');
+  await page.locator('[data-hero="-1"]').click(); assert.equal(await page.locator('.nt-name').textContent(),'Văn Yên');
   // chuyển động: ảnh mở đầu tự đổi, dải công trình tự trôi, dừng khi rê chuột / bấm Dừng, trôi tiếp khi bỏ tay
   await page.locator('[data-calm]').click(); await page.reload(); await page.locator('.nt-hero').waitFor(); await page.mouse.move(5,5);
-  await page.waitForFunction(() => document.querySelector('.nt-name').textContent === 'Biệt thự Vũ Yên',null,{timeout:9000});
+  await page.waitForFunction(() => document.querySelector('.nt-name').textContent === 'Vũ Yên',null,{timeout:9000});
   // logo to lúc mới vào, thu về chỗ cũ khi cuộn, không đè menu
-  const logoBox = () => page.evaluate(() => { const r = document.querySelector('.nt-logo img').getBoundingClientRect(); return {w:r.width,b:r.bottom,r:r.right,t:r.top,nav:document.querySelector('.nt-top nav a').getBoundingClientRect().left}; });
-  for (const [w,h] of [[3058,1100],[1920,1000],[1440,900],[390,800]]) {
+  const logoBox = () => page.evaluate(() => { const q = document.querySelector('.nt-logo img').getBoundingClientRect(), z = q.width / 1144 * 60, r = {width:q.width - 2 * z,top:q.top + z,bottom:q.bottom - z,right:q.right - z}; return {w:r.width,b:r.bottom,r:r.right,t:r.top,nav:document.querySelector('.nt-top nav a').getBoundingClientRect().left}; });
+  for (const [w,h] of [[3058,1100],[2560,1200],[1920,928],[1440,900],[1280,680],[820,1100],[390,800],[360,640]]) {
     await page.setViewportSize({width:w,height:h}); await page.evaluate(() => scrollTo(0,0)); await page.waitForTimeout(900);
-    const a = await logoBox(); assert.ok(w < 500 ? a.w > 230 : a.w > 150 * 4,'Logo lớn ở ' + w + ': ' + a.w); assert.ok(await page.evaluate(() => { const l = document.querySelector('.nt-logo img').getBoundingClientRect(), t = document.querySelector('.nt-slides').getBoundingClientRect(); return l.top > t.top + 8 && l.left > t.left + 8 && l.right < t.right - 8 && l.bottom < t.top + t.height * .6; }),'Logo nằm trọn trong ảnh ở ' + w);
-    if (shots) await page.screenshot({path:path.join(shots,'noithat-logo-' + w + '.jpg'),type:'jpeg',quality:80});
+    const a = await logoBox(); assert.ok(w < 500 ? a.w > 220 : w < 1100 ? a.w > 400 : a.w > 150 * 4,'Logo lớn ở ' + w + ': ' + a.w); assert.ok(await page.evaluate(() => { const q = document.querySelector('.nt-logo img').getBoundingClientRect(), z = q.width / 1144 * 60, l = {top:q.top + z,left:q.left + z,right:q.right - z,bottom:q.bottom - z}, t = document.querySelector('.nt-slides').getBoundingClientRect(); return l.top > t.top + 8 && l.left > t.left + 8 && l.right < t.right - 8 && l.bottom < t.top + t.height * .6; }),'Logo nằm trọn trong ảnh ở ' + w);
+    // khung thông tin: nằm trọn trong ảnh, không đụng logo, chữ không tràn khung
+    assert.deepEqual(await page.evaluate(() => { const b = s => document.querySelector(s).getBoundingClientRect(), f = b('.nt-info'), i = b('.nt-slides'), q = b('.nt-logo img'), z = q.width / 1144 * 60, l = {right:q.right - z,bottom:q.bottom - z}, k = document.querySelector('.nt-info a'); return [f.left > i.left + 8 && f.right < i.right - 8 && f.top > i.top + 8 && f.bottom < i.bottom - 8,f.left > l.right || f.top > l.bottom,k.scrollWidth <= k.clientWidth && b('.nt-info a').bottom <= f.bottom + 1]; }),[true,true,true],'Khung thông tin ở ' + w + 'x' + h);
+    if (shots) await page.screenshot({path:path.join(shots,'noithat-logo-' + w + 'x' + h + '.jpg'),type:'jpeg',quality:80});
     for (const y of [0.1,0.25,0.4,0.55]) { await page.evaluate(y => scrollTo(0,innerHeight * y),y); await page.waitForTimeout(500); const m = await logoBox(); assert.ok(w < 1100 || m.t >= 70 || m.r < m.nav,'Logo đè menu ở ' + w + ' cuộn ' + y); if (shots && w === 1440 && y === 0.25) await page.screenshot({path:path.join(shots,'noithat-logo-mid.jpg'),type:'jpeg',quality:80}); }
     await page.evaluate(() => scrollTo(0,innerHeight * 0.8)); await page.waitForTimeout(900); assert.ok((await logoBox()).w < 152,'Logo về cỡ thường');
   }
   await page.setViewportSize({width:1440,height:900}); await page.evaluate(() => scrollTo(0,0)); await page.waitForTimeout(900);
+  // vuốt nhanh lên xuống + trang nảy quá mép (scrollY âm như iPhone): logo luôn còn trong khung
+  await page.setViewportSize({width:390,height:800}); await page.waitForTimeout(400);
+  const wild = await page.evaluate(async () => { let y = 0, worst = [9e9,0,9e9,0]; const real = Object.getOwnPropertyDescriptor(window,'scrollY'); Object.defineProperty(window,'scrollY',{configurable:true,get:() => y});
+    for (const v of [0,3000,-500,200,-900,5000,0,-300,700,-1200,0]) { y = v; dispatchEvent(new Event('scroll')); for (let n = 0; n < 4; n++) { await new Promise(requestAnimationFrame); const r = document.querySelector('.nt-logo img').getBoundingClientRect(); worst = [Math.min(worst[0],r.width),Math.max(worst[1],r.width),Math.min(worst[2],r.top),Math.max(worst[3],r.bottom)]; } }
+    Object.defineProperty(window,'scrollY',real); dispatchEvent(new Event('scroll')); return worst; });
+  assert.ok(wild[0] > 130 && wild[1] < 330 && wild[2] > -20 && wild[3] < 300,'Logo không vọt mất ' + wild); await page.setViewportSize({width:1440,height:900}); await page.waitForTimeout(700);
   // con lăn: cuộn trượt dần tới đích chứ không nhảy 1 nấc
   await page.mouse.move(700,500); const ys = page.evaluate(async () => { const a = []; for (let i = 0; i < 60; i++) { await new Promise(requestAnimationFrame); a.push(Math.round(scrollY)); } return a; }); await page.mouse.wheel(0,300); const yy = await ys;
   assert.ok(new Set(yy).size > 8,'Cuộn mượt ' + yy); await page.waitForTimeout(500); assert.equal(await page.evaluate(() => Math.round(scrollY)),300); await page.evaluate(() => scrollTo(0,0)); await page.waitForTimeout(900);
@@ -7193,7 +7201,10 @@ cases['noi-that'] = async page => {
   const mid = [fl.real[0] + fl.real[2] / 2,fl.real[1] + fl.real[3] / 2]; assert.ok(Math.abs(mid[0] - 720) < 10 && Math.abs(mid[1] - 450) < 4,'Ảnh giữa màn hình ' + mid);
   assert.deepEqual(await page.evaluate(() => { const r = document.querySelector('#nt-box').getBoundingClientRect(), g = getComputedStyle(document.querySelector('#nt-box')); return [r.top,r.height,g.backgroundImage,g.backdropFilter]; }),[0,900,'none','none']);
   if (shots) await page.screenshot({path:path.join(shots,'noithat-box-staff.jpg'),type:'jpeg',quality:80});
-  await page.mouse.click(15,300); await page.waitForTimeout(900); assert.equal(await page.locator('#nt-box[open]').count(),0);
+  // vừa thoát (Esc) vừa lăn chuột: ảnh bay vẫn bám ô ảnh, đáp trùng khít, không nhảy
+  const back = page.evaluate(async () => { const t0 = performance.now(); let gap = null, moved = 0; const y0 = scrollY; while (performance.now() - t0 < 2500) { await new Promise(requestAnimationFrame); const f = document.querySelector('body>.nt-fly'); if (f) { const a = f.getBoundingClientRect(), b = document.querySelectorAll('[data-img]')[1].getBoundingClientRect(); gap = Math.max(Math.abs(a.top - b.top),Math.abs(a.left - b.left),Math.abs(a.width - b.width)); moved = Math.abs(scrollY - y0); } else if (gap !== null) break; } return {gap,moved}; });
+  await page.keyboard.press('Escape'); await page.mouse.wheel(0,200); const bk = await back;
+  assert.ok(bk.moved > 60 && bk.gap < 4,'Thu ảnh về khi đang lăn ' + JSON.stringify(bk)); await page.waitForTimeout(500); assert.equal(await page.locator('#nt-box[open]').count(),0);
   if (shots) await page.screenshot({path:path.join(shots,'noithat-staff.jpg'),type:'jpeg',quality:70});
   assert.deepEqual(bad,[]);
 };

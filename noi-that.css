@@ -38,12 +38,12 @@ main:focus{outline:0}
 /* Thanh đầu */
 .nt-top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:32px;height:76px;padding:0 var(--edge);background:var(--wine);color:var(--on)}
 .nt-logo{flex:none;position:relative;z-index:1;width:150px;aspect-ratio:1024/214}
-.nt-top .nt-logo img{position:absolute;left:0;top:0;width:calc(100%*var(--s,1));max-width:none;transform-origin:0 0}
-.nt-top .nt-logo img{filter:brightness(0) invert(.94) sepia(.12) drop-shadow(0 2px 5px rgba(40,12,9,.4)) drop-shadow(0 4px 22px rgba(40,12,9,.5));animation:nt-open 1.3s .15s cubic-bezier(.65,0,.15,1) both,nt-float 7s 1.4s ease-in-out infinite}
+/* logo.webp đã có sẵn màu kem và bóng (chừa 60px mỗi bên trên ảnh 1144x334), không dùng filter nên cuộn nhanh trên điện thoại vẫn nhẹ */
+.nt-top .nt-logo img{position:absolute;left:calc(-60%/10.24*var(--s,1));top:calc(-60%/2.14*var(--s,1));width:calc(100%*11.44/10.24*var(--s,1));max-width:none;height:auto;transform-origin:calc(100%*60/1144) calc(100%*60/334);animation:nt-open 1.3s .15s cubic-bezier(.65,0,.15,1) backwards,nt-float 7s 1.4s ease-in-out infinite}
 /* nhấp nhô nhẹ khi nằm trên ảnh, về thanh đầu thì đứng hẳn */
 @keyframes nt-float{50%{translate:0 calc(11px*var(--big,0))}}
 @keyframes nt-open{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
-.nt-logo img,.nt-foot img{width:150px;height:auto;filter:brightness(0) invert(.94) sepia(.12)}
+.nt-foot img{width:150px;height:auto;filter:brightness(0) invert(.94) sepia(.12)}
 .nt-top nav,.nt-cta{font-size:14px}
 .nt-top nav{display:flex;gap:clamp(18px,2.2vw,44px);margin-left:auto}
 .nt-top nav a{padding:8px 0;border-bottom:1px solid transparent;white-space:nowrap}
@@ -60,7 +60,7 @@ main:focus{outline:0}
 .nt-slides{position:relative;flex:1;min-height:0;overflow:hidden;border-radius:var(--r);background:var(--wine-2)}
 /* ảnh dịu đều một lớp để logo sáng đọc rõ, trong lại khi cuộn */
 .nt-slides::after{content:"";position:absolute;inset:0;z-index:3;pointer-events:none;background:rgba(40,12,9,.2);opacity:var(--big,0)}
-.nt-slides a{position:absolute;inset:0;overflow:hidden;visibility:hidden;z-index:0;touch-action:pan-y}
+.nt-slides>a{position:absolute;inset:0;overflow:hidden;visibility:hidden;z-index:0;touch-action:pan-y}
 .nt-slides .on{visibility:visible;z-index:2}
 .nt-slides .out{visibility:visible;z-index:1}
 .nt-slides img{object-position:50% 26%;animation:nt-drift 9s ease-out both}
@@ -75,10 +75,48 @@ main:focus{outline:0}
 @keyframes nt-rise{from{opacity:0;transform:translateY(.9em)}}
 .nt-say{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px 24px;padding:clamp(18px,2.2vw,38px) 0 clamp(20px,2.6vw,44px)}
 .nt-now{justify-self:end;display:flex;align-items:center;gap:18px;white-space:nowrap;color:var(--on-soft)}
-.nt-name{justify-self:start;color:var(--on-soft);white-space:nowrap}
-.nt-name span{display:inline-block}
-.nt-name .swap{animation:nt-rise .7s .35s cubic-bezier(.2,.7,.2,1) both}
-.nt-name:hover,.nt-now button:hover{color:var(--on)}
+/* Khung kính: đen trong 20%, nhìn xuyên xuống ảnh nhưng nhòe */
+.nt-info{position:absolute;z-index:4;right:6.5%;top:50%;translate:0 -50%;width:clamp(272px,20%,420px);min-height:min(70%,560px);display:flex;border:1px solid rgba(255,255,255,.2);border-radius:var(--r);background:rgba(0,0,0,.2);backdrop-filter:blur(18px) brightness(.72) saturate(1.25);color:#fff;transition:background .4s}
+.nt-info:hover{background:rgba(0,0,0,.32)}
+.nt-info a{flex:1;min-width:0;display:flex;flex-direction:column;padding:clamp(22px,1.9vw,40px)}
+.nt-info small{font-size:14px;color:#f0dccb}
+.nt-name{margin-top:4px;font:400 clamp(30px,2.5vw,52px)/1.08 var(--serif);text-wrap:balance}
+.nt-info em{margin-top:14px;padding-bottom:20px;font:italic 400 clamp(17px,1.2vw,23px)/1.4 var(--serif)}
+.nt-info dl{margin:0 0 auto}
+.nt-info dl div{padding:11px 0;border-top:1px solid rgba(255,255,255,.24)}
+.nt-info dt{font-size:13px;line-height:1.5;color:rgba(255,255,255,.76)}
+.nt-info dd{display:flex;align-items:center;gap:9px;margin:0;font-weight:500;line-height:1.5}
+.nt-info dd i{flex:none;width:15px;height:15px;border-radius:50%;background:var(--c);border:1.5px solid rgba(255,255,255,.85)}
+.nt-see{display:flex;align-items:center;justify-content:space-between;margin-top:16px;padding-top:15px;border-top:1px solid #fff;font-weight:500}
+.nt-see svg{width:20px;transition:translate .6s var(--spring)}
+.nt-info:hover .nt-see svg{translate:7px 0}
+/* đổi công trình: từng dòng trồi lên lần lượt */
+.nt-info .swap>*,.nt-info .swap dl div{animation:nt-rise .8s cubic-bezier(.2,.7,.2,1) both}
+.nt-info .swap>:nth-child(1){animation-delay:.3s}
+.nt-info .swap>:nth-child(2){animation-delay:.38s}
+.nt-info .swap>:nth-child(3){animation-delay:.48s}
+.nt-info .swap dl div:nth-child(1){animation-delay:.58s}
+.nt-info .swap dl div:nth-child(2){animation-delay:.66s}
+.nt-info .swap dl div:nth-child(3){animation-delay:.74s}
+.nt-info .swap>:nth-child(5){animation-delay:.84s}
+/* màn thấp: bớt hàng cho khung không tràn khỏi ảnh */
+@media (max-height:800px){.nt-info dl div:nth-child(3){display:none}}
+@media (max-height:680px){.nt-info{min-height:0}.nt-info dl{display:none}}
+/* điện thoại, máy tính bảng: khung ngang gọn sát đáy ảnh, không che giữa ảnh và logo */
+@media (max-width:1080px){
+  .nt-info{top:auto;translate:none;right:12px;bottom:12px;left:12px;width:auto;max-width:460px;min-height:0;border-radius:clamp(10px,2.6vw,16px)}
+  .nt-info a{position:relative;padding:14px 58px 15px 17px}
+  .nt-info small{font-size:13px;line-height:1.5}
+  .nt-info small::after{content:", " attr(data-place)}
+  .nt-name{margin-top:0;font-size:25px}
+  .nt-info em{margin-top:4px;padding:0;font-size:16px;line-height:1.35}
+  .nt-info dl{display:none}
+  .nt-see{position:absolute;right:14px;top:50%;translate:0 -50%;width:36px;height:36px;margin:0;padding:0;justify-content:center;border:1px solid rgba(255,255,255,.7);border-radius:50%;font-size:0}
+  .nt-see svg{width:17px}
+}
+.nt-nth{justify-self:start;color:var(--on-soft)}
+.nt-nth b{font:400 21px/1 var(--serif);color:var(--on)}
+.nt-now button:hover{color:var(--on)}
 .nt-bar{position:relative;display:block;width:clamp(40px,4.5vw,100px);height:1px;background:color-mix(in srgb,currentColor 35%,transparent);overflow:hidden}
 .nt-bar i{position:absolute;inset:0;background:currentColor;transform:scaleX(0);transform-origin:0 0}
 .nt-bar.run i{animation:nt-fill 6.5s linear both}
@@ -304,7 +342,7 @@ dialog::backdrop{background:rgba(35,10,8,.55)}
   .nt-cta{display:none}
   .nt-logo{width:124px}
   .nt-hero{height:auto;min-height:0;padding-top:4px}
-  .nt-slides{flex:none;aspect-ratio:4/5;max-height:68dvh}
+  .nt-slides{flex:none;aspect-ratio:4/5;max-height:72svh}
   .nt-say{grid-template-columns:minmax(0,1fr) auto}
   .nt-say h1{grid-column:1/-1;grid-row:1;justify-self:center}
   .nt-three,.nt-two,.nt-foot{grid-template-columns:minmax(0,1fr)}
@@ -356,6 +394,6 @@ dialog::backdrop{background:rgba(35,10,8,.55)}
   .rv{opacity:1;transform:none}
 }
 /* màn 21:9 cắt ảnh rất dẹt: lấy phần thấp hơn để còn thấy bộ sofa */
-@media (min-aspect-ratio:21/10){.nt-slides img{object-position:50% 62%}}
+@media (min-aspect-ratio:21/10){.nt-slides>a img{object-position:50% 62%}}
 /* màn lớn: chữ nhỏ nâng 1–2px cho dễ đọc */
 @media (min-width:2200px){body{font-size:17px}.nt-top nav,.nt-cta,.nt-btn,.nt-save,.nt-card p,.nt-post p,.nt-good p{font-size:16px}.nt-article>div{font-size:19px}}

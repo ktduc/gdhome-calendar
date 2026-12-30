@@ -69,10 +69,18 @@
   // ---- Các trang ----
   const TONE = {'van-yen': '#d9d5ca', 'vu-yen': '#241f1b', 'ocean-park': '#6c4a2f', emerald: '#8a705a', vic: '#5f6b45', 'quoc-oai': '#a97f4f', chelsea: '#c4a792'};   // màu chính lấy từ ảnh
   const HERO = [['van-yen-1', 'van-yen'], ['vu-yen-1', 'vu-yen'], ['emerald-1', 'emerald']];
+  // khung kính trên ảnh bìa: thông tin công trình đang hiện
+  const nth = i => `<b>${i + 1}</b> / ${HERO.length}`;
+  function info(i) {
+    const p = byId(HERO[i][1]), has = [...new Set(p.imgs.map(x => rooms[x[1]]).filter(Boolean))];
+    return `<a href="#/cong-trinh/${p.id}"><small data-place="${p.place}">${types[p.type]}</small><strong class="nt-name">${p.name.replace(types[p.type] + ' ', '')}</strong><em>${p.lead}</em>
+      <dl><div><dt>Địa điểm</dt><dd>${p.place}</dd></div><div><dt>Tông màu</dt><dd><i style="--c:${TONE[p.id]}"></i>${p.tone}</dd></div><div><dt>Không gian</dt><dd>${has.map((r, n) => n ? r.toLowerCase() : r).join(', ')}</dd></div></dl>
+      <span class="nt-see">Xem công trình ${ARROW}</span></a>`;
+  }
   const pages = {
     '': () => `
-      <section class="nt-hero"><div class="nt-slides">${HERO.map(([n, id], i) => `<a href="#/cong-trinh/${id}" class="${i ? '' : 'on'}"${i ? ' tabindex="-1" aria-hidden="true"' : ''}><img src="${src(n)}" srcset="${src(n, 1)} 800w, ${src(n)} 1600w, ${src(n + '-l')} 2560w" sizes="100vw" alt="${byId(id).name}"${i ? ' loading="lazy"' : ' fetchpriority="high"'}></a>`).join('')}</div>
-        <div class="nt-say"><a class="nt-name" href="#/cong-trinh/${HERO[0][1]}"><span>${byId(HERO[0][1]).name}</span></a><h1>Nhà làm kỹ, <em>để ở lâu</em></h1><div class="nt-now">${arrows('hero', 'Công trình trước', 'Công trình kế tiếp')}<i class="nt-bar"><i></i></i><button type="button" class="nt-still" data-still aria-pressed="false">Dừng</button></div></div></section>
+      <section class="nt-hero"><div class="nt-slides">${HERO.map(([n, id], i) => `<a href="#/cong-trinh/${id}" class="${i ? '' : 'on'}"${i ? ' tabindex="-1" aria-hidden="true"' : ''}><img src="${src(n)}" srcset="${src(n, 1)} 800w, ${src(n)} 1600w, ${src(n + '-l')} 2560w" sizes="100vw" alt="${byId(id).name}"${i ? ' loading="lazy"' : ' fetchpriority="high"'}></a>`).join('')}<div class="nt-info">${info(0)}</div></div>
+        <div class="nt-say"><span class="nt-nth">${nth(0)}</span><h1>Nhà làm kỹ, <em>để ở lâu</em></h1><div class="nt-now">${arrows('hero', 'Công trình trước', 'Công trình kế tiếp')}<i class="nt-bar"><i></i></i><button type="button" class="nt-still" data-still aria-pressed="false">Dừng</button></div></div></section>
       <section class="nt-intro"><p>${'GD HOME thiết kế và thi công nội thất cho biệt thự, nhà phố, căn hộ. Chúng tôi bắt đầu từ nếp sống của gia đình, rồi mới tới màu sơn và vân gỗ.'.split(' ').map((w, i) => `<span style="--i:${i}">${w}</span>`).join(' ')}</p><a class="nt-link" href="#/gioi-thieu">Cách chúng tôi làm việc</a></section>
       <section class="nt-feature"><a href="#/cong-trinh/vu-yen">${pic('vu-yen-3', 'Bàn ăn trong khung vòm đen ở biệt thự Vũ Yên')}<div><h2>Biệt thự Vũ Yên</h2><p>${byId('vu-yen').lead}</p><span class="nt-btn">Xem công trình</span></div></a></section>
       <section class="nt-read">${head('Cảm hứng', 'Ghi chép từ những căn nhà đã làm', ['#/cam-hung', 'Đọc thêm'])}<div class="nt-three">${posts.map(post).join('')}</div></section>
@@ -110,11 +118,11 @@
   let heroAt = 0, still = false;
   const restart = el => { if (!el) return; el.classList.remove('run'); void el.offsetWidth; el.classList.add('run'); };
   function hero(step) {
-    const s = $$('.nt-slides a'); if (!s.length) return;
+    const s = $$('.nt-slides>a'); if (!s.length) return;
     const old = s[heroAt]; heroAt = (heroAt + step + s.length) % s.length;
     $('.nt-slides').style.setProperty('--dir', step);
     s.forEach((a, i) => { const on = i === heroAt; a.className = on ? 'on go' : a === old ? 'out' : ''; a.tabIndex = on ? 0 : -1; if (on) a.removeAttribute('aria-hidden'); else a.setAttribute('aria-hidden', 'true'); });
-    const p = byId(HERO[heroAt][1]); $('.nt-name').href = '#/cong-trinh/' + p.id; $('.nt-name').innerHTML = '<span class="swap">' + p.name + '</span>';
+    $('.nt-info').innerHTML = info(heroAt); $('.nt-info a').classList.add('swap'); $('.nt-nth').innerHTML = nth(heroAt);
     restart($('.nt-now .nt-bar'));
   }
   main.addEventListener('animationend', e => { if (e.animationName === 'nt-fill') hero(1); });
@@ -181,9 +189,10 @@
   let shotFrom = null, flight = null;
   function frameOf(im) {
     const p = im.parentElement, clip = getComputedStyle(p).overflow === 'visible' ? im : p, a = clip.getBoundingClientRect(), b = im.getBoundingClientRect(), g = getComputedStyle(clip);
+    const n = v => v.split(' ').map(parseFloat);
     return {
-      box: {left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px', borderRadius: g.borderRadius === '0px' ? getComputedStyle(p.parentElement).borderRadius : g.borderRadius},
-      img: {left: b.left - a.left + 'px', top: b.top - a.top + 'px', width: b.width + 'px', height: b.height + 'px', objectPosition: getComputedStyle(im).objectPosition},
+      box: [a.left, a.top, a.width, a.height, ...n(g.borderRadius === '0px' ? getComputedStyle(p.parentElement).borderRadius : g.borderRadius).slice(0, 1)],
+      img: [b.left - a.left, b.top - a.top, b.width, b.height, ...n(getComputedStyle(im).objectPosition)],
     };
   }
   // wait: thời gian cho nội dung cũ mờ đi trước khi đổi; host: hộp chứa ảnh bay (hộp xem ảnh nằm trên mọi lớp)
@@ -195,7 +204,9 @@
     if (!ok) { change(); if (wait) page.forEach(e => e.animate([{opacity: 0}, {opacity: 1}], {duration: 600, easing: 'ease-out'})); return; }
     const A = frameOf(from), p = from.parentElement, clone = document.createElement('div'), im = new Image();
     clone.className = 'nt-fly ' + (from.closest('section')?.className || '');
-    Object.assign(clone.style, A.box); im.src = from.currentSrc || from.src; im.alt = ''; Object.assign(im.style, A.img); clone.append(im);
+    const px = (e, v) => { e.style.left = v[0] + 'px'; e.style.top = v[1] + 'px'; e.style.width = v[2] + 'px'; e.style.height = v[3] + 'px'; };
+    const place = (B, k) => { const m = (a, b) => a.map((v, i) => v + (b[i] - v) * k), b = m(A.box, B.box), i = m(A.img, B.img); px(clone, b); clone.style.borderRadius = b[4] + 'px'; px(im, i); im.style.objectPosition = `${i[4]}% ${i[5]}%`; };
+    place(A, 0); im.src = from.currentSrc || from.src; im.alt = ''; clone.append(im);
     const veil = getComputedStyle(p, '::after'), fades = [];
     if (veil.content !== 'none' && wait) { const i = document.createElement('i'); i.style.background = veil.backgroundImage === 'none' ? veil.backgroundColor : veil.backgroundImage; clone.append(i); fades.push(i); }
     const words = wait && p.querySelector(':scope > div'); if (words) { const w = words.cloneNode(true); clone.append(w); fades.push(w); }
@@ -211,10 +222,17 @@
       out.forEach(a => a.cancel());
       if (wait) page.forEach(e => e.animate([{opacity: 0}, {opacity: 1}], {duration: 800, delay: 150, fill: 'backwards', easing: 'ease-out'}));
       target = to(); if (!target) return end();
-      const B = frameOf(target), how = {duration: wait ? 950 : 620, easing: wait ? 'cubic-bezier(.6,0,.12,1)' : 'cubic-bezier(.3,0,.1,1)', fill: 'forwards'};
       target.style.visibility = 'hidden';
-      im.animate([A.img, B.img], how);
-      clone.animate([A.box, B.box], how).finished.then(() => Promise.race([target.decode?.().catch(() => {}), new Promise(r => setTimeout(r, 1200))])).then(end, end);
+      // mỗi khung hình đo lại chỗ đáp: đang bay mà khách lăn chuột thì ảnh vẫn bám đúng ô của nó, không khựng
+      const t0 = performance.now(), T = wait ? 950 : 620; let landed = false;
+      const step = now => {
+        if (dead) return; if (!target.isConnected) return end();
+        const t = Math.max(0, Math.min(1, (now - t0) / T)), k = wait ? (t < 0.5 ? 8 * t ** 4 : 1 - (2 - 2 * t) ** 4 / 2) : 1 - (1 - t) ** 4;
+        place(frameOf(target), k);
+        if (t === 1 && !landed) { landed = true; Promise.race([target.decode?.().catch(() => {}), new Promise(r => setTimeout(r, 1200))]).then(end, end); }
+        requestAnimationFrame(step);
+      };
+      step(t0);
     };
     if (wait) setTimeout(go, wait); else go();
   }
@@ -248,14 +266,15 @@
     logo.style.setProperty('--s', s);
   }
   function sizeLogo(now) {
-    const t = main.dataset.page === 'home' ? Math.max(0, 1 - scrollY / (innerHeight * 0.7)) : 0, aim = t * t * (3 - 2 * t);
+    // iPhone vuốt mạnh thì trang nảy quá mép, scrollY âm: phải chặn trong 0..1, không thì logo vọt mất
+    const t = main.dataset.page === 'home' ? Math.min(1, Math.max(0, 1 - scrollY / (innerHeight * 0.7))) : 0, aim = t * t * (3 - 2 * t);
     if (big === null || calm()) { big = aim; speed = 0; }
     else {
-      const h = Math.min(now - (logoAt || now - 16), 50) / 1000, W = 13, d = big - aim, k = Math.exp(-W * h), v = (speed + W * d) * h;
+      const h = Math.max(1, Math.min(now - (logoAt || now - 16), 50)) / 1000, W = 13, d = big - aim, k = Math.exp(-W * h), v = (speed + W * d) * h;
       big = aim + (d + v) * k; speed = (speed - W * v) * k;
       if (Math.abs(big - aim) < 0.0005 && Math.abs(speed) < 0.005) { big = aim; speed = 0; }
     }
-    const b = Math.max(0, big), moving = big !== aim;
+    const b = Math.max(0, Math.min(1, big)), moving = big !== aim;
     // ảnh logo dựng sẵn ở cỡ lớn rồi thu lại, nên lúc to vẫn nét
     // ngang về trước, dọc về sau: logo lượn theo đường cong lên góc trái
     mark.style.transform = `translate(${fit.x * b * b}px,${fit.y * b}px) scale(${(1 + (fit.s - 1) * b) / fit.s})`;
@@ -370,7 +389,7 @@
     if ('copy' in t.dataset) return navigator.clipboard.writeText($('#nt-out pre').textContent).then(() => { t.textContent = 'Đã copy'; }, () => { getSelection().selectAllChildren($('#nt-out pre')); });
     // bấm lại đúng mục đang mở: hash không đổi nên tự đóng hộp / về đầu trang
     if (t === tapClosed) { tapClosed = null; $$('.nt-fold a').forEach(x => x.classList.toggle('on', x === t)); return e.preventDefault(); }   // chạm lần đầu: mở dải màu, lần sau mới vào công trình
-    if (t.hash && main.contains(t)) shotFrom = $('img', t);
+    if (t.hash && main.contains(t)) shotFrom = $('img', t.closest('.nt-info') ? $('.nt-slides>.on') : t);
     if (t.hash && t.hash === location.hash) { e.preventDefault(); render(); }
   });
   const pick = e => { const f = e.pointerType !== 'touch' && e.target.closest?.('.nt-fold a'); if (f && !f.classList.contains('on')) $$('.nt-fold a').forEach(x => x.classList.toggle('on', x === f)); };
