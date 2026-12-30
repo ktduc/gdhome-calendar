@@ -7081,9 +7081,10 @@ cases['noi-that'] = async page => {
   const shots = process.env.GD8_SHOTS, bad = [];
   page.on('pageerror',e => bad.push(e.message));
   page.on('response',r => { if (r.url().includes('/noi-that') && r.status() >= 400) bad.push(r.status() + ' ' + r.url()); });
-  await page.emulateMedia({reducedMotion:'reduce'});   // đo bố cục khi đứng yên, chuyển động thử riêng ở dưới
+  await page.emulateMedia({reducedMotion:'reduce'});   // như máy Windows tắt hoạt ảnh: hiệu ứng vẫn phải chạy
   await page.goto('/noi-that',{waitUntil:'domcontentloaded'});
   await page.locator('.nt-hero h1').waitFor();
+  await page.locator('[data-calm]').click(); assert.equal(await page.locator('[data-calm]').textContent(),'Bật chuyển động');   // đo bố cục khi đứng yên, chuyển động thử riêng ở dưới
   const views = ['','cong-trinh','cong-trinh/can-ho','cong-trinh/van-yen','khong-gian/bep','cam-hung','cam-hung/gam-toi','do-roi','gioi-thieu','lien-he'];
   for (const width of [390,1000,1280,1440,1920,2560,3058]) {
     await page.setViewportSize({width,height:width < 500 ? 800 : 1000});
@@ -7105,18 +7106,21 @@ cases['noi-that'] = async page => {
   await page.locator('[data-hero="1"]').click(); assert.equal(await page.locator('.nt-name').textContent(),'Biệt thự Vũ Yên');
   await page.locator('[data-hero="-1"]').click(); assert.equal(await page.locator('.nt-name').textContent(),'Biệt thự Văn Yên');
   // chuyển động: ảnh mở đầu tự đổi, dải công trình tự trôi, dừng khi rê chuột / bấm Dừng, trôi tiếp khi bỏ tay
-  await page.emulateMedia({reducedMotion:'no-preference'}); await page.reload(); await page.locator('.nt-hero').waitFor(); await page.mouse.move(5,5);
+  await page.locator('[data-calm]').click(); await page.reload(); await page.locator('.nt-hero').waitFor(); await page.mouse.move(5,5);
   await page.waitForFunction(() => document.querySelector('.nt-name').textContent === 'Biệt thự Vũ Yên',null,{timeout:9000});
   // logo to lúc mới vào, thu về chỗ cũ khi cuộn, không đè menu
   const logoBox = () => page.evaluate(() => { const r = document.querySelector('.nt-logo img').getBoundingClientRect(); return {w:r.width,b:r.bottom,r:r.right,t:r.top,nav:document.querySelector('.nt-top nav a').getBoundingClientRect().left}; });
   for (const [w,h] of [[3058,1100],[1920,1000],[1440,900],[390,800]]) {
     await page.setViewportSize({width:w,height:h}); await page.evaluate(() => scrollTo(0,0)); await page.waitForTimeout(900);
-    const a = await logoBox(); assert.ok(w < 500 ? a.w > 230 : a.w > 150 * 4.4,'Logo lớn ở ' + w + ': ' + a.w); assert.ok(await page.evaluate(() => { const l = document.querySelector('.nt-logo img').getBoundingClientRect(), t = document.querySelector('.nt-tab path').getBoundingClientRect(); return t.bottom > l.bottom + 8 && t.right > l.right + 20 && t.right <= innerWidth; }),'Mảng đỏ đỡ trọn logo ở ' + w); assert.ok(a.b > 130 && a.r <= w,'Logo tràn xuống ảnh, không tràn ngang');
+    const a = await logoBox(); assert.ok(w < 500 ? a.w > 230 : a.w > 150 * 4,'Logo lớn ở ' + w + ': ' + a.w); assert.ok(await page.evaluate(() => { const l = document.querySelector('.nt-logo img').getBoundingClientRect(), t = document.querySelector('.nt-slides').getBoundingClientRect(); return l.top > t.top + 8 && l.left > t.left + 8 && l.right < t.right - 8 && l.bottom < t.top + t.height * .6; }),'Logo nằm trọn trong ảnh ở ' + w);
     if (shots) await page.screenshot({path:path.join(shots,'noithat-logo-' + w + '.jpg'),type:'jpeg',quality:80});
     for (const y of [0.1,0.25,0.4,0.55]) { await page.evaluate(y => scrollTo(0,innerHeight * y),y); await page.waitForTimeout(500); const m = await logoBox(); assert.ok(w < 1100 || m.t >= 70 || m.r < m.nav,'Logo đè menu ở ' + w + ' cuộn ' + y); if (shots && w === 1440 && y === 0.25) await page.screenshot({path:path.join(shots,'noithat-logo-mid.jpg'),type:'jpeg',quality:80}); }
-    await page.evaluate(() => scrollTo(0,innerHeight * 0.8)); await page.waitForTimeout(900); assert.ok((await logoBox()).w < 152,'Logo về cỡ thường'); assert.equal(await page.locator('.nt-tab path').getAttribute('d'),'','Mảng đỡ logo đã chui vào thanh đầu');
+    await page.evaluate(() => scrollTo(0,innerHeight * 0.8)); await page.waitForTimeout(900); assert.ok((await logoBox()).w < 152,'Logo về cỡ thường');
   }
   await page.setViewportSize({width:1440,height:900}); await page.evaluate(() => scrollTo(0,0)); await page.waitForTimeout(900);
+  // con lăn: cuộn trượt dần tới đích chứ không nhảy 1 nấc
+  await page.mouse.move(700,500); const ys = page.evaluate(async () => { const a = []; for (let i = 0; i < 60; i++) { await new Promise(requestAnimationFrame); a.push(Math.round(scrollY)); } return a; }); await page.mouse.wheel(0,300); const yy = await ys;
+  assert.ok(new Set(yy).size > 8,'Cuộn mượt ' + yy); await page.waitForTimeout(500); assert.equal(await page.evaluate(() => Math.round(scrollY)),300); await page.evaluate(() => scrollTo(0,0)); await page.waitForTimeout(900);
   // vuốt ảnh mở đầu: đổi ảnh, không mở công trình
   const hero0 = await page.locator('.nt-name').textContent(); await page.mouse.move(900,500); await page.mouse.down(); await page.mouse.move(600,505,{steps:4}); await page.mouse.up(); await page.waitForTimeout(200);
   assert.notEqual(await page.locator('.nt-name').textContent(),hero0,'Vuốt đổi ảnh'); assert.equal(await page.evaluate(() => location.hash),'#/','Vuốt không tính là bấm');
@@ -7175,7 +7179,7 @@ cases['noi-that'] = async page => {
   const out = await page.locator('#nt-out pre').textContent(); assert.ok(out.includes('<b>Mẫu</b>') && out.includes('Biệt thự Vũ Yên'),out);
   assert.match(await page.locator('#nt-out').textContent(),/chưa gửi/);
   // người GD HOME đã đăng nhập: có Việc cần làm / R&D, giao diện trang giữ nguyên
-  const look = () => page.evaluate(() => { location.hash = '#/'; const c = s => { const e = document.querySelector(s), r = e.getBoundingClientRect(), g = getComputedStyle(e); return [r.left,r.width,r.height,g.fontSize,g.fontFamily,g.color,g.backgroundColor,g.filter].join('|'); }; return ['body','.nt-logo img','.nt-top','.nt-cta','.nt-intro p','.nt-card h3','.nt-half .nt-btn'].map(c); });
+  const look = () => page.evaluate(() => { location.hash = '#/'; const c = s => { const e = document.querySelector(s), r = e.getBoundingClientRect(), g = getComputedStyle(e); return [r.left.toFixed(1),r.width.toFixed(1),r.height.toFixed(1),g.fontSize,g.fontFamily,g.color,g.backgroundColor,g.filter].join('|'); }; return ['body','.nt-logo img','.nt-top','.nt-cta','.nt-intro p','.nt-card h3','.nt-half .nt-btn'].map(c); });
   await page.evaluate(() => { location.hash = '#/'; }); await page.locator('.nt-hero').waitFor(); await page.waitForTimeout(1800); const before = await look();
   await page.evaluate(() => { localStorage.setItem('gdhome_token','mau'); localStorage.setItem('gdhome_light','0'); localStorage.setItem('gdhome_theme','dark'); }); await page.reload();   // đang bật giao diện tối
   await page.waitForFunction(() => window.GDHomeShell && document.querySelector('script[src*="timeline-todo"]')); await page.waitForTimeout(1800);

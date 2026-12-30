@@ -10,7 +10,10 @@
   const allImgs = projects.flatMap(p => p.imgs.map(([n, room, alt, tall]) => ({n, room, alt, tall, p})));
   const meta = p => types[p.type] + ', ' + p.place;
 
-  const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+  // Hiệu ứng luôn bật, kể cả máy Windows tắt hoạt ảnh (nhiều máy văn phòng tắt sẵn); ai thấy khó chịu thì tắt bằng nút ở chân trang
+  const root = document.documentElement, CALM = 'gdhome_noi_that_tinh';
+  try { root.classList.toggle('calm', localStorage.getItem(CALM) === '1'); } catch { /* bị chặn bộ nhớ */ }
+  const calm = () => root.classList.contains('calm');
   const ARROW = '<svg viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"/></svg>';
   const arrows = (what, a, b) => `<span class="nt-arrows"><button type="button" data-${what}="-1" class="back" aria-label="${a}">${ARROW}</button><button type="button" data-${what}="1" aria-label="${b}">${ARROW}</button></span>`;
 
@@ -225,14 +228,14 @@
 
   // ---- Logo trang chủ: lúc mới vào to gấp 4,5–5 lần, tràn xuống ảnh; cuộn thì thu dần về chỗ cũ ----
   // Chạy theo lò xo không nảy (vận tốc liên tục) nên nấc con lăn không làm logo giật; số đo khung chỉ đọc khi đổi trang / đổi cỡ cửa sổ
-  const logo = $('.nt-logo'), mark = $('.nt-logo img'), top = $('.nt-top'), tab = $('.nt-tab path');
-  let big = null, speed = 0, logoAt = 0, fit = {s: 1, y: 0};
+  const logo = $('.nt-logo'), mark = $('.nt-logo img'), top = $('.nt-top');
+  let big = null, speed = 0, logoAt = 0, fit = {s: 1, x: 0, y: 0};
   function logoFit() {
     const w = logo.offsetWidth, left = logo.offsetLeft, full = document.documentElement.clientWidth;
-    const s = Math.max(1, Math.min(full >= 2200 ? 5 : 4.5, (full - left * 2) * (full < 700 ? 0.72 : 1) / w));
-    // đụng menu (màn hẹp) thì đặt logo xuống hẳn trên ảnh, đủ chỗ thì vắt từ thanh đầu xuống ảnh
-    const clash = left + w * s + 24 > Math.min(...$$('.nt-top nav a, .nt-tools button').map(e => e.getBoundingClientRect()).filter(r => r.width && r.top < 76).map(r => r.left));
-    fit = {s, y: clash ? top.offsetHeight + 4 - logo.offsetTop : 0, w, h: logo.offsetHeight, t: logo.offsetTop - top.offsetHeight, pad: full < 700 ? 16 : 30, wide: full - left * 2};
+    const wide = full - left * 2, s = Math.max(1, Math.min(full >= 2200 ? 5 : 4.5, wide * (full < 700 ? 0.8 : 0.62) / w));
+    // chỗ lơ lửng: tâm logo ở 23% bề ngang, 20% bề cao ảnh mở đầu; điện thoại thì giữa ảnh
+    const pic = $('.nt-slides')?.offsetHeight || 0, x = full < 700 ? (wide - w * s) / 2 : Math.max(wide * 0.05, wide * 0.23 - w * s / 2);
+    fit = {s, x, y: top.offsetHeight + Math.max(18, pic * 0.2 - logo.offsetHeight * s / 2) - logo.offsetTop};
     logo.style.setProperty('--s', s);
   }
   function sizeLogo(now) {
@@ -245,11 +248,11 @@
     }
     const b = Math.max(0, big), moving = big !== aim;
     // ảnh logo dựng sẵn ở cỡ lớn rồi thu lại, nên lúc to vẫn nét
-    mark.style.transform = `translateY(${fit.y * b}px) scale(${(1 + (fit.s - 1) * b) / fit.s})`;
+    // ngang về trước, dọc về sau: logo lượn theo đường cong lên góc trái
+    mark.style.transform = `translate(${fit.x * b * b}px,${fit.y * b}px) scale(${(1 + (fit.s - 1) * b) / fit.s})`;
+    mark.style.pointerEvents = b > 0.3 ? 'none' : ''; mark.style.setProperty('--big', b);   // đang nằm trên ảnh: bấm xuyên xuống công trình
     mark.style.willChange = moving ? 'transform' : '';
-    // mảng đỡ: đáy ôm dưới logo, mép trái bám lề ảnh, mép phải là đường cong chữ S lên tới thanh đầu; b về 0 thì chui hẳn vào thanh đầu
-    const k = 1 + (fit.s - 1) * b, D = b && Math.max(0, fit.t + fit.y * b + fit.h * k + fit.pad * b), x = fit.w * k + fit.pad * 0.4 * b, c = Math.min(D * 1.9, Math.max(D * 0.9, fit.wide - x - 24)), r = Math.min(26, D * 0.4);
-    tab.setAttribute('d', D ? `M-2 0V${D + r}H0Q0 ${D} ${r} ${D}H${x}C${x + c * 0.5} ${D} ${x + c * 0.5} 1 ${x + c} 1V0Z` : '');
+    $('.nt-slides')?.style.setProperty('--big', b);
     if (moving) { logoAt = now; requestAnimationFrame(sizeLogo); } else logoAt = 0;
   }
   const kickLogo = () => { if (!logoAt) sizeLogo(performance.now()); };
@@ -352,6 +355,7 @@
     if (t !== box && ('close' in t.dataset || t.matches('dialog') && e.target === t)) return t.closest('dialog').close();
     if (t.dataset.hero) return hero(+t.dataset.hero);
     if (t.dataset.rail) { rail.glide += t.dataset.rail * Math.min(rail.el.clientWidth * 0.6, 900); return; }
+    if ('calm' in t.dataset) { const on = root.classList.toggle('calm'); try { localStorage.setItem(CALM, on ? '1' : '0'); } catch { /* ẩn danh */ } paintCalm(); return render(); }
     if ('still' in t.dataset) { still = !still; return paintStill(); }
     if (t.matches('.nt-burger')) return t.setAttribute('aria-expanded', document.body.classList.toggle('menu'));
     if ('copy' in t.dataset) return navigator.clipboard.writeText($('#nt-out pre').textContent).then(() => { t.textContent = 'Đã copy'; }, () => { getSelection().selectAllChildren($('#nt-out pre')); });
@@ -372,7 +376,26 @@
   });
 
   addEventListener('hashchange', () => { if (location.hash && !location.hash.startsWith('#/')) return; const from = shotFrom; shotFrom = null; fly(from, () => render(), () => $('.nt-cover img, .nt-article figure img'), 220); });
-  render(true);
+  const paintCalm = () => { $('[data-calm]').textContent = calm() ? 'Bật chuyển động' : 'Tắt chuyển động'; };
+  paintCalm(); render(true);
+
+  // Windows tắt hoạt ảnh thì trình duyệt cuộn nhảy từng nấc: tự làm mượt con lăn. Máy khác trình duyệt đã tự mượt nên không đụng vào
+  let goal = null, wheelAt = 0;
+  const roll = t => {
+    if (goal === null) return;
+    const d = goal - scrollY, step = d * (1 - Math.exp(-Math.min(t - (wheelAt || t - 16), 50) / 110)); wheelAt = t;
+    if (Math.abs(d) < 1.5) { scrollTo(0, goal); goal = null; wheelAt = 0; return; }
+    scrollTo(0, scrollY + (Math.abs(step) < 1 ? Math.sign(d) : step)); requestAnimationFrame(roll);
+  };
+  addEventListener('wheel', e => {
+    if (calm() || e.ctrlKey || e.shiftKey || e.defaultPrevented || !e.deltaY || $('dialog[open]') || document.body.classList.contains('menu') || !matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+    if (!e.deltaMode && Math.abs(e.deltaY) < 50) { goal = null; return; }   // bàn di chuột: đã mượt sẵn
+    e.preventDefault();
+    const idle = goal === null, px = e.deltaY * (e.deltaMode ? 33 : 1);
+    goal = Math.max(0, Math.min(root.scrollHeight - innerHeight, (idle ? scrollY : goal) + px));
+    if (idle) requestAnimationFrame(roll);
+  }, {passive: false});
+  for (const ev of ['keydown', 'pointerdown', 'hashchange']) addEventListener(ev, () => { goal = null; wheelAt = 0; });
 
   // Người GD HOME đã đăng nhập: nạp shell (Việc cần làm, góp ý R&D). Khách không thấy. CSS shell vào layer để không đè CSS trang này.
   let staff; try { staff = localStorage.getItem('gdhome_session') || localStorage.getItem('gdhome_token'); } catch { /* bị chặn bộ nhớ */ }
