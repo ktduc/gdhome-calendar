@@ -82,10 +82,22 @@
 .tn-card-h .tn-check { margin-right: auto; }
 .tn-grip { color: #b3a898; font-size: 14px; }
 .tn-card.is-dragging { opacity: .45; }
-.tn-card.is-drop-before { box-shadow: -4px 0 0 var(--gd-primary); }
-.tn-card.is-drop-after { box-shadow: 4px 0 0 var(--gd-primary); }
-.tn-grid-luu-y .tn-card.is-drop-before { box-shadow: 0 -4px 0 var(--gd-primary); }
-.tn-grid-luu-y .tn-card.is-drop-after { box-shadow: 0 4px 0 var(--gd-primary); }
+.tn-card { position: relative; }
+.tn-stage[draggable=true] { cursor: grab; }
+/* vạch chèn nằm giữa khe 2 thẻ */
+.tn-card.is-drop-before::after, .tn-card.is-drop-after::after { content: ''; position: absolute; z-index: 4; top: -4px; bottom: -4px; width: 8px; border-radius: 4px; background: var(--gd-primary); box-shadow: 0 0 0 4px color-mix(in srgb, var(--gd-primary) 25%, transparent); pointer-events: none; }
+.tn-card.is-drop-before::after { left: -13px; }
+.tn-card.is-drop-after::after { right: -13px; }
+.tn-grid.is-one .tn-card.is-drop-before::after, .tn-grid.is-one .tn-card.is-drop-after::after { left: -4px; right: -4px; top: -13px; bottom: auto; width: auto; height: 8px; }
+.tn-grid.is-one .tn-card.is-drop-after::after { top: auto; bottom: -13px; }
+.tn-ghost { position: fixed; left: 0; top: -1000px; border-radius: 6px; }
+/* zoom cỡ trang */
+.tn-zoom { display: inline-flex; align-items: center; gap: 4px; }
+.tn-zoom input { width: 130px; accent-color: var(--gd-primary); }
+.tn-zoom button { min-width: 30px; height: 30px; padding: 0 6px; border: 1px solid var(--gd-overlay-border); border-radius: 6px; background: var(--gd-surface); color: var(--gd-warm-text); font: 500 13px Roboto, sans-serif; cursor: pointer; }
+.tn-zoom button:hover { background: var(--gd-overlay-bg); }
+.tn-zoom #tn-zoom-n { min-width: 52px; font-variant-numeric: tabular-nums; }
+.tn-card-h .tn-check { min-width: 0; } .tn-card-h .tn-check span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tn-bia-du-an [data-f="v2"] { cursor: pointer; }
 .tn-bia-du-an [data-f="v2"]:focus { cursor: text; }
 /* Ô sửa danh sách: cao theo nội dung, không co lại khi bấm Sửa, không cuộn bên trong */
@@ -192,7 +204,7 @@
 .tn-g-mix { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .tn-g-mix label, .tn-g-line { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
 .tn-g-mix.is-off, .tn-g-logo.is-off > :not(h3):not(.tn-g-two) { opacity: .5; }
-.tn-g-range { display: grid; grid-template-columns: 76px 1fr 38px; align-items: center; gap: 6px; }
+.tn-g-range { display: grid; grid-template-columns: 76px 1fr 44px; align-items: center; gap: 6px; }
 .tn-g-range input { min-width: 0; width: 100%; accent-color: var(--gd-primary); }
 .tn-g-range output { text-align: right; font-variant-numeric: tabular-nums; }
 .tn-g-at { display: grid; grid-template-columns: repeat(3, 1fr); width: 132px; aspect-ratio: 16/10; justify-self: center; border: 1px solid var(--gd-overlay-border); border-radius: 6px; background: var(--gd-surface); }
@@ -209,8 +221,9 @@
 .tn-lg { position: absolute; inset: 0; z-index: 3; display: flex; box-sizing: border-box; pointer-events: none; }
 .tn-lg img { display: block; width: var(--tn-lw); height: auto; }
 .tn-inf { position: absolute; left: 0; right: 0; z-index: 2; display: flex; align-items: flex-end; justify-content: space-between; gap: 60px; box-sizing: border-box; color: #fff; font-family: 'Be Vietnam Pro', 'Segoe UI', sans-serif; }
-.tn-inf-bottom { bottom: 0; padding: 130px 60px 44px; background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.62)); }
-.tn-inf-top { top: 0; align-items: flex-start; padding: 44px 60px 130px; background: linear-gradient(to top, rgba(0,0,0,0), rgba(0,0,0,.62)); }
+.tn-inf-bottom { bottom: 0; padding: 130px 60px 44px; background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,var(--tn-ib))); }
+.tn-inf > * { opacity: var(--tn-io); }
+.tn-inf-top { top: 0; align-items: flex-start; padding: 44px 60px 130px; background: linear-gradient(to top, rgba(0,0,0,0), rgba(0,0,0,var(--tn-ib))); }
 .tn-inf-l { min-width: 0; }
 .tn-inf-room { font-size: 46px; font-weight: 700; line-height: 1.25; }
 .tn-inf-pr { font-size: 30px; line-height: 1.4; }

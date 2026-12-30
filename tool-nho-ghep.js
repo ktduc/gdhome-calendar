@@ -14,6 +14,7 @@
   const COVER_H = 1250, SECTION_H = 620;
   const LOGO_AT = ['tl', 'tc', 'tr', 'ml', 'mc', 'mr', 'bl', 'bc', 'br'];
   const LOGO = {w: 12, x: 3, y: 3, o: 100, at: 'tr'};
+  const INF = {o: 100, b: 60};   // thông tin trên ảnh: độ đậm chữ, độ đậm nền tối sau chữ (%)
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
   const hash = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); return (h ^ h >>> 13) >>> 0; };
@@ -42,7 +43,7 @@
 
   function newAlbum(id, cover, from) {
     return {id, title: '', style: from?.style || '', per: from?.per || 0, seed: 0, v: {}, c: {}, pa: 'PA1', date: today(), pos: from?.pos || 'bottom',
-      show: {pa: false, project: false, room: false, ...from?.show}, logo: {...LOGO, ...from?.logo}, items: [cover]};
+      show: {pa: false, project: false, room: false, ...from?.show}, logo: {...LOGO, ...from?.logo}, inf: {...INF, ...from?.inf}, items: [cover]};
   }
 
   // ---------- xếp ảnh: cây hàng / cột, không cắt ảnh ----------
@@ -135,12 +136,13 @@
   }
   const logo = (album, url) => { const l = album.logo; return !l.img ? '' : '<div class="tn-lg" style="' + logoStyle(l) + '"><img alt="" data-asset="' + esc(l.img) + '" src="' + esc(url(l.img)) + '"></div>'; };
 
+  const infStyle = i => '--tn-io:' + i.o / 100 + ';--tn-ib:' + i.b / 100;
   function photoPage(album, item, url) {
     const s = album.show, right = s.pa ? auto(album, 'pa', 'tn-inf-pa') : '';
     const left = (s.room ? '<div class="tn-inf-room" data-f="r"' + (item.f?.r ? '' : ' data-auto="room"') + ' contenteditable="plaintext-only" spellcheck="false">' + esc(item.f?.r || AUTO.room(album, item)) + '</div>' : '') +
       (s.project ? auto(album, 'project', 'tn-inf-pr') : '');
     return '<div class="tn-page tn-anh" style="width:' + W + 'px;height:' + item.h + 'px">' + img(item, url) +
-      (left || right ? '<div class="tn-inf tn-inf-' + album.pos + '"><div class="tn-inf-l">' + left + '</div>' + right + '</div>' : '') + logo(album, url) + '</div>';
+      (left || right ? '<div class="tn-inf tn-inf-' + album.pos + '" style="' + infStyle(album.inf) + '"><div class="tn-inf-l">' + left + '</div>' + right + '</div>' : '') + logo(album, url) + '</div>';
   }
   function traditional(album, item, url) {
     return isPhoto(item) ? photoPage(album, item, url) : P.render(item, url, album.logo.bia ? logo(album, url) : '');
@@ -189,7 +191,7 @@
   // ---------- cột tuỳ chọn bên phải ----------
   function panel(a) {
     const l = a.logo, check = (key, label, on) => '<label class="tn-check"><input type="checkbox" data-g="' + key + '"' + (on ? ' checked' : '') + '> ' + label + '</label>';
-    const range = (key, label, max, min = 0) => '<label class="tn-g-range"><span>' + label + '</span><input type="range" min="' + min + '" max="' + max + '" step="0.5" data-g="logo.' + key + '" value="' + l[key] + '"><output>' + l[key] + '%</output></label>';
+    const range = (group, key, label, max, min = 0) => '<label class="tn-g-range"><span>' + label + '</span><input type="range" min="' + min + '" max="' + max + '" step="0.5" data-g="' + group + '.' + key + '" value="' + a[group][key] + '"><output>' + a[group][key] + '%</output></label>';
     const card = (key, name, note) => '<button type="button" data-style="' + key + '" aria-pressed="' + (a.style === key) + '"><i class="tn-g-pic tn-g-' + (key || 'cu') + '" aria-hidden="true"><b></b><b></b><b></b></i><span>' + name + '<small>' + note + '</small></span></button>';
     return '<section><h3>Bộ ghép</h3><input class="tn-g-in" data-g="title" value="' + esc(a.title) + '" placeholder="Tên bộ (mặc định: tên khách)" aria-label="Tên bộ ghép" maxlength="120">' +
       '<button type="button" class="btn btn-outline btn-sm" data-g-act="project" title="Chỉ các công trình đang thiết kế, thi công; điền vào bìa tổng">⇩ Điền từ công trình…</button>' +
@@ -200,15 +202,15 @@
       '<div class="tn-g-mix' + (a.style ? '' : ' is-off') + '"><label>Ảnh / tờ<select class="tn-g-in" data-g="per"' + (a.style ? '' : ' disabled') + '>' + [0, 1, 2, 3, 4, 5, 6].map(n => '<option value="' + n + '"' + (a.per === n ? ' selected' : '') + '>' + (n || 'Tự động') + '</option>').join('') + '</select></label>' +
       '<button type="button" class="btn btn-outline btn-sm" data-g-act="mix"' + (a.style ? '' : ' disabled') + '>Xáo trộn</button></div></section>' +
       '<section><h3>Thông tin trên ảnh</h3>' + check('show.pa', 'Phương án + ngày', a.show.pa) + check('show.project', 'Công trình – tên khách', a.show.project) + check('show.room', 'Tên không gian', a.show.room) +
-      '<label class="tn-g-line">Vị trí<select class="tn-g-in" data-g="pos"><option value="bottom">Dưới ảnh</option><option value="top"' + (a.pos === 'top' ? ' selected' : '') + '>Trên ảnh</option></select></label></section>' +
+      '<label class="tn-g-line">Vị trí<select class="tn-g-in" data-g="pos"><option value="bottom">Dưới ảnh</option><option value="top"' + (a.pos === 'top' ? ' selected' : '') + '>Trên ảnh</option></select></label>' + range('inf', 'o', 'Độ đậm chữ', 100, 10) + range('inf', 'b', 'Nền tối', 100) + '</section>' +
       '<section class="tn-g-logo' + (l.img ? '' : ' is-off') + '"><h3>Logo</h3><div class="tn-g-two"><label class="btn btn-outline btn-sm">' + (l.img ? 'Đổi logo' : 'Tải logo') + '<input type="file" accept="image/png,image/jpeg,image/webp" data-g-logo hidden></label>' +
       '<button type="button" class="btn btn-outline btn-sm" data-g-act="no-logo"' + (l.img ? '' : ' disabled') + '>Bỏ logo</button></div>' +
       '<div class="tn-g-at" role="group" aria-label="Vị trí logo">' + LOGO_AT.map(p => '<button type="button" data-at="' + p + '" aria-pressed="' + (l.at === p) + '" aria-label="Logo ' + {t: 'trên', m: 'giữa', b: 'dưới'}[p[0]] + ' ' + {l: 'trái', c: 'giữa', r: 'phải'}[p[1]] + '"></button>').join('') + '</div>' +
-      range('w', 'Cỡ', 60, 2) + range('x', 'Cách ngang', 40) + range('y', 'Cách dọc', 40) + range('o', 'Độ đậm', 100, 5) + check('logo.bia', 'Cả trên trang bìa', l.bia) + '</section>' +
+      range('logo', 'w', 'Cỡ', 60, 2) + range('logo', 'x', 'Cách ngang', 40) + range('logo', 'y', 'Cách dọc', 40) + range('logo', 'o', 'Độ đậm', 100, 5) + check('logo.bia', 'Cả trên trang bìa', l.bia) + '</section>' +
       '<button type="button" class="tn-link" data-g-act="del">Xoá bộ ghép này</button>';
   }
 
-  const api = {W, DPI, MAX_ITEMS, PER_MAX, STYLES, LOGO, LOGO_AT, AUTO, newAlbum, roomOf, projectText, paText, dmy, today, trees, layouts, pagesOf, isPhoto, traditional, modern, logoStyle, fileName, panel};
+  const api = {W, DPI, MAX_ITEMS, PER_MAX, STYLES, LOGO, LOGO_AT, INF, infStyle, AUTO, newAlbum, roomOf, projectText, paText, dmy, today, trees, layouts, pagesOf, isPhoto, traditional, modern, logoStyle, fileName, panel};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GDHomeToolGhep = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -55,11 +55,15 @@
       <div class="tn-bar">
         <label class="tn-check"><input type="checkbox" id="tn-all"> Chọn tất cả</label>
         <button type="button" class="btn btn-primary btn-sm" id="tn-download" disabled>Tải ảnh đã chọn</button>
+        <span class="tn-zoom" id="tn-zoom-box" title="Cỡ trang trên màn hình (Ctrl + lăn chuột), không đổi cỡ file tải về">
+          <button type="button" data-zoom="-10" aria-label="Thu nhỏ">−</button><input type="range" id="tn-zoom" min="40" max="300" step="10" value="100" aria-label="Zoom các trang"><button type="button" data-zoom="10" aria-label="Phóng to">+</button>
+          <button type="button" data-zoom="0" id="tn-zoom-n" title="Về 100%">100%</button>
+        </span>
         <span class="tn-bar-gap"></span>
         <button type="button" class="btn btn-outline btn-sm" id="tn-reset" title="Xoá hết, chỉ giữ các trang gốc (về trạng thái gốc đã lưu)">↺ Reset toàn bộ</button>
         <span class="tn-add" id="tn-add"></span>
       </div>
-      <p class="tn-hint" id="tn-hint">Bấm vào chữ để sửa. Rê chuột vào ô ảnh rồi Ctrl+V để dán. Kéo thanh đầu thẻ (⠿) để đổi thứ tự = thứ tự tên file khi tải. Chuột phải: nhân đôi, tải, xoá (trang gốc không xoá được).</p>
+      <p class="tn-hint" id="tn-hint">Bấm vào chữ để sửa. Rê chuột vào ô ảnh rồi Ctrl+V để dán. Nắm chỗ nào trên trang cũng kéo đổi thứ tự được = thứ tự tên file khi tải. Chuột phải: nhân đôi, tải, xoá (trang gốc không xoá được).</p>
       <div class="tn-work"><div class="tn-grid" id="tn-grid"></div><aside class="tn-g-panel" id="tn-g-panel" aria-label="Tuỳ chọn ghép ảnh" hidden></aside></div>
     </section>
    </main>

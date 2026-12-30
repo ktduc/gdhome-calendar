@@ -86,7 +86,8 @@ function normalizeGhep(list) {
       v: ints(a.v, 999), c: ints(a.c, G.PER_MAX), pa: str(a.pa, 20), date: typeof a.date === 'string' && DAY.test(a.date) ? a.date : '', pos: a.pos === 'top' ? 'top' : 'bottom',
       show: Object.fromEntries(['pa', 'project', 'room'].map(k => [k, a.show?.[k] === true])),
       logo: {w: num(l.w, 2, 60, G.LOGO.w), x: num(l.x, 0, 40, G.LOGO.x), y: num(l.y, 0, 40, G.LOGO.y), o: num(l.o, 5, 100, G.LOGO.o), at: G.LOGO_AT.includes(l.at) ? l.at : G.LOGO.at,
-        ...(ASSET.test(l.img) && {img: l.img}), ...(l.bia === true && {bia: true})}, items};
+        ...(ASSET.test(l.img) && {img: l.img}), ...(l.bia === true && {bia: true})},
+      inf: {o: num(a.inf?.o, 10, 100, G.INF.o), b: num(a.inf?.b, 0, 100, G.INF.b)}, items};
   });
 }
 

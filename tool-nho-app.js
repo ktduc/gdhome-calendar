@@ -33,7 +33,7 @@
   // Trang gốc: mỗi mẫu 1 trang cố định (id goc-<mẫu>), luôn có, không xoá được
   const GOC = tpl => 'goc-' + tpl, isGoc = page => page.id === GOC(page.tpl);
   const listOf = k => state.doc.lists?.[k] || P.LISTS[k].items;
-  let editingList = null, lastPick = null, dropSide;
+  let editingList = null, lastPick = null, dropSide, cardAt;
   const closedLists = new Set();
   const TYPICAL = {ghep: 'bia-phong', bia: 'bia-tang', 'luu-y': 'luu-y-tk'};
   const pageOf = el => pagesRef().find(p => p.id === el?.closest('[data-id]')?.dataset.id);
@@ -75,7 +75,7 @@
       '<header class="tn-card-h" draggable="true" title="Kéo để đổi thứ tự (tên file tải về theo thứ tự này)"><span class="tn-grip" aria-hidden="true">⠿</span><label class="tn-check"><input type="checkbox" data-sel' + (state.sel.has(page.id) ? ' checked' : '') + '>' +
       '<span>' + (i + 1) + '. ' + tplOf(page).name + (isGoc(page) ? ' <em class="tn-goc">gốc</em>' : '') + '</span></label>' +
       '<button type="button" class="tn-more" data-more title="Nhân đôi, tải ảnh, xoá (hoặc chuột phải vào trang)" aria-label="Thao tác trang">⋯</button></header>' +
-      '<div class="tn-stage">' + pageHtml(page) + '</div></article>';
+      '<div class="tn-stage" draggable="true">' + pageHtml(page) + '</div></article>';
   }
   function renderLists() {
     const box = byId('tn-lists');
@@ -122,12 +122,33 @@
     el.style.transform = 'scale(' + k + ')';
     stage.style.height = Math.ceil(el.offsetHeight * k) + 'px';
   }
-  const fitAll = () => byId('tn-grid').querySelectorAll('.tn-card').forEach(fit);
+  const fitAll = () => { applyZoom(); byId('tn-grid').querySelectorAll('.tn-card').forEach(fit); };
+  // Zoom cỡ trang trên lưới: 100% = cỡ tự xếp theo màn hình, khác 100% thì mỗi trang rộng đúng theo % đó
+  const ZOOM = {min: 40, max: 300, step: 10};
+  let zoom = 100;
+  try { zoom = Math.min(ZOOM.max, Math.max(ZOOM.min, Number(localStorage.getItem('tool-nho-zoom')) || 100)); } catch { /* 100% */ }
+  function applyZoom() {
+    const grid = byId('tn-grid');
+    grid.style.gridTemplateColumns = '';
+    if (zoom === 100) return;
+    const base = parseFloat(getComputedStyle(grid).gridTemplateColumns);   // cột đầu của lưới tự xếp
+    if (base) grid.style.gridTemplateColumns = 'repeat(auto-fill, min(' + Math.max(120, Math.round(base * zoom / 100)) + 'px, 100%))';
+  }
+  function setZoom(value) {
+    zoom = Math.min(ZOOM.max, Math.max(ZOOM.min, Math.round(value / ZOOM.step) * ZOOM.step));
+    const main = scroller(), at = main.scrollTop / main.scrollHeight;
+    byId('tn-zoom').value = zoom; byId('tn-zoom-n').textContent = zoom + '%';
+    fitAll();
+    main.scrollTop = at * main.scrollHeight;   // vẫn ở quanh chỗ đang xem
+    try { localStorage.setItem('tool-nho-zoom', zoom); } catch { /* bỏ qua */ }
+  }
+  // khung đang cuộn: vùng làm việc, trên điện thoại là cả trang
+  const scroller = () => { const m = document.querySelector('.gd-app-main'); return getComputedStyle(m).overflowY === 'visible' ? document.scrollingElement : m; };
 
   // ---------- ghép ảnh 3D ----------
   const HINT = {
     bia: byId('tn-hint').textContent,
-    ghep: 'Kéo thả ảnh từ máy vào giữa các bìa (thả nhiều ảnh một lần được). Kéo thanh đầu thẻ (⠿) để đổi thứ tự, đang chọn nhiều trang thì kéo cả nhóm. Bấm vào chữ để sửa. Chuột phải: nhân đôi, tải, xoá.',
+    ghep: 'Kéo thả ảnh từ máy vào giữa các bìa (thả nhiều ảnh một lần được). Nắm chỗ nào trên ảnh cũng kéo đổi thứ tự được, đang chọn nhiều trang thì kéo cả nhóm. Bấm vào chữ để sửa. Chuột phải: nhân đôi, tải, xoá.',
     modern: 'Kéo ảnh này thả lên ảnh kia để đổi chỗ. Kéo ảnh vào thanh đầu tờ khác để chuyển sang tờ đó. Thả ảnh từ máy vào tờ nào thì thêm vào tờ đó. Bấm vào chữ để sửa.'
   };
   const albumName = a => G.fileName({...a, pa: '', date: ''}).replace(/\.pdf$/, '');
@@ -261,6 +282,7 @@
       if (e.target.type === 'range') {
         e.target.nextElementSibling.textContent = v + '%';
         document.querySelectorAll('#tn-grid .tn-lg').forEach(el => { el.style.cssText = G.logoStyle(a.logo); });
+        document.querySelectorAll('#tn-grid .tn-inf').forEach(el => { el.style.cssText = G.infStyle(a.inf); });
       } else if (key === 'pa' || key === 'date') syncText();
       else if (key === 'per') { a.c = {}; render(); }
       else if (key !== 'title') render();
@@ -303,8 +325,8 @@
     pane.addEventListener('dragover', e => {
       if (!hasFiles(e)) return;
       e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; clear();
-      const card = e.target.closest('.tn-card') || byId('tn-grid').querySelector('.tn-card:last-child');
-      card?.classList.add(isModern() ? 'is-drop-on' : e.target.closest('.tn-card') ? dropSide(card, e) : 'is-drop-after');
+      const card = cardAt(e);
+      card?.classList.add(isModern() ? 'is-drop-on' : dropSide(card, e));
     });
     pane.addEventListener('dragleave', e => { if (!pane.contains(e.relatedTarget)) clear(); });
     pane.addEventListener('drop', e => {
@@ -397,6 +419,22 @@
       Shell.saveStatus(byId('save-status'), 'error');
       Shell.toast('Không lưu được ảnh: ' + error.message);
     }
+  }
+
+  // Hình nhỏ đi theo con trỏ khi kéo (không che chỗ sắp thả), kèm số trang nếu kéo cả nhóm
+  function dragGhost(e, el, count) {
+    const pic = el.querySelector('.tn-photo, .tn-bg'), c = document.createElement('canvas');
+    if (!pic?.naturalWidth) return;
+    c.width = 200; c.height = Math.min(260, Math.round(200 * pic.naturalHeight / pic.naturalWidth));
+    c.className = 'tn-ghost';
+    const g = c.getContext('2d'), title = el.querySelector('.tn-big-t')?.textContent;
+    g.drawImage(pic, 0, 0, c.width, c.height);
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff';
+    if (title) { g.font = '600 15px "Segoe UI", sans-serif'; g.fillText(title, 100, c.height / 2, 184); }
+    if (count > 1) { g.fillStyle = '#7d2025'; g.beginPath(); g.arc(178, 22, 16, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = '700 15px Roboto, sans-serif'; g.fillText(count, 178, 23); }
+    document.body.append(c);
+    e.dataTransfer.setDragImage(c, 100, c.height / 2);
+    setTimeout(() => c.remove());
   }
 
   // ---------- xuất ảnh ----------
@@ -624,21 +662,32 @@
     });
     // Kéo thanh đầu thẻ để đổi thứ tự trang (số thứ tự = tên file khi tải)
     let dragId = null;
+    // thẻ dưới con trỏ; đang ở khe hoặc chỗ trống thì lấy thẻ gần nhất
+    cardAt = e => {
+      const on = e.target.closest?.('.tn-card');
+      if (on) return on;
+      const far = c => { const r = c.getBoundingClientRect(); return Math.hypot(Math.max(r.left - e.clientX, 0, e.clientX - r.right), 3 * Math.max(r.top - e.clientY, 0, e.clientY - r.bottom)); };
+      return [...grid.children].filter(c => c.matches('.tn-card')).map(c => [far(c), c]).sort((a, b) => a[0] - b[0])[0]?.[1];
+    };
     dropSide = (card, e) => {
       const r = card.getBoundingClientRect(), wide = r.width > grid.clientWidth * 0.6;
+      grid.classList.toggle('is-one', wide);
       return (wide ? e.clientY < r.top + r.height / 2 : e.clientX < r.left + r.width / 2) ? 'is-drop-before' : 'is-drop-after';
     };
     const clearDrop = () => grid.querySelectorAll('.is-drop-before, .is-drop-after, .is-drop-on').forEach(c => c.classList.remove('is-drop-before', 'is-drop-after', 'is-drop-on'));
     grid.addEventListener('dragstart', e => {
-      const h = e.target.closest?.('.tn-ph, .tn-card-h:not(.is-fixed)');
+      const h = e.target.closest?.('.tn-ph, .tn-stage[draggable=true], .tn-card-h:not(.is-fixed)');
       if (!h) return;
       dragId = pageOf(h).id;
       e.dataTransfer.effectAllowed = 'move';
       e.dataTransfer.setData('text/plain', dragId);
-      (h.matches('.tn-ph') ? h : h.closest('.tn-card')).classList.add('is-dragging');
+      const group = !isModern() && isGhep() && state.sel.has(dragId) ? inCat().filter(p => state.sel.has(p.id)) : [];
+      dragGhost(e, h.matches('.tn-ph') ? h : h.closest('.tn-card'), group.length);
+      if (h.matches('.tn-ph')) h.classList.add('is-dragging');
+      else for (const id of group.length ? group.map(p => p.id) : [dragId]) grid.querySelector('.tn-card[data-id="' + id + '"]')?.classList.add('is-dragging');
     });
     grid.addEventListener('dragover', e => {
-      const card = dragId && e.target.closest('.tn-card');
+      const card = dragId && cardAt(e);
       if (!card) return;
       e.preventDefault();
       clearDrop();
@@ -647,7 +696,7 @@
       card.classList.add(dropSide(card, e));
     });
     grid.addEventListener('drop', e => {
-      const card = dragId && e.target.closest('.tn-card');
+      const card = dragId && cardAt(e);
       if (!card) return;
       e.preventDefault();
       const list = pagesRef(), moving = list.find(p => p.id === dragId), photo = isModern() && pageOf(e.target.closest('.tn-ph'));
@@ -664,7 +713,30 @@
       list.splice(list.indexOf(target) + (after ? 1 : 0), 0, ...group);
       render(); save();
     });
-    grid.addEventListener('dragend', () => { dragId = null; clearDrop(); grid.querySelector('.is-dragging')?.classList.remove('is-dragging'); });
+    grid.addEventListener('dragend', () => { dragId = null; clearDrop(); grid.querySelectorAll('.is-dragging').forEach(c => c.classList.remove('is-dragging')); });
+    // Bấm vào chữ để sửa / bôi đen thì không kéo cả trang
+    grid.addEventListener('pointerdown', e => { const s = e.target.closest('.tn-card .tn-stage[draggable]'); if (s) s.draggable = !e.target.closest('[data-f], input, button'); }, true);
+    // Đang kéo (trang hoặc ảnh từ máy) mà tới gần mép trên / dưới: tự cuộn, càng sát mép càng nhanh
+    let edge = null;
+    const roll = () => {
+      if (!edge || performance.now() - edge.t > 400) { edge = null; return; }   // thôi kéo thì dragover ngừng báo
+      const main = scroller(), page = main === document.scrollingElement, r = page ? {top: 0, bottom: innerHeight} : main.getBoundingClientRect(), zone = 120;
+      const up = r.top + zone - edge.y, down = edge.y - (r.bottom - zone);
+      if (up > 0) main.scrollTop -= 3 + 22 * Math.min(1, up / zone);
+      else if (down > 0) main.scrollTop += 3 + 22 * Math.min(1, down / zone);
+      requestAnimationFrame(roll);
+    };
+    document.addEventListener('dragover', e => {
+      if (!dragId && !(isGhep() && e.dataTransfer?.types.includes('Files'))) return;
+      const idle = !edge;
+      edge = {y: e.clientY, t: performance.now()};
+      if (idle) requestAnimationFrame(roll);
+    }, true);
+    for (const type of ['drop', 'dragend']) document.addEventListener(type, () => { edge = null; }, true);
+    byId('tn-zoom').addEventListener('input', e => setZoom(Number(e.target.value)));
+    byId('tn-zoom-box').addEventListener('click', e => { const z = e.target.closest('[data-zoom]')?.dataset.zoom; if (z) setZoom(z === '0' ? 100 : zoom + Number(z)); });
+    byId('tn-pages').addEventListener('wheel', e => { if (e.ctrlKey) { e.preventDefault(); setZoom(zoom + (e.deltaY < 0 ? 10 : -10)); } }, {passive: false});
+    byId('tn-zoom').value = zoom; byId('tn-zoom-n').textContent = zoom + '%';
     byId('tn-lists').addEventListener('toggle', e => { const k = e.target.dataset?.list; if (k) e.target.open ? closedLists.delete(k) : closedLists.add(k); }, true);
     // Cột danh sách soạn sẵn: tick để tạo bìa hàng loạt (giữ Shift để tick cả đoạn như Windows), Sửa để đổi danh sách
     byId('tn-lists').addEventListener('click', e => {

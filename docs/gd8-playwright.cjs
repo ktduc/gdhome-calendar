@@ -7535,7 +7535,42 @@ cases['tool-ghep'] = async page => {
   await page.waitForTimeout(950);
   await page.locator('.hdr-undo-group button').first().click();
   await until(names,['bia-du-an','bia-phong','anh','anh','anh','anh','anh','anh','bia-phong','anh','anh'],'Hoàn tác');
-  await page.setViewportSize({width:1920,height:1000}); await page.waitForTimeout(200); await shot('truyen-thong');
+  // góp ý 30/12: nắm giữa ảnh cũng kéo được, thả vào khe trống, tự cuộn khi tới mép, zoom, độ mờ chữ
+  const order1 = ['bia-du-an','bia-phong','anh','anh','anh','anh','anh','anh','bia-phong','anh','anh'];
+  await cards.nth(10).locator('.tn-stage').dragTo(cards.nth(8),{targetPosition:{x:5,y:60}});
+  await until(names,['bia-du-an','bia-phong','anh','anh','anh','anh','anh','anh','anh','bia-phong','anh'],'Nắm giữa ảnh để kéo');
+  await page.waitForTimeout(200); await page.locator('.hdr-undo-group button').first().click(); await until(names,order1,'Hoàn tác');
+  await page.setViewportSize({width:1920,height:650}); await page.waitForTimeout(200);
+  const main = page.locator('.gd-app-main'), top = () => main.evaluate(m => m.scrollTop), first = await cards.nth(2).getAttribute('data-id');
+  await main.evaluate(m => { m.scrollTop = 0; });
+  const b0 = await cards.nth(2).locator('.tn-stage').boundingBox();
+  await page.mouse.move(b0.x + b0.width / 2,b0.y + b0.height / 2); await page.mouse.down();
+  await page.mouse.move(b0.x + 40,b0.y + 60,{steps:4});
+  const hold = async (y,ok) => { for (let i = 0; i < 60 && !await ok(); i++) { await page.mouse.move(700 + i % 2,y); await page.waitForTimeout(50); } };
+  await hold(640,async () => (await top()) > 350);
+  assert.ok(await top() > 350,'Kéo xuống mép dưới: tự cuộn xuống');
+  await page.mouse.move(780,350); await page.waitForTimeout(150);
+  assert.equal(await page.locator('.is-drop-before, .is-drop-after').count(),1,'Có đúng 1 vạch chèn'); await shot('dang-keo');
+  await hold(70,async () => (await top()) < 20);
+  assert.ok(await top() < 20,'Kéo lên mép trên: tự cuộn lên');
+  const b1 = await cards.first().boundingBox(); await page.mouse.move(b1.x + 6,b1.y + 60,{steps:3}); await page.waitForTimeout(100); await page.mouse.up();
+  assert.equal(await cards.first().getAttribute('data-id'),first,'Thả lên đầu');
+  await page.locator('.hdr-undo-group button').first().click(); await until(names,order1,'Hoàn tác lần 2');
+  await page.setViewportSize({width:1920,height:1000});
+  // bấm vào chữ vẫn sửa được, không bị thành kéo
+  await cards.nth(1).locator('[data-f=t]').click(); assert.equal(await page.evaluate(() => document.activeElement?.dataset.f),'t');
+  const w0 = (await cards.first().boundingBox()).width;
+  await page.locator('#tn-zoom').fill('200'); const w2 = (await cards.first().boundingBox()).width;
+  await page.waitForTimeout(100); await shot('zoom-200');
+  await page.locator('#tn-zoom').fill('50'); const w5 = (await cards.first().boundingBox()).width;
+  assert.ok(Math.abs(w2 / w0 - 2) < .02 && Math.abs(w5 / w0 - .5) < .02,'Zoom đúng tỉ lệ ' + [w0,w2,w5]);
+  assert.ok(await cards.nth(2).evaluate(c => { const s = c.querySelector('.tn-stage'), i = c.querySelector('.tn-photo').getBoundingClientRect(); return Math.abs(i.width - s.clientWidth) < 1.5 && Math.abs(i.height - s.clientHeight) < 2; }),'Ảnh khít thẻ sau khi zoom');
+  await page.waitForTimeout(100); await shot('zoom-50');
+  await page.locator('[data-zoom="0"]').click(); assert.equal((await cards.first().boundingBox()).width,w0,'Về 100%');
+  await page.locator('[data-g="inf.o"]').fill('50'); await page.locator('[data-g="inf.b"]').fill('20');
+  assert.deepEqual(await cards.nth(2).locator('.tn-inf').evaluate(e => [getComputedStyle(e.querySelector('.tn-inf-l')).opacity,/0\.2\)/.test(getComputedStyle(e).backgroundImage)]),['0.5',true],'Độ đậm chữ và nền');
+  await until(() => page.evaluate(() => GDHomeShell.api('/api/tool-nho').then(d => d.ghep[0].inf)),{o:50,b:20},'Lưu độ mờ');
+  await main.evaluate(m => { m.scrollTop = 0; }); await page.waitForTimeout(100); await shot('truyen-thong');
   // PDF: đọc lại bằng pdf-lib, bề rộng mọi trang bằng nhau
   await page.evaluate(() => { window.__pdf = []; const click = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { if (!this.download) return click.call(this); window.__pdf.push(fetch(this.href).then(r => r.arrayBuffer()).then(b => ({name:this.download,b:[...new Uint8Array(b)]}))); }; });
   const {PDFDocument} = require('pdf-lib');
