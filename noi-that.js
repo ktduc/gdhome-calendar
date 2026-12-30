@@ -69,16 +69,14 @@
   const pages = {
     '': () => `
       <section class="nt-hero"><div class="nt-slides">${HERO.map(([n, id], i) => `<a href="#/cong-trinh/${id}" class="${i ? '' : 'on'}"${i ? ' tabindex="-1" aria-hidden="true"' : ''}><img src="${src(n)}" srcset="${src(n, 1)} 800w, ${src(n)} 1600w, ${src(n + '-l')} 2560w" sizes="100vw" alt="${byId(id).name}"${i ? ' loading="lazy"' : ' fetchpriority="high"'}></a>`).join('')}</div>
-        <div class="nt-say"><h1>Nhà làm kỹ, <em>để ở lâu</em></h1><div class="nt-now">${arrows('hero', 'Công trình trước', 'Công trình kế tiếp')}<a href="#/cong-trinh/${HERO[0][1]}"><span>${byId(HERO[0][1]).name}</span></a><i class="nt-bar"><i></i></i><button type="button" class="nt-still" data-still aria-pressed="false">Dừng</button></div></div></section>
+        <div class="nt-say"><a class="nt-name" href="#/cong-trinh/${HERO[0][1]}"><span>${byId(HERO[0][1]).name}</span></a><h1>Nhà làm kỹ, <em>để ở lâu</em></h1><div class="nt-now">${arrows('hero', 'Công trình trước', 'Công trình kế tiếp')}<i class="nt-bar"><i></i></i><button type="button" class="nt-still" data-still aria-pressed="false">Dừng</button></div></div></section>
       <section class="nt-intro"><p>${'GD HOME thiết kế và thi công nội thất cho biệt thự, nhà phố, căn hộ. Chúng tôi bắt đầu từ nếp sống của gia đình, rồi mới tới màu sơn và vân gỗ.'.split(' ').map((w, i) => `<span style="--i:${i}">${w}</span>`).join(' ')}</p><a class="nt-link" href="#/gioi-thieu">Cách chúng tôi làm việc</a></section>
-      <section class="nt-works">${head('Công trình', 'Bảy ngôi nhà, bảy cách sống', ['#/cong-trinh', 'Xem tất cả'], arrows('rail', 'Cuộn về trước', 'Cuộn tiếp'))}<div class="nt-rail" tabindex="0" role="group" aria-label="Công trình, cuộn ngang">${projects.map(card).join('')}${projects.map(card).join('').replace(/<article /g, '<article aria-hidden="true" ').replace(/<a /g, '<a tabindex="-1" ')}</div></section>
       <section class="nt-feature"><a href="#/cong-trinh/vu-yen">${pic('vu-yen-3', 'Bàn ăn trong khung vòm đen ở biệt thự Vũ Yên')}<div><h2>Biệt thự Vũ Yên</h2><p>${byId('vu-yen').lead}</p><span class="nt-btn">Xem công trình</span></div></a></section>
-      <section class="nt-rooms">${head('Không gian', 'Bắt đầu từ một căn phòng')}<div class="nt-pick"><ul>${Object.entries(rooms).map(([k, v], i) => `<li><a href="#/khong-gian/${k}" data-room="${k}" class="${i ? '' : 'on'}">${v}<i class="nt-bar"><i></i></i></a></li>`).join('')}</ul><div class="nt-frame">${Object.keys(rooms).map((k, i) => { const im = {'phong-khach': 'emerald-3', bep: 'ocean-park-1', 'phong-an': 'ocean-park-2', 'phong-ngu': 'vu-yen-5', 'phong-tam': 'vic-5'}[k]; return `<div data-pic="${k}" class="${i ? '' : 'on'}">${pic(im, allImgs.find(x => x.n === im).alt, '(max-width:900px) 100vw, 60vw')}</div>`; }).join('')}</div></div></section>
+      <section class="nt-read">${head('Cảm hứng', 'Ghi chép từ những căn nhà đã làm', ['#/cam-hung', 'Đọc thêm'])}<div class="nt-three">${posts.map(post).join('')}</div></section>
       <section class="nt-craft"><div class="nt-pair"><figure>${pic('van-yen-5', 'Đảo bếp ở biệt thự Văn Yên', '(max-width:900px) 70vw, 30vw')}</figure><figure>${pic('vu-yen-8', 'Hoa lan trên bàn trà', '(max-width:900px) 40vw, 16vw')}</figure></div><div><h2>Một đội, <em>từ bản vẽ tới chìa khoá</em></h2><p>Người vẽ và người thi công ngồi cùng bàn. Chi tiết nào khó làm được bàn từ lúc còn trên giấy, nên ngôi nhà hoàn thiện sát với phối cảnh anh chị đã duyệt.</p><a class="nt-btn" href="#/gioi-thieu/quy-trinh">Xem quy trình</a></div></section>
-      <section class="nt-tones">${head('Tông màu', 'Bảy ngôi nhà, bảy gam riêng')}<div class="nt-fold">${projects.map((p, i) => { const im = p.imgs[p.imgs.length > 1 ? 1 : 0]; return `<a href="#/cong-trinh/${p.id}" class="${i === 1 ? 'on' : ''}" style="--c:${TONE[p.id]}">${pic(im[0], '', '(max-width:700px) 100vw, 50vw')}<span class="nt-chip"></span><b>${p.tone}</b><span class="nt-more">${p.name}<br>${p.lead}</span></a>`; }).join('')}</div></section>
-      <section class="nt-read">${head('Cảm hứng', 'Ghi chép từ những căn nhà đã làm', ['#/cam-hung', 'Đọc thêm'])}<div class="nt-three nt-mag">${posts.map(post).join('')}</div></section>
-      <section class="nt-shop">${head('Đồ rời', 'Những món đi cùng căn phòng', ['#/do-roi', 'Xem đồ rời'])}<div class="nt-four">${goods.map(good).join('')}</div></section>
-      ${contact()}`,
+      <section class="nt-tones">${head('Tông màu', 'Bảy ngôi nhà, bảy gam riêng')}<div class="nt-fold">${projects.map((p, i) => { const im = p.imgs[p.imgs.length > 1 ? 1 : 0]; return `<a href="#/cong-trinh/${p.id}" class="${i === 1 ? 'on' : ''}" style="--c:${TONE[p.id]}">${pic(im[0], '', '(max-width:700px) 100vw, 50vw')}<span class="nt-chip"></span><b>${p.tone}</b><span class="nt-more"><strong>${p.tone}</strong>${p.name}</span></a>`; }).join('')}</div></section>
+      <section class="nt-works">${head('Công trình', 'Bảy ngôi nhà, bảy cách sống', ['#/cong-trinh', 'Xem tất cả'], arrows('rail', 'Cuộn về trước', 'Cuộn tiếp'))}<div class="nt-rail" tabindex="0" role="group" aria-label="Công trình, cuộn ngang">${projects.map(card).join('')}${projects.map(card).join('').replace(/<article /g, '<article aria-hidden="true" ').replace(/<a /g, '<a tabindex="-1" ')}</div></section>
+      <section class="nt-half"><div>${head('Đồ rời', 'Những món đi cùng căn phòng')}<p>Sofa vải linen, ghế bành, bàn sồi, bàn trà đá. Anh chị lưu món mình thích, chúng tôi báo giá theo kích thước và chất liệu cho căn phòng thật.</p><a class="nt-btn line" href="#/do-roi">Xem đồ rời</a></div><a href="#/do-roi" tabindex="-1" aria-hidden="true">${pic('do-1', '', '(max-width:1080px) 100vw, 50vw')}</a></section>`,
     'cong-trinh': (id) => {
       const p = byId(id);
       if (!p) {
@@ -113,21 +111,20 @@
     const old = s[heroAt]; heroAt = (heroAt + step + s.length) % s.length;
     $('.nt-slides').style.setProperty('--dir', step);
     s.forEach((a, i) => { const on = i === heroAt; a.className = on ? 'on go' : a === old ? 'out' : ''; a.tabIndex = on ? 0 : -1; if (on) a.removeAttribute('aria-hidden'); else a.setAttribute('aria-hidden', 'true'); });
-    const p = byId(HERO[heroAt][1]); $('.nt-now a').href = '#/cong-trinh/' + p.id; $('.nt-now a').innerHTML = '<span class="swap">' + p.name + '</span>';
+    const p = byId(HERO[heroAt][1]); $('.nt-name').href = '#/cong-trinh/' + p.id; $('.nt-name').innerHTML = '<span class="swap">' + p.name + '</span>';
     restart($('.nt-now .nt-bar'));
   }
-  function room(k, auto) {
-    $$('[data-room], [data-pic]').forEach(x => { const on = (x.dataset.room || x.dataset.pic) === k; if (x.dataset.pic) x.classList.toggle('out', !on && x.classList.contains('on')); x.classList.toggle('on', on); });
-    if (auto) restart($('[data-room].on .nt-bar')); else $$('[data-room] .nt-bar').forEach(b => b.classList.remove('run'));
-  }
-  main.addEventListener('animationend', e => {
-    if (e.animationName !== 'nt-fill') return;
-    if (e.target.closest('.nt-hero')) return hero(1);
-    const keys = Object.keys(rooms); room(keys[(keys.indexOf($('[data-room].on').dataset.room) + 1) % keys.length], true);
-  });
+  main.addEventListener('animationend', e => { if (e.animationName === 'nt-fill') hero(1); });
 
   // ---- Dải công trình: tự trôi khi không ai thao tác, vòng lại vô tận (danh sách nhân đôi), kéo chuột / vuốt / mũi tên được ----
   let rail = null;
+  // ảnh ở giữa to nhất, càng xa giữa càng nhỏ và mờ tên (như trang McGee)
+  function paintRail(r) {
+    const x = r.el.scrollLeft, w = r.el.clientWidth; if (x === r.px && w === r.pw) return;
+    r.px = x; r.pw = w;
+    const cards = [...r.el.children], mid = cards.map(c => c.offsetLeft + c.offsetWidth / 2), pitch = mid[1] - mid[0];
+    cards.forEach((c, i) => { const d = Math.min(1, Math.abs(mid[i] - x - w / 2) / pitch), k = d * d * (3 - 2 * d); c.style.transform = `scale(${1 - 0.24 * k})`; c.style.setProperty('--dim', 1 - 0.55 * k); });
+  }
   function railStart() {
     const el = $('.nt-rail'); if (!el) return (rail = null);
     const r = rail = {el, pos: 0, glide: 0, wait: 0, drag: null, over: false, seen: false};
@@ -138,6 +135,8 @@
     el.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && !e.button) { r.drag = {x: e.clientX, v: 0, far: 0}; r.glide = 0; } });
     el.addEventListener('click', e => { if (r.moved) { e.preventDefault(); e.stopPropagation(); r.moved = false; } }, true);
     new IntersectionObserver(([x]) => { r.seen = x.isIntersecting; }).observe(el);
+    const c1 = el.children[1], L = el.children[projects.length].offsetLeft - el.children[0].offsetLeft;
+    r.pos = (c1.offsetLeft + c1.offsetWidth / 2 - el.clientWidth / 2 + L) % L; el.scrollLeft = r.pos;   // mở ra là có 1 ảnh đứng giữa
     let last = performance.now();
     const tick = now => {
       if (rail !== r || !el.isConnected) return;
@@ -149,6 +148,7 @@
         if (Math.abs(r.glide) > 0.5) { const s = r.glide * (1 - Math.exp(-dt / 130)); r.pos += s; r.glide -= s; hold(); }
         else if (!still && !calm() && !r.over && !r.drag && now > r.wait && !el.parentElement.querySelector('.nt-rail:focus-visible, .nt-rail :focus-visible')) r.pos += dt * 0.035;
         if (r.pos !== from || r.pos >= loop) { r.pos = ((r.pos % loop) + loop) % loop; el.scrollLeft = r.pos; }
+        paintRail(r);
       }
       requestAnimationFrame(tick);
     };
@@ -158,35 +158,59 @@
   addEventListener('pointerup', () => { const d = rail?.drag; if (!d) return; rail.drag = null; rail.moved = d.far > 6; setTimeout(() => { if (rail) rail.moved = false; }); rail.glide = -d.v * 9; rail.wait = performance.now() + 2500; });
 
   // ---- Hiện dần khi cuộn tới ----
-  const RISE = '.nt-head,.nt-post,.nt-good,.nt-two .nt-card,.nt-wall button,.nt-story>div,.nt-steps li,.nt-ask>*,.nt-contact>figure,.nt-pair figure,.nt-craft>div:last-child,.nt-fold,.nt-frame,.nt-pick li,.nt-article>div>*,.nt-page>h1,.nt-article header';
+  const RISE = '.nt-head,.nt-post,.nt-good,.nt-two .nt-card,.nt-wall button,.nt-story>div,.nt-steps li,.nt-ask>*,.nt-contact>figure,.nt-pair figure,.nt-craft>div:last-child,.nt-fold,.nt-half>*,.nt-article>div>*,.nt-page>h1,.nt-article header';
   const eye = new IntersectionObserver(list => list.forEach(x => { if (x.isIntersecting) { x.target.classList.add('in'); eye.unobserve(x.target); } }), {rootMargin: '0px 0px -7% 0px'});
-  const live = new IntersectionObserver(list => list.forEach(x => { if (x.isIntersecting) { live.unobserve(x.target); if (!calm()) restart($('[data-room].on .nt-bar')); } }), {threshold: 0.4});
   function rise() {
-    eye.disconnect(); live.disconnect();
+    eye.disconnect();
     $$(RISE, main).forEach(el => { el.classList.add('rv'); el.style.setProperty('--d', [...el.parentElement.children].indexOf(el) % 4); eye.observe(el); });
-    if ($('.nt-pick')) live.observe($('.nt-pick'));
   }
 
-  // ---- Chuyển trang: ảnh vừa bấm phóng thành ảnh lớn của trang mới (View Transitions; trình duyệt cũ thì đổi ngay) ----
-  let shotFrom = null;
-  function morph(from, change, to) {
-    if (!document.startViewTransition || calm()) return change();
-    if (from?.isConnected) from.style.viewTransitionName = 'nt-shot';
-    const vt = document.startViewTransition(async () => {
-      if (from) from.style.viewTransitionName = '';
-      change();
-      const el = from && to(); if (!el) return;
-      el.style.viewTransitionName = 'nt-shot';
-      await Promise.race([el.decode?.().catch(() => {}), new Promise(r => setTimeout(r, 350))]);
-      vt.finished.finally(() => { el.style.viewTransitionName = ''; }).catch(() => {});
-    });
-    vt.ready.catch(() => {}); vt.finished.catch(() => {}); vt.updateCallbackDone.catch(() => {});   // bấm nhanh: lượt trước bị bỏ, không phải lỗi
+  // ---- Ảnh bay: ảnh vừa bấm trượt và nở liền mạch tới đúng khung của ảnh đích (khớp cả phần cắt ảnh), rồi mới trả chỗ cho ảnh thật ----
+  let shotFrom = null, flight = null;
+  function frameOf(im) {
+    const p = im.parentElement, clip = getComputedStyle(p).overflow === 'visible' ? im : p, a = clip.getBoundingClientRect(), b = im.getBoundingClientRect(), g = getComputedStyle(clip);
+    return {
+      box: {left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px', borderRadius: g.borderRadius === '0px' ? getComputedStyle(p.parentElement).borderRadius : g.borderRadius},
+      img: {left: b.left - a.left + 'px', top: b.top - a.top + 'px', width: b.width + 'px', height: b.height + 'px', objectPosition: getComputedStyle(im).objectPosition},
+    };
+  }
+  // wait: thời gian cho nội dung cũ mờ đi trước khi đổi; host: hộp chứa ảnh bay (hộp xem ảnh nằm trên mọi lớp)
+  function fly(from, change, to, wait = 0, host = document.body) {
+    flight?.();
+    const page = [main, $('.nt-foot')];
+    if (calm()) return change();
+    const ok = from?.isConnected && from.naturalWidth && from.getBoundingClientRect().width;
+    if (!ok) { change(); if (wait) page.forEach(e => e.animate([{opacity: 0}, {opacity: 1}], {duration: 600, easing: 'ease-out'})); return; }
+    const A = frameOf(from), p = from.parentElement, clone = document.createElement('div'), im = new Image();
+    clone.className = 'nt-fly ' + (from.closest('section')?.className || '');
+    Object.assign(clone.style, A.box); im.src = from.currentSrc || from.src; im.alt = ''; Object.assign(im.style, A.img); clone.append(im);
+    const veil = getComputedStyle(p, '::after'), fades = [];
+    if (veil.content !== 'none' && wait) { const i = document.createElement('i'); i.style.background = veil.backgroundImage === 'none' ? veil.backgroundColor : veil.backgroundImage; clone.append(i); fades.push(i); }
+    const words = wait && p.querySelector(':scope > div'); if (words) { const w = words.cloneNode(true); clone.append(w); fades.push(w); }
+    host.append(clone);
+    fades.forEach(e => e.animate([{opacity: 1}, {opacity: 0}], {duration: e.localName === 'i' ? 700 : 260, fill: 'forwards'}));
+    const out = wait ? page.map(e => e.animate([{opacity: 1}, {opacity: 0}], {duration: wait, fill: 'forwards'})) : [];
+    let target, dead = false;
+    const end = () => { if (dead) return; dead = true; if (target) target.style.visibility = ''; clone.remove(); out.forEach(a => a.cancel()); if (flight === end) flight = null; };
+    flight = end;
+    const go = () => {
+      if (dead) return;
+      change(); flight = end;
+      out.forEach(a => a.cancel());
+      if (wait) page.forEach(e => e.animate([{opacity: 0}, {opacity: 1}], {duration: 800, delay: 150, fill: 'backwards', easing: 'ease-out'}));
+      target = to(); if (!target) return end();
+      const B = frameOf(target), how = {duration: wait ? 950 : 620, easing: wait ? 'cubic-bezier(.6,0,.12,1)' : 'cubic-bezier(.3,0,.1,1)', fill: 'forwards'};
+      target.style.visibility = 'hidden';
+      im.animate([A.img, B.img], how);
+      clone.animate([A.box, B.box], how).finished.then(() => Promise.race([target.decode?.().catch(() => {}), new Promise(r => setTimeout(r, 1200))])).then(end, end);
+    };
+    if (wait) setTimeout(go, wait); else go();
   }
   function render(first) {
     const [, page = '', id = ''] = (location.hash.startsWith('#/') ? location.hash : '#/').split('/');
     const key = Object.hasOwn(pages, page) ? page : '';
     $$('dialog[open]').forEach(d => d.close());
-    document.body.classList.remove('menu', 'up'); $('.nt-burger').setAttribute('aria-expanded', 'false');
+    document.body.classList.remove('menu'); $('.nt-burger').setAttribute('aria-expanded', 'false');
     main.innerHTML = pages[key](id); main.dataset.page = key || 'home';
     $$('#nt-nav a').forEach(a => { if (key && a.hash.split('/')[1] === key) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     const h = $('h1', main) || $('h2', main);
@@ -195,49 +219,111 @@
     const at = key === 'gioi-thieu' && id === 'quy-trinh' && $('#quy-trinh');
     if (at) at.scrollIntoView(); else scrollTo(0, 0);
     if (!first) main.focus({preventScroll: true});
-    paintSaved(); paintStill(); rise(); railStart(); kickLogo();
+    paintSaved(); paintStill(); rise(); railStart(); logoFit(); kickLogo();
   }
   function paintStill() { document.body.classList.toggle('still', still); const b = $('[data-still]'); if (b) { b.setAttribute('aria-pressed', still); b.textContent = still ? 'Chạy tiếp' : 'Dừng'; } }
 
-  // ---- Logo trang chủ: lúc mới vào to gấp 4,5–5 lần, tràn xuống ảnh; cuộn nửa màn hình thì thu dần về chỗ cũ ----
-  const logo = $('.nt-logo'), top = $('.nt-top');
-  let big = null, bigLoop = 0;
-  function sizeLogo(now) {
-    const t = main.dataset.page === 'home' ? Math.max(0, 1 - scrollY / (innerHeight * 0.55)) : 0, aim = t * t * (3 - 2 * t);
-    big = big === null || calm() ? aim : big + (aim - big) * (1 - Math.exp(-Math.min(now - (bigLoop || now - 16), 50) / 95));
-    if (Math.abs(aim - big) < 0.001) big = aim;
+  // ---- Logo trang chủ: lúc mới vào to gấp 4,5–5 lần, tràn xuống ảnh; cuộn thì thu dần về chỗ cũ ----
+  // Chạy theo lò xo không nảy (vận tốc liên tục) nên nấc con lăn không làm logo giật; số đo khung chỉ đọc khi đổi trang / đổi cỡ cửa sổ
+  const logo = $('.nt-logo'), mark = $('.nt-logo img'), top = $('.nt-top'), tab = $('.nt-tab path');
+  let big = null, speed = 0, logoAt = 0, fit = {s: 1, y: 0};
+  function logoFit() {
     const w = logo.offsetWidth, left = logo.offsetLeft, full = document.documentElement.clientWidth;
-    const s = Math.max(1, Math.min(full >= 2200 ? 5 : 4.5, (full - left * 2) / w));
+    const s = Math.max(1, Math.min(full >= 2200 ? 5 : 4.5, (full - left * 2) * (full < 700 ? 0.72 : 1) / w));
     // đụng menu (màn hẹp) thì đặt logo xuống hẳn trên ảnh, đủ chỗ thì vắt từ thanh đầu xuống ảnh
     const clash = left + w * s + 24 > Math.min(...$$('.nt-top nav a, .nt-tools button').map(e => e.getBoundingClientRect()).filter(r => r.width && r.top < 76).map(r => r.left));
-    const y = clash ? top.offsetHeight + 24 - logo.offsetTop : 0;
-    logo.style.transform = big ? `translateY(${y * big}px) scale(${1 + (s - 1) * big})` : '';
-    document.documentElement.style.setProperty('--big', big);
-    if (big !== aim) { bigLoop = now; requestAnimationFrame(sizeLogo); } else bigLoop = 0;
+    fit = {s, y: clash ? top.offsetHeight + 4 - logo.offsetTop : 0, w, h: logo.offsetHeight, t: logo.offsetTop - top.offsetHeight, pad: full < 700 ? 16 : 30, wide: full - left * 2};
+    logo.style.setProperty('--s', s);
   }
-  const kickLogo = () => { if (!bigLoop) sizeLogo(performance.now()); };
-  addEventListener('scroll', kickLogo, {passive: true}); addEventListener('resize', kickLogo);
+  function sizeLogo(now) {
+    const t = main.dataset.page === 'home' ? Math.max(0, 1 - scrollY / (innerHeight * 0.7)) : 0, aim = t * t * (3 - 2 * t);
+    if (big === null || calm()) { big = aim; speed = 0; }
+    else {
+      const h = Math.min(now - (logoAt || now - 16), 50) / 1000, W = 13, d = big - aim, k = Math.exp(-W * h), v = (speed + W * d) * h;
+      big = aim + (d + v) * k; speed = (speed - W * v) * k;
+      if (Math.abs(big - aim) < 0.0005 && Math.abs(speed) < 0.005) { big = aim; speed = 0; }
+    }
+    const b = Math.max(0, big), moving = big !== aim;
+    // ảnh logo dựng sẵn ở cỡ lớn rồi thu lại, nên lúc to vẫn nét
+    mark.style.transform = `translateY(${fit.y * b}px) scale(${(1 + (fit.s - 1) * b) / fit.s})`;
+    mark.style.willChange = moving ? 'transform' : '';
+    // mảng đỡ: đáy ôm dưới logo, mép trái bám lề ảnh, mép phải là đường cong chữ S lên tới thanh đầu; b về 0 thì chui hẳn vào thanh đầu
+    const k = 1 + (fit.s - 1) * b, D = b && Math.max(0, fit.t + fit.y * b + fit.h * k + fit.pad * b), x = fit.w * k + fit.pad * 0.4 * b, c = Math.min(D * 1.9, Math.max(D * 0.9, fit.wide - x - 24)), r = Math.min(26, D * 0.4);
+    tab.setAttribute('d', D ? `M0 0V${D + r}Q0 ${D} ${r} ${D}H${x}C${x + c * 0.5} ${D} ${x + c * 0.5} 1 ${x + c} 1V0Z` : '');
+    if (moving) { logoAt = now; requestAnimationFrame(sizeLogo); } else logoAt = 0;
+  }
+  const kickLogo = () => { if (!logoAt) sizeLogo(performance.now()); };
+  addEventListener('scroll', kickLogo, {passive: true}); addEventListener('resize', () => { logoFit(); kickLogo(); });
 
-  // Thanh đầu ẩn khi cuộn xuống, hiện khi cuộn lên
-  let lastY = 0;
-  addEventListener('scroll', () => { const y = scrollY; if (Math.abs(y - lastY) < 6) return; document.body.classList.toggle('up', y > lastY && y > (main.dataset.page === 'home' ? innerHeight * 0.9 : 260) && !document.body.classList.contains('menu')); lastY = y; }, {passive: true});
-
-  // ---- Xem ảnh lớn ----
+  // ---- Xem ảnh lớn: ảnh nổi trên nền mờ tối; lăn chuột / chụm 2 ngón để phóng, kéo để dời, bấm ra ngoài để thoát ----
   let shots = [], shot = 0;
+  const stage = $('.nt-stage', box), photo = $('img', stage), HOME = {z: 1, x: 0, y: 0};
+  const thumb = () => $(`[data-img="${shots[shot]}"] img`, main);
+  let want = {...HOME}, now3 = {...HOME}, zoomAt = 0;
+  function put() { photo.style.transform = now3.z === 1 && !now3.x && !now3.y ? '' : `translate(${now3.x}px,${now3.y}px) scale(${now3.z})`; stage.classList.toggle('zoomed', want.z > 1.01); }
+  function ease(t) {
+    const k = calm() ? 1 : 1 - Math.exp(-Math.min(t - (zoomAt || t - 16), 50) / 85);
+    let far = 0; for (const a of ['z', 'x', 'y']) { const d = want[a] - now3[a]; now3[a] += d * k; far = Math.max(far, Math.abs(d) * (a === 'z' ? 300 : 1)); }
+    if (far < 0.4) { now3 = {...want}; zoomAt = 0; } else { zoomAt = t; requestAnimationFrame(ease); }
+    put();
+  }
+  function hold(v) {   // không kéo ảnh ra khỏi màn hình
+    const mx = Math.max(0, (photo.offsetWidth * v.z - stage.clientWidth) / 2), my = Math.max(0, (photo.offsetHeight * v.z - stage.clientHeight) / 2);
+    want = {z: v.z, x: Math.max(-mx, Math.min(mx, v.x)), y: Math.max(-my, Math.min(my, v.y))};
+  }
+  function zoom(k, cx, cy) {
+    const r = stage.getBoundingClientRect(), z = Math.max(1, Math.min(5, want.z * k)), dx = cx - r.left - r.width / 2, dy = cy - r.top - r.height / 2;
+    hold({z, x: dx - (dx - want.x) * z / want.z, y: dy - (dy - want.y) * z / want.z});
+    if (!zoomAt) ease(performance.now());
+  }
   function show(i, dir) {
     shot = (i + shots.length) % shots.length;
-    const s = allImgs.find(x => x.n === shots[shot]), im = $('img', box);
-    im.src = src(s.n); im.alt = s.alt;
-    if (dir && !calm()) im.animate([{opacity: 0, transform: `translateX(${dir * 90}px) scale(.985)`}, {opacity: 1, transform: 'none'}], {duration: 520, easing: 'cubic-bezier(.2,.7,.2,1)'});
+    const s = allImgs.find(x => x.n === shots[shot]), t = thumb();
+    const set = (w, h) => {
+      if (shots[shot] !== s.n) return;   // đã bấm sang ảnh khác
+      want = {...HOME}; now3 = {...HOME}; put();
+      photo.src = src(s.n); photo.alt = s.alt; stage.style.setProperty('--ar', w / h);
+      if (dir && !calm()) photo.animate([{opacity: 0, transform: `translateX(${dir * 70}px) scale(.97)`}, {opacity: 1, transform: 'none'}], {duration: 560, easing: 'cubic-bezier(.2,.7,.2,1)'});
+    };
+    if (t?.naturalWidth) set(t.naturalWidth, t.naturalHeight); else { const im = new Image(); im.onload = () => set(im.naturalWidth, im.naturalHeight); im.src = src(s.n); }
     $('span', box).textContent = s.alt + '. ' + s.p.name + ' (' + (shot + 1) + '/' + shots.length + ')';
     $('[data-save]', box).dataset.save = 'i:' + s.n; paintSaved();
   }
+  const openBox = t => { shots = $$('[data-img]', main).map(b => b.dataset.img); fly($('img', t), () => { show(shots.indexOf(t.dataset.img)); if (!box.open) box.showModal(); }, () => photo, 0, box); };
+  function closeBox() {
+    if (!box.open) return;
+    const t = thumb(), r = t?.getBoundingClientRect(), seen = r && r.bottom > 76 && r.top < innerHeight;
+    fly(seen ? photo : null, () => box.close(), () => t);
+  }
+  box.addEventListener('cancel', e => { e.preventDefault(); closeBox(); });
   box.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') show(shot - 1, -1); if (e.key === 'ArrowRight') show(shot + 1, 1); });
-  // vuốt ngang: ảnh mở đầu và ảnh lớn
+  box.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0018)), e.clientX, e.clientY); }, {passive: false});
+  box.addEventListener('dblclick', e => { if (e.target === photo) zoom(want.z > 1.01 ? 0.01 : 2.5, e.clientX, e.clientY); });
+  const fingers = new Map(); let far = 0, startX = 0, startY = 0, pinched = false;
+  box.addEventListener('pointerdown', e => { if (e.button || e.target.closest('p')) return; if (!fingers.size) { far = 0; startX = e.clientX; startY = e.clientY; pinched = false; } fingers.set(e.pointerId, {x: e.clientX, y: e.clientY, on: e.target === photo}); });
+  addEventListener('pointermove', e => {
+    const f = fingers.get(e.pointerId); if (!f) return;
+    const dx = e.clientX - f.x, dy = e.clientY - f.y; far += Math.abs(dx) + Math.abs(dy);
+    if (fingers.size === 2) {
+      pinched = true;
+      const o = [...fingers].find(([id]) => id !== e.pointerId)[1], d0 = Math.hypot(f.x - o.x, f.y - o.y), d1 = Math.hypot(e.clientX - o.x, e.clientY - o.y);
+      f.x = e.clientX; f.y = e.clientY;
+      if (d0) zoom(d1 / d0, (f.x + o.x) / 2, (f.y + o.y) / 2);
+    } else { f.x = e.clientX; f.y = e.clientY; if (want.z > 1.01) { hold({z: want.z, x: want.x + dx, y: want.y + dy}); if (!zoomAt) ease(performance.now()); } }
+  });
+  const lift = e => {
+    const f = fingers.get(e.pointerId); if (!f) return; fingers.delete(e.pointerId);
+    if (e.type !== 'pointerup' || pinched || fingers.size) return;
+    const dx = e.clientX - startX;
+    if (want.z <= 1.01 && Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(e.clientY - startY) * 1.4) return show(shot + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
+    if (far < 8 && !f.on) closeBox();
+  };
+  addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
+  // vuốt ngang ảnh mở đầu
   let swipe = null, swiped = -999, tapClosed = null;
   document.addEventListener('click', e => { if (performance.now() - swiped < 80) { e.preventDefault(); e.stopPropagation(); } }, true);   // vuốt xong không tính là bấm vào ảnh
-  addEventListener('pointerdown', e => { const f = e.target.closest?.('.nt-fold a'); tapClosed = f && e.pointerType === 'touch' && !f.classList.contains('on') ? f : null; swipe = e.target.closest?.('.nt-slides, #nt-box img') && {x: e.clientX, y: e.clientY, box: box.contains(e.target)}; });
-  addEventListener('pointerup', e => { if (!swipe) return; const dx = e.clientX - swipe.x, go = Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(e.clientY - swipe.y) * 1.4, dir = dx < 0 ? 1 : -1; if (go) { if (swipe.box) show(shot + dir, dir); else { hero(dir); swiped = performance.now(); } } swipe = null; });
+  addEventListener('pointerdown', e => { const f = e.target.closest?.('.nt-fold a'); tapClosed = f && e.pointerType === 'touch' && !f.classList.contains('on') ? f : null; swipe = e.target.closest?.('.nt-slides') && {x: e.clientX, y: e.clientY}; });
+  addEventListener('pointerup', e => { if (!swipe) return; const dx = e.clientX - swipe.x; if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(e.clientY - swipe.y) * 1.4) { hero(dx < 0 ? 1 : -1); swiped = performance.now(); } swipe = null; });
   addEventListener('dragstart', e => { if (e.target.closest?.('.nt-slides, #nt-box')) e.preventDefault(); });
 
   // ---- Tìm: bỏ dấu, tìm mọi từ ----
@@ -260,9 +346,10 @@
     const t = e.target.closest('button, a, dialog'); if (!t) return;
     if (t.dataset.save) return toggle(t.dataset.save);
     if (t.dataset.open) { if (t.dataset.open === 'nt-search') { $('#nt-q').value = ''; find(); } return $('#' + t.dataset.open).showModal(); }
-    if (t.dataset.img) { shots = $$('[data-img]', main).map(b => b.dataset.img); const im = $('img', t); return morph(im, () => { show(shots.indexOf(t.dataset.img)); if (!box.open) box.showModal(); }, () => $('img', box)); }
+    if (t.dataset.img) return openBox(t);
     if (t.dataset.step) return show(shot + +t.dataset.step, +t.dataset.step);
-    if ('close' in t.dataset || t.matches('dialog') && e.target === t) return t.closest('dialog').close();
+    if (t.closest('#nt-box') && 'close' in t.dataset) return closeBox();
+    if (t !== box && ('close' in t.dataset || t.matches('dialog') && e.target === t)) return t.closest('dialog').close();
     if (t.dataset.hero) return hero(+t.dataset.hero);
     if (t.dataset.rail) { rail.glide += t.dataset.rail * Math.min(rail.el.clientWidth * 0.6, 900); return; }
     if ('still' in t.dataset) { still = !still; return paintStill(); }
@@ -273,7 +360,7 @@
     if (t.hash && main.contains(t)) shotFrom = $('img', t);
     if (t.hash && t.hash === location.hash) { e.preventDefault(); render(); }
   });
-  const pick = e => { const a = e.target.closest?.('[data-room]'); if (a && !a.classList.contains('on')) room(a.dataset.room); const f = e.pointerType !== 'touch' && e.target.closest?.('.nt-fold a'); if (f && !f.classList.contains('on')) $$('.nt-fold a').forEach(x => x.classList.toggle('on', x === f)); };
+  const pick = e => { const f = e.pointerType !== 'touch' && e.target.closest?.('.nt-fold a'); if (f && !f.classList.contains('on')) $$('.nt-fold a').forEach(x => x.classList.toggle('on', x === f)); };
   main.addEventListener('pointerover', pick); main.addEventListener('focusin', pick);
 
   // Bản demo chưa nối máy chủ nhận tin: soạn sẵn lời nhắn để khách tự gửi, không báo "đã gửi" khi chưa gửi
@@ -284,7 +371,7 @@
     $('#nt-out').innerHTML = `<p>Lời nhắn đã soạn xong, chưa gửi đi. Anh chị copy rồi gửi cho chúng tôi, hoặc gọi thẳng.</p><pre>${esc(text)}</pre><button type="button" class="nt-btn" data-copy>Copy lời nhắn</button> <a class="nt-btn line" href="tel:0859996636">Gọi 0859 996 636</a>`;
   });
 
-  addEventListener('hashchange', () => { if (location.hash && !location.hash.startsWith('#/')) return; const from = shotFrom; shotFrom = null; morph(from, () => render(), () => $('.nt-cover img, .nt-article figure img')); });
+  addEventListener('hashchange', () => { if (location.hash && !location.hash.startsWith('#/')) return; const from = shotFrom; shotFrom = null; fly(from, () => render(), () => $('.nt-cover img, .nt-article figure img'), 220); });
   render(true);
 
   // Người GD HOME đã đăng nhập: nạp shell (Việc cần làm, góp ý R&D). Khách không thấy. CSS shell vào layer để không đè CSS trang này.

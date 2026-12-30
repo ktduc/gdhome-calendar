@@ -17,6 +17,7 @@
 <body>
   <a class="nt-skip" href="#nt-main">Tới nội dung</a>
   <header class="nt-top">
+    <svg class="nt-tab" aria-hidden="true"><path/></svg>
     <a class="nt-logo" href="#/"><img src="/gdhome-logo.png" alt="GD HOME – trang chủ" width="1024" height="214"></a>
     <nav id="nt-nav" aria-label="Menu chính">
       <a href="#/cong-trinh">Công trình</a>
@@ -52,8 +53,8 @@
     <div id="nt-saved-list"></div>
   </dialog>
   <dialog id="nt-box" aria-label="Xem ảnh">
-    <img alt="">
-    <p><span></span><button type="button" data-save></button><button type="button" data-step="-1">Trước</button><button type="button" data-step="1">Sau</button><button type="button" data-close>Đóng</button></p>
+    <div class="nt-stage"><img alt=""></div>
+    <p><span></span><small>Lăn chuột để phóng to</small><button type="button" data-save></button><button type="button" data-step="-1">Trước</button><button type="button" data-step="1">Sau</button><button type="button" data-close>Đóng</button></p>
   </dialog>
 </body>
 </html>
