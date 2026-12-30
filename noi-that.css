@@ -37,7 +37,7 @@ main:focus{outline:0}
 /* Thanh đầu */
 .nt-top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:32px;height:76px;padding:0 var(--edge);background:var(--wine);color:var(--on)}
 /* mảng đỏ rượu đỡ logo lớn: liền với thanh đầu, mép phải lượn cong lên; noi-that.js vẽ lại theo logo khi cuộn */
-.nt-tab{position:absolute;left:var(--edge);top:calc(100% - 2px);height:420px;width:calc(100% - 2*var(--edge));pointer-events:none;fill:var(--wine);stroke:none}
+.nt-tab{overflow:visible;position:absolute;left:var(--edge);top:calc(100% - 2px);height:420px;width:calc(100% - 2*var(--edge));pointer-events:none;fill:var(--wine);stroke:none}
 .nt-logo{flex:none;position:relative;z-index:1;width:150px;aspect-ratio:1024/214}
 .nt-top .nt-logo img{position:absolute;left:0;top:0;width:calc(100%*var(--s,1));max-width:none;transform-origin:0 0}
 .nt-logo img{animation:nt-open 1.3s .15s cubic-bezier(.65,0,.15,1) both}

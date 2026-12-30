@@ -249,7 +249,7 @@
     mark.style.willChange = moving ? 'transform' : '';
     // mảng đỡ: đáy ôm dưới logo, mép trái bám lề ảnh, mép phải là đường cong chữ S lên tới thanh đầu; b về 0 thì chui hẳn vào thanh đầu
     const k = 1 + (fit.s - 1) * b, D = b && Math.max(0, fit.t + fit.y * b + fit.h * k + fit.pad * b), x = fit.w * k + fit.pad * 0.4 * b, c = Math.min(D * 1.9, Math.max(D * 0.9, fit.wide - x - 24)), r = Math.min(26, D * 0.4);
-    tab.setAttribute('d', D ? `M0 0V${D + r}Q0 ${D} ${r} ${D}H${x}C${x + c * 0.5} ${D} ${x + c * 0.5} 1 ${x + c} 1V0Z` : '');
+    tab.setAttribute('d', D ? `M-2 0V${D + r}H0Q0 ${D} ${r} ${D}H${x}C${x + c * 0.5} ${D} ${x + c * 0.5} 1 ${x + c} 1V0Z` : '');
     if (moving) { logoAt = now; requestAnimationFrame(sizeLogo); } else logoAt = 0;
   }
   const kickLogo = () => { if (!logoAt) sizeLogo(performance.now()); };
