@@ -43,12 +43,12 @@ main:focus{outline:0}
 /* Thanh đầu */
 .nt-top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:32px;height:76px;padding:0 var(--edge);background:var(--wine);color:var(--on)}
 .nt-logo{flex:none;position:relative;z-index:1;width:150px;aspect-ratio:1024/214}
-/* logo.webp đã có sẵn màu kem và bóng (chừa 60px mỗi bên trên ảnh 1144x334), không dùng filter nên cuộn nhanh trên điện thoại vẫn nhẹ */
+/* logo-nha.webp đã có sẵn màu kem và bóng (chừa 60px mỗi bên trên ảnh 1144x334), không dùng filter nên cuộn nhanh trên điện thoại vẫn nhẹ */
 .nt-top .nt-logo img{position:absolute;left:calc(-60%/10.24*var(--s,1));top:calc(-60%/2.14*var(--s,1));width:calc(100%*11.44/10.24*var(--s,1));max-width:none;height:auto;transform-origin:calc(100%*60/1144) calc(100%*60/334);animation:nt-open 1.3s .15s cubic-bezier(.65,0,.15,1) backwards,nt-float 7s 1.4s ease-in-out infinite}
 /* nhấp nhô nhẹ khi nằm trên ảnh, về thanh đầu thì đứng hẳn */
 @keyframes nt-float{50%{translate:0 calc(11px*var(--big,0))}}
 @keyframes nt-open{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
-.nt-foot img{width:150px;height:auto;filter:brightness(0) invert(.94) sepia(.12)}
+.nt-foot img{width:150px;height:auto}
 .nt-top nav,.nt-cta{font-size:14px}
 .nt-top nav{display:flex;gap:clamp(18px,2.2vw,44px);margin-left:auto}
 .nt-top nav a{padding:8px 0;border-bottom:1px solid transparent;white-space:nowrap}
@@ -247,7 +247,7 @@ h1 em,.nt-craft em{display:inline-block}
 .nt-foot h2{margin-bottom:10px;font:500 14px/1.7 var(--sans)}
 .nt-foot nav a{display:block;padding:4px 0;color:var(--on-soft)}
 .nt-foot nav a:hover{color:var(--on)}
-.nt-foot button{margin-top:14px;min-height:44px;color:var(--on-soft);font-size:14px}
+.nt-foot button{display:block;margin-top:14px;min-height:44px;color:var(--on-soft);font-size:14px}
 .nt-foot button:hover{color:var(--on)}
 .nt-tel{font:400 clamp(22px,1.7vw,30px)/1.3 var(--serif);white-space:nowrap}
 
