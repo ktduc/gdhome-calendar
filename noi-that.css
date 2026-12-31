@@ -10,7 +10,11 @@
 *{box-sizing:border-box}
 /* thanh cuộn và phần kéo quá trang cùng màu đỏ rượu, không lộ trắng */
 html{color-scheme:only light;background:var(--wine);scrollbar-color:#8a5a4e var(--wine);scrollbar-gutter:stable;-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--paper);color:var(--ink);font:400 15px/1.7 var(--sans)}
+/* Safari iOS 26 bỏ theme-color, tô thanh địa chỉ dưới theo nền body hoặc khối ghim sát mép dưới: cả hai để đỏ rượu, nền kem nằm ở main */
+main{min-height:100svh;background:var(--paper)}
+.nt-edge{display:none}
+@media (hover:none) and (max-width:1080px){.nt-edge{display:block;position:fixed;z-index:19;left:0;right:0;bottom:0;height:4px;background:var(--wine)}}
+body{margin:0;background:var(--wine);color:var(--ink);font:400 15px/1.7 var(--sans)}
 img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 38%}
 figure,h1,h2,h3,p,ul,ol{margin:0;padding:0}
 ul,ol{list-style:none}

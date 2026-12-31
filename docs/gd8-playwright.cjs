@@ -7173,7 +7173,7 @@ cases['noi-that'] = async page => {
   await page.mouse.move(i0.x + i0.width * .3,i0.y + i0.height * .4); await page.mouse.wheel(0,-600); await page.waitForTimeout(900); const i1 = await imgBox();
   assert.ok(i1.width > i0.width * 2,'Lăn chuột phóng to'); assert.ok(Math.abs((i0.x + i0.width * .3 - i1.x) / i1.width - .3) < .03,'Phóng quanh con trỏ');
   await page.mouse.down(); await page.mouse.move(i0.x + i0.width * .3 + 120,i0.y + i0.height * .4 + 40,{steps:5}); await page.mouse.up(); await page.waitForTimeout(700); assert.ok((await imgBox()).x > i1.x + 60,'Kéo dời ảnh');
-  assert.ok(await page.locator('#nt-box[open]').count(),'Kéo không làm thoát'); await page.mouse.dblclick(720,400); await page.waitForTimeout(900); assert.ok(Math.abs((await imgBox()).width - i0.width) < 2,'Nháy đúp về cỡ vừa');
+  assert.ok(await page.locator('#nt-box[open]').count(),'Kéo không làm thoát'); await page.mouse.dblclick(720,400); await page.waitForFunction(w => Math.abs(document.querySelector('.nt-stage img').getBoundingClientRect().width - w) < 2,i0.width,{timeout:5000}).catch(() => {}); assert.ok(Math.abs((await imgBox()).width - i0.width) < 2,'Nháy đúp về cỡ vừa');
   await page.mouse.click(20,300); await page.waitForTimeout(900); assert.equal(await page.locator('#nt-box[open]').count(),0,'Bấm ra ngoài thì thoát'); assert.equal(await page.locator('.nt-fly').count(),0);
   await page.locator('[data-img]').first().click(); await page.locator('#nt-box[open]').waitFor(); await page.waitForTimeout(900);
   await page.keyboard.press('ArrowRight'); assert.match(await page.locator('#nt-box span').textContent(),/2\/7/);
@@ -7192,6 +7192,7 @@ cases['noi-that'] = async page => {
   await page.evaluate(() => { localStorage.setItem('gdhome_token','mau'); localStorage.setItem('gdhome_light','0'); localStorage.setItem('gdhome_theme','dark'); }); await page.reload();   // đang bật giao diện tối
   await page.waitForFunction(() => window.GDHomeShell && document.querySelector('script[src*="timeline-todo"]')); await page.waitForTimeout(1800);
   assert.deepEqual(await look(),before,'shell không đổi giao diện trang');
+  assert.deepEqual(await page.evaluate(() => ['html','body','main'].map(q => getComputedStyle(document.querySelector(q)).backgroundColor)),['rgb(56, 19, 15)','rgb(56, 19, 15)','rgb(245, 243, 239)'],'Nền gốc đỏ cho thanh Safari, nội dung nền kem');
   // đã đăng nhập, con trỏ nằm trên ảnh: vẫn tự đổi ảnh; hộp xem ảnh phủ kín, ảnh đúng giữa màn hình, ảnh bay đáp trùng chỗ
   await page.evaluate(() => scrollTo(0,0)); await page.mouse.move(700,400); const nm = await page.locator('.nt-name').textContent(); await page.waitForFunction(n => document.querySelector('.nt-name').textContent !== n,nm,{timeout:9000});
   await page.evaluate(() => { location.hash = '#/cong-trinh/van-yen'; }); await page.locator('[data-img]').first().waitFor(); await page.waitForTimeout(900); await page.locator('[data-img]').nth(1).scrollIntoViewIfNeeded(); await page.waitForTimeout(900);
