@@ -7120,6 +7120,10 @@ cases['noi-that'] = async page => {
     await page.evaluate(() => scrollTo(0,innerHeight * 0.8)); await page.waitForTimeout(900); assert.ok((await logoBox()).w < 152,'Logo về cỡ thường');
   }
   await page.setViewportSize({width:1440,height:900}); await page.evaluate(() => scrollTo(0,0)); await page.waitForTimeout(900);
+  // màn dài: nội dung đứng giữa, rộng tối đa 1560, ảnh dọc xem trọn trong 1 màn
+  await page.setViewportSize({width:3058,height:1100}); await page.waitForTimeout(300);
+  const wide = await page.evaluate(() => { const r = document.querySelector('.nt-three').getBoundingClientRect(), f = document.querySelector('.nt-post figure').getBoundingClientRect(); return {w:r.width,l:r.left,r:document.body.getBoundingClientRect().right - r.right,h:f.height}; });
+  assert.ok(wide.w <= 1561 && Math.abs(wide.l - wide.r) < 2 && wide.h < 1100 * .65,'Màn dài ' + JSON.stringify(wide));
   // vuốt nhanh lên xuống + trang nảy quá mép (scrollY âm như iPhone): logo luôn còn trong khung
   await page.setViewportSize({width:390,height:800}); await page.waitForTimeout(400);
   const wild = await page.evaluate(async () => { let y = 0, worst = [9e9,0,9e9,0]; const real = Object.getOwnPropertyDescriptor(window,'scrollY'); Object.defineProperty(window,'scrollY',{configurable:true,get:() => y});
