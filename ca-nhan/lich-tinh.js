@@ -9,6 +9,7 @@
   const lunarHit = (d, m, now, next) => !now.leap && now.m === m && (now.d === d || (d === 30 && now.d === 29 && next().d === 1));
   // Tên viết tắt: 'Nguyễn Văn Mẫu' -> 'NV MẪU', chỉ dùng khi ô lịch không đủ chỗ. short = các cách ghi trên ô, từ đủ tới gọn
   const brief = name => { const w = name.normalize('NFC').trim().split(/\s+/), last = w.pop(); return (w.map(x => x[0]).join('') + ' ' + last).trim().toUpperCase(); };
+  const turns = (birth, day) => { const years = day.slice(0, 4) - birth.slice(0, 4); return {years, note: 'tròn ' + years + ' tuổi'}; };
   const birthday = name => ['Sinh nhật ' + name, 'SN ' + name, 'SN ' + brief(name)];
   // Thứ tự trong ngày: khám tiêm, giỗ, sinh nhật, sinh nhật đồng nghiệp, lễ Công giáo, việc riêng (cùng loại thì theo giờ), rồi tới việc công ty
   const RANK = {care: 0, gio: 1, sn: 2, dn: 3, cg: 4, own: 5};
@@ -77,10 +78,10 @@
     for (let n = num(from); n <= num(to); n++) {
       const day = ymd(n), lunar = lunarOf(day), next = () => lunarOf(ymd(n + 1)), items = src.church ? (church(+day.slice(0, 4)).get(day) || []).map(x => ({kind: 'cg', title: x.name, big: x.big, time: '', place: '', note: x.big ? 'Lễ trọng' : ''})) : [];
       for (const e of src.lich?.events || []) { const s = long(e) ? startOf(e, day) : falls(e, day, lunar, next) ? e.rep ? day : e.date : ''; if (s) items.push({kind: 'own', id: e.id, title: e.title, color: e.color, rep: e.rep, lock: !!e.lock, till: e.till, time: s === day ? e.time : '', place: e.place, note: e.note, date: long(e) ? s : e.date, end: long(e) ? ymd(num(s) + long(e)) : e.end, done: e.rep ? !!e.done?.includes(s) : !!e.done?.length, first: !e.end || day === s || day === from}); }
-      for (const c of care) if (c.birth ? day > c.birth && falls({rep: 'y', date: c.birth}, day) : c.day === day) items.push({kind: 'care', title: c.title, cake: !!c.birth, ...(c.birth && {short: birthday(c.name)}), time: c.time || '', place: c.place || '', note: c.note || '', href: c.href, ...(c.mark && {mark: c.mark})});
+      for (const c of care) if (c.birth ? day > c.birth && falls({rep: 'y', date: c.birth}, day) : c.day === day) items.push({kind: 'care', title: c.title, cake: !!c.birth, ...(c.birth && {short: birthday(c.name)}), time: c.time || '', place: c.place || '', note: c.note || '', ...(c.birth && turns(c.birth, day)), href: c.href, ...(c.mark && {mark: c.mark})});
       for (const {p, died, year, at} of gio) if (died ? day > died && falls({rep: 'y', date: died}, day) : lunarHit(at[0], at[1], lunar, next)) items.push({kind: 'gio', title: 'Giỗ ' + p.name + ' (' + (died ? 'mất ' : '') + at.join('/') + ' âm)', short: [p.name, brief(p.name)].map(n => 'Giỗ ' + n + ' (' + at.join('/') + ' âm)'), ...((years => years > 0 ? {years, note: 'đã mất ' + years + ' năm'} : {note: ''})(died ? day.slice(0, 4) - died.slice(0, 4) : year && lunar.y - year)), time: '', place: '', href: 'gia-pha'});
-      for (const {p, at} of births) if (day > at && falls({rep: 'y', date: at}, day)) items.push({kind: 'sn', cake: true, title: 'Sinh nhật ' + p.name, short: birthday(p.name), time: '', place: '', note: 'tròn ' + (day.slice(0, 4) - at.slice(0, 4)) + ' tuổi', href: 'gia-pha'});
-      for (const {name, birth} of mates) if (day > birth && falls({rep: 'y', date: birth}, day)) items.push({kind: 'dn', cake: true, title: 'Sinh nhật ' + name, short: birthday(name), time: '', place: '', note: 'đồng nghiệp, tròn ' + (day.slice(0, 4) - birth.slice(0, 4)) + ' tuổi', href: '/nhan-su'});
+      for (const {p, at} of births) if (day > at && falls({rep: 'y', date: at}, day)) items.push({kind: 'sn', cake: true, title: 'Sinh nhật ' + p.name, short: birthday(p.name), time: '', place: '', ...turns(at, day), href: 'gia-pha'});
+      for (const {name, birth} of mates) if (day > birth && falls({rep: 'y', date: birth}, day)) items.push({kind: 'dn', cake: true, title: 'Sinh nhật ' + name, short: birthday(name), time: '', place: '', years: turns(birth, day).years, note: 'đồng nghiệp, ' + turns(birth, day).note, href: '/nhan-su'});
       items.sort((a, b) => RANK[a.kind] - RANK[b.kind] || ((a.time || '00') < (b.time || '00') ? -1 : (a.time || '00') > (b.time || '00') ? 1 : 0));
       out.push({day, lunar, holiday: src.holiday?.(day)?.name || '', items, work: tasks.filter(t => t.start <= day && t.end >= day)});
     }
